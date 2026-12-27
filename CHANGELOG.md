@@ -1,3 +1,14 @@
+# Chapters 1.7
+
+## Changes
+- **Dimension tags and namespaces**: a stage that locks a dimension tag or a whole namespace now applies from the first server start. Before, it only applied after the first `/reload`.
+- **Cauldrons**: filling or emptying a cauldron with a bucket is cancelled when that fluid has `preventTransfer` on.
+- **FTB Teams traffic**: a team stage change, a party join or leave, and the FTB login send only the stage set, not the whole index. The migration of old player files writes the team once.
+- **Large packs**: lock checks read a snapshot of the index, rebuilds remember tag and namespace lookups, and the inventory audit checks each item once.
+- **`/chapters remove`**: accepts a stage the player kept after it left the datapack.
+
+---
+
 # Chapters 1.6
 
 ## Changes

@@ -1,3 +1,13 @@
+# Chapters 2.7
+
+## Changes
+- **Dimension namespaces**: a stage that locks a whole namespace of dimensions now applies from the first server start. Before, it only applied after the first `/reload`.
+- **FTB Teams traffic**: a team stage change, a party join or leave, and the FTB login send only the stage set, not the whole index. The migration of old player files writes the team once.
+- **Large packs**: lock checks read a snapshot of the index, rebuilds remember tag and namespace lookups, and the inventory audit checks each item once.
+- **`/chapters remove`**: accepts a stage the player kept after it left the datapack.
+
+---
+
 # Chapters 2.6
 
 ## Changes

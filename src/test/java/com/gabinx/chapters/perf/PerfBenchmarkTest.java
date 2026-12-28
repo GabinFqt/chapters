@@ -1,6 +1,7 @@
 package com.gabinx.chapters.perf;
 
 import com.gabinx.chapters.logic.ClientStageView;
+import com.gabinx.chapters.logic.RecipeHideLedger;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
@@ -215,12 +216,14 @@ class PerfBenchmarkTest {
         });
         row("Items à masquer", itemsToLock.size(), "");
         row("Recettes renvoyées par JEI pour ces sorties", found.size(), "");
-        assertEquals(JeiHidePass.legacy(found, itemsToLock), JeiHidePass.fixed(found, itemsToLock),
+        assertEquals(JeiHidePass.legacy(found, itemsToLock), JeiHidePass.hold(found).release(itemsToLock).size(),
                 "both hide passes hide the same recipes");
         row("Boucle de correspondance d'origine (scan de tous les items par recette)",
                 ms(medianNanos(0, 3, () -> sink = JeiHidePass.legacy(found, itemsToLock))), "ms");
-        row("Boucle de correspondance indexée (1 lookup par recette)",
-                ms(medianNanos(3, 11, () -> sink = JeiHidePass.fixed(found, itemsToLock))), "ms");
+        row("Recipe hide ledger: record every hide",
+                ms(medianNanos(3, 11, () -> sink = JeiHidePass.hold(found))), "ms");
+        row("Recipe hide ledger: record every hide, then release every lock",
+                ms(medianNanos(3, 11, () -> sink = JeiHidePass.hold(found).release(itemsToLock))), "ms");
     }
 
     private static Map<Identifier, StageDefinition> parseAll(PerfScenario sc) {
@@ -309,9 +312,9 @@ class PerfBenchmarkTest {
     record FakeRecipe(Identifier id, Identifier output) {
     }
 
-    /** Matching step of {@code ChaptersJeiModPlugin.hideOutputRecipesForItemsBatch}, minus the JEI calls. */
+    /** Bookkeeping of the recipes hidden with their output, minus the JEI lookups (JEI is not on this classpath). */
     static final class JeiHidePass {
-        /** Current shape: for every recipe, scan every locked item id. */
+        /** Original shape: for every recipe, scan every locked item id. */
         static int legacy(List<FakeRecipe> found, Set<Identifier> itemsToLock) {
             Map<Identifier, List<FakeRecipe>> contributedByItem = new LinkedHashMap<>();
             for (Identifier id : itemsToLock) {
@@ -334,25 +337,13 @@ class PerfBenchmarkTest {
             return firstHide.size();
         }
 
-        /** Indexed shape: one hash lookup per recipe output. */
-        static int fixed(List<FakeRecipe> found, Set<Identifier> itemsToLock) {
-            Map<Identifier, List<FakeRecipe>> contributedByItem = new LinkedHashMap<>();
-            for (Identifier id : itemsToLock) {
-                contributedByItem.put(id, new ArrayList<>());
-            }
-            Map<FakeRecipe, Integer> refCount = new HashMap<>();
-            List<FakeRecipe> firstHide = new ArrayList<>();
+        /** The real record of {@code ChaptersJeiModPlugin}: one entry per lock and recipe. */
+        static RecipeHideLedger<Identifier, FakeRecipe> hold(List<FakeRecipe> found) {
+            RecipeHideLedger<Identifier, FakeRecipe> ledger = new RecipeHideLedger<>();
             for (FakeRecipe recipe : found) {
-                Identifier output = recipe.output();
-                if (output == null || !itemsToLock.contains(output)) {
-                    continue;
-                }
-                contributedByItem.get(output).add(recipe);
-                if (refCount.merge(recipe, 1, Integer::sum) == 1) {
-                    firstHide.add(recipe);
-                }
+                ledger.hold(recipe.output(), recipe);
             }
-            return firstHide.size();
+            return ledger;
         }
     }
 

@@ -29,6 +29,9 @@ public final class InventoryAuditor {
     /** Mark in the entity data of a stack this class has dropped. */
     private static final String DROPPED_BY_LOCK = "chapters:dropped_by_lock";
 
+    /** Around one place. Stacks beyond it are ordinary drops: three full inventories fit. */
+    private static final int MAX_WAITING_STACKS = 128;
+
     private InventoryAuditor() {
     }
 
@@ -117,8 +120,24 @@ public final class InventoryAuditor {
                 return left;
             }
         }
-        entity.getPersistentData().putBoolean(DROPPED_BY_LOCK, true);
+        keepForOwner(player, entity);
         return ItemStack.EMPTY;
+    }
+
+    /**
+     * The player did not choose to throw this, and may not be allowed to pick it up again for hours. So the stack waits:
+     * no despawn, no fire or lava, and nobody outside their team picks it up (see {@link PickupHandler}). All of it is state that the game already checks, so a
+     * waiting stack costs nothing more than any other. The limit is for whatever gives a locked item again and again.
+     */
+    private static void keepForOwner(ServerPlayer player, ItemEntity entity) {
+        int waiting = player.level().getEntitiesOfClass(
+                ItemEntity.class, entity.getBoundingBox().inflate(16), InventoryAuditor::wasDroppedByLock).size();
+        entity.getPersistentData().putBoolean(DROPPED_BY_LOCK, true);
+        if (waiting < MAX_WAITING_STACKS) {
+            entity.setUnlimitedLifetime();
+            entity.setInvulnerable(true);
+            entity.setTarget(player.getUUID());
+        }
     }
 
     private static int countOf(ServerPlayer player, ItemStack kind) {

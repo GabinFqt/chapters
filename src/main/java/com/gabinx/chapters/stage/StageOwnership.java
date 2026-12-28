@@ -51,6 +51,9 @@ public interface StageOwnership {
      */
     boolean publishesChanges(ServerPlayer player);
 
+    /** Whether {@code playerId}, who may be offline, has the same stages as this player: themselves or a team mate. */
+    boolean sharesStages(ServerPlayer player, UUID playerId);
+
     /** Whether the player's stages are those of a party, so a change reaches its other members. */
     boolean isSharedWithParty(ServerPlayer player);
 }

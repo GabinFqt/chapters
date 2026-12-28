@@ -24,6 +24,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,6 +47,10 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     /** In the book, waiting for a running server to be checked against its recipes and dimensions. */
     @Nullable
     private Loaded unchecked;
+    /** Of the load that is in the book. */
+    private List<SkippedFile> skippedFiles = List.of();
+    private int datapackProblems;
+    private int scriptProblems;
     /** Gives the stages that scripts changed since it was last asked, or {@code null}. */
     private Supplier<RuntimeStages> scriptedStages = () -> null;
 
@@ -57,7 +62,12 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     protected record Files(Map<Identifier, JsonElement> read, Map<Identifier, String> unreadable) {
     }
 
-    private record Loaded(Map<Identifier, StageDefinition> definitions, StageProblems problems) {
+    /** A stage file that could not be read. {@code keptStage}: the stage still has the definition it had before. */
+    public record SkippedFile(String file, boolean keptStage) {
+    }
+
+    private record Loaded(
+            Map<Identifier, StageDefinition> definitions, StageProblems problems, List<SkippedFile> skipped) {
     }
 
     private StageManager() {
@@ -74,6 +84,21 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
 
     public StageBook book() {
         return book;
+    }
+
+    /** The broken files of the last load. */
+    public List<SkippedFile> skippedFiles() {
+        return skippedFiles;
+    }
+
+    /** The broken files whose stage is missing, so that what they lock is open. */
+    public List<String> filesWithoutStage() {
+        return skippedFiles.stream().filter(skipped -> !skipped.keptStage()).map(SkippedFile::file).toList();
+    }
+
+    /** Mistakes in the files and scripts that did load. The log lists them. */
+    public int problemCount() {
+        return datapackProblems + scriptProblems;
     }
 
     @Override
@@ -94,20 +119,21 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     protected void apply(Files files, ResourceManager resourceManager, ProfilerFiller profiler) {
         Map<Identifier, StageDefinition> next = new LinkedHashMap<>();
         StageProblems problems = new StageProblems();
-        files.unreadable().forEach((id, reason) -> skipFile(id, reason, next));
+        List<SkippedFile> skipped = new ArrayList<>();
+        files.unreadable().forEach((id, reason) -> skipped.add(skipFile(id, reason, next)));
         files.read().forEach((id, json) -> {
             // One bad file must not take the other stages, or the whole server reload, down with it.
             try {
                 StageJsonCheck.check(json, problems.forStage(id));
                 next.put(id, StageDefinition.fromJson(id, json.getAsJsonObject()));
             } catch (JsonParseException e) {
-                skipFile(id, e.getMessage(), next);
+                skipped.add(skipFile(id, e.getMessage(), next));
             } catch (RuntimeException e) {
                 Chapters.LOGGER.error("Unexpected error in stage file {}", fileOf(id), e);
-                skipFile(id, e.toString(), next);
+                skipped.add(skipFile(id, e.toString(), next));
             }
         });
-        pending = new Loaded(next, problems);
+        pending = new Loaded(next, problems, List.copyOf(skipped));
         Chapters.LOGGER.info("Loaded {} datapack stage definitions", next.size());
     }
 
@@ -115,7 +141,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
      * On a running server the stage keeps the definition it had, so that a typo followed by {@code /reload} does not
      * open its locks. At the first load there is no server yet, and the book is empty.
      */
-    private void skipFile(Identifier id, String reason, Map<Identifier, StageDefinition> next) {
+    private SkippedFile skipFile(Identifier id, String reason, Map<Identifier, StageDefinition> next) {
         Optional<StageDefinition> previous =
                 ServerLifecycleHooks.getCurrentServer() == null ? Optional.empty() : book.getDatapack(id);
         if (previous.isPresent()) {
@@ -124,6 +150,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         } else {
             Chapters.LOGGER.error("Skipped stage file {}: {}", fileOf(id), reason);
         }
+        return new SkippedFile(fileOf(id), previous.isPresent());
     }
 
     private static String fileOf(Identifier stageId) {
@@ -141,6 +168,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         }
         pending = null;
         unchecked = loaded;
+        skippedFiles = loaded.skipped();
         // Null on the first start: the server does not exist yet, and onServerStarted does the rest.
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) {
@@ -158,7 +186,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         StageChanges.effects().broadcastLocks();
         reportDatapackProblems();
         if (scripted != null) {
-            report(scripted.definitions(), scripted.problems());
+            scriptProblems = report(scripted.definitions(), scripted.problems());
         }
     }
 
@@ -168,7 +196,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         auditLoadedPlayersAfterReload();
         StageChanges.effects().broadcastLocks();
         if (ServerLifecycleHooks.getCurrentServer() != null) {
-            report(runtime, problems);
+            scriptProblems = report(runtime, problems);
         }
     }
 
@@ -176,16 +204,21 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         Loaded loaded = unchecked;
         unchecked = null;
         if (loaded != null) {
-            report(loaded.definitions().values(), loaded.problems());
+            datapackProblems = report(loaded.definitions().values(), loaded.problems());
         }
     }
 
-    /** Only while a server runs: the check asks it for its recipes and dimensions. */
-    private void report(Collection<StageDefinition> definitions, StageProblems problems) {
+    /**
+     * Only while a server runs: the check asks it for its recipes and dimensions.
+     *
+     * @return the number of problems
+     */
+    private int report(Collection<StageDefinition> definitions, StageProblems problems) {
         StageContentCheck.check(definitions, book.catalog(), problems);
         if (!problems.isEmpty()) {
             Chapters.LOGGER.warn(String.join("\n", problems.lines()));
         }
+        return problems.count();
     }
 
     /**
@@ -204,6 +237,9 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     public void forgetServer() {
         pending = null;
         unchecked = null;
+        skippedFiles = List.of();
+        datapackProblems = 0;
+        scriptProblems = 0;
         book.replaceAll(Map.of(), List.of());
     }
 

@@ -10,6 +10,7 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -24,6 +25,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.storage.LevelData;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -71,6 +75,33 @@ public class TravelGameTests {
             }
         }
         helper.assertTrue(sawStages, "respawn should send a stage sync");
+        helper.succeed();
+    }
+
+    /** Own batch: it moves the world spawn. Players may have built over it since, and an ejection must not bury anybody. */
+    public static void ejection_findsAFreePlace(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        ServerLevel overworld = helper.getLevel();
+        LevelData.RespawnData oldSpawn = overworld.getRespawnData();
+        GameRules rules = overworld.getGameRules();
+        int oldRadius = rules.get(GameRules.RESPAWN_RADIUS);
+        BlockPos buried = helper.absolutePos(new BlockPos(4, 2, 4));
+        BlockPos.betweenClosed(buried.offset(-1, -1, -1), buried.offset(1, 2, 1))
+                .forEach(pos -> overworld.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState()));
+        E2eSupport.grant(player, E2eStages.END_TRAVEL);
+        player.teleportTo(player.level().getServer().getLevel(Level.END), 0.5, 80, 0.5, Set.of(), 0, 0, false);
+        try {
+            overworld.setRespawnData(LevelData.RespawnData.of(Level.OVERWORLD, buried, 0.0F, 0.0F));
+            rules.set(GameRules.RESPAWN_RADIUS, 0, player.level().getServer());
+            E2eSupport.revoke(player, E2eStages.END_TRAVEL);
+        } finally {
+            overworld.setRespawnData(oldSpawn);
+            rules.set(GameRules.RESPAWN_RADIUS, oldRadius, player.level().getServer());
+        }
+        helper.assertTrue(player.level() == overworld, "the player should be sent out of the End");
+        helper.assertTrue(overworld.noCollision(player), "not into a block, landed at " + player.position());
+        helper.assertTrue(player.blockPosition().distManhattan(buried) < 8, "and near the spawn, landed at " + player.position());
         helper.succeed();
     }
 

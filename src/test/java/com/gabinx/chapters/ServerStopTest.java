@@ -59,11 +59,14 @@ class ServerStopTest {
         var offered = (Set<UUID>) field(StageSync.class, "OFFERED");
         known.put(UUID.randomUUID(), Set.of(STAGE));
         offered.add(UUID.randomUUID());
+        var lastSent = (Map<UUID, EncodedLockIndex>) field(StageSync.class, "KNOWN");
+        lastSent.put(UUID.randomUUID(), StageSync.currentIndex());
 
         ServerStopHandler.forgetServer();
 
         assertTrue(known.isEmpty());
         assertTrue(offered.isEmpty());
+        assertTrue(lastSent.isEmpty());
     }
 
     /** The FTB Teams bridge does not load in unit tests. This is what it empties. */

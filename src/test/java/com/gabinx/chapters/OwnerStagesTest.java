@@ -2,7 +2,7 @@ package com.gabinx.chapters;
 
 import com.gabinx.chapters.stage.OwnerStages;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;
@@ -24,8 +24,10 @@ class OwnerStagesTest {
         stages.refresh(OWNER, Set.of(TIER_EARLY, TIER_MID));
         stages.refresh(VISITOR, Set.of(TIER_EARLY));
 
-        Tag saved = OwnerStages.CODEC.encodeStart(NbtOps.INSTANCE, stages).getOrThrow();
-        OwnerStages loaded = OwnerStages.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        CompoundTag saved = (CompoundTag) OwnerStages.CODEC.encodeStart(NbtOps.INSTANCE, stages).getOrThrow();
+        saved.put("not a player id", saved.get(OWNER.toString()));
+        // Read as the game does.
+        OwnerStages loaded = OwnerStages.CODEC.parse(NbtOps.INSTANCE, saved).resultOrPartial().orElseThrow();
         assertEquals(Set.of(TIER_EARLY, TIER_MID), loaded.stagesOf(OWNER));
         // Unknown is not "no stage": it must never lock a machine.
         assertNull(loaded.stagesOf(VISITOR));

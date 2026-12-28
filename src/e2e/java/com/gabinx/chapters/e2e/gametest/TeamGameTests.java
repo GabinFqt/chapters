@@ -28,6 +28,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Relative;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
@@ -92,6 +93,39 @@ public class TeamGameTests {
         helper.assertTrue(
                 ChaptersAPI.hasStage(party.a.player(), E2eStages.FULL_PRISMARINE),
                 "B's personal remove should not take the stage from A");
+        helper.succeed();
+    }
+
+    /** With {@code keepPartyStagesOnLeave = false}: what B brought in and what B earned, not what A earned. */
+    public static void party_leaveCanKeepOwnStagesOnly(GameTestHelper helper) {
+        teamsReady(helper);
+        ServerPlayer a = E2ePlayers.join(helper).player();
+        ServerPlayer b = E2ePlayers.join(helper).player();
+        E2eSupport.grant(b, E2eStages.PLANKS);
+        E2eSupport.grant(b, E2eStages.OR_A);
+        setPlayerFile(b, E2eStages.OR_B);
+        Team team = createParty(a);
+        join(helper, team, b);
+        E2eSupport.grant(a, E2eStages.FULL_PRISMARINE);
+        E2eSupport.grant(a, E2eStages.TEASE_QUARTZ);
+        // The party has it already: B claims the same Stage Reward second.
+        E2eSupport.grant(b, E2eStages.TEASE_QUARTZ);
+        E2eSupport.grant(b, E2eStages.USE);
+        E2eSupport.revoke(a, E2eStages.OR_A);
+
+        ChaptersConfig.KEEP_PARTY_STAGES_ON_LEAVE.set(false);
+        try {
+            leave(team, b.getUUID());
+        } finally {
+            ChaptersConfig.KEEP_PARTY_STAGES_ON_LEAVE.set(true);
+        }
+        helper.assertValueEqual(
+                ChaptersAPI.getStages(b),
+                Set.of(E2eStages.PLANKS, E2eStages.OR_B, E2eStages.TEASE_QUARTZ, E2eStages.USE),
+                "stages of B after leaving");
+        helper.assertTrue(
+                ChaptersAPI.hasStage(a, E2eStages.FULL_PRISMARINE) && ChaptersAPI.hasStage(a, E2eStages.PLANKS),
+                "the party should keep everything");
         helper.succeed();
     }
 
@@ -307,6 +341,28 @@ public class TeamGameTests {
         } finally {
             ChaptersConfig.SYNC_WITH_FTB_TEAMS.set(true);
         }
+        helper.succeed();
+    }
+
+    /** What the lock throws out of A's inventory is kept for A, and for those who share A's stages. */
+    public static void droppedByLock_isForTheWholeParty(GameTestHelper helper) {
+        Party party = party(helper);
+        ServerPlayer a = party.a.player();
+        ServerPlayer b = party.b.player();
+        ServerPlayer stranger = solo(helper).player();
+        E2eSupport.give(a, Items.PRISMARINE_SHARD, 4);
+        E2eSupport.settle(a);
+        ItemEntity dropped = helper.getLevel().getEntitiesOfClass(
+                ItemEntity.class, a.getBoundingBox().inflate(3), entity -> entity.getItem().is(Items.PRISMARINE_SHARD)).getFirst();
+        E2eSupport.grant(a, E2eStages.FULL_PRISMARINE);
+        E2eSupport.grant(stranger, E2eStages.FULL_PRISMARINE);
+        dropped.playerTouch(b);
+        helper.assertTrue(dropped.isAlive(), "a team mate should wait for the pickup delay like anybody");
+        dropped.setPickUpDelay(0);
+        dropped.playerTouch(stranger);
+        helper.assertTrue(dropped.isAlive(), "a player of another team should not take it");
+        dropped.playerTouch(b);
+        helper.assertTrue(E2eSupport.count(b, Items.PRISMARINE_SHARD) == 4, "a team mate should be able to take it");
         helper.succeed();
     }
 

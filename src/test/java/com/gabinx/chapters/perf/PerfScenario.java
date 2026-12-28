@@ -8,11 +8,9 @@ import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.Set;
 
 /**
  * Deterministic synthetic "big modpack": 250 mods, 40k items, 2k cross-mod tags, 400 fluids (with buckets),
@@ -40,10 +38,6 @@ final class PerfScenario {
     final List<Identifier> recipes = new ArrayList<>();
     final List<Identifier> stageIds = new ArrayList<>();
     final Map<Identifier, JsonObject> stageJson = new LinkedHashMap<>();
-    /** Every other stage: a mid-game player. */
-    final Set<Identifier> ownedStages = new LinkedHashSet<>();
-    /** Recipe id → output item id (for recipe-viewer simulations). */
-    final Map<Identifier, Identifier> recipeOutputs = new LinkedHashMap<>();
 
     PerfScenario() {
         Random random = new Random(42);
@@ -78,28 +72,28 @@ final class PerfScenario {
         for (int r = 0; r < RECIPES; r++) {
             Identifier recipe = Identifier.fromNamespaceAndPath(mod(r % NAMESPACES), "recipe_" + r);
             recipes.add(recipe);
-            recipeOutputs.put(recipe, items.get(random.nextInt(items.size())));
+            // Keeps the pack the same as when the size limits were set.
+            random.nextInt(items.size());
         }
 
-        int stageIndex = 0;
-        for (int s = 0; s < NAMESPACE_STAGES; s++, stageIndex++) {
+        for (int s = 0; s < NAMESPACE_STAGES; s++) {
             JsonObject json = new JsonObject();
             JsonArray namespaces = new JsonArray();
             namespaces.add(mod(2 * s));
             namespaces.add(mod(2 * s + 1));
             json.add("namespaces", namespaces);
-            addStage("ns_" + s, json, stageIndex);
+            addStage("ns_" + s, json);
         }
-        for (int s = 0; s < TAG_STAGES; s++, stageIndex++) {
+        for (int s = 0; s < TAG_STAGES; s++) {
             JsonObject json = new JsonObject();
             JsonArray entries = new JsonArray();
             for (int j = 0; j < 10; j++) {
                 entries.add("#" + tagId(10 * s + j));
             }
             json.add("items", entries);
-            addStage("tags_" + s, json, stageIndex);
+            addStage("tags_" + s, json);
         }
-        for (int s = 0; s < EXPLICIT_STAGES; s++, stageIndex++) {
+        for (int s = 0; s < EXPLICIT_STAGES; s++) {
             JsonObject json = new JsonObject();
             JsonArray itemEntries = new JsonArray();
             for (int i = 0; i < ITEMS_PER_EXPLICIT_STAGE; i++) {
@@ -129,17 +123,14 @@ final class PerfScenario {
                 chemicalEntries.add(chemicals.get(random.nextInt(chemicals.size())).toString());
             }
             json.add("chemicals", chemicalEntries);
-            addStage("explicit_" + s, json, stageIndex);
+            addStage("explicit_" + s, json);
         }
     }
 
-    private void addStage(String name, JsonObject json, int index) {
+    private void addStage(String name, JsonObject json) {
         Identifier id = Identifier.fromNamespaceAndPath("perfpack", name);
         stageIds.add(id);
         stageJson.put(id, json);
-        if (index % 2 == 0) {
-            ownedStages.add(id);
-        }
     }
 
     private static String mod(int ns) {

@@ -19,7 +19,7 @@ public final class StageEffectsHandler implements StageEffects {
 
     @Override
     public void broadcastLocks() {
-        StageSync.broadcastIndices();
+        StageSync.broadcastChangedIndices();
     }
 
     @Override

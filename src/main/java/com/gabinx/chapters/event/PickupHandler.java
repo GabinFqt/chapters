@@ -1,6 +1,7 @@
 package com.gabinx.chapters.event;
 
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.TriState;
@@ -19,7 +20,21 @@ public final class PickupHandler {
         if (LockResolver.isRestricted(player, entity.getItem(), Restriction.PICKUP)
                 || isPutBackByLock(player, entity)) {
             event.setCanPickup(TriState.FALSE);
+        } else if (event.canPickup().isDefault()
+                && InventoryAuditor.wasDroppedByLock(entity)
+                && isKeptForATeamMate(player, entity)) {
+            event.setCanPickup(TriState.TRUE);
         }
+    }
+
+    /**
+     * The game reserves a stack for one player. Team mates share their stages, so they may help themselves too. An
+     * explicit yes also skips the pickup delay, hence the check.
+     */
+    private static boolean isKeptForATeamMate(ServerPlayer player, ItemEntity entity) {
+        return entity.getTarget() != null
+                && !entity.hasPickUpDelay()
+                && EffectiveStages.sharesStages(player, entity.getTarget());
     }
 
     /**

@@ -37,6 +37,11 @@ final class FtbTeamsBridge {
     private FtbTeamsBridge() {
     }
 
+    /** The stages of this team may have changed in a way that its set does not show. */
+    static void forgetParsed(Team team) {
+        PARSED_STAGES.invalidate(team.getId());
+    }
+
     /** The world is closing: its teams and their sets go with it. */
     static void forgetAllParsed() {
         PARSED_STAGES.clear();
@@ -50,6 +55,11 @@ final class FtbTeamsBridge {
     static boolean isInParty(ServerPlayer player) {
         Team team = teamOf(player);
         return team != null && team.isPartyTeam();
+    }
+
+    static boolean isTeamMate(ServerPlayer player, UUID other) {
+        Team team = teamOf(player);
+        return team != null && team.getMembers().contains(other);
     }
 
     @Nullable
@@ -113,8 +123,28 @@ final class FtbTeamsBridge {
         commitStages(team, new HashSet<>(stages));
     }
 
+    /** In a party, the stage also goes to the player's own team: see {@link #addToOwnTeam}. */
     static boolean addStage(ServerPlayer player, Identifier stage) {
-        return addStage(teamOf(player), stage);
+        Team team = teamOf(player);
+        if (team != null && team.isPartyTeam()) {
+            addToOwnTeam(player.getUUID(), Set.of(stage.toString()));
+        }
+        return addStage(team, stage);
+    }
+
+    /**
+     * Records stages that a party member had before the party or earned in it. Nobody reads the personal team while its
+     * player is in a party, so no event is fired. It tells what the player leaves with when the party keeps the rest
+     * ({@code keepPartyStagesOnLeave = false}). Written in both modes, so the option works for parties that exist.
+     */
+    static void addToOwnTeam(UUID playerId, Set<String> stages) {
+        Team own = teamById(playerId);
+        if (own == null || !own.isPlayerTeam() || safeReadStages(own).containsAll(stages)) {
+            return;
+        }
+        Set<String> next = isolatedCopy(own);
+        next.addAll(stages);
+        own.setProperty(TeamProperties.TEAM_STAGES, next);
     }
 
     static boolean addStage(UUID teamId, Identifier stage) {

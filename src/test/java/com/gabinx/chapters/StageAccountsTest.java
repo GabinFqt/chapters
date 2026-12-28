@@ -8,6 +8,7 @@ import java.util.Set;
 
 import static com.gabinx.chapters.TutorialFixtures.INTRO_NETHER;
 import static com.gabinx.chapters.TutorialFixtures.RECIPE_PICKAXE;
+import static com.gabinx.chapters.TutorialFixtures.TIER_MID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,10 +33,16 @@ class StageAccountsTest {
     @Test
     void leaveKeepsACopyOfThePartyStages() {
         Set<Identifier> party = new java.util.LinkedHashSet<>(Set.of(INTRO_NETHER));
-        Set<Identifier> copy = StageAccounts.stagesAfterPartyLeave(party);
+        Set<Identifier> copy = StageAccounts.stagesAfterPartyLeave(party, Set.of(), true);
         party.add(RECIPE_PICKAXE);
         assertEquals(Set.of(INTRO_NETHER), copy, "later party changes must not reach the copy");
-        assertEquals(Set.of(), StageAccounts.stagesAfterPartyLeave(null));
+    }
+
+    @Test
+    void leaveCanKeepOnlyOwnStages() {
+        Set<Identifier> party = Set.of(INTRO_NETHER, RECIPE_PICKAXE);
+        assertEquals(Set.of(INTRO_NETHER), StageAccounts.stagesAfterPartyLeave(party, Set.of(INTRO_NETHER, TIER_MID), false),
+                "neither the party's other stages nor one that the party has lost");
     }
 
     @Test

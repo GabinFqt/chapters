@@ -7,7 +7,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -19,7 +21,10 @@ public final class StageSync {
     /** Players who were offered the index and may still ask for it, once. */
     private static final Set<UUID> OFFERED = ConcurrentHashMap.newKeySet();
 
-    /** The index of the book, encoded at most once for each rebuild. */
+    /** The index that each online player was last sent or offered, so a reload that locks the same content sends nothing. */
+    private static final Map<UUID, EncodedLockIndex> KNOWN = new ConcurrentHashMap<>();
+
+    /** The index of the book, encoded at most once for each change of what clients get. */
     private static LockIndex encodedFrom;
     private static EncodedLockIndex encoded;
 
@@ -37,8 +42,10 @@ public final class StageSync {
             sendIndices(player);
             return;
         }
+        EncodedLockIndex index = currentIndex();
         OFFERED.add(player.getUUID());
-        PacketDistributor.sendToPlayer(player, new ClientboundIndexOfferPayload(currentIndex().hash()));
+        KNOWN.put(player.getUUID(), index);
+        PacketDistributor.sendToPlayer(player, new ClientboundIndexOfferPayload(index.hash()));
     }
 
     /** One answer per offer, so that a client cannot make the server send the index over and over. */
@@ -50,10 +57,12 @@ public final class StageSync {
 
     public static void forget(ServerPlayer player) {
         OFFERED.remove(player.getUUID());
+        KNOWN.remove(player.getUUID());
     }
 
     public static synchronized void forgetServer() {
         OFFERED.clear();
+        KNOWN.clear();
         encodedFrom = null;
         encoded = null;
     }
@@ -83,32 +92,47 @@ public final class StageSync {
      * {@code defineStage}, etc.).
      */
     public static void sendIndices(ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player, currentIndicesPayload());
+        EncodedLockIndex index = currentIndex();
+        KNOWN.put(player.getUUID(), index);
+        PacketDistributor.sendToPlayer(player, new ClientboundStageIndicesPayload(index));
     }
 
-    /** Broadcast after stage definition rebuild (datapack reload, KubeJS flush, etc.). */
+    /**
+     * After a rebuild of the stage definitions (datapack reload, KubeJS flush, etc.): the index goes to the players who
+     * do not have it yet. Most reloads change no lock, and then nobody gets anything.
+     */
+    public static void broadcastChangedIndices() {
+        broadcastIndices(currentIndex());
+    }
+
+    /** To everybody, whatever they have. */
     public static void broadcastIndices() {
+        broadcastIndices(null);
+    }
+
+    private static void broadcastIndices(@Nullable EncodedLockIndex unlessKnown) {
         var server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) {
             return;
         }
-        var payload = currentIndicesPayload();
-        // Everybody gets it now: a request still on its way has its answer.
-        OFFERED.clear();
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            PacketDistributor.sendToPlayer(p, payload);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (unlessKnown == null || KNOWN.get(player.getUUID()) != unlessKnown) {
+                // A request still on its way has its answer.
+                OFFERED.remove(player.getUUID());
+                sendIndices(player);
+            }
         }
-    }
-
-    private static ClientboundStageIndicesPayload currentIndicesPayload() {
-        return new ClientboundStageIndicesPayload(currentIndex());
     }
 
     /** What a player who joins now is offered. */
     public static synchronized EncodedLockIndex currentIndex() {
         LockIndex current = StageManager.get().book().index();
         if (encodedFrom != current) {
-            encoded = EncodedLockIndex.of(current);
+            EncodedLockIndex next = EncodedLockIndex.of(current);
+            // Equal locks keep the same object, with the bytes and the hash it already has.
+            if (encoded == null || !encoded.index().equals(next.index())) {
+                encoded = next;
+            }
             encodedFrom = current;
         }
         return encoded;

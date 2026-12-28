@@ -54,6 +54,15 @@ public final class E2eGameTests {
         Holder<TestEnvironmentDefinition<?>> brokenFile = event.registerEnvironment(
                 Identifier.fromNamespaceAndPath("chapters", "e2e_broken_file"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> brokenReport = event.registerEnvironment(
+                Identifier.fromNamespaceAndPath("chapters", "e2e_broken_report"),
+                new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> failedReload = event.registerEnvironment(
+                Identifier.fromNamespaceAndPath("chapters", "e2e_failed_reload"),
+                new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> eject = event.registerEnvironment(
+                Identifier.fromNamespaceAndPath("chapters", "e2e_eject"),
+                new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> teams = event.registerEnvironment(
                 Identifier.fromNamespaceAndPath("chapters", "e2e_teams"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
@@ -92,6 +101,7 @@ public final class E2eGameTests {
         instance(event, normal, "click_that_throws", 40, ItemUseGameTests::clickThatThrows_releasesTheChemicalActor);
         instance(event, normal, "use_chest_cursor", 40, ItemUseGameTests::lockedStack_doesNotLeaveChestOnCursor);
         instance(event, normal, "use_no_pickup_loop", 40, ItemUseGameTests::droppedByLock_isNotPickedUpAgain);
+        instance(event, normal, "dropped_waits_for_owner", 40, ItemUseGameTests::droppedByLock_waitsForItsOwner);
         instance(event, normal, "station_smithing", 40, StationGameTests::smithing_lockedRecipeHasNoResult);
         instance(event, normal, "station_stonecutter", 40, StationGameTests::stonecutter_locksOnlyTheListedRecipe);
         instance(event, normal, "station_furnace", 40, StationGameTests::furnace_followsTheStagesOfItsOwner);
@@ -100,8 +110,10 @@ public final class E2eGameTests {
         instance(event, normal, "hooks_in_place", 40, HookGameTests::everyHookFoundItsPlace);
         instance(event, normal, "hooks_shown_result", 40, HookGameTests::shownLockedResult_isStillRefused);
         instance(event, normal, "hooks_throwing_tank", 40, HookGameTests::throwingTank_leavesNoActorBehind);
+        instance(event, normal, "hooks_ingredients_back", 40, HookGameTests::removedOutput_givesTheIngredientsBack);
         instance(event, normal, "bypass_recipe_book", 40, BypassCraftAndFluidGameTests::recipeBook_doesNotCraftLockedOutput);
         instance(event, normal, "bypass_recipe_ingredients", 40, BypassCraftAndFluidGameTests::recipeBook_doesNotTakeLockedIngredients);
+        instance(event, normal, "bypass_jei_transfer", 40, BypassCraftAndFluidGameTests::jeiTransfer_doesNotTakeLockedIngredients);
         instance(event, normal, "bypass_stale_station_result", 40, BypassCraftAndFluidGameTests::staleStationResult_isRefusedAndCostsNothing);
         instance(event, normal, "bypass_furnace_of_player_without_stage", 40, BypassCraftAndFluidGameTests::furnaceOfPlayerWithoutStage_staysShutForAFriend);
         instance(event, normal, "bypass_waterlogged_block", 40, BypassCraftAndFluidGameTests::waterloggedBlock_doesNotGiveOrTakeLockedWater);
@@ -128,9 +140,12 @@ public final class E2eGameTests {
         instance(event, normal, "bypass_travel_respawn_point", 40, BypassTravelGameTests::respawnPoint_doesNotKeepThePlayerInside);
         instance(event, normal, "commands_report", 40, StageLoadingGameTests::commands_reportWhatChanged);
         instance(event, indexOffer, "login_index_offer", 40, StageLoadingGameTests::login_sendsTheIndexOnlyWhenAsked);
-        instance(event, reloadSync, "reload_syncs_once", 400, StageLoadingGameTests::reload_syncsIndicesOnce);
+        instance(event, reloadSync, "reload_unchanged", 400, StageLoadingGameTests::reload_sendsNoUnchangedIndex);
         instance(event, brokenFile, "broken_file", 1200, StageLoadingGameTests::brokenFile_keepsItsStageOnReload);
+        instance(event, brokenReport, "broken_file_reported", 1200, StageLoadingGameTests::brokenFile_isReported);
+        instance(event, failedReload, "failed_reload_reported", 1200, StageLoadingGameTests::failedReload_isReported);
         instance(event, normal, "end_travel", 40, TravelGameTests::endTravel_blockedUntilStage);
+        instance(event, eject, "ejection_free_place", 40, TravelGameTests::ejection_findsAFreePlace);
         instance(event, normal, "respawn_stages", 40, TravelGameTests::respawn_keepsStagesAndSyncsThem);
         instance(event, normal, "respawn_index", 40, TravelGameTests::respawn_keepsTheLockIndexWithoutResendingIt);
         instance(event, normal, "player_file_stages", 40, TravelGameTests::savedPlayerFile_keepsAddedAndRemovedStages);
@@ -138,6 +153,7 @@ public final class E2eGameTests {
         instance(event, teams, "party_share", 80, TeamGameTests::party_sharesUnlockAndAudit);
         instance(event, teams, "party_end", 80, TeamGameTests::party_ejectsBothFromEnd);
         instance(event, teams, "party_leave", 80, TeamGameTests::party_leaveKeepsCopyThenDiverges);
+        instance(event, teams, "party_leave_own_stages", 80, TeamGameTests::party_leaveCanKeepOwnStagesOnly);
         instance(event, teams, "party_sync", 80, TeamGameTests::party_syncsFullPayloadNotDelta);
         instance(event, teams, "legacy_login_remove", 80, TeamGameTests::legacy_login_remove);
         instance(event, teams, "legacy_remove_team_only", 80, TeamGameTests::legacy_remove_reportsTeamOnly);
@@ -148,6 +164,7 @@ public final class E2eGameTests {
         instance(event, teams, "stage_lost_offline", 80, TeamGameTests::stageLostWhileOffline_locksAtLogin);
         instance(event, teams, "team_stage_helper", 80, TeamGameTests::team_stageFromFtbHelper);
         instance(event, teams, "team_stage_by_id", 80, TeamGameTests::addTeamStage_byId);
+        instance(event, teams, "party_dropped_item", 80, TeamGameTests::droppedByLock_isForTheWholeParty);
         instance(event, normal, "api_events", 80, ApiGameTests::events_followOneStage);
         instance(event, normal, "api_queries", 80, ApiGameTests::queries_nameTheUnlockingStages);
         instance(event, normal, "api_team_stage_no_teams", 80, ApiGameTests::addTeamStage_withoutTeams);

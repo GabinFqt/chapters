@@ -18,7 +18,8 @@
     "PiercingWeaponMixin",
     "ServerGamePacketListenerImplMixin",
     "SmithingMenuMixin",
-    "StonecutterMenuMixin"
+    "StonecutterMenuMixin",
+    "compat.jei.BasicRecipeTransferHandlerServerMixin"
   ],
   "injectors": {
     "defaultRequire": 0

@@ -75,7 +75,10 @@ public final class HookCheck {
                     new Hook("chapters$hideLockedResult", "locked recipes in the smithing table"))),
             new HookedClass("StonecutterMenuMixin", "net.minecraft.world.inventory.StonecutterMenu", null, List.of(
                     new Hook("chapters$rememberPlayer", "locked recipes in the stonecutter"),
-                    new Hook("chapters$hideLockedResult", "locked recipes in the stonecutter"))));
+                    new Hook("chapters$hideLockedResult", "locked recipes in the stonecutter"))),
+            new HookedClass("BasicRecipeTransferHandlerServerMixin", "mezz.jei.common.transfer.BasicRecipeTransferHandlerServer", "jei", List.of(
+                    new Hook("chapters$dropLockedBeforeTransfer",
+                            "filling a grid from JEI with a locked item (the inventory check still runs every second)"))));
 
     /** Changed classes by the simple name of the mixin. MixinExtras may still work on them after the plugin is told. */
     private static final Map<String, ClassNode> APPLIED = new ConcurrentHashMap<>();

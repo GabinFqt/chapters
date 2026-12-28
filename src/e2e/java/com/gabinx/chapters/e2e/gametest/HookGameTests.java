@@ -11,6 +11,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.CraftingMenu;
@@ -20,6 +21,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
@@ -65,6 +67,45 @@ public class HookGameTests {
         NeoForge.EVENT_BUS.post(new PlayerEvent.ItemCraftedEvent(player, allowed, menu.getSlot(1).container));
         helper.assertTrue(menu.getCarried() == allowed, "an unlocked output should stay");
         helper.succeed();
+    }
+
+    /** The grid of another mod takes its ingredients after the craft was announced, when the output is already gone. */
+    public static void removedOutput_givesTheIngredientsBack(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        ItemStack[] grid = new ItemStack[9];
+        grid[0] = new ItemStack(Items.AMETHYST_SHARD);
+        grid[3] = new ItemStack(Items.COPPER_INGOT, 5);
+        grid[6] = new ItemStack(Items.COPPER_INGOT, 5);
+        CraftingMenu menu = E2eSupport.openCraftingTable(player, grid);
+        Container matrix = menu.getSlot(1).container;
+        ServerTickEvent.Post endOfTick = new ServerTickEvent.Post(() -> true, player.level().getServer());
+
+        craftLocked(player, menu);
+        // The last slot is left alone: a grid that takes nothing must not gain anything.
+        matrix.removeItem(0, 1);
+        matrix.removeItem(3, 1);
+        CraftingHandler.onServerTick(endOfTick);
+        CraftingHandler.onServerTick(endOfTick);
+        helper.assertTrue(
+                matrix.getItem(0).is(Items.AMETHYST_SHARD) && matrix.getItem(0).getCount() == 1
+                        && matrix.getItem(3).getCount() == 5 && matrix.getItem(6).getCount() == 5,
+                "each ingredient that was taken should come back once");
+
+        craftLocked(player, menu);
+        matrix.removeItem(3, 1);
+        // Empties the slot in the same tick: the refund comes first, so all five are on the cursor and none after.
+        menu.clicked(4, 0, ContainerInput.PICKUP, player);
+        CraftingHandler.onServerTick(endOfTick);
+        helper.assertTrue(menu.getCarried().getCount() == 5 && matrix.getItem(3).isEmpty(),
+                "a click after the craft should not double an ingredient");
+        helper.succeed();
+    }
+
+    private static void craftLocked(ServerPlayer player, CraftingMenu menu) {
+        ItemStack crafted = new ItemStack(Items.SPYGLASS);
+        menu.setCarried(crafted);
+        CraftingHandler.onCrafted(new PlayerEvent.ItemCraftedEvent(player, crafted, menu.getSlot(1).container));
     }
 
     /** A tank of another mod can throw in the middle of a transfer. Pipes must not be judged against that player after. */

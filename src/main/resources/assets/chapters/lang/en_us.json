@@ -10,7 +10,15 @@
   "commands.chapters.list.header": "Stages for %s: %s",
   "commands.chapters.check.true": "%s has stage '%s'.",
   "commands.chapters.check.false": "%s does not have stage '%s'.",
-  "commands.chapters.reload.success": "Reloaded Chapters stage definitions.",
+  "commands.chapters.reload.started": "Reloading Chapters stage definitions...",
+  "commands.chapters.reload.success": "Reloaded. Stages: %s.",
+  "commands.chapters.reload.problems": "Reloaded. Stages: %s. Problems: %s, listed in the server log.",
+  "commands.chapters.reload.kept": "Skipped the broken file %s. Its stage keeps the previous definition.",
+  "commands.chapters.reload.skipped": "Skipped the broken file %s. What it locks is open.",
+  "commands.chapters.reload.failed": "The reload failed, and the datapack stages are the same as before. The reason is in the server log.",
+  "chapters.problems.file": "[Chapters] The stage file %s is broken, so what it locks is open. The server log says why. Fix it, then run /chapters reload.",
+  "chapters.problems.lock": "[Chapters] A lock is not enforced, probably because of another mod: %s",
+  "chapters.problems.more": "[Chapters] Problems not shown here: %s. Search the server log for 'Skipped stage file' and 'Lock not enforced'.",
   "commands.chapters.error.refused": "Another mod or script refused the change for %s: stage '%s'.",
   "commands.chapters.error.unknown_stage": "Unknown stage: %s"
 }

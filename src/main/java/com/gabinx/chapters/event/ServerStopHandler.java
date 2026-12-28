@@ -26,5 +26,7 @@ public final class ServerStopHandler {
         StageManager.get().forgetServer();
         StageChanges.forgetServer();
         StageSync.forgetServer();
+        LoadingProblems.forgetServer();
+        CraftRefund.forgetServer();
     }
 }

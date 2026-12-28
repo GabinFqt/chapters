@@ -19,6 +19,7 @@ import java.util.UUID;
  * their furnaces keep running after they leave. Not used while stages live on FTB teams, which stay loaded.
  */
 public final class OwnerStages extends SavedData {
+    /** One damaged entry costs that owner alone: the game logs the error and keeps the others. */
     public static final Codec<OwnerStages> CODEC = Codec.unboundedMap(UUIDUtil.STRING_CODEC, PlayerStages.CODEC)
             .xmap(OwnerStages::new, saved -> saved.byOwner);
     private static final SavedDataType<OwnerStages> TYPE = new SavedDataType<>(

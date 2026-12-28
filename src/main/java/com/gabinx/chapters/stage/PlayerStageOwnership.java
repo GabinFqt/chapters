@@ -65,6 +65,11 @@ public class PlayerStageOwnership implements StageOwnership {
     }
 
     @Override
+    public boolean sharesStages(ServerPlayer player, UUID playerId) {
+        return player.getUUID().equals(playerId);
+    }
+
+    @Override
     public boolean isSharedWithParty(ServerPlayer player) {
         return false;
     }

@@ -35,7 +35,13 @@ public final class LockResolver {
         if (stack.isEmpty() || restriction == null || isMachine(player)) {
             return false;
         }
-        return isItemRestricted(stack.getItem(), EffectiveStages.view(player), restriction);
+        Item item = stack.getItem();
+        StageBook book = StageManager.get().book();
+        if (!book.isListed(ContentKind.ITEM, BuiltInRegistries.ITEM.getKey(item))
+                && !book.isListed(ContentKind.FLUID, bucketFluidId(item))) {
+            return false;
+        }
+        return isItemRestricted(item, EffectiveStages.view(player), restriction);
     }
 
     /** Same rule as {@link #isRestricted(ServerPlayer, ItemStack, Restriction)} with the player's stages already read. */
@@ -99,11 +105,10 @@ public final class LockResolver {
     }
 
     public static boolean isFluidRestricted(ServerPlayer player, FluidStack stack, Restriction restriction) {
-        if (stack == null || stack.isEmpty() || restriction == null || isMachine(player)) {
-            return false;
-        }
-        Identifier kind = StageDefinition.fluidKindRegistryKey(stack.getFluid());
-        return StageManager.get().book().isRestricted(ContentKind.FLUID, kind, EffectiveStages.view(player), restriction);
+        return stack != null
+                && !stack.isEmpty()
+                && isContentRestricted(
+                        player, ContentKind.FLUID, StageDefinition.fluidKindRegistryKey(stack.getFluid()), restriction);
     }
 
     /**
@@ -142,32 +147,27 @@ public final class LockResolver {
 
     public static boolean isChemicalRestricted(
             ServerPlayer player, Identifier chemicalRegistryKey, Restriction restriction) {
-        if (chemicalRegistryKey == null || restriction == null || isMachine(player)) {
-            return false;
-        }
-        return StageManager.get()
-                .book()
-                .isRestricted(ContentKind.CHEMICAL, chemicalRegistryKey, EffectiveStages.view(player), restriction);
+        return isContentRestricted(player, ContentKind.CHEMICAL, chemicalRegistryKey, restriction);
     }
 
     public static boolean isRecipeRestricted(
             ServerPlayer player, Identifier recipeHolderId, Restriction restriction) {
-        if (recipeHolderId == null || restriction == null || isMachine(player)) {
-            return false;
-        }
-        return StageManager.get()
-                .book()
-                .isRestricted(ContentKind.RECIPE, recipeHolderId, EffectiveStages.view(player), restriction);
+        return isContentRestricted(player, ContentKind.RECIPE, recipeHolderId, restriction);
     }
 
     public static boolean isDimensionRestricted(
             ServerPlayer player, Identifier dimensionId, Restriction restriction) {
-        if (dimensionId == null || restriction == null || isMachine(player)) {
-            return false;
-        }
-        return StageManager.get()
-                .book()
-                .isRestricted(ContentKind.DIMENSION, dimensionId, EffectiveStages.view(player), restriction);
+        return isContentRestricted(player, ContentKind.DIMENSION, dimensionId, restriction);
+    }
+
+    /** Most content is in no stage: that answer comes before the player's stages are read. */
+    private static boolean isContentRestricted(
+            ServerPlayer player, ContentKind kind, @Nullable Identifier id, Restriction restriction) {
+        StageBook book = StageManager.get().book();
+        return restriction != null
+                && book.isListed(kind, id)
+                && !isMachine(player)
+                && book.isRestricted(kind, id, EffectiveStages.view(player), restriction);
     }
 
     /** Stages of which any one unlocks the item, or empty when it is not locked for the player. */

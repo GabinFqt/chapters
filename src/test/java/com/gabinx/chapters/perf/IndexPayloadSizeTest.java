@@ -4,6 +4,10 @@ import com.gabinx.chapters.TutorialFixtures;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
+import io.netty.buffer.Unpooled;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
@@ -39,7 +43,13 @@ class IndexPayloadSizeTest {
     private static void assertAtMost(int limitOfFourKinds, StageBook book) {
         long sentKinds = Arrays.stream(ContentKind.values()).filter(ContentKind::isSentToClients).count();
         long limit = limitOfFourKinds + sentKinds - 4 + LENGTH;
-        int size = PerfBenchmarkTest.encode(PerfBenchmarkTest.payloadFrom(book)).length;
+        int size = encodedSize(new ClientboundStageIndicesPayload(book.index()));
         assertTrue(size <= limit, size + " bytes, the limit is " + limit);
+    }
+
+    private static int encodedSize(ClientboundStageIndicesPayload payload) {
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        ClientboundStageIndicesPayload.STREAM_CODEC.encode(buf, payload);
+        return buf.readableBytes();
     }
 }

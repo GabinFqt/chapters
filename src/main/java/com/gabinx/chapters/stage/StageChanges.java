@@ -43,7 +43,8 @@ public final class StageChanges {
     /** @return {@code true} if the stage was added; {@code false} if it was already there or a listener refused it */
     public static boolean add(ServerPlayer player, Identifier stage) {
         if (EffectiveStages.has(player, stage)) {
-            return false;
+            // Changes nothing now, but in a party it records that this member earned the stage too.
+            return EffectiveStages.add(player, stage);
         }
         boolean fromTeam = EffectiveStages.isSharedWithParty(player);
         if (NeoForge.EVENT_BUS.post(new StageEvent.Adding(player, stage, fromTeam)).isCanceled()) {

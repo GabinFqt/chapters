@@ -313,6 +313,31 @@ public class ItemUseGameTests {
         player.getMainHandItem().get(DataComponents.PIERCING_WEAPON).attack(player, EquipmentSlot.MAINHAND);
     }
 
+    /** What the lock throws out must still be there when the player gets the stage, however long that takes. */
+    public static void droppedByLock_waitsForItsOwner(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        ServerPlayer other = E2ePlayers.join(helper, false).player();
+        E2eSupport.grant(other, E2eStages.FULL_PRISMARINE);
+        E2eSupport.give(player, Items.PRISMARINE_SHARD, 3);
+        E2eSupport.settle(player);
+        ItemEntity dropped = droppedNear(helper, player, Items.PRISMARINE_SHARD);
+        int age = dropped.getAge();
+        dropped.tick();
+        helper.assertTrue(age < 0 && dropped.getAge() == age, "the stack should not age");
+        dropped.hurtServer(helper.getLevel(), helper.getLevel().damageSources().lava(), 100);
+        helper.assertTrue(dropped.isAlive(), "lava should not destroy it");
+
+        dropped.setPickUpDelay(0);
+        dropped.playerTouch(other);
+        helper.assertTrue(dropped.isAlive() && E2eSupport.count(other, Items.PRISMARINE_SHARD) == 0,
+                "another player should not take it, even with the stage");
+        E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
+        dropped.playerTouch(player);
+        helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 3, "its owner should get it back");
+        helper.succeed();
+    }
+
     private static void hold(ServerPlayer player, Item item) {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
     }

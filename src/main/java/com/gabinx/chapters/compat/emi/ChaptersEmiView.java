@@ -18,14 +18,14 @@ import java.util.function.Predicate;
  * is filtered again after a stage change: one hash lookup per listed stack. EMI rebuilds both on its own threads, so a
  * tick hook compares two references and puts the filter back when EMI replaced them.
  * <p>
- * If EMI's fields change in a later version, {@link #useFullReload} takes over: the predicates that
+ * When a later EMI lacks something that {@link EmiInternals} needs, or it fails at runtime, the predicates that
  * {@link ChaptersEmiPlugin} registers do the hiding, and each stage change costs one EMI reload.
  * <p>
  * Loaded only when EMI is installed.
  */
 public final class ChaptersEmiView {
     private static volatile HiddenEmiContent hidden = HiddenEmiContent.NONE;
-    private static volatile boolean fullReload;
+    private static volatile boolean fullReload = !canFilterInPlace();
 
     /** EMI's own list, kept so an unlock can bring stacks back. Client thread only, like the two below. */
     private static List<EmiStack> fullIndex = List.of();
@@ -34,6 +34,17 @@ public final class ChaptersEmiView {
     private static HiddenEmiContent shownFor;
 
     private ChaptersEmiView() {
+    }
+
+    /** Checked once, when this class loads: at the first client tick, before EMI has loaded anything. */
+    private static boolean canFilterInPlace() {
+        List<String> missing = EmiInternals.missing();
+        if (!missing.isEmpty()) {
+            Chapters.LOGGER.warn(
+                    "This EMI version has no {}. Chapters reloads EMI at each stage change instead of filtering it in place",
+                    String.join(", ", missing));
+        }
+        return missing.isEmpty();
     }
 
     static HiddenEmiContent hidden() {

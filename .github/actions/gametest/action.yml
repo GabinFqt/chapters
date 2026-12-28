@@ -1,0 +1,23 @@
+name: GameTests
+description: Runs a GameTest server and requires the exact number of passing tests. Check the repository out first.
+inputs:
+  task:
+    description: The Gradle task that starts the server
+    required: true
+  dir:
+    description: Its game directory
+    required: true
+  expected:
+    description: Exact count, so a test that silently stops registering fails CI
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/gradle
+      with:
+        tasks: ${{ inputs.task }}
+
+    - name: Require a passing GameTest summary
+      if: always()
+      shell: bash
+      run: ./scripts/require-gametests.sh "${{ inputs.dir }}/logs/latest.log" "${{ inputs.expected }}"

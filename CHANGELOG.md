@@ -24,6 +24,7 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Other mods**: another mod that changes the same game code no longer crashes the game because of Chapters. Only that lock is lost, and the log names it (`Lock not enforced`).
 - **Tanks**: a tank that fails in the middle of a transfer no longer leaves pipes judged against the player who used it.
 - **For mods**: `StageDefinition`, the internal type that `ChaptersAPI.getDefinition` returns, is in another package. A mod that calls this method must be compiled again.
+- **Lock list copy**: a client whose game folder is on a read-only disk uses its copy of the lock list instead of downloading it at every login, and a failed save no longer leaves a file behind.
 - **Changing servers**: the client forgets stages and locks when it leaves a server.
 
 ---

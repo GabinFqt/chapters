@@ -8,14 +8,18 @@ import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.config.Property;
 import org.apache.logging.log4j.core.LogEvent;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
-/** Collects the JEI ingredient lines and the Chapters recipe-viewer timing line. */
+/**
+ * Collects the JEI ingredient lines, the Chapters recipe-viewer timing line, what the login did with the lock index, and
+ * the channels that a server refused.
+ */
 public final class LogTap extends AbstractAppender {
     private static LogTap instance;
 
-    private final List<String> lines = new ArrayList<>();
+    /** Written by the network thread too. */
+    private final List<String> lines = new CopyOnWriteArrayList<>();
     private int mark;
 
     private LogTap() {
@@ -52,7 +56,8 @@ public final class LogTap extends AbstractAppender {
     @Override
     public void append(LogEvent event) {
         String message = event.getMessage().getFormattedMessage();
-        if (message.contains("Ingredients are being") || message.contains("Recipe viewer refresh")) {
+        if (message.contains("Ingredients are being") || message.contains("Recipe viewer refresh")
+                || message.contains("ock index ") || message.contains("failed to connect: ")) {
             lines.add(message);
         }
     }

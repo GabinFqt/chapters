@@ -1,0 +1,30 @@
+package com.gabinx.chapters.event;
+
+import com.gabinx.chapters.network.StageSync;
+import com.gabinx.chapters.stage.StageEffects;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+
+/** Carries out what the core asks for after a change: client sync, then the inventory and dimension checks. */
+public final class StageEffectsHandler implements StageEffects {
+    @Override
+    public void sendStages(ServerPlayer player) {
+        StageSync.sendStages(player);
+    }
+
+    @Override
+    public void sendStageChange(ServerPlayer player, Identifier stage, boolean added) {
+        StageSync.sendStageChange(player, stage, added);
+    }
+
+    @Override
+    public void broadcastLocks() {
+        StageSync.broadcastIndices();
+    }
+
+    @Override
+    public void enforceLocks(ServerPlayer player) {
+        InventoryAuditor.auditNow(player);
+        DimensionHandler.auditNow(player);
+    }
+}

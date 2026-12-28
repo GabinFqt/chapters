@@ -1,0 +1,77 @@
+package com.gabinx.chapters.stage;
+
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Single source of truth for "what stages does this player effectively have?". Every lock check and every write goes
+ * through here, to the {@link StageOwnership} in place.
+ */
+public final class EffectiveStages {
+    private static StageOwnership ownership = new PlayerStageOwnership();
+
+    private EffectiveStages() {
+    }
+
+    /** Called once while the mod is constructed, by the bridge of a mod that shares stages between players. */
+    public static void use(StageOwnership next) {
+        ownership = next;
+    }
+
+    /** Snapshot of the player's stages. Mutating the returned set has no effect. */
+    public static Set<Identifier> of(ServerPlayer player) {
+        return new LinkedHashSet<>(view(player));
+    }
+
+    /** See {@link StageOwnership#view(ServerPlayer)}: no copy, for lock checks. */
+    public static Set<Identifier> view(ServerPlayer player) {
+        return ownership.view(player);
+    }
+
+    /** See {@link StageOwnership#view(MinecraftServer, UUID)}: for the machines of a player who may be offline. */
+    @Nullable
+    public static Set<Identifier> view(MinecraftServer server, UUID playerId) {
+        return ownership.view(server, playerId);
+    }
+
+    public static boolean has(ServerPlayer player, Identifier stage) {
+        return ownership.has(player, stage);
+    }
+
+    /** @return {@code true} if the stage was actually added (was not present before) */
+    public static boolean add(ServerPlayer player, Identifier stage) {
+        return ownership.add(player, stage);
+    }
+
+    /** @return {@code true} if the stage was actually removed (was present before) */
+    public static boolean remove(ServerPlayer player, Identifier stage) {
+        return ownership.remove(player, stage);
+    }
+
+    /** @return members of the team with this id, or {@code null} when there is none or stages are not shared */
+    @Nullable
+    public static Set<UUID> teamMembers(UUID teamId) {
+        return ownership.teamMembers(teamId);
+    }
+
+    /** See {@link StageOwnership#addToTeam}. */
+    public static boolean addToTeam(UUID teamId, Identifier stage) {
+        return ownership.addToTeam(teamId, stage);
+    }
+
+    /** See {@link StageOwnership#publishesChanges}. */
+    public static boolean publishesChanges(ServerPlayer player) {
+        return ownership.publishesChanges(player);
+    }
+
+    /** Whether the player's stages are those of a party, so a change reaches its other members. */
+    public static boolean isSharedWithParty(ServerPlayer player) {
+        return ownership.isSharedWithParty(player);
+    }
+}

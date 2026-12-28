@@ -25,6 +25,14 @@ public final class ClientStageCache {
         return ClientStageMirror.VIEW.snapshotStages();
     }
 
+    /**
+     * Forgets the stages and the lock indices of the server the client leaves. The next one sends its own a moment
+     * after the world shows, and until then nothing may be locked by the rules of the last one.
+     */
+    public static synchronized void forgetServer() {
+        ClientStageMirror.VIEW = new ClientStageView();
+    }
+
     /** Lock rule for the local player, without the copy {@link #snapshot} makes. */
     public static boolean isLocked(Set<Identifier> definingStages) {
         return ClientStageMirror.VIEW.isLocked(definingStages);

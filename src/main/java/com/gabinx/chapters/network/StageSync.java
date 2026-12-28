@@ -1,7 +1,8 @@
 package com.gabinx.chapters.network;
 
-import com.gabinx.chapters.compat.ftb.EffectiveStages;
+import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.StageManager;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
@@ -25,6 +26,11 @@ public final class StageSync {
      */
     public static void sendStages(ServerPlayer player) {
         PacketDistributor.sendToPlayer(player, new ClientboundStagesPayload(EffectiveStages.view(player)));
+    }
+
+    /** Sends one stage that the player gained or lost. */
+    public static void sendStageChange(ServerPlayer player, Identifier stage, boolean added) {
+        PacketDistributor.sendToPlayer(player, new ClientboundStageDeltaPayload(stage, added));
     }
 
     /**

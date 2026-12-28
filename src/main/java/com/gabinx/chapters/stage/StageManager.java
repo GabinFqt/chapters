@@ -4,15 +4,11 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.gabinx.chapters.Chapters;
-import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
-import com.gabinx.chapters.event.DimensionHandler;
-import com.gabinx.chapters.event.InventoryAuditor;
 import com.gabinx.chapters.logic.RegistryContentCatalog;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageContentCheck;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
-import com.gabinx.chapters.network.StageSync;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -35,6 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * NeoForge reload listener that owns the live {@link StageBook} singleton used by the game.
@@ -50,6 +47,8 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     /** In the book, waiting for a running server to be checked against its recipes and dimensions. */
     @Nullable
     private Loaded unchecked;
+    /** Gives the stages that scripts changed since it was last asked, or {@code null}. */
+    private Supplier<RuntimeStages> scriptedStages = () -> null;
 
     /** Stages from scripts, with the mistakes found while reading them. */
     public record RuntimeStages(Collection<StageDefinition> definitions, StageProblems problems) {
@@ -69,7 +68,11 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         return INSTANCE;
     }
 
-    /** Live stage book (datapack + runtime indices). */
+    /** Called once while the mod is constructed, by the bridge of a mod whose scripts define stages. */
+    public void useScriptedStages(Supplier<RuntimeStages> source) {
+        scriptedStages = source;
+    }
+
     public StageBook book() {
         return book;
     }
@@ -146,14 +149,14 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
             return;
         }
         // The scripts of this reload have already run. Taking their stages now spares a second rebuild and broadcast.
-        RuntimeStages scripted = ChaptersKubeJSBridge.takeScheduled();
+        RuntimeStages scripted = scriptedStages.get();
         if (scripted == null) {
             book.replaceDatapack(loaded.definitions());
         } else {
             book.replaceAll(loaded.definitions(), scripted.definitions());
         }
         auditLoadedPlayersAfterReload();
-        StageSync.broadcastIndices();
+        StageChanges.effects().broadcastLocks();
         reportDatapackProblems(server);
         if (scripted != null) {
             report(scripted.definitions(), scripted.problems(), server);
@@ -164,7 +167,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     public void setRuntimeDefinitions(Collection<StageDefinition> runtime, StageProblems problems) {
         book.setRuntimeDefinitions(runtime);
         auditLoadedPlayersAfterReload();
-        StageSync.broadcastIndices();
+        StageChanges.effects().broadcastLocks();
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server != null) {
             report(runtime, problems, server);
@@ -208,8 +211,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            InventoryAuditor.auditNow(player);
-            DimensionHandler.auditNow(player);
+            StageChanges.effects().enforceLocks(player);
         }
     }
 

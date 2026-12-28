@@ -16,7 +16,6 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 
@@ -57,17 +56,8 @@ final class FtbTeamsBridge {
     }
 
     /**
-     * @return the team's stage set as {@link Identifier}s, or {@code null}
-     *         when the team manager is not loaded yet (caller should fall back).
-     */
-    @Nullable
-    static Set<Identifier> viewStages(ServerPlayer player) {
-        Set<Identifier> parsed = cachedStages(player);
-        return parsed == null ? null : new LinkedHashSet<>(parsed);
-    }
-
-    /**
-     * Same as {@link #viewStages} but unmodifiable and shared between calls, for per-event lock checks.
+     * @return the team's stage set as {@link Identifier}s, unmodifiable and shared between calls, for per-event
+     *         lock checks, or {@code null} when the team manager is not loaded yet (caller should fall back).
      */
     @Nullable
     static Set<Identifier> cachedStages(ServerPlayer player) {

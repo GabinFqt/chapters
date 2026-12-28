@@ -12,19 +12,25 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Production catalog backed by {@link BuiltInRegistries} (and Mekanism when present).
+ * Production catalog backed by {@link BuiltInRegistries}, and by {@link ChemicalCatalog} for chemicals.
  */
 public final class RegistryContentCatalog implements ContentCatalog {
     public static final RegistryContentCatalog INSTANCE = new RegistryContentCatalog();
 
+    private ChemicalCatalog chemicals = ChemicalCatalog.NONE;
+
     private RegistryContentCatalog() {
+    }
+
+    /** Called once while the mod is constructed. */
+    public void useChemicals(ChemicalCatalog next) {
+        chemicals = next;
     }
 
     @Override
@@ -82,12 +88,12 @@ public final class RegistryContentCatalog implements ContentCatalog {
 
     @Override
     public Set<Identifier> chemicalsInTag(Identifier tagId) {
-        return invokeMekanismSet("chemicalsInTag", Identifier.class, tagId);
+        return chemicals.inTag(tagId);
     }
 
     @Override
     public Set<Identifier> chemicalsInNamespace(String namespace) {
-        return invokeMekanismSet("chemicalsInNamespace", String.class, namespace);
+        return chemicals.inNamespace(namespace);
     }
 
     @Override
@@ -132,19 +138,5 @@ public final class RegistryContentCatalog implements ContentCatalog {
         }
         Identifier bucketId = BuiltInRegistries.ITEM.getKey(bucket);
         return bucketId == null ? Set.of() : Set.of(bucketId);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Set<Identifier> invokeMekanismSet(String method, Class<?> argType, Object arg) {
-        if (!ModList.get().isLoaded("mekanism")) {
-            return Set.of();
-        }
-        try {
-            Class<?> indexClass = Class.forName("com.gabinx.chapters.compat.mekanism.MekanismChemicalIndex");
-            Object raw = indexClass.getMethod(method, argType).invoke(null, arg);
-            return Set.copyOf((Set<Identifier>) raw);
-        } catch (ReflectiveOperationException e) {
-            return Set.of();
-        }
     }
 }

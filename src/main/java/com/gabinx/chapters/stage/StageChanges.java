@@ -2,17 +2,11 @@ package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.api.TeamStageResult;
 import com.gabinx.chapters.api.event.StageEvent;
-import com.gabinx.chapters.compat.ftb.EffectiveStages;
-import com.gabinx.chapters.event.DimensionHandler;
-import com.gabinx.chapters.event.InventoryAuditor;
 import com.gabinx.chapters.logic.StageDiff;
-import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
-import com.gabinx.chapters.network.StageSync;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -32,8 +26,18 @@ import java.util.UUID;
 public final class StageChanges {
     /** Stages each online player had when they were last told about them. */
     private static final Map<UUID, Set<Identifier>> KNOWN = new HashMap<>();
+    private static StageEffects effects = StageEffects.NONE;
 
     private StageChanges() {
+    }
+
+    /** Called once while the mod is constructed. */
+    public static void connect(StageEffects next) {
+        effects = next;
+    }
+
+    static StageEffects effects() {
+        return effects;
     }
 
     /** @return {@code true} if the stage was added; {@code false} if it was already there or a listener refused it */
@@ -50,9 +54,9 @@ public final class StageChanges {
             return false;
         }
         // On a team, the write above already went through publish() for every member.
-        if (EffectiveStages.shouldEmitPerPlayerDelta(player)) {
+        if (!EffectiveStages.publishesChanges(player)) {
             remember(player);
-            PacketDistributor.sendToPlayer(player, new ClientboundStageDeltaPayload(stage, true));
+            effects.sendStageChange(player, stage, true);
             NeoForge.EVENT_BUS.post(new StageEvent.Added(player, stage, false));
         }
         return true;
@@ -98,11 +102,10 @@ public final class StageChanges {
         if (!EffectiveStages.remove(player, stage)) {
             return false;
         }
-        if (EffectiveStages.shouldEmitPerPlayerDelta(player)) {
+        if (!EffectiveStages.publishesChanges(player)) {
             remember(player);
-            PacketDistributor.sendToPlayer(player, new ClientboundStageDeltaPayload(stage, false));
-            InventoryAuditor.auditNow(player);
-            DimensionHandler.auditNow(player);
+            effects.sendStageChange(player, stage, false);
+            effects.enforceLocks(player);
             NeoForge.EVENT_BUS.post(new StageEvent.Removed(player, stage, false));
         }
         return true;
@@ -120,12 +123,11 @@ public final class StageChanges {
             if (before != null && !before.equals(now)) {
                 changed.put(player, StageDiff.between(before, now));
                 remember(player);
-                StageSync.sendStages(player);
+                effects.sendStages(player);
             }
         }
         for (ServerPlayer player : changed.keySet()) {
-            InventoryAuditor.auditNow(player);
-            DimensionHandler.auditNow(player);
+            effects.enforceLocks(player);
         }
         // Last, once every member is up to date: a listener may change stages again and come back here.
         changed.forEach((player, diff) -> {

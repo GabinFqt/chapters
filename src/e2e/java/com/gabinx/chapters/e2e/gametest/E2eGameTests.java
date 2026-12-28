@@ -94,6 +94,9 @@ public final class E2eGameTests {
         instance(event, normal, "station_furnace", 40, StationGameTests::furnace_followsTheStagesOfItsOwner);
         instance(event, normal, "station_furnace_offline", 40, StationGameTests::furnace_remembersItsOwnerWhoLeft);
         instance(event, normal, "station_crafter", 40, StationGameTests::crafter_followsTheStagesOfItsOwner);
+        instance(event, normal, "hooks_in_place", 40, HookGameTests::everyHookFoundItsPlace);
+        instance(event, normal, "hooks_shown_result", 40, HookGameTests::shownLockedResult_isStillRefused);
+        instance(event, normal, "hooks_throwing_tank", 40, HookGameTests::throwingTank_leavesNoActorBehind);
         instance(event, normal, "commands_report", 40, StageLoadingGameTests::commands_reportWhatChanged);
         instance(event, reloadSync, "reload_syncs_once", 400, StageLoadingGameTests::reload_syncsIndicesOnce);
         instance(event, brokenFile, "broken_file", 1200, StageLoadingGameTests::brokenFile_keepsItsStageOnReload);

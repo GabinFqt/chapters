@@ -1,9 +1,9 @@
 package com.gabinx.chapters.event;
 
-import com.gabinx.chapters.compat.ftb.EffectiveStages;
 import com.gabinx.chapters.logic.InventoryPlan;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
+import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.core.registries.BuiltInRegistries;

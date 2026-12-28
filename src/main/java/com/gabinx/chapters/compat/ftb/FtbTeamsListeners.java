@@ -41,7 +41,7 @@ final class FtbTeamsListeners {
     }
 
     private static void onPropertiesChanged(FTBTeamsEvent.TeamPropertiesChanged event) {
-        if (!EffectiveStages.useTeamStages()) {
+        if (!TeamStageOwnership.isOn()) {
             return;
         }
         TeamPropertiesChangedEvent.Data data = event.getEventData();
@@ -55,7 +55,7 @@ final class FtbTeamsListeners {
     }
 
     private static void onPlayerChangedTeam(FTBTeamsEvent.PlayerChangedTeam event) {
-        if (!EffectiveStages.useTeamStages()) {
+        if (!TeamStageOwnership.isOn()) {
             return;
         }
         PlayerChangedTeamEvent.Data data = event.getEventData();
@@ -83,7 +83,7 @@ final class FtbTeamsListeners {
      * the party later removes cannot come back from it.
      */
     private static void onJoinedParty(FTBTeamsEvent.PlayerJoinedPartyTeam event) {
-        if (!EffectiveStages.useTeamStages()) {
+        if (!TeamStageOwnership.isOn()) {
             return;
         }
         var data = event.getEventData();
@@ -122,7 +122,7 @@ final class FtbTeamsListeners {
      * everything they had while in the party, but are no longer synced with the party afterward.
      */
     private static void onLeftParty(FTBTeamsEvent.PlayerLeftPartyTeam event) {
-        if (!EffectiveStages.useTeamStages()) {
+        if (!TeamStageOwnership.isOn()) {
             return;
         }
         var data = event.getEventData();
@@ -154,7 +154,7 @@ final class FtbTeamsListeners {
      * personal stages into a shared party.
      */
     private static void onPlayerLoggedIn(FTBTeamsEvent.TeamPlayerLoggedIn event) {
-        if (!EffectiveStages.useTeamStages()) {
+        if (!TeamStageOwnership.isOn()) {
             return;
         }
         var data = event.getEventData();

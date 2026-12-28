@@ -2,7 +2,6 @@ package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.ChaptersRegistries;
-import com.gabinx.chapters.compat.ftb.EffectiveStages;
 import com.gabinx.chapters.logic.CraftGate;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;

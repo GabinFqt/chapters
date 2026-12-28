@@ -54,6 +54,7 @@ Copy-paste recipes: [Examples](https://github.com/GabinFqt/chapters/wiki/Example
 
 - Campfires, mechanical crafters, and machines from other mods can still craft. Lock the item as well when those must stay closed.
 - Pipes and other automation can still move locked fluids. A player clicking a tank is blocked.
+- EMI is supported on the 1.21 line only for now: it has no build for Minecraft 26.1.
 - Mekanism chemicals are not gated on this line. A `chemical:` entry is accepted and locks nothing. Chemical gating is in Chapters **1.x** (Minecraft 1.21), when Mekanism is installed.
 
 Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).

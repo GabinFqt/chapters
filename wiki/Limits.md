@@ -8,7 +8,7 @@ Chapters blocks locked recipe ids and craft-locked items on the **vanilla crafti
 
 ## Vanilla stations
 
-On **1.21**, the same locks also apply to these blocks. On **26**, they all still craft.
+The same locks also apply to these blocks, on **1.21** and on **26**.
 
 | Block | Whose stages count |
 | --- | --- |
@@ -87,6 +87,10 @@ While still locked, JEI hides the content if **at least one** of its stages has 
 Mismatched jars, or a sync that did not land after `/chapters reload`, looks like "JEI shows locked items" or the reverse. Reconnect, or toggle `/chapters add` and `remove` once. See [[Troubleshooting]].
 
 On **1.21**, with JEI, Chapters, and Mekanism together, chemical recipes are included in that hide. On **26**, chemical gating is not in the jar.
+
+## EMI
+
+EMI: 1.21 line only for now. EMI has no build for Minecraft 26.1, so Chapters **2.x** hides content in JEI only.
 
 ## Dimensions
 

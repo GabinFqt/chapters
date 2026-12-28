@@ -34,8 +34,8 @@ Several `defineStage` calls in the same load are applied together.
 | Argument | Meaning |
 | --- | --- |
 | `stageId` | `'mypack:iron_age'` |
-| `entries` | Strings, or objects `{ id: '…', hideInJei: false }` |
-| `restrictions` | Optional defaults for the whole stage, such as `{ hideInJei: false }` |
+| `entries` | Strings, or objects `{ id: '…', hideInViewers: false }` |
+| `restrictions` | Optional defaults for the whole stage, such as `{ hideInViewers: false }`. Also `name` and `hidden`, for what players read: see [[Stages-datapack]] |
 
 `restrictions` can be omitted. Missing flags stay at their default, which is `true` (fully locked).
 

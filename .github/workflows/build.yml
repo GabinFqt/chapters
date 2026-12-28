@@ -21,12 +21,17 @@ jobs:
       - name: Gradle build
         run: chmod +x ./gradlew && ./gradlew build --no-daemon
 
+      # PerformanceTest fails the build above when a limit is passed. This only shows the numbers.
+      - name: Show the performance numbers
+        if: always()
+        run: cat build/perf/performance.md >> "$GITHUB_STEP_SUMMARY" || true
+
   gametest:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
       # Exact count, so a test that silently stops registering fails CI. Bump it with every GameTest you add or remove.
-      EXPECTED_GAMETESTS: "90"
+      EXPECTED_GAMETESTS: "91"
     steps:
       - uses: actions/checkout@v5
 

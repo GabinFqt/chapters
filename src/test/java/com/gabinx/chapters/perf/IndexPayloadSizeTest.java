@@ -16,9 +16,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Every player gets the lock index at login, so its size must not grow by accident. The limits are those of 1.8, which
- * sent four kinds; a kind that locks nothing costs one byte.
+ * sent four kinds; a kind that locks nothing costs one byte. The length written before the list takes up to three.
  */
 class IndexPayloadSizeTest {
+    private static final int LENGTH = 3;
+
     @Test
     void bigModpack() {
         PerfScenario pack = new PerfScenario();
@@ -36,7 +38,7 @@ class IndexPayloadSizeTest {
 
     private static void assertAtMost(int limitOfFourKinds, StageBook book) {
         long sentKinds = Arrays.stream(ContentKind.values()).filter(ContentKind::isSentToClients).count();
-        long limit = limitOfFourKinds + sentKinds - 4;
+        long limit = limitOfFourKinds + sentKinds - 4 + LENGTH;
         int size = PerfBenchmarkTest.encode(PerfBenchmarkTest.payloadFrom(book)).length;
         assertTrue(size <= limit, size + " bytes, the limit is " + limit);
     }

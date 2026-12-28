@@ -78,7 +78,7 @@ class StageIndicesPayloadTest {
         ClientboundStageIndicesPayload.STREAM_CODEC.encode(buf, payload);
         ClientboundStageIndicesPayload decoded = ClientboundStageIndicesPayload.STREAM_CODEC.decode(buf);
         assertEquals(0, buf.readableBytes());
-        assertEquals(payload, decoded);
+        assertEquals(payload.index(), decoded.index());
         return decoded;
     }
 

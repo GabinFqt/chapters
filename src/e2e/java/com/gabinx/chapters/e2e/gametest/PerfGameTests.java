@@ -54,7 +54,7 @@ public class PerfGameTests {
         ClientboundStageIndicesPayload payload = indices();
         byte[] encoded = encode(payload);
         report.append("index_bytes\t").append(encoded.length).append("\n");
-        report.append("index_encode_ms\t").append(fmt(median(5, () -> encode(payload)))).append("\n");
+        report.append("index_encode_ms\t").append(fmt(median(5, () -> encode(indices())))).append("\n");
 
         ItemStack locked = new ItemStack(BuiltInRegistries.ITEM.get(PROBE));
         ItemEntity entity = new ItemEntity(helper.getLevel(), 0, 0, 0, locked);

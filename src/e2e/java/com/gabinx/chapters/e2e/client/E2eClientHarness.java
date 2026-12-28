@@ -684,6 +684,10 @@ public final class E2eClientHarness {
             return true;
         });
         STEPS.add(new Until(id, E2eClientHarness::settledInWorld, 3600, "should rejoin the world"));
+        check(id + "-index", () -> !ClientStageIndices.stages(ContentKind.ITEM).isEmpty(),
+                "the lock index should come again with the login");
+        check(id + "-no-copy", () -> !Files.exists(Minecraft.getInstance().gameDirectory.toPath().resolve("chapters/lock-index-cache")),
+                "a single-player world hands the index over and should write no copy of it");
     }
 
     private static void quitToTitle(Minecraft minecraft) {

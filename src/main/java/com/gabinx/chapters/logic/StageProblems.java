@@ -23,6 +23,10 @@ public final class StageProblems {
         byStage.computeIfAbsent(stageId, k -> new LinkedHashSet<>()).add(problem);
     }
 
+    public void addAll(StageProblems others) {
+        others.byStage.forEach((stageId, problems) -> problems.forEach(problem -> add(stageId, problem)));
+    }
+
     public Consumer<String> forStage(ResourceLocation stageId) {
         return problem -> add(stageId, problem);
     }

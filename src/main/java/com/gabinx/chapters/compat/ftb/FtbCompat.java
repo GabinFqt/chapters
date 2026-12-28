@@ -1,9 +1,9 @@
 package com.gabinx.chapters.compat.ftb;
 
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.api.ChaptersExtensions;
 import com.gabinx.chapters.event.LoadingProblems;
 import com.gabinx.chapters.hook.InstalledMods;
-import com.gabinx.chapters.stage.EffectiveStages;
 
 /**
  * Single entry point for FTB Library / FTB Teams compatibility.
@@ -35,7 +35,7 @@ public final class FtbCompat {
         if (InstalledMods.isUsable(FTB_TEAMS)
                 && LoadingProblems.connect("FTB Teams (stages shared in a party)", () -> {
                     FtbTeamsListeners.register();
-                    EffectiveStages.use(new TeamStageOwnership());
+                    ChaptersExtensions.registerOwnership(new TeamStageOwnership());
                     teamsActive = true;
                 })) {
             Chapters.LOGGER.info("Chapters: FTB Teams detected (team sync follows config syncWithFtbTeams)");

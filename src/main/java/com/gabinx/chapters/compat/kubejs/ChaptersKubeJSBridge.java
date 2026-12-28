@@ -8,14 +8,12 @@ import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageDisplay;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
-import com.gabinx.chapters.message.StageNames;
 import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -121,20 +119,8 @@ public final class ChaptersKubeJSBridge {
     }
 
     /**
-     * Flushes deferred stage definitions once per server tick so scripts can call {@link #defineStage} many times in one
-     * {@code ServerEvents.loaded} callback without rebuilding indices repeatedly.
-     */
-    public static void onServerTickPost(ServerTickEvent.Post event) {
-        StageManager.RuntimeStages scheduled = takeScheduled();
-        if (scheduled != null) {
-            StageManager.get().setRuntimeDefinitions(scheduled.definitions(), scheduled.problems());
-            StageNames.sendChanges(event.getServer());
-        }
-    }
-
-    /**
-     * The stages of the scripts when they changed since the last call, else {@code null}. A {@code /reload} takes them
-     * together with the datapack stages, so the tick that follows has nothing left to send.
+     * The stages of the scripts when they changed since the last call, else {@code null}. {@link StageManager} asks once a
+     * tick, and on {@code /reload}, which takes them together with the datapack stages.
      */
     @Nullable
     public static StageManager.RuntimeStages takeScheduled() {

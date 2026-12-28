@@ -1,5 +1,6 @@
 package com.gabinx.chapters.compat.curios;
 
+import com.gabinx.chapters.api.ChaptersExtensions;
 import com.gabinx.chapters.event.InventoryAuditor;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -23,7 +24,7 @@ final class CuriosSlots {
     }
 
     static void register() {
-        InventoryAuditor.useExtraSlots(CuriosSlots::of);
+        ChaptersExtensions.registerSlots(CuriosSlots::of);
         NeoForge.EVENT_BUS.addListener(CuriosSlots::onCanEquip);
         NeoForge.EVENT_BUS.addListener(CuriosSlots::onChanged);
     }

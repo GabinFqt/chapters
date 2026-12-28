@@ -31,18 +31,8 @@ import java.util.UUID;
 public final class StageChanges {
     /** Stages each online player had when they were last told about them. */
     private static final ServerState.Part<Map<UUID, Set<ResourceLocation>>> KNOWN = ServerState.part(HashMap::new);
-    private static StageEffects effects = StageEffects.NONE;
 
     private StageChanges() {
-    }
-
-    /** Called once while the mod is constructed. */
-    public static void connect(StageEffects next) {
-        effects = next;
-    }
-
-    static StageEffects effects() {
-        return effects;
     }
 
     /**
@@ -73,7 +63,7 @@ public final class StageChanges {
         // On a team, the write above already went through publish() for every member.
         if (!EffectiveStages.publishesChanges(player)) {
             remember(player);
-            effects.sendStageChange(player, stage, true);
+            Extensions.effects().sendStageChange(player, stage, true);
             NeoForge.EVENT_BUS.post(new StageEvent.Added(player, stage, false));
         }
         return true;
@@ -171,8 +161,8 @@ public final class StageChanges {
         }
         if (!EffectiveStages.publishesChanges(player)) {
             remember(player);
-            effects.sendStageChange(player, stage, false);
-            effects.enforceLocks(player);
+            Extensions.effects().sendStageChange(player, stage, false);
+            Extensions.effects().enforceLocks(player);
             NeoForge.EVENT_BUS.post(new StageEvent.Removed(player, stage, false));
         }
         return true;
@@ -192,11 +182,11 @@ public final class StageChanges {
             if (before != null && !before.equals(now)) {
                 changed.put(player, StageDiff.between(before, now));
                 remember(player);
-                effects.sendStages(player);
+                Extensions.effects().sendStages(player);
             }
         }
         for (ServerPlayer player : changed.keySet()) {
-            effects.enforceLocks(player);
+            Extensions.effects().enforceLocks(player);
         }
         // Last, once every member is up to date: a listener may change stages again and come back here.
         changed.forEach((player, diff) -> {

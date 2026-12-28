@@ -3,6 +3,10 @@ package com.gabinx.chapters;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.lang.reflect.Executable;
+import java.lang.reflect.Field;
+import java.lang.reflect.Member;
+import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -25,13 +29,12 @@ class PackageRulesTest {
     /** Holds the log, the options and the attachments: everybody may use these three. */
     private static final List<String> SHARED = List.of("Chapters", "ChaptersConfig", "ChaptersRegistries");
     /** Plain types of the public API, which cannot move because other mods use them. They know nothing of the mod. */
-    private static final List<String> API_TYPES = List.of("api.event.", "api.TeamStageResult");
+    private static final List<String> API_TYPES = List.of("api.event.", "api.extension.", "api.TeamStageResult");
 
     private static final Map<String, List<String>> ALLOWED = Map.of(
             "logic", List.of("logic."),
             "stage", concat(List.of("stage.", "logic."), API_TYPES, SHARED),
-            // network for the four deprecated sync methods.
-            "api", concat(List.of("api.", "stage.", "logic.", "network."), SHARED),
+            "api", concat(List.of("api.", "stage.", "logic."), SHARED),
             "hook", List.of("hook."));
 
     @Test
@@ -65,7 +68,46 @@ class PackageRulesTest {
             if (path.contains("/api/event/") || path.endsWith("/api/TeamStageResult.java")) {
                 assertEquals(List.of(), references(file), path);
             }
+            if (path.contains("/api/extension/")) {
+                assertEquals(List.of(), references(file).stream().filter(used -> !used.startsWith("api.extension.")).toList(), path);
+            }
         }
+    }
+
+    /** An internal type in a signature would be part of the promise that the API does not change. */
+    @Test
+    void theApiShowsNoInternalType() throws ReflectiveOperationException, IOException {
+        List<String> shown = new ArrayList<>();
+        for (Path file : sources("api")) {
+            String path = file.toString().replace('\\', '/');
+            String name = path.substring(path.indexOf("com/gabinx/")).replace(".java", "").replace('/', '.');
+            if (!name.endsWith("package-info")) {
+                collectSignatures(Class.forName(name, false, getClass().getClassLoader()), shown);
+            }
+        }
+        assertEquals(List.of(), shown.stream()
+                .filter(signature -> signature.replace(ROOT + "api.", "").contains(ROOT))
+                .toList());
+    }
+
+    private static void collectSignatures(Class<?> type, List<String> found) {
+        if (!isShown(type.getModifiers())) {
+            return;
+        }
+        found.add(type.toGenericString() + " extends " + type.getGenericSuperclass() + List.of(type.getGenericInterfaces()));
+        Stream.of(type.getDeclaredMethods(), type.getDeclaredConstructors(), type.getDeclaredFields())
+                .flatMap(Stream::of)
+                .filter(member -> isShown(((Member) member).getModifiers()))
+                .forEach(member -> found.add(member instanceof Field field
+                        ? field.toGenericString()
+                        : ((Executable) member).toGenericString()));
+        for (Class<?> nested : type.getDeclaredClasses()) {
+            collectSignatures(nested, found);
+        }
+    }
+
+    private static boolean isShown(int modifiers) {
+        return Modifier.isPublic(modifiers) || Modifier.isProtected(modifiers);
     }
 
     private static List<String> references(Path file) throws IOException {

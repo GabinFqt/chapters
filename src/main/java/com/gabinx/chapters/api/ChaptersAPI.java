@@ -1,7 +1,5 @@
 package com.gabinx.chapters.api;
 
-import com.gabinx.chapters.logic.StageDefinition;
-import com.gabinx.chapters.network.StageSync;
 import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageChanges;
@@ -20,9 +18,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Entry point for other mods. Everything here that is not deprecated, and {@code com.gabinx.chapters.api.event}, is
- * stable: it keeps its signature and meaning for the whole 1.x line. Any other package is internal and can change in
- * every release.
+ * Entry point for other mods. This package and those in it, {@code api.event} and {@code api.extension}, are stable:
+ * they keep their signatures and meaning for the whole 1.x line. Any other package is internal and can change in every
+ * release.
  * <p>
  * <b>Stages.</b> With FTB Teams and {@code syncWithFtbTeams}, a player's stages are those of their team, so adding one
  * to a party member adds it for the party. Call these methods on the server thread. They sync the clients and check
@@ -35,7 +33,7 @@ import java.util.UUID;
  * player still lacks. A restriction flag can still allow some uses of locked content. Each call is a hash lookup.
  * <p>
  * <b>More.</b> {@link LockKind} asks about any kind of content by id and adds new kinds, and {@link MachineGate} is for
- * machines that craft.
+ * machines that craft. {@link ChaptersExtensions} takes teams, slots and stages from another mod.
  * <p>
  * Lock queries that take a {@link Player} also work on the client, from the data the server sent. There they answer
  * for the local player, whichever player is passed. Dimension locks are not sent to clients. {@link ChaptersClientAPI}
@@ -108,12 +106,6 @@ public final class ChaptersAPI {
         return StageChanges.missingRequirements(stageId, EffectiveStages.view(player));
     }
 
-    /** @deprecated {@link StageDefinition} is internal and changes between versions. Use {@link #getStage} */
-    @Deprecated
-    public static Optional<StageDefinition> getDefinition(ResourceLocation stageId) {
-        return StageManager.get().get(stageId);
-    }
-
     /** Whether the item is locked. A filled bucket is also locked while its fluid is. */
     public static boolean isItemLocked(Player player, Item item) {
         return !getStagesUnlockingItem(player, item).isEmpty();
@@ -164,29 +156,5 @@ public final class ChaptersAPI {
     /** Stages of which any one unlocks the dimension. Server only. */
     public static Set<ResourceLocation> getStagesUnlockingDimension(ServerPlayer player, ResourceLocation dimensionId) {
         return LockResolver.stagesUnlockingDimension(player, dimensionId);
-    }
-
-    /** @deprecated internal; every change made through this class syncs itself */
-    @Deprecated
-    public static void syncAll(ServerPlayer player) {
-        StageSync.sendAll(player);
-    }
-
-    /** @deprecated internal; every change made through this class syncs itself */
-    @Deprecated
-    public static void syncStages(ServerPlayer player) {
-        StageSync.sendStages(player);
-    }
-
-    /** @deprecated internal; lock indices are sent at login and after each reload */
-    @Deprecated
-    public static void syncStageIndicesToPlayer(ServerPlayer player) {
-        StageSync.sendIndices(player);
-    }
-
-    /** @deprecated internal; lock indices are sent at login and after each reload */
-    @Deprecated
-    public static void broadcastStageIndices() {
-        StageSync.broadcastIndices();
     }
 }

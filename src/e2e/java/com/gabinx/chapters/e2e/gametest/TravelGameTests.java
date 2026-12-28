@@ -10,6 +10,7 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
+import com.gabinx.chapters.network.StageSync;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -75,7 +76,7 @@ public class TravelGameTests {
     public static void dimensionTag_locksFromFirstStart(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         Set<ResourceLocation> endStages =
-                StageManager.get().dimensionStagesIndexView().getOrDefault(Level.END.location(), Set.of());
+                StageManager.get().book().index().stages(ContentKind.DIMENSION).getOrDefault(Level.END.location(), Set.of());
         helper.assertTrue(endStages.contains(E2eStages.END_TAG), "the End should be locked through #chapters:e2e_end_tag");
         ServerPlayer player = E2ePlayers.join(helper).player();
         ServerLevel end = player.server.getLevel(Level.END);
@@ -188,7 +189,7 @@ public class TravelGameTests {
 
         // Definitions rebuilt while the player is dead: the broadcast must reach the old entity's connection.
         respawned.setHealth(0.0F);
-        ChaptersAPI.broadcastStageIndices();
+        StageSync.broadcastIndices();
         helper.assertTrue(applyToClient(joined, client) == 1, "a dead player should receive a rebuilt lock index");
         helper.succeed();
     }

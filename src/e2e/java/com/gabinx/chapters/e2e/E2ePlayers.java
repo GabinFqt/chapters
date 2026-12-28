@@ -32,7 +32,7 @@ import java.util.UUID;
 
 /**
  * A real {@link ServerPlayer} joined through {@code placeNewPlayer}, so login, respawn, and
- * {@code ChaptersAPI.syncAll} run. The embedded channel keeps the outbound packets.
+ * {@code StageSync.sendAll} run. The embedded channel keeps the outbound packets.
  */
 public final class E2ePlayers {
     private E2ePlayers() {

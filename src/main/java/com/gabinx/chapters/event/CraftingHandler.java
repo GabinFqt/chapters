@@ -1,5 +1,6 @@
 package com.gabinx.chapters.event;
 
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
@@ -53,7 +54,7 @@ public final class CraftingHandler {
         }
         Container grid = event.getInventory();
         boolean itemLocked = LockResolver.isRestricted(player, crafted, Restriction.CRAFT);
-        if (!itemLocked && StageManager.get().recipeStagesIndexView().isEmpty()) {
+        if (!itemLocked && StageManager.get().book().index().stages(ContentKind.RECIPE).isEmpty()) {
             return;
         }
         CraftingInput input = inputOf(grid);
@@ -89,7 +90,7 @@ public final class CraftingHandler {
         boolean itemLocked = LockResolver.isRestricted(player, result, Restriction.CRAFT);
         RecipeHolder<CraftingRecipe> recipe = null;
         if (!itemLocked) {
-            CraftingInput input = StageManager.get().recipeStagesIndexView().isEmpty() ? null : inputOf(grid);
+            CraftingInput input = StageManager.get().book().index().stages(ContentKind.RECIPE).isEmpty() ? null : inputOf(grid);
             recipe = input == null ? null : recipeOf(player, grid, input, result);
             if (recipe == null || !LockResolver.isRecipeRestricted(player, recipe.id(), Restriction.CRAFT)) {
                 return false;

@@ -1,5 +1,6 @@
 package com.gabinx.chapters;
 
+import com.gabinx.chapters.api.ChaptersExtensions;
 import com.gabinx.chapters.command.ChaptersCommand;
 import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
@@ -30,8 +31,8 @@ import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.message.ChaptersMessages;
 import com.gabinx.chapters.message.client.LockTooltip;
+import com.gabinx.chapters.stage.Extensions;
 import com.gabinx.chapters.stage.OwnerRevision;
-import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.logging.LogUtils;
 import net.neoforged.api.distmarker.Dist;
@@ -60,8 +61,8 @@ public final class Chapters {
         container.registerConfig(ModConfig.Type.COMMON, ChaptersConfig.SPEC);
 
         // The core knows none of the packages above it: this is where they are plugged in, and in the compat bootstraps below.
-        StageChanges.connect(new StageEffectsHandler());
-        StageManager.useScriptedStages(ChaptersKubeJSBridge::takeScheduled);
+        ChaptersExtensions.registerEffects(new StageEffectsHandler());
+        Extensions.addScripts(ChaptersKubeJSBridge::takeScheduled);
 
         modBus.addListener(this::onCommonSetup);
         // Options decide whose stages count for a machine.
@@ -89,8 +90,6 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(CarriedContainers::onPickedUp);
         NeoForge.EVENT_BUS.addListener(ReturnedItems::onLeaveLevel);
         NeoForge.EVENT_BUS.addListener(DimensionHandler::onTravel);
-        NeoForge.EVENT_BUS.addListener(ChaptersKubeJSBridge::onServerTickPost);
-        // After the line above, which adds the stages of scripts.
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> StageManager.get().onServerTick(event));
         NeoForge.EVENT_BUS.addListener(ServerStopHandler::onServerStopped);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogin);
@@ -116,8 +115,9 @@ public final class Chapters {
         HookCheck.reportMissing(InstalledMods::isUsable);
         MekanismCompat.declareCovered();
         CreateCompat.declareCovered();
-        // Every mod is constructed. A kind of content that comes later now always fails, and not only sometimes.
+        // Every mod is constructed. What comes later now always fails, and not only sometimes.
         ContentKind.values();
+        Extensions.close();
     }
 
     private void onRegisterCommands(RegisterCommandsEvent event) {

@@ -1,7 +1,6 @@
 package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.Chapters;
-import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageContentCheck;
 import com.gabinx.chapters.logic.StageDefinition;
@@ -35,7 +34,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Supplier;
 
 /**
  * Reads the stages of one server and owns the live {@link StageBook}. NeoForge gets it as the reload listener of each
@@ -44,10 +42,9 @@ import java.util.function.Supplier;
 public final class StageManager extends SimplePreparableReloadListener<StageManager.Files> {
     private static final FileToIdConverter LISTER = FileToIdConverter.json("chapters/stages");
     private static final Gson GSON = new GsonBuilder().create();
-    /** Gives the stages that scripts changed since it was last asked, or {@code null}. */
-    private static Supplier<RuntimeStages> scriptedStages = () -> null;
 
     private final StageBook book = new StageBook(RegistryContentCatalog.INSTANCE);
+    private final RuntimeSources runtimeSources = new RuntimeSources();
     /** Read from the datapacks, waiting for the game to bind the tags of the same load. */
     @Nullable
     private Loaded pending;
@@ -62,7 +59,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     /** Whether the rules between stages wait for the first tick: scripts can define stages until then. */
     private boolean rulesUnchecked;
 
-    /** Stages from scripts, with the mistakes found while reading them. */
+    /** Stages from scripts and other mods, with the mistakes found while reading them. */
     public record RuntimeStages(Collection<StageDefinition> definitions, StageProblems problems) {
     }
 
@@ -84,11 +81,6 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     /** The one of the current server. Runs on every lock check. */
     public static StageManager get() {
         return ServerState.current().stages();
-    }
-
-    /** Called once while the mod is constructed, by the bridge of a mod whose scripts define stages. */
-    public static void useScriptedStages(Supplier<RuntimeStages> source) {
-        scriptedStages = source;
     }
 
     public StageBook book() {
@@ -185,14 +177,14 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
             return;
         }
         // The scripts of this reload have already run. Taking their stages now spares a second rebuild and broadcast.
-        RuntimeStages scripted = scriptedStages.get();
+        RuntimeStages scripted = runtimeSources.takeChanges();
         if (scripted == null) {
             book.replaceDatapack(loaded.definitions());
         } else {
             book.replaceAll(loaded.definitions(), scripted.definitions());
         }
         auditLoadedPlayersAfterReload();
-        StageChanges.effects().broadcastLocks();
+        Extensions.effects().broadcastLocks();
         reportDatapackProblems();
         if (scripted != null) {
             scriptProblems = report(scripted.definitions(), scripted.problems());
@@ -200,11 +192,11 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         checkRules();
     }
 
-    /** @param problems what the caller has already found while reading the entries */
-    public void setRuntimeDefinitions(Collection<StageDefinition> runtime, StageProblems problems) {
+    /** @param problems what was already found while reading the entries */
+    private void setRuntimeDefinitions(Collection<StageDefinition> runtime, StageProblems problems) {
         book.setRuntimeDefinitions(runtime);
         auditLoadedPlayersAfterReload();
-        StageChanges.effects().broadcastLocks();
+        Extensions.effects().broadcastLocks();
         if (ServerLifecycleHooks.getCurrentServer() != null) {
             scriptProblems = report(runtime, problems);
             checkRules();
@@ -237,8 +229,16 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         ruleProblems = log(problems);
     }
 
-    /** One field to look at. {@code ServerEvents.loaded} of KubeJS has run before the first tick ends. */
+    /**
+     * Takes the stages of scripts and other mods together, once a tick, so that a script can define many without a new
+     * index for each. One field to look at for each source. {@code ServerEvents.loaded} of KubeJS has run before the
+     * first tick ends, so the rules are checked after it.
+     */
     public void onServerTick(ServerTickEvent.Post event) {
+        RuntimeStages changed = runtimeSources.takeChanges();
+        if (changed != null) {
+            setRuntimeDefinitions(changed.definitions(), changed.problems());
+        }
         if (rulesUnchecked) {
             checkRules();
         }
@@ -271,28 +271,8 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            StageChanges.effects().enforceLocks(player);
+            Extensions.effects().enforceLocks(player);
         }
-    }
-
-    public Map<ResourceLocation, Set<ResourceLocation>> itemStagesIndexView() {
-        return book.index().stages(ContentKind.ITEM);
-    }
-
-    public Map<ResourceLocation, Set<ResourceLocation>> fluidStagesIndexView() {
-        return book.index().stages(ContentKind.FLUID);
-    }
-
-    public Map<ResourceLocation, Set<ResourceLocation>> chemicalStagesIndexView() {
-        return book.index().stages(ContentKind.CHEMICAL);
-    }
-
-    public Map<ResourceLocation, Set<ResourceLocation>> recipeStagesIndexView() {
-        return book.index().stages(ContentKind.RECIPE);
-    }
-
-    public Map<ResourceLocation, Set<ResourceLocation>> dimensionStagesIndexView() {
-        return book.index().stages(ContentKind.DIMENSION);
     }
 
     public Map<ResourceLocation, StageDefinition> allDefinitions() {

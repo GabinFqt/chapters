@@ -36,7 +36,7 @@ public class ChemicalIndexGameTests {
 
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void index_expandsIdTagAndMod(GameTestHelper helper) {
-        Map<ResourceLocation, Set<ResourceLocation>> index = StageManager.get().chemicalStagesIndexView();
+        Map<ResourceLocation, Set<ResourceLocation>> index = StageManager.get().book().index().stages(ContentKind.CHEMICAL);
         helper.assertValueEqual(index.get(mekanism("hydrogen")), Set.of(HYDROGEN_STAGE, WHOLE_MOD_STAGE), "stages of hydrogen");
         helper.assertValueEqual(index.get(mekanism("dirty_iron")), Set.of(DIRTY_STAGE, WHOLE_MOD_STAGE), "stages of dirty iron");
         helper.assertValueEqual(index.get(mekanism("oxygen")), Set.of(WHOLE_MOD_STAGE), "stages of oxygen");
@@ -66,7 +66,7 @@ public class ChemicalIndexGameTests {
         ResourceLocation stage = MekFixtures.id("script");
         ChaptersKubeJSBridge.defineStage(stage, List.of("chemical:mekanism:steam", "chemical:#mekanism:clean"));
         helper.runAfterDelay(2, () -> {
-            Map<ResourceLocation, Set<ResourceLocation>> index = StageManager.get().chemicalStagesIndexView();
+            Map<ResourceLocation, Set<ResourceLocation>> index = StageManager.get().book().index().stages(ContentKind.CHEMICAL);
             ChaptersKubeJSBridge.clearStage(stage);
             helper.assertTrue(index.get(mekanism("steam")).contains(stage), "chemical:<id> should lock steam");
             helper.assertTrue(index.get(mekanism("clean_iron")).contains(stage), "chemical:#<tag> should lock clean iron");

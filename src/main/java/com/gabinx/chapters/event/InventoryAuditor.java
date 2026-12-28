@@ -1,10 +1,12 @@
 package com.gabinx.chapters.event;
 
+import com.gabinx.chapters.api.extension.ExtraSlots;
 import com.gabinx.chapters.logic.InventoryPlan;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.EffectiveStages;
+import com.gabinx.chapters.stage.Extensions;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.core.component.DataComponents;
@@ -37,18 +39,15 @@ public final class InventoryAuditor {
     /** Around one place: three full inventories fit. Stacks beyond it go to {@link ReturnedItems}. */
     private static final int MAX_WAITING_STACKS = 128;
 
-    private static ExtraSlots extraSlots = ExtraSlots.NONE;
-
     private InventoryAuditor() {
     }
 
-    /** Called once while the mod is constructed, by the bridge of a mod that adds slots to players. */
-    public static void useExtraSlots(ExtraSlots slots) {
-        extraSlots = slots;
-    }
-
-    static List<? extends IItemHandlerModifiable> extraSlots(ServerPlayer player) {
-        return extraSlots.of(player);
+    static List<IItemHandlerModifiable> extraSlots(ServerPlayer player) {
+        List<IItemHandlerModifiable> all = new ArrayList<>();
+        for (ExtraSlots slots : Extensions.slots()) {
+            all.addAll(slots.of(player));
+        }
+        return all;
     }
 
     /**

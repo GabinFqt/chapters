@@ -83,7 +83,7 @@ public final class StageBook {
         ContentCatalog catalog = new MemoizedCatalog(this.catalog);
 
         ContentKind[] kinds = ContentKind.values();
-        @SuppressWarnings("unchecked")
+        @SuppressWarnings({"unchecked", "rawtypes"})
         Map<ResourceLocation, ContentLock>[] locksByKind = new Map[kinds.length];
         LockIndex.Builder index = new LockIndex.Builder();
         for (ContentKind kind : kinds) {

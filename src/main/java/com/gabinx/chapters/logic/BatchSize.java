@@ -20,7 +20,7 @@ public final class BatchSize {
         if (nanosEach <= 0 || nanosLeft <= 0) {
             return smallest;
         }
-        return (int) Math.clamp((long) (nanosLeft / nanosEach), smallest, Integer.MAX_VALUE);
+        return Math.clamp((long) (nanosLeft / nanosEach), smallest, Integer.MAX_VALUE);
     }
 
     /** What the last call cost. */

@@ -111,7 +111,7 @@ final class MekanismRecipes {
             } else if (output instanceof FluidStack fluid && !fluid.isEmpty()) {
                 fluids.add(fluid);
             } else if (output instanceof ChemicalStack chemical && !chemical.isEmpty()) {
-                chemicals.add(chemical.getTypeRegistryName());
+                chemical.getChemicalHolder().unwrapKey().ifPresent(key -> chemicals.add(key.location()));
             }
         }
     }

@@ -25,7 +25,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /** The recipes of one JEI runtime, as {@link RecipeHider} sees them. */
@@ -258,17 +257,17 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, RecipeType<?>, Object
 
     @Override
     public void hide(RecipeType<?> type, Collection<Object> recipes) {
-        change(manager::hideRecipes, type, recipes);
+        manager.hideRecipes(typed(type), recipes);
     }
 
     @Override
     public void show(RecipeType<?> type, Collection<Object> recipes) {
-        change(manager::unhideRecipes, type, recipes);
+        manager.unhideRecipes(typed(type), recipes);
     }
 
-    /** The recipes were read from {@code type}, so the unchecked casts hold. */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void change(BiConsumer<RecipeType, Collection> call, RecipeType<?> type, Collection<?> recipes) {
-        call.accept(type, recipes);
+    /** The recipes were read from {@code type}, so the unchecked cast holds. */
+    @SuppressWarnings("unchecked")
+    private static RecipeType<Object> typed(RecipeType<?> type) {
+        return (RecipeType<Object>) type;
     }
 }

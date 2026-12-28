@@ -92,6 +92,19 @@ repositories {
     }
 }
 
+// Architectury and REI mark their classes with an annotation of Fabric, which no jar here has. The compiler warns about
+// each of them, and no option turns that off. Never part of a jar or of a run.
+val stubsSourceSet = sourceSets.create("stubs")
+dependencies {
+    compileOnly(stubsSourceSet.output)
+}
+
+// Every warning of the compiler stops the build of the mod itself. The harness and the tests are free.
+tasks.named<JavaCompile>("compileJava") {
+    // classfile: annotations that the jars of other mods carry without their classes. processing: Mixin has no processor here.
+    options.compilerArgs.addAll(listOf("-Xlint:all,-classfile,-processing", "-Xmaxwarns", "500", "-Werror"))
+}
+
 // Dev-only GameTests and the client harness. Not part of the published jar (jar uses source set main).
 val e2eSourceSet = sourceSets.create("e2e") {
     compileClasspath += sourceSets.main.get().compileClasspath

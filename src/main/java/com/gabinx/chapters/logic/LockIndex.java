@@ -110,7 +110,7 @@ public final class LockIndex {
      * {@link Map#copyOf} probes very slowly on tens of thousands of ids that share a prefix.
      */
     public static final class Builder {
-        @SuppressWarnings("unchecked")
+        @SuppressWarnings({"unchecked", "rawtypes"})
         private final Map<ResourceLocation, Set<ResourceLocation>>[] slots =
                 new Map[ContentKind.values().length * SLOTS_PER_KIND];
         private Map<ResourceLocation, List<VariantLock>> variants = Map.of();

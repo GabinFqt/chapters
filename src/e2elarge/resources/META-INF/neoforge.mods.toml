@@ -12,14 +12,14 @@ description='''Generated datapack for the large client runs. Not shipped.'''
 [[dependencies.chapters_e2e_large]]
 modId="neoforge"
 type="required"
-versionRange="[21.1,)"
+versionRange="[26.1,)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.chapters_e2e_large]]
 modId="minecraft"
 type="required"
-versionRange="[1.21.1]"
+versionRange="[26.1.2]"
 ordering="NONE"
 side="BOTH"
 

@@ -86,14 +86,14 @@ Each cell has the measured time, then the limit. *Work* is the time taken from t
 
 | Row of the report | What happens | JEI, work | JEI, in all | EMI, in one call |
 | --- | --- | --- | --- | --- |
-| `first-login` | A new world | 1 017 ms (5 s) | 2.3 s (12 s) | 20 ms (150 ms) |
+| `first-login` | A new world | 1 017 ms (5 s) | 2.3 s (12 s) | 20 ms (250 ms) |
 | `first-login-checks` | The recipes that are in no category, after `first-login` | 164 ms (0.8 s) | 1.7 s (8 s) | |
-| `second-login` | The same world again | 806 ms (4 s) | 1.3 s (6.5 s) | 13 ms (150 ms) |
+| `second-login` | The same world again | 806 ms (4 s) | 1.3 s (6.5 s) | 13 ms (250 ms) |
 | `second-login-checks` | The same after `second-login` | 48 ms (0.25 s) | 0.5 s (2.6 s) | |
-| `one-unlock` | A stage with one item | 3 ms (100 ms) | 3 ms (100 ms) | 14 ms (150 ms) |
-| `one-relock` | The same stage taken back | 14 ms (100 ms) | 14 ms (100 ms) | 13 ms (150 ms) |
-| `all-unlock` | A stage with everything | 205 ms (1 s) | 1.0 s (5 s) | 30 ms (150 ms) |
-| `all-relock` | The same stage taken back | 317 ms (1.6 s) | 0.4 s (2 s) | 14 ms (150 ms) |
+| `one-unlock` | A stage with one item | 3 ms (100 ms) | 3 ms (100 ms) | 14 ms (250 ms) |
+| `one-relock` | The same stage taken back | 14 ms (100 ms) | 14 ms (100 ms) | 13 ms (250 ms) |
+| `all-unlock` | A stage with everything | 205 ms (1 s) | 1.0 s (5 s) | 30 ms (250 ms) |
+| `all-relock` | The same stage taken back | 317 ms (1.6 s) | 0.4 s (2 s) | 14 ms (250 ms) |
 
 In JEI, one frame is longer than the others: the one where all 21 347 items leave its list. It took 417 ms at the first login, 318 ms at the second one and 272 ms for `all-relock`.
 

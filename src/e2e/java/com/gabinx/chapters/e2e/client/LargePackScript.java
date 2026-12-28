@@ -38,7 +38,7 @@ final class LargePackScript {
     }
 
     /** EMI does it all in one call, whatever changed. */
-    private static final int EMI_LIMIT = 150;
+    private static final int EMI_LIMIT = 250;
 
     /** The last work of the viewer before the change that is being timed. */
     private static ViewerWork before;

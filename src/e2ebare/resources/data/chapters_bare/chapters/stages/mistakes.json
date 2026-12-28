@@ -1,0 +1,6 @@
+{
+  "items": ["minecraft:emerald", "minecraft:emerlad", "Not An Id"],
+  "recipes": ["minecraft:no_such_recipe"],
+  "dimensions": ["minecraft:no_such_dimension"],
+  "restrictions": { "hideInJei": "false" }
+}

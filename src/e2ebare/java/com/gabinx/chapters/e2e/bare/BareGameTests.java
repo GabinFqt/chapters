@@ -1,0 +1,55 @@
+package com.gabinx.chapters.e2e.bare;
+
+import com.gabinx.chapters.stage.StageManager;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.Set;
+
+/**
+ * Datapack stages on a server with no optional mod. KubeJS binds tags early, so its presence hides a lock index that
+ * was built too soon. No stage of this pack may use a dimension tag or namespace: that forces a second rebuild after
+ * the server start, which hides the same defect.
+ */
+@GameTestHolder("chapters_bare")
+@PrefixGameTestTemplate(false)
+public class BareGameTests {
+    private static final ResourceLocation TAGS = id("tags");
+
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void tags_lockFromFirstStart(GameTestHelper helper) {
+        helper.assertFalse(ModList.get().isLoaded("kubejs"), "this run must not load KubeJS");
+        helper.assertFalse(StageManager.get().book().usesDimensionExpansion(), "a dimension tag would hide the defect");
+        helper.assertTrue(
+                StageManager.get().itemStagesIndexView()
+                        .getOrDefault(BuiltInRegistries.ITEM.getKey(Items.OAK_PLANKS), Set.of()).contains(TAGS),
+                "oak planks should be locked through #minecraft:planks");
+        helper.assertTrue(
+                StageManager.get().fluidStagesIndexView()
+                        .getOrDefault(BuiltInRegistries.FLUID.getKey(Fluids.LAVA), Set.of()).contains(TAGS),
+                "lava should be locked through #minecraft:lava");
+        helper.succeed();
+    }
+
+    /** {@code bad_shape.json} has a string where a list belongs. It used to stop the whole server load. */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void badStageFile_isSkippedAlone(GameTestHelper helper) {
+        helper.assertTrue(StageManager.get().get(id("bad_shape")).isEmpty(), "the bad file should define no stage");
+        helper.assertTrue(StageManager.get().get(id("mistakes")).isPresent(), "a file with bad entries should still load");
+        helper.assertTrue(
+                StageManager.get().itemStagesIndexView().containsKey(BuiltInRegistries.ITEM.getKey(Items.EMERALD)),
+                "the good entry of that file should still lock");
+        helper.succeed();
+    }
+
+    private static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath("chapters_bare", path);
+    }
+}

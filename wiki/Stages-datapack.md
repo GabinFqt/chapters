@@ -78,6 +78,15 @@ Omit any key you do not use.
 
 Both stay visible in JEI. Diamond is fully locked otherwise. Emerald is visible, stays in the inventory, and still cannot be picked up or crafted on the vanilla grid. Flag rules: [[Restriction-flags]].
 
+## Mistakes in the log
+
+Every start and every `/reload` checks the stages and writes what it found in `logs/latest.log`:
+
+- A file that is not an object, or a key that should be a list and is not, is skipped as a whole. The other files still load. The line starts with `Skipped stage file` and names the file and the key.
+- Everything else is listed once, stage by stage, under `Stage definitions: N problems`: an entry that is not a valid id, an item, fluid, recipe or dimension that does not exist, an empty tag, an `@mod` that matches nothing, a flag that is not `true` or `false`. The rest of the stage still locks.
+
+An id from a mod that is not installed is listed too. You can ignore it. Chemical ids are only checked for their spelling. The list stops at 5 problems per stage and 20 stages.
+
 ## Same id in two files
 
 If several stages list the same item, fluid, recipe, or dimension:

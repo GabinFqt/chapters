@@ -1,15 +1,15 @@
 package com.gabinx.chapters.compat.kubejs.bindings;
 
+import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
 import com.gabinx.chapters.logic.RestrictionFlags;
+import com.gabinx.chapters.logic.StageJsonCheck;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Map;
 
 public final class ChaptersEventsBinding {
     private static final Gson GSON = new Gson();
@@ -34,6 +34,7 @@ public final class ChaptersEventsBinding {
     public void defineStage(String id, Collection<?> locks, Object restrictions) {
         ResourceLocation stageId = ResourceLocation.tryParse(id);
         if (stageId == null || locks == null) {
+            Chapters.LOGGER.warn("defineStage ignored: '{}' {}", id, stageId == null ? "is not a valid id" : "has no list");
             return;
         }
 
@@ -45,14 +46,14 @@ public final class ChaptersEventsBinding {
         }
 
         RestrictionFlags defaults = RestrictionFlags.ALL;
-        if (restrictions instanceof Map<?, ?> map) {
-            defaults = RestrictionFlags.fromJson(GSON.toJsonTree(map).getAsJsonObject());
-        } else if (restrictions instanceof JsonObject obj) {
-            defaults = RestrictionFlags.fromJson(obj);
-        } else if (restrictions != null) {
+        if (restrictions != null) {
             JsonElement el = GSON.toJsonTree(restrictions);
             if (el.isJsonObject()) {
+                StageJsonCheck.checkFlags("restrictions", el.getAsJsonObject(),
+                        problem -> Chapters.LOGGER.warn("Stage {}: {}", stageId, problem));
                 defaults = RestrictionFlags.fromJson(el.getAsJsonObject());
+            } else {
+                Chapters.LOGGER.warn("Stage {}: the restrictions must be an object, found {}", stageId, el);
             }
         }
 

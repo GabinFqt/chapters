@@ -2,6 +2,7 @@
 
 ## Nothing is locked
 
+- Search `logs/latest.log` for `Stage definitions:` and `Skipped stage file`. A wrong id, an empty tag or a bad flag is listed there with its stage. See [[Stages-datapack]].
 - The Chapters jar is in `mods` on the server. For multiplayer JEI, the client needs it too. **1.x** for Minecraft 1.21, **2.x** for Minecraft 26.
 - KubeJS: the script is in `kubejs/server_scripts/`, `ServerEvents.loaded` ran, and the log shows no script error. See [[KubeJS]].
 - `/reload` and `/chapters reload` do not rerun `ServerEvents.loaded`. `/chapters reload` only re-reads datapack JSON. Use `/kubejs reload server-scripts` or a restart, then `/chapters check <player> <stage>`.

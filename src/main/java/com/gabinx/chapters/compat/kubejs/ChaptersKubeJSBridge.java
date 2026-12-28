@@ -114,14 +114,22 @@ public final class ChaptersKubeJSBridge {
      * {@code ServerEvents.loaded} callback without rebuilding indices repeatedly.
      */
     public static void onServerTickPost(ServerTickEvent.Post event) {
-        if (!flushScheduled) {
-            return;
+        StageManager.RuntimeStages scheduled = takeScheduled();
+        if (scheduled != null) {
+            StageManager.get().setRuntimeDefinitions(scheduled.definitions(), scheduled.problems());
         }
-        flushScheduled = false;
-        flushToStageManager();
     }
 
-    private static void flushToStageManager() {
+    /**
+     * The stages of the scripts when they changed since the last call, else {@code null}. A {@code /reload} takes them
+     * together with the datapack stages, so the tick that follows has nothing left to send.
+     */
+    @Nullable
+    public static StageManager.RuntimeStages takeScheduled() {
+        if (!flushScheduled) {
+            return null;
+        }
+        flushScheduled = false;
         var defs = new ArrayList<StageDefinition>();
         var problems = new StageProblems();
         for (var entry : RAW.entrySet()) {
@@ -129,7 +137,7 @@ public final class ChaptersKubeJSBridge {
             RestrictionFlags defaults = STAGE_DEFAULTS.getOrDefault(id, RestrictionFlags.ALL);
             defs.add(buildDefinition(id, entry.getValue(), defaults, problems.forStage(id)));
         }
-        StageManager.get().setRuntimeDefinitions(defs, problems);
+        return new StageManager.RuntimeStages(defs, problems);
     }
 
     private static StageDefinition buildDefinition(
@@ -162,7 +170,7 @@ public final class ChaptersKubeJSBridge {
                     continue;
                 }
                 raw = idEl.getAsString();
-                StageJsonCheck.checkFlags("'" + raw + "'", obj, problems);
+                StageJsonCheck.checkEntryFlags("'" + raw + "'", obj, problems);
                 flags = defaults.withOverrides(obj);
             } else {
                 raw = lock.toString();

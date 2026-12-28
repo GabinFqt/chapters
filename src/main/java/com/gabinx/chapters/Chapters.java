@@ -3,6 +3,7 @@ package com.gabinx.chapters;
 import com.gabinx.chapters.command.ChaptersCommand;
 import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
+import com.gabinx.chapters.compat.create.CreateCompat;
 import com.gabinx.chapters.compat.curios.CuriosCompat;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
@@ -28,6 +29,7 @@ import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.message.ChaptersMessages;
 import com.gabinx.chapters.message.client.LockTooltip;
+import com.gabinx.chapters.stage.OwnerRevision;
 import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.logging.LogUtils;
@@ -37,6 +39,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
@@ -61,6 +64,8 @@ public final class Chapters {
         StageManager.useScriptedStages(ChaptersKubeJSBridge::takeScheduled);
 
         modBus.addListener(this::onCommonSetup);
+        // Options decide whose stages count for a machine.
+        modBus.addListener((ModConfigEvent.Reloading event) -> OwnerRevision.next());
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListener);
         NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> StageManager.get().onTagsUpdated(event));
@@ -101,12 +106,15 @@ public final class Chapters {
         FtbCompat.bootstrap();
         MekanismCompat.bootstrap();
         CuriosCompat.bootstrap();
+        CreateCompat.bootstrap();
 
         RecipeViewerBootstrap.logDetectedRecipeViewers();
     }
 
     private void onCommonSetup(FMLCommonSetupEvent event) {
         HookCheck.reportMissing(ModList.get()::isLoaded);
+        MekanismCompat.declareCovered();
+        CreateCompat.declareCovered();
         // Every mod is constructed. A kind of content that comes later now always fails, and not only sometimes.
         ContentKind.values();
     }

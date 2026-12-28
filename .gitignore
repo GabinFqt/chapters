@@ -28,6 +28,7 @@ run-bare/
 run-mek/
 run-ae2/
 run-curios/
+run-create/
 run-e2e-mek/
 run-e2e-mek-emi/
 run-perf/

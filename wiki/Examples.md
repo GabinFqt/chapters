@@ -89,7 +89,7 @@ ChaptersEvents.defineStage('mypack:no_diamond_pick', [
 
 That recipe id will not craft on the vanilla grid or a vanilla station, and JEI hides it. A diamond pickaxe obtained another way still works. To lock the item too, add `'minecraft:diamond_pickaxe'` on this stage or another one.
 
-Machines from other mods are not covered by a recipe lock. See [[Limits]].
+The machines of Mekanism and Create refuse it too, on 1.21. Those of other mods are not covered by a recipe lock. See [[Limits]].
 
 ---
 

@@ -1,0 +1,14 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": { "item": "minecraft:stick" },
+  "transitional_item": { "id": "minecraft:paper" },
+  "sequence": [
+    {
+      "type": "create:pressing",
+      "ingredients": [{ "item": "minecraft:paper" }],
+      "results": [{ "id": "minecraft:paper" }]
+    }
+  ],
+  "loops": 1,
+  "results": [{ "id": "minecraft:bamboo" }]
+}

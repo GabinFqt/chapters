@@ -34,6 +34,9 @@ Client and server need this same version: the lock list is sent in a new way.
 - **REI is the third recipe viewer**, next to JEI and EMI: locked items, fluids and recipes are hidden, and come back with the stage, without a REI reload. A lock on one potion or one enchanted book hides that stack only. It needs REI 16.0.754 or later. What can still show is in [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 
 ## Closed ways around a lock
+- **Mekanism machines**: they refuse a locked recipe, or one that makes a locked item, fluid or chemical, for the player who placed them. Factories, the Thermal Evaporation Plant, the Robit and the Formulaic Assemblicator too. Machines from before this version follow their Mekanism owner, so they are locked as well.
+- **Create machines**: the same for mixing, compacting, pressing, crushing, milling, cutting, deploying, filling, emptying, the fan, mechanical crafting and sequenced assembly, and for casings and sandpaper by hand. Create machines placed before this version are not locked. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits) for what stays open.
+- To keep the old behaviour for an entry, set `preventStationCraft: false` on it.
 - **AE2**: the crafting terminals no longer craft a locked item or recipe, and a refused craft costs nothing.
 - **Containers**: a locked item inside a shulker box, a bundle or a backpack that a player carries is thrown out too. New option `checkCarriedContainers`, on by default, and item tag `chapters:unchecked_containers` for containers to leave alone.
 - **Curios**: a locked item no longer goes into a Curios slot, and one that is there is taken off.
@@ -66,7 +69,7 @@ Client and server need this same version: the lock list is sent in a new way.
 ## For mods
 - `LockKind.ENTITY`, and four new `LockFlag`s: `PREVENT_ATTACK`, `PREVENT_INTERACT`, `PREVENT_SPAWN`, `PREVENT_LOOT`.
 - **New kinds of content**: a mod can add its own with `LockKind`, and packs lock it like items.
-- **Machines**: `MachineGate` tells a mod whether the player who placed a machine may craft a recipe or an output.
+- **Machines**: `MachineGate` tells a mod whether the player who placed a machine may craft a recipe or an output. `coversRecipeTypes` takes its recipe types out of the report of open recipes.
 - `ChaptersAPI.getStage` describes a stage with a type of the API. `getDefinition` still works and is deprecated.
 - Lock queries take an `ItemStack`, and see locks on components.
 

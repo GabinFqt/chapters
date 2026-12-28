@@ -1,0 +1,6 @@
+{
+  "type": "create:cutting",
+  "ingredients": [{ "item": "minecraft:feather" }],
+  "processing_time": 50,
+  "results": [{ "id": "minecraft:string" }]
+}

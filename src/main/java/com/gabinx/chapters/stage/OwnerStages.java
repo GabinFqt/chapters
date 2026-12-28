@@ -40,6 +40,7 @@ public final class OwnerStages extends SavedData {
         if (known == null || !known.view().equals(stages)) {
             byOwner.put(owner, new PlayerStages(stages));
             setDirty();
+            OwnerRevision.next();
         }
     }
 

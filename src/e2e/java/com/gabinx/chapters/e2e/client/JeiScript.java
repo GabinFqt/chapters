@@ -120,8 +120,9 @@ final class JeiScript {
         check("15.1-place", () -> !clientPlaces(Items.REDSTONE_TORCH),
                 "the client should not predict that a locked block is placed");
         check("15.2-place", () -> clientPlaces(Items.TORCH), "the client should place a free block on its own");
-        check("15.3-break", () -> clientHitRefused(Blocks.REDSTONE_TORCH) && !clientHitRefused(Blocks.TORCH),
+        check("15.3-break", () -> clientHitRefused(Blocks.REDSTONE_TORCH),
                 "the client should not start to break a locked block");
+        check("15.5-break", () -> !clientHitRefused(Blocks.TORCH), "the client should start to break a free block");
         check("15.4-tooltip", () -> tooltipHas(Items.REDSTONE_TORCH, "chapters.tooltip.block_locked_by"),
                 "the tooltip of a free item should say that its block is locked");
         // What a Stage Barrier of FTB Quests asks on the client before it lets the player through.
@@ -430,9 +431,17 @@ final class JeiScript {
         });
     }
 
+    /** With an empty hand: the script holds a locked sponge, and no hit goes through with a locked item. */
     private static boolean clientHitRefused(Block block) {
-        return onClientBlock(block, pos -> CommonHooks.onLeftClickBlock(Minecraft.getInstance().player, pos, Direction.UP,
-                ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK).isCanceled());
+        LocalPlayer player = Minecraft.getInstance().player;
+        ItemStack held = player.getMainHandItem();
+        try {
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            return onClientBlock(block, pos -> CommonHooks.onLeftClickBlock(player, pos, Direction.UP,
+                    ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK).isCanceled());
+        } finally {
+            player.setItemInHand(InteractionHand.MAIN_HAND, held);
+        }
     }
 
     /** Asks with {@code block} next to the player, where only the client sees it, and puts the old block back. */

@@ -37,6 +37,9 @@ final class LargePackScript {
     private record Viewer(String name, Predicate<Item> visible, BooleanSupplier settled, Supplier<ViewerWork> lastWork) {
     }
 
+    /** EMI does it all in one call, whatever changed. */
+    private static final int EMI_LIMIT = 250;
+
     /** The last work of the viewer before the change that is being timed. */
     private static ViewerWork before;
 
@@ -55,34 +58,34 @@ final class LargePackScript {
         until(prefix + ".ready", () -> viewer.settled.getAsBoolean() && viewer.lastWork.get() != null, TIMEOUT_TICKS,
                 "the viewer should follow the locks after the first login");
         step(() -> content(prefix));
-        limits(viewer, prefix + ".first-login", 5_000, 20_000);
+        limits(viewer, prefix + ".first-login", 5_000, 12_000);
         if (!emi) {
-            jeiChecks(prefix + ".first-login-checks", 20_000, 250_000);
+            jeiChecks(prefix + ".first-login-checks", 800, 8_000);
         }
         check(prefix + ".hidden", () -> !viewer.visible.test(one) && !viewer.visible.test(other),
                 "locked items should be hidden");
         check(prefix + ".recipes-hidden", () -> recipesHidden(emi, one, other), "recipes of locked items should be hidden");
 
         change(viewer, prefix + ".one-unlock", "chapters add @s chapters:e2e_large_one",
-                () -> viewer.visible.test(one), 500, 2_000);
+                () -> viewer.visible.test(one), 100, 100);
         check(prefix + ".one-shown", () -> !viewer.visible.test(other), "the other items should stay hidden");
         change(viewer, prefix + ".one-relock", "chapters remove @s chapters:e2e_large_one",
-                () -> !viewer.visible.test(one), 500, 2_000);
+                () -> !viewer.visible.test(one), 100, 100);
 
         change(viewer, prefix + ".all-unlock", "chapters add @s chapters:e2e_large",
-                () -> viewer.visible.test(one) && viewer.visible.test(other), 5_000, 20_000);
+                () -> viewer.visible.test(one) && viewer.visible.test(other), 1_000, 5_000);
         check(prefix + ".recipes-shown", () -> recipesShown(emi, one, other), "recipes of unlocked items should be back");
         change(viewer, prefix + ".all-relock", "chapters remove @s chapters:e2e_large",
-                () -> !viewer.visible.test(one) && !viewer.visible.test(other), 5_000, 20_000);
+                () -> !viewer.visible.test(one) && !viewer.visible.test(other), 1_600, 2_000);
 
         step(() -> before = viewer.lastWork.get());
         rejoin(prefix + ".rejoin");
         until(prefix + ".second-login-done", () -> viewer.settled.getAsBoolean() && viewer.lastWork.get() != null
                 && viewer.lastWork.get() != before && !viewer.visible.test(one), TIMEOUT_TICKS,
                 "the viewer should follow the locks after the second login");
-        limits(viewer, prefix + ".second-login", 3_000, 10_000);
+        limits(viewer, prefix + ".second-login", 4_000, 6_500);
         if (!emi) {
-            jeiChecks(prefix + ".second-login-checks", 3_000, 60_000);
+            jeiChecks(prefix + ".second-login-checks", 250, 2_600);
         }
         check(prefix + ".recipes-hidden-again", () -> recipesHidden(emi, one, other),
                 "recipes of locked items should be hidden after the second login");
@@ -96,16 +99,22 @@ final class LargePackScript {
         limits(viewer, id, workLimit, totalLimit);
     }
 
-    /** Both times must stay under their limit, in milliseconds. */
+    /** Both times must stay under their limit, in milliseconds. The two given are for JEI. */
     private static void limits(Viewer viewer, String id, int workLimit, int totalLimit) {
-        step(() -> limits(viewer.lastWork.get(), id, workLimit, totalLimit));
+        boolean emi = viewer.name.equals("emi");
+        step(() -> limits(viewer.lastWork.get(), id, emi ? EMI_LIMIT : workLimit, emi ? EMI_LIMIT : totalLimit));
     }
 
-    /** Asks JEI about each locked item, after the pass. Nobody waits for it, so it may take long. */
+    /** The recipes that no JEI category lists, searched item by item after the pass. */
     private static void jeiChecks(String id, int workLimit, int totalLimit) {
         until(id + "-done", () -> !ChaptersJeiModPlugin.hasPendingChecks() && ChaptersJeiModPlugin.lastCheck() != null,
                 TIMEOUT_TICKS, "JEI should have been asked about every locked item");
-        step(() -> limits(ChaptersJeiModPlugin.lastCheck(), id, workLimit, totalLimit));
+        step(() -> {
+            ViewerWork work = ChaptersJeiModPlugin.lastCheck();
+            if (work != null) {
+                limits(work, id, workLimit, totalLimit);
+            }
+        });
     }
 
     private static void limits(ViewerWork work, String id, int workLimit, int totalLimit) {

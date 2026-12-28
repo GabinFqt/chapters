@@ -5,6 +5,7 @@ import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.ChaptersRegistries;
 import com.gabinx.chapters.logic.StageAccounts;
 import com.gabinx.chapters.network.StageSync;
+import com.gabinx.chapters.stage.OwnerRevision;
 import com.gabinx.chapters.stage.PlayerStages;
 import com.gabinx.chapters.stage.StageChanges;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
@@ -71,6 +72,8 @@ final class FtbTeamsListeners {
         if (!TeamStageOwnership.isOn()) {
             return;
         }
+        // The machines of a player who is offline follow the new team too.
+        OwnerRevision.next();
         ServerPlayer player = event.getPlayer();
         if (player == null || stagesMoveNext(event)) {
             return;

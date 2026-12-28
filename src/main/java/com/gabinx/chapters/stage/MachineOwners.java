@@ -1,6 +1,7 @@
 package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.ChaptersRegistries;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -43,6 +44,19 @@ public final class MachineOwners {
         machine.setData(ChaptersRegistries.MACHINE_OWNER, player.getUUID());
         OwnerStages.get(player.server).remember(
                 player.getUUID(), player.getData(ChaptersRegistries.PLAYER_STAGES).view());
+        OwnerRevision.next();
+    }
+
+    /**
+     * For an owner that the machine itself knows, whom nobody gave to {@link #setOwner}: keeps their stages while they are
+     * online, or their machines would be free as soon as they leave.
+     */
+    public static void keepStagesOf(MinecraftServer server, UUID owner) {
+        ServerPlayer player = server.getPlayerList().getPlayer(owner);
+        OwnerStages known = OwnerStages.get(server);
+        if (player != null && known.stagesOf(owner) == null) {
+            known.remember(owner, player.getData(ChaptersRegistries.PLAYER_STAGES).view());
+        }
     }
 
     /** {@code null} for a machine that no player placed, or that was placed before Chapters tracked it. */

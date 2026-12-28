@@ -112,7 +112,44 @@ public final class HookCheck {
                     new Hook("chapters$refuseLockedFluid", "using a bucket or another container with a locked fluid on a Mekanism tank"))),
             new HookedClass("PacketDropperUseMixin", "mekanism.common.network.to_server.PacketDropperUse", "mekanism", List.of(
                     new Hook("chapters$refuseChemical", "moving a locked chemical with the Gauge Dropper"),
-                    new Hook("chapters$refuseFluid", "moving a locked fluid with the Gauge Dropper"))));
+                    new Hook("chapters$refuseFluid", "moving a locked fluid with the Gauge Dropper"))),
+            new HookedClass("RecipeCacheLookupMonitorMixin", "mekanism.common.recipe.lookup.monitor.RecipeCacheLookupMonitor", "mekanism", List.of(
+                    new Hook("chapters$attachPermit", "locked recipes in the machines of Mekanism"))),
+            new HookedClass("CachedRecipeMixin", "mekanism.api.recipes.cache.CachedRecipe", "mekanism", List.of(
+                    new Hook("chapters$waitForPermit", "stopping the machines of Mekanism on a locked recipe"))),
+            new HookedClass("TileEntityFormulaicAssemblicatorMixin", "mekanism.common.tile.machine.TileEntityFormulaicAssemblicator", "mekanism", List.of(
+                    new Hook("chapters$refuseLockedCraft", "locked recipes in the Formulaic Assemblicator"))),
+            new HookedClass("BasinOperatingBlockEntityMixin", "com.simibubi.create.content.processing.basin.BasinOperatingBlockEntity", "create", List.of(
+                    new Hook("chapters$refuseLockedRecipe", "locked recipes in a basin (Create)"))),
+            new HookedClass("MechanicalPressBlockEntityMixin", "com.simibubi.create.content.kinetics.press.MechanicalPressBlockEntity", "create", List.of(
+                    new Hook("chapters$hideLockedRecipe", "locked recipes in the Mechanical Press"))),
+            new HookedClass("DeployerBlockEntityMixin", "com.simibubi.create.content.kinetics.deployer.DeployerBlockEntity", "create", List.of(
+                    new Hook("chapters$hideLockedRecipe", "locked recipes in the Deployer"))),
+            new HookedClass("MillstoneBlockEntityMixin", "com.simibubi.create.content.kinetics.millstone.MillstoneBlockEntity", "create", List.of(
+                    new Hook("chapters$dropLastRecipe", "a locked recipe that the Millstone remembers"),
+                    new Hook("chapters$hideLockedRecipe", "locked recipes in the Millstone"))),
+            new HookedClass("CrushingWheelControllerBlockEntityMixin", "com.simibubi.create.content.kinetics.crusher.CrushingWheelControllerBlockEntity", "create", List.of(
+                    new Hook("chapters$letLockedPass", "locked recipes in the Crushing Wheels"))),
+            new HookedClass("MechanicalCrafterBlockEntityMixin", "com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlockEntity", "create", List.of(
+                    new Hook("chapters$holdCrafter", "locked recipes in the Mechanical Crafters"))),
+            new HookedClass("RecipeGridHandlerMixin", "com.simibubi.create.content.kinetics.crafter.RecipeGridHandler", "create", List.of(
+                    new Hook("chapters$hideLockedCrafting", "locked crafting recipes in the Mechanical Crafters"),
+                    new Hook("chapters$hideLockedMechanical", "locked mechanical crafting recipes"))),
+            new HookedClass("SawBlockEntityMixin", "com.simibubi.create.content.kinetics.saw.SawBlockEntity", "create", List.of(
+                    new Hook("chapters$hideLockedRecipes", "locked recipes in the Mechanical Saw"))),
+            new HookedClass("AirCurrentMixin", "com.simibubi.create.content.kinetics.fan.AirCurrent", "create", List.of(
+                    new Hook("chapters$holdFanForEntity", "locked recipes on items that lie before an Encased Fan"),
+                    new Hook("chapters$holdFanForBelt", "locked recipes on belts and depots before an Encased Fan"))),
+            new HookedClass("RecipeApplierMixin", "com.simibubi.create.foundation.recipe.RecipeApplier", "create", List.of(
+                    new Hook("chapters$refuseLockedRecipe", "locked recipes of the Encased Fan"))),
+            new HookedClass("SpoutBlockEntityMixin", "com.simibubi.create.content.fluids.spout.SpoutBlockEntity", "create", List.of(
+                    new Hook("chapters$refuseLockedFilling", "locked recipes in the Spout"))),
+            new HookedClass("ItemDrainBlockEntityMixin", "com.simibubi.create.content.fluids.drain.ItemDrainBlockEntity", "create", List.of(
+                    new Hook("chapters$refuseLockedEmptying", "locked recipes in the Item Drain"))),
+            new HookedClass("ManualApplicationRecipeMixin", "com.simibubi.create.content.kinetics.deployer.ManualApplicationRecipe", "create", List.of(
+                    new Hook("chapters$hideLockedRecipe", "a locked item application on a block in the world (Create)"))),
+            new HookedClass("SandPaperItemMixin", "com.simibubi.create.content.equipment.sandPaper.SandPaperItem", "create", List.of(
+                    new Hook("chapters$refuseLockedPolishing", "polishing a locked item by hand with sandpaper"))));
 
     /** Changed classes by the simple name of the mixin. MixinExtras may still work on them after the plugin is told. */
     private static final Map<String, ClassNode> APPLIED = new ConcurrentHashMap<>();
@@ -143,6 +180,17 @@ public final class HookCheck {
             }
         }
         missingAtStartup = List.copyOf(found);
+    }
+
+    /** Whether every hook of these mixins has its place in the game, once {@link #reportMissing} has looked. */
+    public static boolean areInPlace(String... mixins) {
+        for (String mixin : mixins) {
+            HookedClass hooked = ALL.stream().filter(known -> known.mixin().equals(mixin)).findFirst().orElseThrow();
+            if (hooked.hooks().stream().anyMatch(missingAtStartup::contains)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** What {@link #reportMissing} warned about. */

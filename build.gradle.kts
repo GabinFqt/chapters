@@ -41,14 +41,15 @@ repositories {
             includeGroup("dev.emi")
         }
     }
-    maven("https://jitpack.io") {
-        content {
-            includeGroup("com.github.rtyley")
-        }
-    }
     maven("https://modmaven.dev/") {
         content {
             includeGroup("mekanism")
+        }
+    }
+    maven("https://maven.createmod.net") {
+        content {
+            includeGroup("com.simibubi.create")
+            includeGroup("net.createmod.ponder")
         }
     }
     maven("https://maven.theillusivec4.top/") {
@@ -459,8 +460,12 @@ spotless {
     }
 }
 
+// KubeJS brings this library in its own jar. Its pom also asks for it from jitpack.io, which often refuses CI.
+configurations.configureEach {
+    exclude(group = "com.github.rtyley")
+}
+
 dependencies {
-    // The whole mod: the api jar that main compiles against cannot be loaded.
     val mekanism = "mekanism:Mekanism:${property("mekanism_version")}"
     val emi = "dev.emi:emi-neoforge:${property("emi_version")}"
     "e2emekImplementation"(mekanism)
@@ -502,9 +507,9 @@ neoForge {
     }
 }
 
-// Chapters with AE2, and Chapters with Curios and Sophisticated Backpacks: no other run loads them. One source set each,
-// src/e2eae2 and src/e2ecurios, with its GameTests and stages, and the players of src/e2e.
-val slotModRuns = listOf("ae2", "curios").associateWith { mod ->
+// Chapters with AE2, with Curios and Sophisticated Backpacks, and with Create: no other run loads them. One source set each,
+// src/e2eae2, src/e2ecurios and src/e2ecreate, with its GameTests and stages, and the players of src/e2e.
+val slotModRuns = listOf("ae2", "curios", "create").associateWith { mod ->
     sourceSets.create("e2e$mod") {
         compileClasspath += sourceSets.main.get().compileClasspath
         compileClasspath += sourceSets.main.get().output
@@ -519,6 +524,10 @@ dependencies {
     "e2ecuriosImplementation"("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}")
     "e2ecuriosImplementation"("maven.modrinth:sophisticated-core:${property("sophisticated_core_version")}")
     "e2ecuriosImplementation"("maven.modrinth:sophisticated-backpacks:${property("sophisticated_backpacks_version")}")
+    // Its jar holds Ponder, Flywheel and Registrate, and its Maven file asks for a dozen mods it only knows how to talk to.
+    "e2ecreateImplementation"("com.simibubi.create:create-1.21.1:${property("create_version")}") { isTransitive = false }
+    // Block entities of Create have a parent class there. When the tests run it comes out of the jar above.
+    "e2ecreateCompileOnly"("net.createmod.ponder:ponder-neoforge:${property("ponder_version")}") { isTransitive = false }
 }
 neoForge {
     slotModRuns.forEach { (mod, set) ->
@@ -556,6 +565,7 @@ listOf("testRuntimeClasspath", "testCompileClasspath").forEach { configName ->
         exclude(group = "mekanism")
         exclude(group = "org.appliedenergistics")
         exclude(group = "top.theillusivec4.curios")
+        exclude(group = "com.simibubi.create")
     }
 }
 
@@ -686,7 +696,9 @@ dependencies {
     }
 
     val mekanismVersion = property("mekanism_version").toString()
-    compileOnly("mekanism:Mekanism:$mekanismVersion:api")
+    // The recipe monitor that every machine shares is not in the api jar of Mekanism.
+    compileOnly("mekanism:Mekanism:$mekanismVersion") { isTransitive = false }
+    compileOnly("com.simibubi.create:create-1.21.1:${property("create_version")}") { isTransitive = false }
     // The terminal is not in the api jar of AE2.
     compileOnly("org.appliedenergistics:appliedenergistics2:${property("ae2_version")}") { isTransitive = false }
     compileOnly("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}") { isTransitive = false }

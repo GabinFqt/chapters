@@ -133,6 +133,12 @@ public class BlockLockGameTests {
                 "a client that broke it on its own should get the block back");
         assertSaid(helper, sent, "You cannot break this block yet: Redstone Torch (needs Block Age)");
 
+        // Another torch on the same stone is free.
+        helper.setBlock(ON_TOP, Blocks.TORCH);
+        hit(helper, player, ON_TOP);
+        helper.assertBlockPresent(Blocks.AIR, ON_TOP);
+        helper.setBlock(ON_TOP, Blocks.REDSTONE_TORCH);
+
         // The stone is free. What falls off with it was not broken by the player.
         helper.assertTrue(player.gameMode.destroyBlock(helper.absolutePos(GROUND)), "the block below is free");
         helper.assertBlockPresent(Blocks.AIR, ON_TOP);

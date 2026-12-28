@@ -129,6 +129,12 @@ val e2ePerfSourceSet = sourceSets.create("e2eperf") {
 }
 tasks.named("processE2eperfResources") { dependsOn(generateE2ePerfPack) }
 
+// GameTests for Chapters with no optional mod at all. Its classpath gets the game from addModdingDependenciesTo and
+// nothing from the main runtime classpath, which holds KubeJS, JEI and the FTB mods.
+val e2eBareSourceSet = sourceSets.create("e2ebare") {
+    compileClasspath += sourceSets.main.get().output
+}
+
 neoForge {
     version = property("neo_version").toString()
 
@@ -137,10 +143,13 @@ neoForge {
         mappingsVersion = "2024.11.17"
     }
 
+    addModdingDependenciesTo(e2eBareSourceSet)
+
     // Assigned inside mods {} (that block runs immediately) and read by the runs below.
     var chaptersMod: net.neoforged.moddevgradle.dsl.ModModel? = null
     var e2eMod: net.neoforged.moddevgradle.dsl.ModModel? = null
     var e2ePerfMod: net.neoforged.moddevgradle.dsl.ModModel? = null
+    var e2eBareMod: net.neoforged.moddevgradle.dsl.ModModel? = null
 
     mods {
         chaptersMod = create(property("mod_id").toString()) {
@@ -151,6 +160,9 @@ neoForge {
         }
         e2ePerfMod = create("chapters_e2e_perf") {
             sourceSet(e2ePerfSourceSet)
+        }
+        e2eBareMod = create("chapters_bare") {
+            sourceSet(e2eBareSourceSet)
         }
     }
 
@@ -188,6 +200,15 @@ neoForge {
             systemProperty("neoforge.gameTestServer", "true")
             systemProperty("neoforge.enabledGameTestNamespaces", "chapters")
             loadedMods.set(withE2e)
+        }
+        // KubeJS binds tags earlier than the game does, so only a server without it shows when the index is built.
+        create("bareGameTestServer") {
+            server()
+            sourceSet = e2eBareSourceSet
+            gameDirectory = file("run-bare")
+            systemProperty("neoforge.gameTestServer", "true")
+            systemProperty("neoforge.enabledGameTestNamespaces", "chapters_bare")
+            loadedMods.set(setOf(chaptersMod!!, e2eBareMod!!))
         }
         create("clientE2e") {
             client()

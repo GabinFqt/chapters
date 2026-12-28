@@ -16,7 +16,7 @@ This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 
 
 ## What you can lock
 
-- **Items.** Hidden in JEI, no ground pickup, dropped from the inventory (about once a second), no crafting on the vanilla grid.
+- **Items.** Hidden in JEI, no ground pickup, dropped from the inventory (about once a second), no use, no wearing, no crafting on the vanilla grid.
 - **Fluids.** The player cannot place them or move them with buckets and tanks. JEI hides them.
 - **One recipe.** That recipe id will not craft on the vanilla grid, and JEI hides it. The output item stays free unless you also lock the item.
 - **Dimensions.** Travel is cancelled (portals, `/tp`). Players already inside are sent back to the Overworld.

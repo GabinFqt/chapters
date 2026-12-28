@@ -32,6 +32,14 @@ A KubeJS `defineStage` with the same id as a datapack file **replaces** the JSON
 
 `dropFromInventory: false` turns the inventory drop off. Pickup and crafting can still be blocked. Set it back to `true` (the default) if `/give` and loot should be removed.
 
+## An item I let players hold cannot be used
+
+`preventUse` is on by default. Add `preventUse: false` next to `dropFromInventory: false`. See [[Restriction-flags]].
+
+## A lock does nothing for me
+
+Creative and spectator players can use and wear locked items. Test in survival.
+
 ## A locked fluid can still be placed
 
 `preventTransfer: false` leaves buckets and tanks alone. The default is `true`.

@@ -1,5 +1,6 @@
 package com.gabinx.chapters.stage;
 
+import com.gabinx.chapters.api.TeamStageResult;
 import com.gabinx.chapters.api.event.StageEvent;
 import com.gabinx.chapters.compat.ftb.EffectiveStages;
 import com.gabinx.chapters.event.DimensionHandler;
@@ -8,6 +9,7 @@ import com.gabinx.chapters.logic.StageDiff;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.StageSync;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -54,6 +56,32 @@ public final class StageChanges {
             NeoForge.EVENT_BUS.post(new StageEvent.Added(player, stage, false));
         }
         return true;
+    }
+
+    /**
+     * Adds a stage to the FTB team with this id. When no team has it, or team stages are off, the id is that of an
+     * online player. The write to a team reaches its online members through {@link #publish}.
+     */
+    public static TeamStageResult addToTeam(MinecraftServer server, UUID teamId, ResourceLocation stage) {
+        Set<UUID> members = EffectiveStages.teamMembers(teamId);
+        if (members != null) {
+            for (UUID memberId : members) {
+                ServerPlayer member = server.getPlayerList().getPlayer(memberId);
+                if (member != null) {
+                    rememberIfUnknown(member);
+                }
+            }
+            return EffectiveStages.addToTeam(teamId, stage) ? TeamStageResult.ADDED : TeamStageResult.ALREADY_PRESENT;
+        }
+        ServerPlayer player = server.getPlayerList().getPlayer(teamId);
+        if (player == null) {
+            return TeamStageResult.UNAVAILABLE;
+        }
+        if (add(player, stage)) {
+            return TeamStageResult.ADDED;
+        }
+        // A listener may have refused it: then the player still lacks it.
+        return EffectiveStages.has(player, stage) ? TeamStageResult.ALREADY_PRESENT : TeamStageResult.UNAVAILABLE;
     }
 
     /** @return {@code true} if the stage was removed; {@code false} if it was not there or a listener refused it */

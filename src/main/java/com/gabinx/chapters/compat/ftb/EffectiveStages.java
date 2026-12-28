@@ -88,6 +88,21 @@ public final class EffectiveStages {
         return changed;
     }
 
+    /** @return members of the team with this id, or {@code null} when there is none or team stages are off */
+    @Nullable
+    public static Set<UUID> teamMembers(UUID teamId) {
+        return useTeamStages() ? FtbTeamsBridge.members(teamId) : null;
+    }
+
+    /**
+     * Call it only when {@link #teamMembers} found the team.
+     *
+     * @return {@code true} if the stage was actually added (was not present before)
+     */
+    public static boolean addToTeam(UUID teamId, ResourceLocation stage) {
+        return FtbTeamsBridge.addStage(teamId, stage);
+    }
+
     /**
      * @return {@code true} if the stage was actually removed (was present before). On a team, only the
      * team copy counts: a leftover in the attachment is dropped too, but the player never had it.

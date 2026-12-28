@@ -7,6 +7,7 @@ import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageDefinition;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -14,6 +15,7 @@ import net.minecraft.world.level.material.Fluid;
 
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Entry point for other mods. Everything here that is not deprecated, and {@code com.gabinx.chapters.api.event}, is
@@ -30,7 +32,8 @@ import java.util.Set;
  * this player. A restriction flag can still allow some uses of locked content. Each call is a hash lookup.
  * <p>
  * Lock queries that take a {@link Player} also work on the client, from the data the server sent. There they answer
- * for the local player, whichever player is passed. Dimension locks are not sent to clients.
+ * for the local player, whichever player is passed. Dimension locks are not sent to clients. {@link ChaptersClientAPI}
+ * asks the same without a player.
  */
 public final class ChaptersAPI {
     private ChaptersAPI() {
@@ -43,6 +46,22 @@ public final class ChaptersAPI {
      */
     public static boolean addStage(ServerPlayer player, ResourceLocation stageId) {
         return StageChanges.add(player, stageId);
+    }
+
+    /**
+     * Adds a stage to an FTB team, even when none of its members is online.
+     * <p>
+     * {@code teamId} is the id of any FTB team. The personal team of a player has the id of that player, and keeps it
+     * while they are in a party: to reach the party, pass the id of the party. Without FTB Teams, or with
+     * {@code syncWithFtbTeams} off, {@code teamId} is the id of a player, who must be online.
+     * <p>
+     * Every online member whose stages change gets a {@code StageEvent.Added}. {@code StageEvent.Adding} is not posted
+     * for a team, because the request names no player.
+     *
+     * @return {@link TeamStageResult#UNAVAILABLE} when nothing could be stored, so the caller can try again later
+     */
+    public static TeamStageResult addTeamStage(MinecraftServer server, UUID teamId, ResourceLocation stageId) {
+        return StageChanges.addToTeam(server, teamId, stageId);
     }
 
     /**

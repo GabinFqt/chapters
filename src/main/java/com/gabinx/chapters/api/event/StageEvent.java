@@ -58,7 +58,8 @@ public abstract class StageEvent extends PlayerEvent {
 
     /**
      * A stage the player does not have is about to be added. Cancel to refuse it; the caller then sees that nothing
-     * was added. Not posted for a party join or leave, nor when another mod writes the stages of a team itself.
+     * was added. Not posted for a party join or leave, for {@code ChaptersAPI.addTeamStage} on a team, nor when another
+     * mod writes the stages of a team itself.
      */
     public static final class Adding extends StageEvent implements ICancellableEvent {
         public Adding(ServerPlayer player, ResourceLocation stage, boolean fromTeam) {

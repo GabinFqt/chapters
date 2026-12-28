@@ -4,6 +4,8 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.ChaptersRegistries;
 import com.gabinx.chapters.api.ChaptersAPI;
+import com.gabinx.chapters.api.TeamStageResult;
+import com.gabinx.chapters.compat.ftb.EffectiveStages;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
 import com.gabinx.chapters.stage.PlayerStages;
 import com.gabinx.chapters.e2e.E2ePlayers;
@@ -23,6 +25,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
@@ -267,6 +270,56 @@ public class TeamGameTests {
                     line("added", player, E2eStages.PLANKS, false),
                     line("added", player, E2eStages.TEASE_QUARTZ, false),
                     line("removed", player, E2eStages.PLANKS, false));
+        }
+        helper.succeed();
+    }
+
+    /** A grant by team id: for a party, for a team with nobody online, and when there is no team to write to. */
+    @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
+    public static void addTeamStage_byId(GameTestHelper helper) {
+        Party party = party(helper);
+        ServerPlayer a = party.a.player();
+        ServerPlayer b = party.b.player();
+        Solo away = solo(helper);
+        E2eSupport.logOut(away.player());
+        MinecraftServer server = helper.getLevel().getServer();
+        UUID partyId = party.team.getId();
+        try (StageEventLog log = new StageEventLog(a, b)) {
+            helper.assertTrue(
+                    ChaptersAPI.addTeamStage(server, partyId, E2eStages.PLANKS) == TeamStageResult.ADDED,
+                    "the party should gain the stage");
+            helper.assertTrue(
+                    ChaptersAPI.hasStage(a, E2eStages.PLANKS) && ChaptersAPI.hasStage(b, E2eStages.PLANKS),
+                    "both members should have it");
+            expect(helper, log, line("added", a, E2eStages.PLANKS, true), line("added", b, E2eStages.PLANKS, true));
+            helper.assertTrue(
+                    ChaptersAPI.addTeamStage(server, partyId, E2eStages.PLANKS) == TeamStageResult.ALREADY_PRESENT,
+                    "a second grant should change nothing");
+
+            ChaptersAPI.addTeamStage(server, a.getUUID(), E2eStages.TEASE_QUARTZ);
+            helper.assertFalse(
+                    ChaptersAPI.hasStage(a, E2eStages.TEASE_QUARTZ), "a player id is the personal team, not the party");
+            expect(helper, log);
+        }
+
+        UUID awayId = away.team().getId();
+        helper.assertTrue(
+                ChaptersAPI.addTeamStage(server, awayId, E2eStages.PLANKS) == TeamStageResult.ADDED,
+                "a team with nobody online should gain the stage");
+        helper.assertTrue(
+                EffectiveStages.view(server, away.player().getUUID()).contains(E2eStages.PLANKS),
+                "the offline player should have it");
+
+        helper.assertTrue(
+                ChaptersAPI.addTeamStage(server, UUID.randomUUID(), E2eStages.PLANKS) == TeamStageResult.UNAVAILABLE,
+                "an unknown id has nowhere to store a stage");
+        ChaptersConfig.SYNC_WITH_FTB_TEAMS.set(false);
+        try {
+            helper.assertTrue(
+                    ChaptersAPI.addTeamStage(server, partyId, E2eStages.OR_A) == TeamStageResult.UNAVAILABLE,
+                    "a team id should mean nothing while team stages are off");
+        } finally {
+            ChaptersConfig.SYNC_WITH_FTB_TEAMS.set(true);
         }
         helper.succeed();
     }

@@ -33,6 +33,8 @@ public final class HookCheck {
     public record HookedClass(String mixin, String target, String mod, List<Hook> hooks) {
     }
 
+    private static final String GENERIC_GATE = "locked recipes in machines of mods that Chapters does not know";
+
     public static final List<HookedClass> ALL = List.of(
             new HookedClass("AbstractArrowMixin", "net.minecraft.world.entity.projectile.AbstractArrow", null, List.of(
                     new Hook("chapters$blockPickup", "picking up a locked arrow or trident stuck in the ground"))),
@@ -47,11 +49,16 @@ public final class HookCheck {
                             "placing a locked block that is not put on another one, such as a lily pad (the others flash on screen and go away)"))),
             new HookedClass("BottleItemMixin", "net.minecraft.world.item.BottleItem", null, List.of(
                     new Hook("chapters$blockFill", "filling a glass bottle from locked water"))),
+            new HookedClass("BoundTickingBlockEntityMixin", "net.minecraft.world.level.chunk.LevelChunk$BoundTickingBlockEntity", null, List.of(
+                    new Hook("chapters$rememberMachine", GENERIC_GATE))),
             new HookedClass("BrewingStandBlockEntityMixin", "net.minecraft.world.level.block.entity.BrewingStandBlockEntity", null, List.of(
                     new Hook("chapters$refuseLockedBrew", "brewing a locked item"))),
             new HookedClass("BucketItemMixin", "net.minecraft.world.item.BucketItem", null, List.of(
-                    new Hook("chapters$blockFill", "filling a bucket with a locked fluid"),
-                    new Hook("chapters$blockEmpty", "emptying a bucket of a locked fluid"))),
+                    new Hook("chapters$blockFill", "filling a bucket with a locked fluid, or in a locked structure"),
+                    new Hook("chapters$blockEmpty", "emptying a bucket of a locked fluid, or in a locked structure"))),
+            new HookedClass("CachedCheckMixin", "net.minecraft.world.item.crafting.RecipeManager$1", null, List.of(
+                    new Hook("chapters$askForEverybody", "keeping machines of other mods fast while their recipe is locked"),
+                    new Hook("chapters$hideLockedRecipe", GENERIC_GATE))),
             new HookedClass("CampfireBlockEntityMixin", "net.minecraft.world.level.block.entity.CampfireBlockEntity", null, List.of(
                     new Hook("chapters$refuseLockedFood", "locked recipes on campfires"))),
             new HookedClass("CrafterBlockMixin", "net.minecraft.world.level.block.CrafterBlock", null, List.of(
@@ -73,6 +80,13 @@ public final class HookCheck {
                     new Hook("chapters$leaveKeptStack", "keeping hoppers away from what a lock threw out of an inventory"))),
             new HookedClass("NaturalSpawnerMixin", "net.minecraft.world.level.NaturalSpawner", null, List.of(
                     new Hook("chapters$refuseLockedSpawn", "natural spawns of a locked entity"))),
+            new HookedClass("RecipeCacheMixin", "net.minecraft.world.item.crafting.RecipeCache", null, List.of(
+                    new Hook("chapters$askForEverybody", "keeping a refused craft of one machine out of the cache that all share"),
+                    new Hook("chapters$askForMachineAgain", GENERIC_GATE),
+                    new Hook("chapters$hideLockedRecipe", GENERIC_GATE))),
+            new HookedClass("RecipeManagerMixin", "net.minecraft.world.item.crafting.RecipeManager", null, List.of(
+                    new Hook("chapters$hideLockedRecipe", GENERIC_GATE),
+                    new Hook("chapters$hideLockedRecipes", GENERIC_GATE))),
             new HookedClass("ServerGamePacketListenerImplMixin", "net.minecraft.server.network.ServerGamePacketListenerImpl", null, List.of(
                     new Hook("chapters$dropLockedBeforeRecipe",
                             "filling a crafting grid from the recipe book with a locked item (the inventory check still runs every second)"),
@@ -86,6 +100,8 @@ public final class HookCheck {
             new HookedClass("StonecutterMenuMixin", "net.minecraft.world.inventory.StonecutterMenu", null, List.of(
                     new Hook("chapters$rememberPlayer", "locked recipes in the stonecutter"),
                     new Hook("chapters$hideLockedResult", "locked recipes in the stonecutter"))),
+            new HookedClass("TrialSpawnerMixin", "net.minecraft.world.level.block.entity.trialspawner.TrialSpawner", null, List.of(
+                    new Hook("chapters$refuseLockedSpawn", "keeping locked entities out of trial spawners"))),
             new HookedClass("CraftingTermSlotMixin", "appeng.menu.slot.CraftingTermSlot", "ae2", List.of(
                     new Hook("chapters$refuseLockedCraft",
                             "refusing a locked craft in an AE2 terminal before it takes the ingredients (its output is still taken away)"))),

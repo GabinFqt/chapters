@@ -37,6 +37,8 @@ public final class LockKind {
     public static final LockKind BLOCK = new LockKind(ContentKind.BLOCK);
     /** Container screens, by the id of their menu type. Not sent to clients either. */
     public static final LockKind SCREEN = new LockKind(ContentKind.SCREEN);
+    /** What is inside a structure. Not sent to clients. */
+    public static final LockKind STRUCTURE = new LockKind(ContentKind.STRUCTURE);
 
     private final ContentKind kind;
 

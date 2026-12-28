@@ -4,7 +4,7 @@
   <img src="src/main/resources/chapters_logo.png" alt="Chapters logo" width="384">
 </p>
 
-Chapters locks items, fluids, recipes, dimensions, entities, blocks, and screens behind **stages** until you grant them.
+Chapters locks items, fluids, recipes, dimensions, entities, blocks, screens, and structures behind **stages** until you grant them.
 
 A stage is an id you choose, like `mypack:iron_age`. The `/chapters` commands, KubeJS, and the FTB Quests Stage fields all use that same id.
 
@@ -16,22 +16,24 @@ This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 
 
 ## What you can lock
 
-- **Items.** Hidden in JEI, EMI and REI, no ground pickup, dropped from the inventory (about once a second), no use, no wearing, no crafting on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter.
+- **Items.** Hidden in JEI, EMI and REI, no ground pickup, dropped from the inventory (about once a second), no use, no wearing, no crafting: on the vanilla grid and stations, in the terminals of Applied Energistics 2, or in the machines of Mekanism and Create.
 - **Fluids.** The player cannot place them or move them with buckets and tanks. JEI, EMI and REI hide them.
-- **One recipe.** That recipe id will not craft on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter, and JEI, EMI and REI hide it. The output item stays free unless you also lock the item.
+- **One recipe.** That recipe id will not craft in any of these places, and JEI, EMI and REI hide it. `recipe:@create` and `recipe_type:` lock a whole mod or type. The output item stays free unless you also lock the item.
 - **Dimensions.** Travel is cancelled (portals, `/tp`). Players already inside are sent back to the Overworld.
-- **Entities.** The player cannot hurt them or right click them, and they do not spawn naturally next to a player without the stage.
+- **Entities.** The player cannot hurt them or right click them, and they do not spawn next to a player without the stage.
 - **Blocks.** The player cannot place, break, or use them. Their items are a separate line.
-- **Screens.** A container screen does not open, whatever opens it. This is how you lock a machine of another mod.
+- **Screens.** A container screen does not open, whatever opens it. This closes a machine of any mod.
+- **Structures.** Nothing inside is broken, placed, or opened. Players can still walk in.
+- **Machines.** A furnace, a machine of Mekanism or Create, and most machines of other mods refuse a locked recipe for the player who placed them.
 - **Loot.** `preventLoot` takes a locked item out of chests, mob drops, and fishing. It is off by default. Loot tables can also ask for a stage.
-- **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions, entities, blocks, or screens. Add a `dimension:`, `entity:`, `block:` or `screen:` line for those.
+- **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions, entities, blocks, screens, or structures. Add a `dimension:`, `entity:`, `block:`, `screen:` or `structure:` line for those.
 - **Mekanism chemicals**, when Mekanism is installed. The player cannot move them by hand. JEI and EMI hide them. This exists on the 1.21 line only.
 
 You can soften a lock (keep it visible in JEI, EMI and REI, or let the player hold the item). See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
 
 The server and every client need the same version of Chapters, on NeoForge 21.1.264 or later.
 
-Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) works if you do not want scripts. JEI, EMI, REI, FTB Quests, FTB Teams, and Mekanism are optional.
+Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) works if you do not want scripts, and you can [build it with commands](https://github.com/GabinFqt/chapters/wiki/Stages-in-game) from the items in your hand. JEI, EMI, REI, FTB Quests, FTB Teams, and Mekanism are optional.
 
 ## Example
 
@@ -59,7 +61,7 @@ Copy-paste recipes: [Examples](https://github.com/GabinFqt/chapters/wiki/Example
 
 ## What stays possible
 
-- The machines of Mekanism and Create refuse a locked recipe for whoever placed them. Machines from other mods can still craft it. `/chapters problems` lists the recipe types concerned. Lock the item as well when those must stay closed.
+- The machines of Mekanism and Create refuse a locked recipe for whoever placed them. So do most machines of other mods. Some can still craft it: `/chapters problems` lists the recipe types concerned. Lock the item as well when those must stay closed.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
 - Mekanism chemicals need Mekanism, and they exist on this 1.21 line only. Chapters **2.x** (Minecraft 26) ignores them.
 
@@ -77,6 +79,8 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 | `/chapters list <player>` | Stages that player has |
 | `/chapters info <stage>` | Where the stage comes from, what it requires, how much it locks, and who has it online |
 | `/chapters check <player> <stage>` | `true` or `false` |
+| `/chapters stage …` | Builds a stage in the game and writes its file. See [Build a stage in the game](https://github.com/GabinFqt/chapters/wiki/Stages-in-game) |
+| `/chapters import <mod>` | Writes the stages of Stagelock, History Stages or ProgressiveStages as stage files. See [Coming from another stage mod](https://github.com/GabinFqt/chapters/wiki/Coming-from-other-stage-mods) |
 | `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`), then reports broken files and problems |
 
 ## Wiki
@@ -90,13 +94,16 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 | [FTB](https://github.com/GabinFqt/chapters/wiki/FTB-integration) | You use Quests or Teams |
 | [Limits](https://github.com/GabinFqt/chapters/wiki/Limits) | You need to know what is still unguarded |
 | [Datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) | You do not want KubeJS |
+| [Build a stage in the game](https://github.com/GabinFqt/chapters/wiki/Stages-in-game) | You want to build a stage from what you hold or look at |
+| [Coming from another stage mod](https://github.com/GabinFqt/chapters/wiki/Coming-from-other-stage-mods) | Your pack used one |
 | [Performance](https://github.com/GabinFqt/chapters/wiki/Performance) | You want to know what Chapters costs on a large pack |
 | [Troubleshooting](https://github.com/GabinFqt/chapters/wiki/Troubleshooting) | A lock does not do what you expected |
 | [For mod developers](https://github.com/GabinFqt/chapters/wiki/For-mod-developers) | Your mod grants stages, or reacts to them |
+| [Minecraft 1.21 and 26](https://github.com/GabinFqt/chapters/wiki/Minecraft-versions) | You want to know what is different on Minecraft 26 |
 
 ## For mod developers
 
-Depend on the jar from Modrinth Maven (`https://api.modrinth.com/maven`): `maven.modrinth:chapters:<version>`.
+Depend on the jar from Modrinth Maven (`https://api.modrinth.com/maven`): `maven.modrinth:chapters:<version>`. From 1.10, GitHub Packages has it with its sources and Javadoc: `com.gabinx.chapters:chapters:<version>`.
 
 `ChaptersAPI` grants stages and tells what is locked for a player. `StageEvent` on the NeoForge event bus tells when a player gains or loses a stage. Only the `com.gabinx.chapters.api` packages are stable. Details: [For mod developers](https://github.com/GabinFqt/chapters/wiki/For-mod-developers).
 
@@ -111,6 +118,8 @@ Requirements: Java 21, NeoForge 21.1.264 or later.
 ```
 
 Wiki sources live in [`wiki/`](wiki/). Keep `wiki/` and [`DESCRIPTION.md`](DESCRIPTION.md) identical on `main` and `26`. Publish with `./scripts/publish-wiki.sh` (needs [`gh`](https://cli.github.com/) auth). Create the wiki's first page on GitHub if `*.wiki.git` is missing.
+
+The same pages make a documentation site, with a search, the JSON schema and the Javadoc of the API: `./gradlew apiJavadoc && python3 docs-site/prepare.py && mkdocs serve` (`pip install -r docs-site/requirements.txt` first). The **Docs** workflow builds it on every push and keeps it as an artifact. It is not published. A new page of `wiki/` goes in the `nav` of [`mkdocs.yml`](mkdocs.yml) too, or the build fails.
 
 The rule for which package may use which is in [`stage/package-info.java`](src/main/java/com/gabinx/chapters/stage/package-info.java), and `PackageRulesTest` checks it: the core (`logic`, `stage`) never uses the packages above it.
 
@@ -134,6 +143,8 @@ set -a && source .env && set +a && ./gradlew publishMods
 
 Platforms with an empty project id are skipped.
 
+The release workflow then publishes the jar, its sources and the Javadoc of the API to GitHub Packages, with the token that GitHub gives to the run. Nothing publishes there from another machine.
+
 ### Testing
 
 `./gradlew test` runs the unit tests. The flags protocol has more runs:
@@ -146,6 +157,8 @@ Platforms with an empty project id are skipped.
 ./gradlew runCuriosGameTestServer
 ./gradlew runAccessoriesGameTestServer
 ./gradlew runCreateGameTestServer
+./gradlew runFarmersGameTestServer
+./gradlew runEnergizedGameTestServer
 ./gradlew runClientE2e
 ./gradlew runClientE2eEmi
 ./gradlew runClientE2eEmiJei
@@ -166,7 +179,7 @@ Platforms with an empty project id are skipped.
 
 `runMekanismGameTestServer` starts Chapters with Mekanism, on the stages and tests of `src/e2emek`. It moves chemicals the way a player does (machine slots, Gauge Dropper), runs its machines on locked recipes, and checks the lock index and what Chapters expects of Mekanism's JEI and EMI ingredients. Its count is `EXPECTED_MEK_GAMETESTS`.
 
-`runAe2GameTestServer` starts Chapters with Applied Energistics 2 (`src/e2eae2`) and crafts in a real terminal. `runCuriosGameTestServer` starts it with Curios and Sophisticated Backpacks (`src/e2ecurios`), and `runAccessoriesGameTestServer` with Accessories (`src/e2eaccessories`). `runCreateGameTestServer` starts it with Create (`src/e2ecreate`) and runs each of its machines on a locked recipe. Their counts are `EXPECTED_AE2_GAMETESTS`, `EXPECTED_CURIOS_GAMETESTS`, `EXPECTED_ACCESSORIES_GAMETESTS` and `EXPECTED_CREATE_GAMETESTS`.
+`runAe2GameTestServer` starts Chapters with Applied Energistics 2 (`src/e2eae2`) and crafts in a real terminal. `runCuriosGameTestServer` starts it with Curios and Sophisticated Backpacks (`src/e2ecurios`), and `runAccessoriesGameTestServer` with Accessories (`src/e2eaccessories`). `runCreateGameTestServer` starts it with Create (`src/e2ecreate`) and runs each of its machines on a locked recipe. `runFarmersGameTestServer` (`src/e2efarmers`) and `runEnergizedGameTestServer` (`src/e2eenergized`) start it with Farmer's Delight and Energized Power, two mods that Chapters has no code for, and run their machines on a locked recipe. Their counts are `EXPECTED_AE2_GAMETESTS`, `EXPECTED_CURIOS_GAMETESTS`, `EXPECTED_ACCESSORIES_GAMETESTS`, `EXPECTED_CREATE_GAMETESTS`, `EXPECTED_FARMERS_GAMETESTS` and `EXPECTED_ENERGIZED_GAMETESTS`.
 
 `runClientE2e` opens a flat creative world and checks JEI, the recipe-viewer log lines, respawn, and rejoin. It writes `run-e2e/e2e-report.md`, with the time JEI takes to hide and show every vanilla item (`timing` rows, never a failure). It needs a display. GitHub Actions runs it under `xvfb`.
 

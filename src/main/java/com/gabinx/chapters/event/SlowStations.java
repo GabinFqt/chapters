@@ -4,6 +4,7 @@ import com.gabinx.chapters.api.MachineGate;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
+import com.gabinx.chapters.stage.MachineOwners;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -52,7 +53,7 @@ public final class SlowStations {
         if (StageManager.get().book().hasNoCraftLocks() || !(stand.getLevel() instanceof ServerLevel level)) {
             return false;
         }
-        if (MachineGate.getOwner(stand) == null) {
+        if (MachineOwners.resolve(stand) == null) {
             return false;
         }
         ItemStack ingredient = stand.getItem(INGREDIENT_SLOT);

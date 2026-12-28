@@ -25,7 +25,9 @@ class DuplicateKeyTest {
         List<Path> files = new ArrayList<>();
         for (String folder : List.of("src", "schema", "examples")) {
             try (Stream<Path> found = Files.walk(ProjectFiles.find(folder))) {
-                found.filter(path -> path.toString().endsWith(".json")).forEach(files::add);
+                // The files of other stage mods for the import are samples, and one of them is broken on purpose.
+                found.filter(path -> path.toString().endsWith(".json") && !path.toString().contains("import"))
+                        .forEach(files::add);
             }
         }
         assertFalse(files.stream().noneMatch(file -> file.endsWith("en_us.json")), "the language file should be among them");

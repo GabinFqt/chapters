@@ -24,6 +24,8 @@ public final class ChaptersCommand {
                 .then(StageListCommand.info())
                 .then(WhyCommand.why())
                 .then(ProblemsCommand.problems())
+                .then(StageEditCommand.stage())
+                .then(ImportCommand.imports())
                 .then(ReloadCommand.reload()));
     }
 }

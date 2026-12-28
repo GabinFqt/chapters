@@ -38,8 +38,10 @@ What a pack can add in 1.10 costs this:
 - `components` and `predicates`: the check of that item compares the stack with each such entry of the item, only while the player lacks the stage. Items without such an entry cost nothing more. The comparison is the game's own item predicate: about 25 ns for each entry on a potion. Other components can take more or less.
 - `!`, `recipe:@mod` and `recipe_type:`: nothing in a check. They are resolved in the rebuild. `recipe:@mod` and `recipe_type:` read every recipe once for each mod or type named.
 - `requires`: only read when a stage is given or when another mod changes an FTB team.
-- Entities: nothing on a tick. `preventSpawn` is one lookup when the game has found a place where a mob fits, with the player it has already found: Chapters never looks for players. `preventAttack` runs each time something is about to be hurt, and stops at once when no living thing caused it. The owner of a pet is only looked for when the target is locked.
+- Entities: nothing on a tick. `preventSpawn` is one lookup when a mob would appear. For a natural spawn it uses the player that the game has already found. For a spawner it looks for the nearest player, once, and only for a type that a stage locks. `preventAttack` runs each time something is about to be hurt, and stops at once when no living thing caused it. The owner of a pet is only looked for when the target is locked.
 - `preventLoot`: one lookup for each stack when loot is rolled. In a pack that never writes it, one variable is read.
+- `structure:`: nothing on a tick, and nothing about where players walk. When a player clicks, breaks or places a block, Chapters asks the game which structures are in that chunk, and keeps the answer for a second while the clicks stay in that chunk. When no stage locks a structure, it only looks at an empty table.
+- A machine of **another mod**: one field is written before each block entity ticks, and only while something locks a craft. Otherwise one variable is read. When a machine finds a recipe in its tick, that recipe gets the check of a furnace. A search that finds nothing costs nothing more, and neither do machines that ask for no recipe.
 - `chapters:has_stage`: one lookup in the player's stages, when the loot table asks.
 - A kind of content or a machine that another mod adds: the same lookup as an item or a furnace, each time that mod asks.
 - `block:`: one or two checks when a player clicks, hits, places or breaks a block, on the server and on their client. Each is one table lookup, or two when the block shares the item of another one, such as a wall torch. Blocks that change without a player cost nothing.
@@ -107,9 +109,40 @@ Before Chapters 1.10, JEI was asked about each locked item. The same workflow th
 
 ## On a running server
 
-`PerfGameTests` runs on every push too, on a real server with 2 000 items, 60 stages, 5 000 recipes and an FTB party. It covers what the table above leaves out: a whole login, a pickup, a hit, a chest, a stage change with what it sends, an inventory check with the slots read from the player. On an Apple M1 Max: 16 ms for a login, 0.002 ms for a pickup, 0.02 ms for an inventory check, 0.02 ms for a stage change, 0.14 ms for one in a party of two. For the world: 0.0005 ms to ask whether a locked cow can be hurt by the player, of which 0.00035 ms is the game itself, 0.00007 ms for a spawn attempt, and 0.007 ms to take 27 locked stacks out of a chest. The limits are at least ten times higher. The numbers of each push are on the page of the run, under `server-performance`.
+`PerfGameTests` runs on every push too, on a real server with 2 000 items, 60 stages, 5 000 recipes and an FTB party. It covers what the table above leaves out: a whole login, a pickup, a hit, a chest, a stage change with what it sends, an inventory check with the slots read from the player. On an Apple M1 Max: 16 ms for a login, 0.002 ms for a pickup, 0.02 ms for an inventory check, 0.02 ms for a stage change, 0.14 ms for one in a party of two. For the world: 0.0005 ms to ask whether a locked cow can be hurt by the player, of which 0.00035 ms is the game itself, 0.00007 ms for a spawn attempt, and 0.007 ms to take 27 locked stacks out of a chest. For a machine of another mod: 0.7 ns more for each block entity tick while something locks a craft (2.7 ns for the call, 2.0 ns when nothing does), 48 ns for a recipe in no stage, and 264 ns for a locked one. 1 000 machines that search on every tick and find a locked recipe take 0.26 ms. For a click in a chunk with a locked structure: 87 ns. The limits are at least ten times higher. The numbers of each push are on the page of the run, under `server-performance`.
 
 Run it yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv`.
+
+## Compared with other stage mods
+
+**No side-by-side run was made.** Nobody has started these mods with the same pack and measured them, so this page does not say how many times faster one is. The table compares how the work is done, read in the source code of one version of each mod. The only times are those of Chapters, from the tables above.
+
+| Mod, version read | One item check | Work on a timer, for each player |
+| --- | --- | --- |
+| **Chapters** 1.10 | A hash lookup by item id: 30 ns with 20 000 locked items | The inventory, once a second: 0.0012 ms for 42 slots |
+| Stagelock 0.1.4, commit `68de41b` | A hash lookup by item, then the rules without an item id. Block, fluid, entity and dimension checks first copy all the rules (`RestrictionManager.rules`) | The inventory, when it changed and every 20 ticks |
+| History Stages 6.4.0, commit `e123e7b` | Hash lookups to find the stages, then a walk over the item entries of those stages (`ItemActionLocks.isBlockedBy`) | Zones on every tick, when the pack has some. No inventory scan |
+| ProgressiveStages 3.1.0 | A walk over every entry of the kind (`LockRegistry`, `findStages`) | Every 10 ticks, all entity types for hidden mobs. The inventory scan is off by default |
+| Decursio Stages 1.2.1 | A walk over the restriction files, with a hash lookup in each | On every tick, the active rules and a comparison of 36 slots with the last ones |
+| Another Stages, commit `7f56fc2` | A walk over the item entries, compared as text (`StageIdMatchers`) | Every 30 ticks, 41 slots against the entries of the active rules |
+| Game Stages Reborn 15.1.1, commit `2917df6` | None: it stores stages and locks nothing itself | Nothing |
+
+What happens when a player gains a stage:
+
+| Mod | Sent to the client | Recipe viewers |
+| --- | --- | --- |
+| **Chapters** | The id of that stage. With FTB Teams, the stages of the team | JEI, EMI and REI get what changed, without a reload |
+| Stagelock | All the stages of the player | JEI gets the difference, EMI reloads |
+| History Stages | All the unlocked stages. The client then draws all its chunks again | JEI gets the difference, EMI reloads when hiding is on |
+| ProgressiveStages | The stages and all the locks again | JEI gets the difference, EMI reloads |
+| Decursio Stages | All the stages, and the ids of all blocked recipes | JEI and REI get the difference, EMI reloads |
+| Another Stages | The three sets of stages | JEI gets the difference, after a walk over all items and recipes |
+
+How to read this:
+
+- A walk over the entries gets longer with the pack, and a hash lookup does not. With a few dozen entries nobody notices either of them. It matters with thousands of ids listed one by one. A rule by mod or by tag is a single entry in all of these mods.
+- Some of these mods do more: disguised ores, zones, conditions, triggers. Part of their work pays for that.
+- A later version can be different. If you measure one of these on the same pack, open an issue with the numbers.
 
 ## How it is measured
 

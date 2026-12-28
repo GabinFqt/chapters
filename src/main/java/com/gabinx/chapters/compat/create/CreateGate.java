@@ -52,12 +52,12 @@ public final class CreateGate {
         if (MachineRecipe.nothingIsLocked() || !(machine.getLevel() instanceof ServerLevel level)) {
             return true;
         }
-        return MachineOwners.ownerOf(machine) == null
+        return MachineOwners.resolve(machine) == null
                 || mayMake(level, machine, RecipeIds.of(level.getServer(), recipe), recipe);
     }
 
     private static boolean mayMake(ServerLevel level, BlockEntity machine, @Nullable ResourceLocation id, Recipe<?> recipe) {
-        UUID placer = MachineOwners.ownerOf(machine);
+        UUID placer = MachineOwners.resolve(machine);
         if (placer == null) {
             return true;
         }
@@ -111,7 +111,7 @@ public final class CreateGate {
      * that takes a fluid without a recipe, a bucket for instance, is no craft.
      */
     public static boolean maySpoutFill(BlockEntity spout, ItemStack stack, FluidStack fluid) {
-        if (MachineRecipe.nothingIsLocked() || MachineOwners.ownerOf(spout) == null) {
+        if (MachineRecipe.nothingIsLocked() || MachineOwners.resolve(spout) == null) {
             return true;
         }
         Level level = spout.getLevel();
@@ -138,7 +138,7 @@ public final class CreateGate {
 
     /** Same for the Item Drain, which is only told that the item can be emptied. */
     public static boolean mayDrainEmpty(BlockEntity drain, ItemStack stack) {
-        if (MachineRecipe.nothingIsLocked() || MachineOwners.ownerOf(drain) == null) {
+        if (MachineRecipe.nothingIsLocked() || MachineOwners.resolve(drain) == null) {
             return true;
         }
         Optional<RecipeHolder<Recipe<SingleRecipeInput>>> recipe =

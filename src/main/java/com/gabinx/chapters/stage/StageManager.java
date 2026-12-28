@@ -11,6 +11,7 @@ import com.gabinx.chapters.logic.StageRuleCheck;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
@@ -209,6 +210,36 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
             scriptProblems = report(runtime, problems);
             checkRules();
         }
+    }
+
+    /**
+     * Takes stage files that a command has just written, without a {@code /reload}: the recipes, tags and other stages of
+     * the server are the same as before. The files are in a datapack, so the next reload reads the same.
+     *
+     * @return the mistakes in them, which are also in the log
+     * @throws JsonParseException when one of them cannot be read as a stage; nothing has changed then
+     */
+    public StageProblems updateFiles(Map<ResourceLocation, JsonObject> files) {
+        StageProblems problems = new StageProblems();
+        Map<ResourceLocation, StageDefinition> changed = new LinkedHashMap<>();
+        files.forEach((id, json) -> {
+            StageJsonCheck.check(json, problems.forStage(id));
+            changed.put(id, StageDefinition.fromJson(id, json));
+        });
+        book.updateDatapack(changed);
+        skippedFiles = skippedFiles.stream()
+                .filter(skipped -> files.keySet().stream().noneMatch(id -> fileOf(id).equals(skipped.file())))
+                .toList();
+        auditLoadedPlayersAfterReload();
+        StageChanges.effects().broadcastLocks();
+        // The number is about every file, the log about the new ones.
+        StageProblems all = new StageProblems();
+        StageContentCheck.check(book.allDefinitions().values().stream()
+                .filter(stage -> book.getDatapack(stage.id()).orElse(null) == stage).toList(), book.catalog(), all);
+        datapackProblems = all.count() + problems.count();
+        report(changed.values(), problems);
+        checkRules();
+        return problems;
     }
 
     private void reportDatapackProblems() {

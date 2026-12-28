@@ -20,8 +20,8 @@ public final class FakePlayers {
     }
 
     /**
-     * The real player whose id it carries, as that of a Deployer does. Otherwise whoever placed the machine it stands
-     * in, when Chapters remembers that. {@code null} when neither is known.
+     * The real player whose id it carries, as that of a Deployer does. Otherwise the owner of the machine it stands in,
+     * found as for its recipes: see {@link MachineOwners}. {@code null} when neither is known.
      */
     @Nullable
     public static UUID ownerOf(ServerPlayer fake) {
@@ -33,7 +33,11 @@ public final class FakePlayers {
         BlockPos pos = fake.blockPosition();
         // Without this, the question could load a chunk.
         BlockEntity machine = fake.level().isLoaded(pos) ? fake.level().getBlockEntity(pos) : null;
-        return machine == null ? null : MachineOwners.ownerOf(machine);
+        if (machine == null) {
+            return null;
+        }
+        UUID owner = MachineOwners.ownerOf(machine);
+        return owner == null && MachineOwners.remembers(machine) ? MachineOwners.adopt(machine) : owner;
     }
 
     /** The stages it is judged by, or {@code null} for a real player and for a fake one that no lock stops. */

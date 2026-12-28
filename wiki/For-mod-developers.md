@@ -8,7 +8,7 @@ The events, the lock queries, `addTeamStage`, and `ChaptersClientAPI` need versi
 
 ## Dependency
 
-Chapters has no Maven of its own. Use the jar from Modrinth:
+From Modrinth, without an account. This is the jar alone:
 
 ```kotlin
 repositories {
@@ -22,7 +22,29 @@ dependencies {
 }
 ```
 
-Use a **1.x** version for Minecraft 1.21. If Chapters is optional for your mod, only touch its classes after `ModList.get().isLoaded("chapters")`.
+From GitHub Packages, from version 1.10. This one also has the sources and the Javadoc, which your IDE then shows. GitHub asks for an account even for public packages, so give it a [personal access token](https://github.com/settings/tokens) (classic) with the scope `read:packages`:
+
+```kotlin
+repositories {
+    maven("https://maven.pkg.github.com/GabinFqt/chapters") {
+        credentials {
+            username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
+            password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
+        }
+        content { includeGroup("com.gabinx.chapters") }
+    }
+}
+
+dependencies {
+    compileOnly("com.gabinx.chapters:chapters:<version>")
+}
+```
+
+Write `gpr.user` and `gpr.key` in the `gradle.properties` of your home folder (`~/.gradle/`), never in your repository.
+
+Neither one brings other mods with it. To have Chapters in your dev runs too, add the same line with `runtimeOnly`.
+
+Use a **1.x** version for Minecraft 1.21 and a **2.x** version for Minecraft 26. If Chapters is optional for your mod, only touch its classes after `ModList.get().isLoaded("chapters")`.
 
 ## Stages
 
@@ -120,11 +142,15 @@ if (SPELL.isBlocked(player, spellId, LockFlag.PREVENT_USE)) {
 }
 ```
 
-It is one hash lookup, on both sides, and `false` for a player in creative or spectator. `getStagesUnlocking(player, id)` gives the stages for a message. The kinds of Chapters are there too: `LockKind.ITEM`, `FLUID`, `CHEMICAL`, `RECIPE`, `DIMENSION`, `ENTITY`, `BLOCK`, `SCREEN`. If your mod spawns mobs itself, ask `LockKind.ENTITY` with `LockFlag.PREVENT_SPAWN` for the player it spawns them for. If your machine opens its screen with `player.openMenu`, a pack can already lock it with `screen:`.
+It is one hash lookup, on both sides, and `false` for a player in creative or spectator. `getStagesUnlocking(player, id)` gives the stages for a message. The kinds of Chapters are there too: `LockKind.ITEM`, `FLUID`, `CHEMICAL`, `RECIPE`, `DIMENSION`, `ENTITY`, `BLOCK`, `SCREEN`, `STRUCTURE`. If your mod spawns mobs itself, ask `LockKind.ENTITY` with `LockFlag.PREVENT_SPAWN` for the player it spawns them for. If your machine opens its screen with `player.openMenu`, a pack can already lock it with `screen:`.
 
 ## Lock your machines
 
-A machine runs without a player, so Chapters looks at who **placed** it. Tell it which blocks are yours, in the constructor of your mod:
+A machine runs without a player, so Chapters looks at who **placed** it.
+
+**You may have nothing to do.** From 1.10, a block entity that calls `RecipeManager.getRecipeFor`, `getRecipesFor` or a `RecipeManager.createCheck` in its own server tick no longer gets a locked recipe. For that to be right, do not keep the answer in a cache that several machines share: it was made for one owner. `byKey`, `byType` and `getAllRecipesFor` are not filtered.
+
+Ask Chapters yourself when your machine finds its recipes in another way, has several outputs, fluids or chemicals, or must stop a recipe that is already running. Tell it which blocks are yours, in the constructor of your mod:
 
 ```java
 MachineGate.trackOwners(block -> block instanceof CrusherBlockEntity);
@@ -148,9 +174,9 @@ if (!MachineGate.mayCraft(this, recipe.id(), result)) {
 | `coversRecipeTypes(ids...)` | Once: every machine that uses these recipe types asks |
 | `getOwner(machine)`, `setOwner(machine, player)` | For a machine that is not placed like a block |
 
-For a block, the last player who used it with a stage that the owner lacks counts too: see the [rule](Limits#whose-stages-count-for-a-machine). For that, the block must be tracked and answer a right click. The answer is `true` when nobody knows the owner, when the owner has the stage, also offline, and when the pack sets `lockMachinesByOwner = false`. It follows `preventStationCraft`. Ask for each output when there are several, and do not keep the answer for more than a second: the owner can gain the stage at any moment. A check is a few hash lookups, or nothing when no stage locks a craft.
+For a block, the last player who used it with a stage that the owner lacks counts too: see the [rule](Limits#whose-stages-count-for-a-machine). For that, the block must be tracked and answer a right click. The answer is `true` when nobody knows the owner (unless the pack sets `machinesWithoutOwner`), when the owner has the stage, also offline, and when the pack sets `lockMachinesByOwner = false`. It follows `preventStationCraft`. Ask for each output when there are several, and do not keep the answer for more than a second: the owner can gain the stage at any moment. A check is a few hash lookups, or nothing when no stage locks a craft.
 
-Chapters only sees recipes, so it warns the pack author about locked ones in any recipe type that it does not know, `mymod:crushing` for instance. Once **all** your machines of that type ask, say so with `coversRecipeTypes`, and the warning goes away. An id that no recipe type has is ignored.
+Chapters only sees recipes, so it warns the pack author about locked ones in any recipe type that it does not know, `mymod:crushing` for instance. Once **all** your machines of that type ask, say so with `coversRecipeTypes`, and the warning goes away. It also goes away by itself when a machine has asked the game for that type in its tick. An id that no recipe type has is ignored.
 
 ### Example: a crusher
 

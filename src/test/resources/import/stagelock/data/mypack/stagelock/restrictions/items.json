@@ -1,0 +1,18 @@
+{
+  "rules": [
+    {
+      "type": "stagelock:item",
+      "requires": "iron_age",
+      "items": ["#c:gems/diamond", "@mekanism"],
+      "except": ["mekanism:configurator"],
+      "actions": { "pickup": false, "hold": "allow", "viewer": "show" }
+    },
+    { "type": "stagelock:item", "requires": ["iron_age", "nether"], "items": "minecraft:beacon" },
+    { "type": "stagelock:item", "requires": { "any_of": [["a", "b"], "c"] }, "items": ["minecraft:elytra"] },
+    { "type": "stagelock:item", "requires": { "not": "iron_age" }, "items": ["minecraft:stone_sword"] },
+    {
+      "type": "stagelock:item", "requires": "iron_age",
+      "items": [{ "items": "minecraft:diamond_sword", "components": { "minecraft:damage": 5 } }]
+    }
+  ]
+}

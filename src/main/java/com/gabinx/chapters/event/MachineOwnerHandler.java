@@ -1,6 +1,7 @@
 package com.gabinx.chapters.event;
 
 import com.gabinx.chapters.ChaptersRegistries;
+import com.gabinx.chapters.stage.GenericGate;
 import com.gabinx.chapters.stage.MachineOwners;
 import com.gabinx.chapters.stage.OwnerStages;
 import net.minecraft.server.level.ServerPlayer;
@@ -11,7 +12,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
 /**
- * Remembers who placed the machines that {@link com.gabinx.chapters.stage.StationGate} checks. The owner is stored even
+ * Remembers who placed the machines that {@link com.gabinx.chapters.stage.StationGate} and {@link GenericGate} check. The owner is stored even
  * when nothing is locked yet, so a lock added later applies to it.
  */
 public final class MachineOwnerHandler {
@@ -19,13 +20,15 @@ public final class MachineOwnerHandler {
     }
 
     public static void onPlaced(BlockEvent.EntityPlaceEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) {
+        BlockEntity placed = event.getLevel().getBlockEntity(event.getPos());
+        if (placed == null || !MachineOwners.remembers(placed)) {
             return;
         }
-        BlockEntity placed = event.getLevel().getBlockEntity(event.getPos());
-        if (placed != null && MachineOwners.isTracked(placed)) {
+        if (event.getEntity() instanceof ServerPlayer player) {
             MachineOwners.setOwner(placed, player);
         }
+        // Still nobody when something else placed it, or a fake player whose owner is not known.
+        MachineOwners.resolve(placed);
     }
 
     /** Last, so that only a click that nobody refuses counts. */
@@ -36,7 +39,7 @@ public final class MachineOwnerHandler {
             return;
         }
         BlockEntity used = event.getLevel().getBlockEntity(event.getPos());
-        if (used != null && MachineOwners.isTracked(used)) {
+        if (used != null && MachineOwners.remembers(used)) {
             MachineOwners.onUsedBy(used, player);
         }
     }

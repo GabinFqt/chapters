@@ -16,16 +16,16 @@ This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 
 
 ## What you can lock
 
-- **Items.** Hidden in JEI, no ground pickup, dropped from the inventory (about once a second), no crafting on the vanilla grid.
-- **Fluids.** The player cannot place them or move them with buckets and tanks. JEI hides them.
-- **One recipe.** That recipe id will not craft on the vanilla grid, and JEI hides it. The output item stays free unless you also lock the item.
+- **Items.** Hidden in JEI and EMI, no ground pickup, dropped from the inventory (about once a second), no use, no wearing, no crafting on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter.
+- **Fluids.** The player cannot place them or move them with buckets and tanks. JEI and EMI hide them.
+- **One recipe.** That recipe id will not craft on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter, and JEI and EMI hide it. The output item stays free unless you also lock the item.
 - **Dimensions.** Travel is cancelled (portals, `/tp`). Players already inside are sent back to the Overworld.
 - **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions. Add a `dimension:` line for those.
-- **Mekanism chemicals**, when Mekanism is installed. The player cannot move them by hand. JEI hides them. This exists on the 1.21 line only.
+- **Mekanism chemicals**, when Mekanism is installed. The player cannot move them by hand. JEI and EMI hide them. This exists on the 1.21 line only.
 
-You can soften a lock (keep it visible in JEI, or let the player hold the item). See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
+You can soften a lock (keep it visible in JEI and EMI, or let the player hold the item). See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
 
-Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) works if you do not want scripts. JEI, FTB Quests, FTB Teams, and Mekanism are optional.
+Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) works if you do not want scripts. JEI, EMI, FTB Quests, FTB Teams, and Mekanism are optional.
 
 ## Example
 
@@ -53,7 +53,7 @@ Copy-paste recipes: [Examples](https://github.com/GabinFqt/chapters/wiki/Example
 
 ## What stays possible
 
-- Smithing tables, mechanical crafters, and other machines can still craft. Lock the item as well when those must stay closed.
+- Campfires, mechanical crafters, and machines from other mods can still craft. Lock the item as well when those must stay closed.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
 - Mekanism chemicals need Mekanism, and they exist on this 1.21 line only. Chapters **2.x** (Minecraft 26) ignores them.
 
@@ -63,8 +63,8 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 
 | Command | What it does |
 | --- | --- |
-| `/chapters add <players> <stage>` | Grants the stage. `@a` works |
-| `/chapters remove <players> <stage>` | Revokes it. `@a` works |
+| `/chapters add <players> <stage>` | Grants the stage. `@a` works. Fails if every player already has it |
+| `/chapters remove <players> <stage>` | Revokes it. `@a` works. Fails if no player has it |
 | `/chapters list <player>` | Stages that player has |
 | `/chapters check <player> <stage>` | `true` or `false` |
 | `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`) |
@@ -103,7 +103,7 @@ Wiki sources live in [`wiki/`](wiki/). Keep `wiki/` and [`DESCRIPTION.md`](DESCR
 
 ### Releases
 
-Tag this branch `v1.0`, `v1.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v1.*` tag runs GitHub Actions (build, GitHub Release, Modrinth and CurseForge via `publishMods`). Use `v2.*` only on branch `26`.
+Tag this branch `v1.0`, `v1.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v1.*` tag runs GitHub Actions: first every job of `build.yml` (unit tests, GameTests, client harness), then, only if they all pass, the GitHub Release, Modrinth and CurseForge via `publishMods`. Use `v2.*` only on branch `26`.
 
 Publishing uses the [`mod-publish-plugin`](https://modmuss50.github.io/mod-publish-plugin/).
 
@@ -121,16 +121,23 @@ Platforms with an empty project id are skipped.
 
 ### Testing
 
-`./gradlew test` runs the unit tests. The flags protocol has two more runs:
+`./gradlew test` runs the unit tests. The flags protocol has more runs:
 
 ```bash
 ./gradlew runGameTestServer
+./gradlew runBareGameTestServer
 ./gradlew runClientE2e
+./gradlew runClientE2eEmi
+./gradlew runClientE2eEmiJei
 ```
 
 `runGameTestServer` is headless. It checks pickup, drops, crafting, fluids, the End, respawn, and `/reload`. Success is the log line `All N required tests passed`. CI also checks that N equals `EXPECTED_GAMETESTS` in `.github/workflows/build.yml`, so bump that value whenever you add or remove a GameTest.
 
+`runBareGameTestServer` starts Chapters alone, without KubeJS, JEI or the FTB mods, on the stages and tests of `src/e2ebare`. It covers what those mods hide, such as the moment tags are bound. Its count is `EXPECTED_BARE_GAMETESTS`.
+
 `runClientE2e` opens a flat creative world and checks JEI, the recipe-viewer log lines, respawn, and rejoin. It writes `run-e2e/e2e-report.md`. It needs a display. GitHub Actions runs it under `xvfb`.
+
+`runClientE2eEmi` (EMI, no JEI) and `runClientE2eEmiJei` (both) do the same for EMI, with a shorter list of checks. Their reports are in `run-e2e-emi/` and `run-e2e-emi-jei/`.
 
 LAN with a second player and a dedicated server stay manual.
 

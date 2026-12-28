@@ -60,7 +60,8 @@ public final class StageSync {
                 mgr.book().chemicalJeiStagesIndexView(),
                 mgr.book().recipeJeiStagesIndexView(),
                 mgr.book().fluidTransferStagesIndexView(),
-                mgr.book().chemicalTransferStagesIndexView()
+                mgr.book().chemicalTransferStagesIndexView(),
+                mgr.book().itemUseStagesIndexView()
         );
     }
 }

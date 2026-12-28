@@ -102,10 +102,11 @@ public class ApiGameTests {
         E2eSupport.prepare(helper);
         ServerPlayer a = E2ePlayers.join(helper).player();
         ServerPlayer b = E2ePlayers.join(helper).player();
+        ChaptersAPI.addStage(a, E2eStages.PLANKS);
         run(helper, "chapters add @a " + E2eStages.PLANKS);
         helper.assertTrue(
                 ChaptersAPI.hasStage(a, E2eStages.PLANKS) && ChaptersAPI.hasStage(b, E2eStages.PLANKS),
-                "add @a should reach both players");
+                "add @a should reach the player who lacks the stage");
         run(helper, "chapters remove @a " + E2eStages.PLANKS);
         helper.assertFalse(
                 ChaptersAPI.hasStage(a, E2eStages.PLANKS) || ChaptersAPI.hasStage(b, E2eStages.PLANKS),

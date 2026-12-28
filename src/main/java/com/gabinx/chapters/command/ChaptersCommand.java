@@ -17,6 +17,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -40,14 +41,7 @@ public final class ChaptersCommand {
                                             Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "player");
                                             ResourceLocation stage = ResourceLocationArgument.getId(ctx, "stage");
                                             requireStage(StageCommandActions.canAdd(StageManager.get().stageIds(), stage), stage);
-                                            for (ServerPlayer player : players) {
-                                                ChaptersAPI.addStage(player, stage);
-                                                ctx.getSource().sendSuccess(
-                                                        () -> Component.translatable("commands.chapters.add.success", stage.toString(), player.getGameProfile().getName()),
-                                                        true
-                                                );
-                                            }
-                                            return players.size();
+                                            return change(ctx.getSource(), players, stage, true);
                                         }))))
                 .then(Commands.literal("remove")
                         .then(Commands.argument("player", EntityArgument.players())
@@ -62,14 +56,7 @@ public final class ChaptersCommand {
                                                 accepted |= StageCommandActions.canRemove(StageManager.get().stageIds(), ChaptersAPI.getStages(player), stage);
                                             }
                                             requireStage(accepted, stage);
-                                            for (ServerPlayer player : players) {
-                                                ChaptersAPI.removeStage(player, stage);
-                                                ctx.getSource().sendSuccess(
-                                                        () -> Component.translatable("commands.chapters.remove.success", stage.toString(), player.getGameProfile().getName()),
-                                                        true
-                                                );
-                                            }
-                                            return players.size();
+                                            return change(ctx.getSource(), players, stage, false);
                                         }))))
                 .then(Commands.literal("list")
                         .then(Commands.argument("player", EntityArgument.player())
@@ -112,6 +99,43 @@ public final class ChaptersCommand {
                             );
                             return 1;
                         })));
+    }
+
+    /** Adds or removes the stage for every player, and fails only when that changed nothing for any of them. */
+    private static int change(
+            CommandSourceStack source, Collection<ServerPlayer> players, ResourceLocation stage, boolean add) {
+        // Read before the first change: it reaches a whole party, whose other members would then look unchanged.
+        List<ServerPlayer> expected = players.stream()
+                .filter(player -> ChaptersAPI.hasStage(player, stage) != add)
+                .toList();
+        for (ServerPlayer player : players) {
+            if (add) {
+                ChaptersAPI.addStage(player, stage);
+            } else {
+                ChaptersAPI.removeStage(player, stage);
+            }
+        }
+        int changed = 0;
+        for (ServerPlayer player : expected) {
+            if (ChaptersAPI.hasStage(player, stage) == add) {
+                changed++;
+                source.sendSuccess(
+                        () -> Component.translatable(
+                                add ? "commands.chapters.add.success" : "commands.chapters.remove.success",
+                                stage.toString(), player.getGameProfile().getName()),
+                        true
+                );
+            }
+        }
+        if (changed == 0) {
+            for (ServerPlayer player : players) {
+                // A player who was expected to change did not: a StageEvent listener refused it.
+                String key = expected.contains(player) ? "commands.chapters.error.refused"
+                        : add ? "commands.chapters.add.already" : "commands.chapters.check.false";
+                source.sendFailure(Component.translatable(key, player.getGameProfile().getName(), stage.toString()));
+            }
+        }
+        return changed;
     }
 
     private static void requireStage(boolean accepted, ResourceLocation stage) throws CommandSyntaxException {

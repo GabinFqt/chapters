@@ -2,6 +2,9 @@ package com.gabinx.chapters.compat.kubejs;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.logic.RestrictionFlags;
+import com.gabinx.chapters.logic.StageJsonCheck;
+import com.gabinx.chapters.logic.StageJsonCheck.EntryKind;
+import com.gabinx.chapters.logic.StageProblems;
 import com.gabinx.chapters.stage.StageDefinition;
 import com.gabinx.chapters.stage.StageManager;
 import com.google.gson.Gson;
@@ -22,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 public final class ChaptersKubeJSBridge {
     private static final Gson GSON = new Gson();
@@ -119,16 +123,17 @@ public final class ChaptersKubeJSBridge {
 
     private static void flushToStageManager() {
         var defs = new ArrayList<StageDefinition>();
+        var problems = new StageProblems();
         for (var entry : RAW.entrySet()) {
             ResourceLocation id = entry.getKey();
             RestrictionFlags defaults = STAGE_DEFAULTS.getOrDefault(id, RestrictionFlags.ALL);
-            defs.add(buildDefinition(id, entry.getValue(), defaults));
+            defs.add(buildDefinition(id, entry.getValue(), defaults, problems.forStage(id)));
         }
-        StageManager.get().setRuntimeDefinitions(defs);
+        StageManager.get().setRuntimeDefinitions(defs, problems);
     }
 
     private static StageDefinition buildDefinition(
-            ResourceLocation id, Collection<?> entries, RestrictionFlags defaults) {
+            ResourceLocation id, Collection<?> entries, RestrictionFlags defaults, Consumer<String> problems) {
         var items = new LinkedHashMap<ResourceLocation, RestrictionFlags>();
         var tags = new LinkedHashMap<TagKey<Item>, RestrictionFlags>();
         var namespaces = new LinkedHashMap<String, RestrictionFlags>();
@@ -153,9 +158,11 @@ public final class ChaptersKubeJSBridge {
                 JsonObject obj = GSON.toJsonTree(map).getAsJsonObject();
                 JsonElement idEl = obj.has("id") ? obj.get("id") : obj.get("item");
                 if (idEl == null || !idEl.isJsonPrimitive()) {
+                    problems.accept("entry " + obj + " has no id");
                     continue;
                 }
                 raw = idEl.getAsString();
+                StageJsonCheck.checkFlags("'" + raw + "'", obj, problems);
                 flags = defaults.withOverrides(obj);
             } else {
                 raw = lock.toString();
@@ -164,6 +171,7 @@ public final class ChaptersKubeJSBridge {
                 continue;
             }
 
+            checkEntry(raw, problems);
             if (raw.regionMatches(true, 0, "fluid:", 0, 6)) {
                 StageDefinition.accumulateFluidEntry(
                         raw.substring(6).trim(), flags, fluids, fluidTags, fluidNamespaces);
@@ -200,5 +208,16 @@ public final class ChaptersKubeJSBridge {
                 dimensions,
                 dimensionTags,
                 dimensionNamespaces);
+    }
+
+    private static void checkEntry(String raw, Consumer<String> problems) {
+        for (String prefix : new String[] {"fluid:", "chemical:", "dimension:", "recipe:"}) {
+            if (raw.regionMatches(true, 0, prefix, 0, prefix.length())) {
+                EntryKind kind = prefix.equals("recipe:") ? EntryKind.ID : EntryKind.CONTENT;
+                StageJsonCheck.checkEntry(prefix.substring(0, prefix.length() - 1), raw.substring(prefix.length()), kind, problems);
+                return;
+            }
+        }
+        StageJsonCheck.checkEntry("items", raw, EntryKind.CONTENT, problems);
     }
 }

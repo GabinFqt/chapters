@@ -2,6 +2,7 @@
 
 ## Nothing is locked
 
+- Search `logs/latest.log` for `Stage definitions:` and `Skipped stage file`. A wrong id, an empty tag or a bad flag is listed there with its stage. See [[Stages-datapack]].
 - The Chapters jar is in `mods` on the server. For multiplayer JEI, the client needs it too. **1.x** for Minecraft 1.21, **2.x** for Minecraft 26.
 - KubeJS: the script is in `kubejs/server_scripts/`, and the log shows no script error. See [[KubeJS]].
 - A `defineStage` inside `ServerEvents.loaded` only runs when the server starts. Restart, or take it out of the event and run `/reload`. Then `/chapters check <player> <stage>`.
@@ -31,6 +32,14 @@ A KubeJS `defineStage` with the same id as a datapack file **replaces** the JSON
 ## `/give` keeps a locked item
 
 `dropFromInventory: false` turns the inventory drop off. Pickup and crafting can still be blocked. Set it back to `true` (the default) if `/give` and loot should be removed.
+
+## An item I let players hold cannot be used
+
+`preventUse` is on by default. Add `preventUse: false` next to `dropFromInventory: false`. See [[Restriction-flags]].
+
+## A lock does nothing for me
+
+Creative and spectator players can use and wear locked items. Test in survival.
 
 ## A locked fluid can still be placed
 

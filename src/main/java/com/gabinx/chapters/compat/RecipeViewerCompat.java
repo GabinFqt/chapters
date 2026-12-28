@@ -1,6 +1,7 @@
 package com.gabinx.chapters.compat;
 
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.compat.emi.ChaptersEmiView;
 import com.gabinx.chapters.compat.jei.ChaptersJeiPlugin;
 import com.gabinx.chapters.logic.ClientRefreshCoalescer;
 import com.gabinx.chapters.logic.ClientStageView;
@@ -27,6 +28,12 @@ public final class RecipeViewerCompat {
     }
 
     private static void applyNow() {
+        if (ModList.get().isLoaded("emi")) {
+            // With both installed, EMI replaces JEI's screens and reads JEI's content: hiding it in JEI too would only
+            // keep EMI from bringing it back.
+            ChaptersEmiView.onLockedContentChanged(ClientStageIndices.hidden(RegistryContentCatalog.INSTANCE));
+            return;
+        }
         if (!ModList.get().isLoaded("jei")) {
             return;
         }

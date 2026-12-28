@@ -17,7 +17,10 @@ out/
 run/
 run-bob/
 run-e2e/
+run-e2e-emi/
+run-e2e-emi-jei/
 run-gametest/
+run-bare/
 run-perf/
 run-client-perf/
 

@@ -77,6 +77,16 @@ final class FtbTeamsBridge {
         return PARSED_STAGES.get(team.getId(), safeReadStages(team));
     }
 
+    /** Same as {@link #cachedStages(ServerPlayer)} for a player who may be offline. */
+    @Nullable
+    static Set<ResourceLocation> cachedStages(UUID playerId) {
+        if (!FTBTeamsAPI.api().isManagerLoaded()) {
+            return null;
+        }
+        Team team = FTBTeamsAPI.api().getManager().getTeamForPlayerID(playerId).orElse(null);
+        return team == null ? null : PARSED_STAGES.get(team.getId(), safeReadStages(team));
+    }
+
     /**
      * @return {@code null} when no team manager / no team (caller should fall back),
      *         {@link Boolean#TRUE}/{@link Boolean#FALSE} otherwise.

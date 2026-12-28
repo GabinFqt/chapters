@@ -23,6 +23,7 @@ public final class ClientStageView {
     private Map<ResourceLocation, Set<ResourceLocation>> recipeJei = Map.of();
     private Map<ResourceLocation, Set<ResourceLocation>> fluidTransfer = Map.of();
     private Map<ResourceLocation, Set<ResourceLocation>> chemicalTransfer = Map.of();
+    private Map<ResourceLocation, Set<ResourceLocation>> itemUse = Map.of();
 
     public synchronized void setStages(Set<ResourceLocation> next) {
         stages.clear();
@@ -58,7 +59,8 @@ public final class ClientStageView {
             Map<ResourceLocation, Set<ResourceLocation>> nextChemicalJei,
             Map<ResourceLocation, Set<ResourceLocation>> nextRecipeJei,
             Map<ResourceLocation, Set<ResourceLocation>> nextFluidTransfer,
-            Map<ResourceLocation, Set<ResourceLocation>> nextChemicalTransfer
+            Map<ResourceLocation, Set<ResourceLocation>> nextChemicalTransfer,
+            Map<ResourceLocation, Set<ResourceLocation>> nextItemUse
     ) {
         items = freeze(nextItems);
         fluids = freeze(nextFluids);
@@ -70,6 +72,7 @@ public final class ClientStageView {
         recipeJei = freeze(nextRecipeJei);
         fluidTransfer = freeze(nextFluidTransfer);
         chemicalTransfer = freeze(nextChemicalTransfer);
+        itemUse = freeze(nextItemUse);
     }
 
     public synchronized Map<ResourceLocation, Set<ResourceLocation>> itemsView() {
@@ -110,6 +113,10 @@ public final class ClientStageView {
 
     public synchronized Map<ResourceLocation, Set<ResourceLocation>> chemicalTransferView() {
         return chemicalTransfer;
+    }
+
+    public synchronized Map<ResourceLocation, Set<ResourceLocation>> itemUseView() {
+        return itemUse;
     }
 
     /** Ids the recipe viewer hides for the current stages: one consistent snapshot of stages and indices. */

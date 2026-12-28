@@ -99,9 +99,9 @@ ServerEvents.loaded(() => {
 })
 ```
 
-That recipe id will not craft on the vanilla grid, and JEI hides it. A diamond pickaxe obtained another way still works. To lock the item too, add `'minecraft:diamond_pickaxe'` on this stage or another one.
+That recipe id will not craft on the vanilla grid or a vanilla station, and JEI hides it. A diamond pickaxe obtained another way still works. To lock the item too, add `'minecraft:diamond_pickaxe'` on this stage or another one.
 
-Other machines are not covered by a recipe lock. See [[Limits]].
+Machines from other mods are not covered by a recipe lock. See [[Limits]].
 
 ---
 

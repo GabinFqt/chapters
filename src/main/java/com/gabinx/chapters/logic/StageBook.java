@@ -47,13 +47,14 @@ public final class StageBook {
             Map<ResourceLocation, Set<ResourceLocation>> chemicalJeiStages,
             Map<ResourceLocation, Set<ResourceLocation>> recipeJeiStages,
             Map<ResourceLocation, Set<ResourceLocation>> fluidTransferStages,
-            Map<ResourceLocation, Set<ResourceLocation>> chemicalTransferStages
+            Map<ResourceLocation, Set<ResourceLocation>> chemicalTransferStages,
+            Map<ResourceLocation, Set<ResourceLocation>> itemUseStages
     ) {
         static final Indices EMPTY = new Indices(
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), Map.of(), Map.of(), Map.of(),
-                Map.of(), Map.of());
+                Map.of(), Map.of(), Map.of());
     }
 
     public StageBook(ContentCatalog catalog) {
@@ -185,7 +186,8 @@ public final class StageBook {
                 flagIndexFrom(chemicalEdges, Restriction.JEI),
                 flagIndexFrom(recipeEdges, Restriction.JEI),
                 flagIndexFrom(fluidEdges, Restriction.TRANSFER),
-                flagIndexFrom(chemicalEdges, Restriction.TRANSFER));
+                flagIndexFrom(chemicalEdges, Restriction.TRANSFER),
+                flagIndexFrom(itemEdges, Restriction.USE));
     }
 
     /** OR-merge flags for the same stage (tag / namespace expansions). */
@@ -252,6 +254,10 @@ public final class StageBook {
 
     public Map<ResourceLocation, Set<ResourceLocation>> chemicalTransferStagesIndexView() {
         return indices.chemicalTransferStages();
+    }
+
+    public Map<ResourceLocation, Set<ResourceLocation>> itemUseStagesIndexView() {
+        return indices.itemUseStages();
     }
 
     public synchronized Map<ResourceLocation, StageDefinition> allDefinitions() {
@@ -358,6 +364,12 @@ public final class StageBook {
     public boolean hasNoItemOrFluidLocks() {
         Indices current = indices;
         return current.itemEdges().isEmpty() && current.fluidEdges().isEmpty();
+    }
+
+    /** True when no lock can stop a craft, so the station checks can stop early. Fluids count for filled buckets. */
+    public boolean hasNoCraftLocks() {
+        Indices current = indices;
+        return current.recipeEdges().isEmpty() && current.itemEdges().isEmpty() && current.fluidEdges().isEmpty();
     }
 
     /** Whether a stage locks a dimension through a tag or a namespace, which only the running server can resolve. */

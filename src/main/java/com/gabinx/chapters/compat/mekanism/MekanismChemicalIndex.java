@@ -21,6 +21,11 @@ public final class MekanismChemicalIndex {
     private MekanismChemicalIndex() {
     }
 
+    /** Key of a chemical stack in EMI. */
+    public static boolean isChemical(Object key) {
+        return key instanceof Chemical;
+    }
+
     public static Set<ResourceLocation> chemicalsInTag(ResourceLocation tagId) {
         Set<ResourceLocation> out = new LinkedHashSet<>();
         var registry = MekanismAPI.CHEMICAL_REGISTRY;

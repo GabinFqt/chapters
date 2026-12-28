@@ -35,6 +35,11 @@ repositories {
             includeGroup("net.mezzdev.config")
         }
     }
+    maven("https://maven.terraformersmc.com/releases") {
+        content {
+            includeGroup("dev.emi")
+        }
+    }
     maven("https://jitpack.io") {
         content {
             includeGroup("com.github.rtyley")
@@ -129,18 +134,33 @@ val e2ePerfSourceSet = sourceSets.create("e2eperf") {
 }
 tasks.named("processE2eperfResources") { dependsOn(generateE2ePerfPack) }
 
+// GameTests for Chapters with no optional mod at all. Its classpath gets the game from addModdingDependenciesTo and
+// nothing from the main runtime classpath, which holds KubeJS, JEI and the FTB mods.
+val e2eBareSourceSet = sourceSets.create("e2ebare") {
+    compileClasspath += sourceSets.main.get().output
+}
+
+// The other runs use the classpath of main, which has JEI and no EMI. These two hold the mods of the EMI client runs.
+val emiClientSourceSet = sourceSets.create("e2eemi")
+val emiJeiClientSourceSet = sourceSets.create("e2eemijei")
+
 neoForge {
     version = property("neo_version").toString()
+    addModdingDependenciesTo(emiClientSourceSet)
+    addModdingDependenciesTo(emiJeiClientSourceSet)
 
     parchment {
         minecraftVersion = property("minecraft_version").toString()
         mappingsVersion = "2024.11.17"
     }
 
+    addModdingDependenciesTo(e2eBareSourceSet)
+
     // Assigned inside mods {} (that block runs immediately) and read by the runs below.
     var chaptersMod: net.neoforged.moddevgradle.dsl.ModModel? = null
     var e2eMod: net.neoforged.moddevgradle.dsl.ModModel? = null
     var e2ePerfMod: net.neoforged.moddevgradle.dsl.ModModel? = null
+    var e2eBareMod: net.neoforged.moddevgradle.dsl.ModModel? = null
 
     mods {
         chaptersMod = create(property("mod_id").toString()) {
@@ -151,6 +171,9 @@ neoForge {
         }
         e2ePerfMod = create("chapters_e2e_perf") {
             sourceSet(e2ePerfSourceSet)
+        }
+        e2eBareMod = create("chapters_bare") {
+            sourceSet(e2eBareSourceSet)
         }
     }
 
@@ -189,9 +212,37 @@ neoForge {
             systemProperty("neoforge.enabledGameTestNamespaces", "chapters")
             loadedMods.set(withE2e)
         }
+        // KubeJS binds tags earlier than the game does, so only a server without it shows when the index is built.
+        create("bareGameTestServer") {
+            server()
+            sourceSet = e2eBareSourceSet
+            gameDirectory = file("run-bare")
+            systemProperty("neoforge.gameTestServer", "true")
+            systemProperty("neoforge.enabledGameTestNamespaces", "chapters_bare")
+            loadedMods.set(setOf(chaptersMod!!, e2eBareMod!!))
+        }
         create("clientE2e") {
             client()
             gameDirectory = file("run-e2e")
+            programArguments.addAll("--username", "E2E")
+            systemProperty("chapters.e2e", "true")
+            logLevel.set(org.slf4j.event.Level.DEBUG)
+            loadedMods.set(withE2e)
+        }
+        // The harness picks its EMI script when EMI is loaded.
+        create("clientE2eEmi") {
+            client()
+            sourceSet.set(emiClientSourceSet)
+            gameDirectory = file("run-e2e-emi")
+            programArguments.addAll("--username", "E2E")
+            systemProperty("chapters.e2e", "true")
+            logLevel.set(org.slf4j.event.Level.DEBUG)
+            loadedMods.set(withE2e)
+        }
+        create("clientE2eEmiJei") {
+            client()
+            sourceSet.set(emiJeiClientSourceSet)
+            gameDirectory = file("run-e2e-emi-jei")
             programArguments.addAll("--username", "E2E")
             systemProperty("chapters.e2e", "true")
             logLevel.set(org.slf4j.event.Level.DEBUG)
@@ -241,6 +292,15 @@ listOf("testRuntimeClasspath", "testCompileClasspath").forEach { configName ->
         exclude(group = "dev.architectury")
         exclude(group = "mekanism")
     }
+}
+
+// Same optional mods as the other client runs, plus EMI. The first run has no JEI at all.
+listOf("e2eemi", "e2eemijei").forEach { name ->
+    configurations.named("${name}RuntimeOnly") { extendsFrom(configurations.runtimeOnly.get()) }
+}
+configurations.named("e2eemiRuntimeClasspath") {
+    exclude(group = "mezz.jei")
+    exclude(group = "net.mezzdev.config")
 }
 
 /**
@@ -342,6 +402,13 @@ dependencies {
     runtimeOnly("mezz.jei:jei-$minecraftVersion-neoforge:$jeiVersion")
     // JEI 19.71+ requires this mod, but declares the Maven dependency optional, so dev runs must ask for it.
     runtimeOnly("net.mezzdev.config:mezz_config_gui-$minecraftVersion-neoforge:mc$minecraftVersion-0.7.1")
+
+    // The full jar, not the api one: ChaptersEmiView reads EMI's lists. On the classpath of the EMI client runs only.
+    val emi = "dev.emi:emi-neoforge:${property("emi_version")}"
+    compileOnly(emi)
+    testImplementation(emi)
+    "e2eemiRuntimeOnly"(emi)
+    "e2eemijeiRuntimeOnly"(emi)
 
     val mekanismVersion = property("mekanism_version").toString()
     compileOnly("mekanism:Mekanism:$mekanismVersion:api")

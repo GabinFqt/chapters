@@ -2,7 +2,7 @@
 
 Flags choose **which** behaviours stay on while the player does not have the stage. If you omit them, every flag is `true`: the lock is full. That is what you want for almost every stage.
 
-Set a flag to `false` to turn that one behaviour off. Flags do not imply each other. `dropFromInventory: false` leaves pickup and crafting blocked.
+Set a flag to `false` to turn that one behaviour off. Flags do not imply each other, with one exception: `preventCraft: false` also opens the stations. `dropFromInventory: false` leaves pickup and crafting blocked.
 
 KubeJS:
 
@@ -18,7 +18,7 @@ Datapack: a `"restrictions"` object, and the same keys on one entry. See [[Stage
 
 ### Show it in JEI, keep it unusable
 
-Quest teaser. Pickup, inventory drop, and vanilla crafting stay on.
+Quest teaser. No pickup, no use, no vanilla crafting, and the inventory drop stays on.
 
 ```js
 ServerEvents.loaded(() => {
@@ -30,9 +30,9 @@ ServerEvents.loaded(() => {
 })
 ```
 
-### Let them hold it, still no crafting
+### Let them hold it, still no use and no crafting
 
-`/give` and loot stay in the inventory. The vanilla grid still refuses it. JEI still shows it.
+`/give` and loot stay in the inventory. The player still cannot use it, and the vanilla grid still refuses it. JEI still shows it.
 
 ```js
 ServerEvents.loaded(() => {
@@ -49,7 +49,7 @@ ServerEvents.loaded(() => {
 })
 ```
 
-Turn `preventPickup` off too if ground loot should be pickable.
+Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse` off too if the player may use the item they hold.
 
 ---
 
@@ -58,13 +58,40 @@ Turn `preventPickup` off too if ground loot should be pickable.
 | Flag | Applies to | While locked and `true` |
 | --- | --- | --- |
 | `preventPickup` | Items | No picking the item up off the ground |
-| `dropFromInventory` | Items, and filled buckets of a locked fluid | Dropped from the inventory, about once a second, and again when the stage is removed |
+| `dropFromInventory` | Items, and filled buckets of a locked fluid | Dropped from the inventory, about once a second, and again when the stage is removed. The stack on the cursor counts too, and a locked stack cannot be moved in a menu |
+| `preventUse` | Items | The player cannot use it, place it, hit or break with it, wear it, or keep it in the offhand |
 | `preventCraft` | Items, recipe ids | The vanilla crafting grid will not produce it |
-| `hideInJei` | Items, fluids, chemicals, recipes | Hidden in JEI |
+| `preventStationCraft` | Items, recipe ids | The smithing table, stonecutter, furnaces, and Crafter will not produce it. Only while `preventCraft` is on too |
+| `hideInJei` | Items, fluids, chemicals, recipes | Hidden in JEI and EMI |
 | `preventTransfer` | Fluids, chemicals | The player cannot place, fill, or transfer it (buckets, cauldrons, and tanks) |
 | `preventTravel` | Dimensions | Travel is cancelled, and a player already inside is sent back to the Overworld |
 
-Other machines and pipes: [[Limits]].
+Who a furnace or a Crafter answers to, other machines, and pipes: [[Limits]].
+
+### What `preventUse` stops
+
+Added after the other flags, and `true` by default like them. A stage that lets the player hold an item (`dropFromInventory: false`) refuses its use until you also write `preventUse: false`.
+
+- **Right click**: in the air, on a block, on an entity. Only the item in the acting hand counts. A chest, a lever, or a door still answers a player who holds a locked item. An entity does not answer that hand, but it can answer an empty offhand.
+- **Left click**: hitting an entity and breaking a block with the locked item in the main hand.
+- **Wearing**: a locked armour piece, or a locked item in the offhand, goes back to the inventory at once. It is dropped when the inventory is full, or when `dropFromInventory` is on.
+- A locked totem of undying does not save the player.
+
+A filled bucket of a locked **fluid** is not covered here: `preventTransfer` on the fluid decides whether it can be poured.
+
+### Picked up, then dropped
+
+`preventPickup: false` with `dropFromInventory: true` lets the player pick the item up, and the inventory drop throws it out again. It then stays on the ground until the player has the stage. If the player should keep it, set `dropFromInventory: false` too.
+
+### Creative, spectator, and machines
+
+| Player | Use, wearing, and menu clicks | Everything else |
+| --- | --- | --- |
+| Survival, adventure | Locked | Locked |
+| Creative, spectator | Not locked | Locked. The inventory drop also runs in creative |
+| Fake player (a machine that acts as a player) | Not locked | Locked |
+
+A machine owns no stage, so a use lock would stop it even after its owner has unlocked the item.
 
 ---
 
@@ -92,9 +119,11 @@ ChaptersEvents.defineStage(
     preventPickup: false,
     dropFromInventory: false,
     preventCraft: false,
+    preventStationCraft: false,
     hideInJei: false,
     preventTransfer: false,
-    preventTravel: false
+    preventTravel: false,
+    preventUse: false
   }
 )
 ```
@@ -109,10 +138,10 @@ Every entry accepts every flag name. Handlers ignore the ones that are not their
 
 | Entry | Flags that do something |
 | --- | --- |
-| Item (`'minecraft:…'`, `'#tag'`, `'@mod'`) | `preventPickup`, `dropFromInventory`, `preventCraft`, `hideInJei` |
+| Item (`'minecraft:…'`, `'#tag'`, `'@mod'`) | `preventPickup`, `dropFromInventory`, `preventUse`, `preventCraft`, `preventStationCraft`, `hideInJei` |
 | Fluid (`'fluid:…'`) | `preventTransfer`, `hideInJei`. Filled buckets follow the fluid for the inventory drop and for JEI |
 | Chemical (`'chemical:…'`, 1.21 with Mekanism) | `preventTransfer`, `hideInJei` |
-| Recipe (`'recipe:…'`) | `preventCraft`, `hideInJei` |
+| Recipe (`'recipe:…'`) | `preventCraft`, `preventStationCraft`, `hideInJei` |
 | Dimension (`'dimension:…'`) | `preventTravel` |
 
 `preventTravel` on an item does nothing. `preventPickup` on a dimension does nothing. A dimension with `preventTravel: false` is still an unlock key, and travel stays allowed.
@@ -136,7 +165,7 @@ ServerEvents.loaded(() => {
 })
 ```
 
-Copper ingots: visible, stay in the inventory, cannot be picked up, cannot be crafted on the vanilla grid. Raw copper: same, and it **can** be picked up.
+Copper ingots: visible, stay in the inventory, cannot be picked up, used, or crafted on the vanilla grid. Raw copper: same, and it **can** be picked up.
 
 Inside **one** stage, tags and `@mod` expand first. An explicit id written after them replaces the flags for that id:
 
@@ -147,7 +176,7 @@ ChaptersEvents.defineStage('mypack:planks', [
 ])
 ```
 
-Oak planks can be picked up. The other planks keep the stage defaults (all on, here).
+Oak planks can be picked up. The inventory drop is still on for them, so they do not stay: see [Picked up, then dropped](#picked-up-then-dropped). The other planks keep the stage defaults (all on, here).
 
 Across **different** stages, flags still combine while locked, and owning either stage unlocks the id completely.
 
@@ -156,14 +185,14 @@ Across **different** stages, flags still combine while locked, and owning either
 ## Recipe id and item craft
 
 ```js
-// The diamond item cannot be crafted on the vanilla grid.
+// The diamond item cannot be crafted on the vanilla grid, nor smelted in a furnace.
 ChaptersEvents.defineStage('mypack:no_diamond', ['minecraft:diamond'])
 
 // This recipe id cannot craft. The pickaxe item is free if obtained another way.
 ChaptersEvents.defineStage('mypack:no_pick_recipe', ['recipe:minecraft:diamond_pickaxe'])
 ```
 
-`preventCraft: false` leaves the vanilla grid alone. JEI can still hide the entry when `hideInJei` is true.
+`preventCraft: false` leaves the vanilla grid and the stations alone. `preventStationCraft: false` keeps the grid locked and leaves the stations alone. JEI can still hide the entry when `hideInJei` is true.
 
 ---
 

@@ -9,5 +9,7 @@ public enum Restriction {
     CRAFT,
     JEI,
     TRANSFER,
-    TRAVEL
+    TRAVEL,
+    USE,
+    STATION
 }

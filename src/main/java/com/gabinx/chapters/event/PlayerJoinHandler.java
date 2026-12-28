@@ -27,10 +27,14 @@ public final class PlayerJoinHandler {
      * Sync after the new player entity exists and attachments are copied.
      * Prefer this over {@link PlayerEvent.Clone}: Clone can run before NeoForge's
      * {@code copyOnDeath} listener finishes, which would sync an empty stage set to JEI.
+     * <p>
+     * Only the stages are sent, a few bytes read from the new entity. The lock index can be hundreds of kilobytes and
+     * the client still has it: it belongs to the connection, not to the player entity, and a dead player stays in the
+     * player list, so a {@code /reload} during the death screen reaches it through the usual broadcast.
      */
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            StageSync.sendAll(player);
+            StageSync.sendStages(player);
             DimensionHandler.auditNow(player);
         }
     }

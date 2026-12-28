@@ -18,6 +18,7 @@ import dev.ftb.mods.ftbteams.api.Team;
 import dev.ftb.mods.ftbteams.api.TeamStagesHelper;
 import dev.ftb.mods.ftbteams.api.event.PlayerLoggedInAfterTeamEvent;
 import dev.ftb.mods.ftbteams.api.event.TeamEvent;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -304,6 +305,19 @@ public class TeamGameTests {
         Team team = FTBTeamsAPI.api().getManager().getTeamForPlayer(player).orElseThrow();
         helper.assertFalse(team.isPartyTeam(), "the joined player should be on a personal team");
         return new Solo(player, team);
+    }
+
+    @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
+    public static void furnace_followsThePartyOfAnOfflineOwner(GameTestHelper helper) {
+        Party party = party(helper);
+        BlockPos pos = E2eSupport.placeAs(helper, party.a.player(), Items.FURNACE, new BlockPos(4, 2, 4));
+        E2eSupport.logOut(party.a.player());
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).isEmpty(), "the party has no stage yet");
+        E2eSupport.grant(party.b.player(), E2eStages.STATIONS);
+        helper.assertTrue(
+                E2eSupport.smeltCactus(helper, pos).is(Items.GREEN_DYE),
+                "a stage won by B should open the furnace A placed, even while A is away");
+        helper.succeed();
     }
 
     private record Party(E2ePlayers.Joined a, E2ePlayers.Joined b, Team team) {

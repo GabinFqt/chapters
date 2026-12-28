@@ -9,6 +9,7 @@ import com.gabinx.chapters.stage.StageDefinition;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.ClickType;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -21,6 +22,7 @@ import static com.gabinx.chapters.TutorialFixtures.WATER;
 import static com.gabinx.chapters.TutorialFixtures.id;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RestrictionFlagsTest {
@@ -77,6 +79,45 @@ class RestrictionFlagsTest {
         assertTrue(book.isItemLocked(DIAMOND, Set.of()));
         List<Integer> slots = InventoryPlan.slotsToDrop(List.of(DIAMOND), book, Set.of(), TutorialFixtures::bucketFluid);
         assertEquals(List.of(), slots);
+    }
+
+    @Test
+    void holdableItemStaysUnusableUnlessTheEntrySaysSo() {
+        ResourceLocation stage = id("tutorial:flags_use");
+        JsonObject json = new JsonObject();
+        JsonObject restrictions = new JsonObject();
+        restrictions.addProperty("dropFromInventory", false);
+        json.add("restrictions", restrictions);
+        JsonArray items = new JsonArray();
+        items.add(DIAMOND.toString());
+        JsonObject usable = new JsonObject();
+        usable.addProperty("id", EMERALD.toString());
+        usable.addProperty("preventUse", false);
+        items.add(usable);
+        json.add("items", items);
+
+        StageBook book = new StageBook(TutorialFixtures.tutorialCatalog());
+        book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json)));
+
+        assertTrue(book.isItemRestricted(DIAMOND, Set.of(), Restriction.USE));
+        assertFalse(book.isItemRestricted(DIAMOND, Set.of(stage), Restriction.USE));
+        assertFalse(book.isItemRestricted(EMERALD, Set.of(), Restriction.USE));
+        assertEquals(Set.of(DIAMOND), book.itemUseStagesIndexView().keySet());
+    }
+
+    @Test
+    void clicksMoveNoLockedStackButCanThrowItOut() {
+        String locked = "locked";
+        assertEquals(locked, InventoryPlan.lockedStackMoved(ClickType.PICKUP, true, locked, null, null));
+        assertEquals(locked, InventoryPlan.lockedStackMoved(ClickType.PICKUP, true, null, locked, null));
+        assertEquals(locked, InventoryPlan.lockedStackMoved(ClickType.QUICK_MOVE, true, locked, null, null));
+        assertEquals(locked, InventoryPlan.lockedStackMoved(ClickType.SWAP, true, null, null, locked));
+        assertEquals(locked, InventoryPlan.lockedStackMoved(ClickType.QUICK_CRAFT, false, null, locked, null));
+        assertEquals(locked, InventoryPlan.lockedStackMoved(ClickType.PICKUP_ALL, true, null, locked, null));
+
+        assertNull(InventoryPlan.lockedStackMoved(ClickType.THROW, true, locked, null, null));
+        assertNull(InventoryPlan.lockedStackMoved(ClickType.PICKUP, false, null, locked, null));
+        assertNull(InventoryPlan.lockedStackMoved(ClickType.PICKUP, true, null, null, null));
     }
 
     @Test
@@ -285,6 +326,26 @@ class RestrictionFlagsTest {
     }
 
 
+    @Test
+    void stationFlagNarrowsCraftFlag() {
+        assertTrue(RestrictionFlags.ALL.allows(Restriction.STATION));
+
+        // Packs written before the station flag: a lock that leaves the grid open must leave furnaces open too.
+        JsonObject gridOpen = new JsonObject();
+        gridOpen.addProperty("preventCraft", false);
+        RestrictionFlags open = RestrictionFlags.fromJson(gridOpen);
+        assertFalse(open.allows(Restriction.STATION));
+
+        JsonObject gridOnly = new JsonObject();
+        gridOnly.addProperty("preventStationCraft", false);
+        RestrictionFlags grid = RestrictionFlags.fromJson(gridOnly);
+        assertTrue(grid.allows(Restriction.CRAFT));
+        assertFalse(grid.allows(Restriction.STATION));
+
+        // Neither side locks stations, so a tag and a namespace merged together must not either.
+        assertFalse(open.or(grid).allows(Restriction.STATION));
+        assertTrue(open.or(RestrictionFlags.ALL).allows(Restriction.STATION));
+    }
 
     private static JsonObject stageRestrictions(
             boolean preventPickup,

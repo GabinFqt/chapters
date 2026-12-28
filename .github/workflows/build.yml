@@ -4,6 +4,8 @@ on:
   push:
     branches: ['**']
   pull_request:
+  # The release workflow runs these same jobs before it publishes.
+  workflow_call:
 
 jobs:
   gradle:
@@ -24,7 +26,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Exact count, so a test that silently stops registering fails CI. Bump it with every GameTest you add or remove.
-      EXPECTED_GAMETESTS: "29"
+      EXPECTED_GAMETESTS: "51"
     steps:
       - uses: actions/checkout@v5
 
@@ -36,29 +38,31 @@ jobs:
       - name: Game tests
         run: chmod +x ./gradlew && ./gradlew runGameTestServer --no-daemon
 
-      # The dedicated server returns 0 when mod loading crashes, so a green Gradle run is not enough.
       - name: Require a passing GameTest summary
         if: always()
-        run: |
-          log=run-gametest/logs/latest.log
-          if [ ! -f "$log" ]; then
-            echo "No game test log. The server did not start."
-            exit 1
-          fi
-          if grep -q "required tests failed" "$log"; then
-            echo "GameTests reported failures"
-            exit 1
-          fi
-          line=$(grep -E "All [0-9]+ required tests passed" "$log" | tail -n 1 || true)
-          if [ -z "$line" ]; then
-            echo "Game test server did not report a passing run"
-            exit 1
-          fi
-          count=$(echo "$line" | sed -n 's/.*All \([0-9][0-9]*\) required tests passed.*/\1/p')
-          if [ "$count" != "$EXPECTED_GAMETESTS" ]; then
-            echo "Expected $EXPECTED_GAMETESTS required tests, got $count"
-            exit 1
-          fi
+        run: ./scripts/require-gametests.sh run-gametest/logs/latest.log "$EXPECTED_GAMETESTS"
+
+  # Chapters alone, without KubeJS, JEI or the FTB mods.
+  gametest-bare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Same rule as above, for src/e2ebare.
+      EXPECTED_BARE_GAMETESTS: "2"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Game tests without optional mods
+        run: chmod +x ./gradlew && ./gradlew runBareGameTestServer --no-daemon
+
+      - name: Require a passing GameTest summary
+        if: always()
+        run: ./scripts/require-gametests.sh run-bare/logs/latest.log "$EXPECTED_BARE_GAMETESTS"
 
   client-e2e:
     runs-on: ubuntu-latest
@@ -95,4 +99,50 @@ jobs:
           path: |
             run-e2e/e2e-report.md
             run-e2e/logs/
+          if-no-files-found: ignore
+
+  # Same harness with EMI: alone, then with JEI, where EMI takes over JEI's screens.
+  client-e2e-emi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - task: runClientE2eEmi
+            dir: run-e2e-emi
+          - task: runClientE2eEmiJei
+            dir: run-e2e-emi-jei
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Client harness
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libxcursor1 libxi6 libgl1 libopenal1 mesa-vulkan-drivers
+          chmod +x ./gradlew
+          xvfb-run -a --server-args="-screen 0 1280x720x24" ./gradlew ${{ matrix.task }} --no-daemon
+
+      - name: Require a passing client report
+        if: always()
+        run: |
+          report=${{ matrix.dir }}/e2e-report.md
+          if [ ! -f "$report" ] || ! grep -q "Result: PASS" "$report"; then
+            echo "Client harness did not report PASS"
+            cat "$report" 2>/dev/null || true
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ${{ matrix.dir }}
+          path: |
+            ${{ matrix.dir }}/e2e-report.md
+            ${{ matrix.dir }}/logs/
           if-no-files-found: ignore

@@ -1,6 +1,7 @@
 package com.gabinx.chapters.e2e.client;
 
 import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
+import com.gabinx.chapters.stage.LockResolver;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.DeathScreen;
@@ -16,6 +17,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -32,11 +34,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Drives a fresh creative world through the JEI rows of the flags protocol and writes
- * {@code e2e-report.md}. The process exits 0 only when every row passes.
+ * Drives a fresh creative world through the JEI rows of the flags protocol, or through {@link EmiScript} when EMI is
+ * installed, and writes {@code e2e-report.md}. The process exits 0 only when every row passes.
  */
 public final class E2eClientHarness {
     private static final String WORLD_NAME = "flags-e2e";
+    /** The EMI runs may have no JEI, so nothing on their way may touch {@link JeiProbes}. */
+    private static final boolean EMI = ModList.get().isLoaded("emi");
     private static final Pattern RUNTIME_COUNT = Pattern.compile("at runtime: (\\d+)");
     private static final Pattern REFRESH_MS = Pattern.compile("(\\d+) ms");
 
@@ -128,8 +132,8 @@ public final class E2eClientHarness {
                 && minecraft.player != null
                 && minecraft.level != null
                 && minecraft.screen == null
-                && JeiProbes.ready()
-                && !JeiProbes.itemVisible(Items.PRISMARINE_SHARD)) {
+                && viewerReady()
+                && !(EMI ? EmiProbes.itemVisible(Items.PRISMARINE_SHARD) : JeiProbes.itemVisible(Items.PRISMARINE_SHARD))) {
             LogTap.mark();
             perfMarkNs = System.nanoTime();
             inWorld = true;
@@ -138,7 +142,7 @@ public final class E2eClientHarness {
         }
         int bootLimit = Boolean.getBoolean("chapters.e2e.perf") ? 10800 : 3600;
         if (bootTicks > bootLimit) {
-            row("0.boot", false, "timed out waiting for a world with JEI locks applied");
+            row("0.boot", false, "timed out waiting for a world with recipe viewer locks applied");
             finish();
         }
     }
@@ -190,10 +194,17 @@ public final class E2eClientHarness {
     }
 
     private static void buildScript() {
+        if (EMI) {
+            EmiScript.build();
+            return;
+        }
         if (Boolean.getBoolean("chapters.e2e.perf")) {
             buildPerfScript();
             return;
         }
+        // Items leave JEI at once, their recipes over the next ticks.
+        STEPS.add(new Until("0.recipes", () -> !ChaptersJeiModPlugin.hasPendingOutputs(), 200,
+                "recipes of locked content should be hidden soon after joining"));
         // Visible even while locked (hideInJei false).
         check("1A.1", () -> JeiProbes.itemVisible(Items.AMETHYST_SHARD), "amethyst shard should be visible");
         check("2A.1", () -> JeiProbes.itemVisible(Items.QUARTZ), "quartz should be visible");
@@ -211,12 +222,32 @@ public final class E2eClientHarness {
         check("4A.4", () -> !JeiProbes.itemVisible(Items.OAK_PLANKS), "oak planks should be hidden");
         check("4A.5", () -> !JeiProbes.craftingRecipeVisible(id("birch_planks"), Items.BIRCH_PLANKS),
                 "birch planks recipe should be hidden while the output is locked");
+        check("4A.6", JeiProbes::otherModsRecipeStillHidden, "the oak planks recipe should be hidden by the e2e plugin");
+        check("12A.1", () -> !JeiProbes.machineRecipeVisible(E2eJeiPlugin.DIAMOND_BYPRODUCT),
+                "a machine recipe with a locked by-product should be hidden");
+        check("12A.2", () -> JeiProbes.machineRecipeVisible(E2eJeiPlugin.FREE),
+                "a machine recipe without locked outputs should be visible");
         check("2A.3", JeiProbes::quartzSmeltingVisible, "a hideInJei false item should keep its smelting recipe");
         check("5A.3", () -> !JeiProbes.spyglassRecipeVisible(), "spyglass recipe should be hidden");
         check("6A.1", () -> !JeiProbes.fluidVisible(net.minecraft.world.level.material.Fluids.LAVA)
                 && !JeiProbes.itemVisible(Items.LAVA_BUCKET), "lava and lava bucket should be hidden");
         check("7A.1", () -> !JeiProbes.fluidVisible(net.minecraft.world.level.material.Fluids.WATER)
                 && !JeiProbes.itemVisible(Items.WATER_BUCKET), "water and water bucket should be hidden");
+
+        // The client predicts preventUse from the synced index. Creative is exempt, so check it in survival.
+        command("item replace entity @s weapon.mainhand with minecraft:sponge");
+        settle();
+        check("13.1", () -> !heldItemUseLocked(), "creative should not predict a locked use");
+        command("gamemode survival");
+        settle();
+        check("13.2", E2eClientHarness::heldItemUseLocked, "the client should predict that the locked item is refused");
+        command("chapters add @s chapters:e2e_use");
+        settle();
+        check("13.3", () -> !heldItemUseLocked(), "the unlocked item should be usable on the client");
+        command("chapters remove @s chapters:e2e_use");
+        command("gamemode creative");
+        command("item replace entity @s weapon.mainhand with minecraft:air");
+        settle();
 
         mark();
         command("chapters add @s chapters:e2e_full_prismarine");
@@ -234,6 +265,8 @@ public final class E2eClientHarness {
                 "oak and birch should both be visible");
         check("4B.3", () -> JeiProbes.craftingRecipeVisible(id("birch_planks"), Items.BIRCH_PLANKS),
                 "birch planks recipe should be visible once the output is unlocked");
+        check("4B.4", JeiProbes::otherModsRecipeStillHidden,
+                "unlocking oak planks should not reveal a recipe that another mod hid");
         expect("11D.1", lines -> countAdded(lines, "ItemStack") == 1 && addedCount(lines, "ItemStack") > 1,
                 "one added ItemStack line, count greater than 1");
         mark();
@@ -286,6 +319,10 @@ public final class E2eClientHarness {
         check("9.2", () -> JeiProbes.itemVisible(Items.DIAMOND)
                 && JeiProbes.craftingRecipeVisible(id("diamond"), Items.DIAMOND),
                 "owning or_a should reveal diamond");
+        check("12B.1", () -> JeiProbes.machineRecipeVisible(E2eJeiPlugin.DIAMOND_BYPRODUCT),
+                "unlocking the by-product should reveal the machine recipe");
+        check("12B.2", () -> !JeiProbes.machineRecipeVisible(E2eJeiPlugin.TWO_LOCKED),
+                "a machine recipe should stay hidden while its other output is locked");
         command("chapters add @s chapters:e2e_or_b");
         settle();
         command("chapters remove @s chapters:e2e_or_a");
@@ -294,6 +331,21 @@ public final class E2eClientHarness {
         command("chapters remove @s chapters:e2e_or_b");
         settle();
         check("9.4", () -> !JeiProbes.itemVisible(Items.DIAMOND), "removing the last stage should hide diamond");
+        check("12C.1", () -> !JeiProbes.machineRecipeVisible(E2eJeiPlugin.DIAMOND_BYPRODUCT),
+                "locking the by-product again should hide the machine recipe");
+
+        // The same recipe is held by two locks. The other unlock order, then both.
+        command("chapters add @s chapters:e2e_full_prismarine");
+        settle();
+        check("12C.2", () -> !JeiProbes.machineRecipeVisible(E2eJeiPlugin.TWO_LOCKED),
+                "prismarine alone should not reveal a recipe that also makes diamond");
+        command("chapters add @s chapters:e2e_or_a");
+        settle();
+        check("12C.3", () -> JeiProbes.machineRecipeVisible(E2eJeiPlugin.TWO_LOCKED),
+                "the recipe should be visible once both outputs are unlocked");
+        command("chapters remove @s chapters:e2e_or_a");
+        command("chapters remove @s chapters:e2e_full_prismarine");
+        settle();
 
         // Respawn with the stages (11A), then without them (11B).
         command("chapters add @s chapters:e2e_full_prismarine");
@@ -446,6 +498,13 @@ public final class E2eClientHarness {
             perf("remove_max_frame_ms", maxFrameNs / 1_000_000.0);
             return true;
         });
+        STEPS.add(new Until("perf-remove-recipes", () -> !ChaptersJeiModPlugin.hasPendingOutputs(), 2400,
+                "recipes of the bulk items should be hidden"));
+        STEPS.add(minecraft -> {
+            perf("remove_recipes_ms", (System.nanoTime() - perfMarkNs) / 1_000_000.0);
+            perf("remove_recipes_max_frame_ms", maxFrameNs / 1_000_000.0);
+            return true;
+        });
         startFrames();
         reloadAndWait("perf-reload");
         STEPS.add(minecraft -> {
@@ -486,7 +545,7 @@ public final class E2eClientHarness {
         return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(namespace, path);
     }
 
-    private static net.minecraft.resources.ResourceLocation id(String path) {
+    static net.minecraft.resources.ResourceLocation id(String path) {
         return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", path);
     }
 
@@ -570,7 +629,7 @@ public final class E2eClientHarness {
         expect(id + "-log", E2eClientHarness::noIngredientLines, "respawn should not touch JEI ingredients");
     }
 
-    private static void rejoin(String id) {
+    static void rejoin(String id) {
         mark();
         STEPS.add(minecraft -> {
             quitToTitle(minecraft);
@@ -613,7 +672,11 @@ public final class E2eClientHarness {
 
     private static boolean settledInWorld() {
         Minecraft minecraft = Minecraft.getInstance();
-        return minecraft.player != null && minecraft.player.isAlive() && minecraft.level != null && minecraft.screen == null && JeiProbes.ready();
+        return minecraft.player != null && minecraft.player.isAlive() && minecraft.level != null && minecraft.screen == null && viewerReady();
+    }
+
+    private static boolean viewerReady() {
+        return EMI ? EmiProbes.ready() : JeiProbes.ready();
     }
 
     /**
@@ -636,7 +699,13 @@ public final class E2eClientHarness {
                 && minecraft.screen == null;
     }
 
-    private static void command(String command) {
+    private static boolean heldItemUseLocked() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && player.getMainHandItem().is(Items.SPONGE)
+                && LockResolver.isUseLocked(player, player.getMainHandItem());
+    }
+
+    static void command(String command) {
         STEPS.add(minecraft -> {
             if (!(minecraft.player instanceof LocalPlayer local)) {
                 row("command", false, "no player for /" + command);
@@ -647,7 +716,18 @@ public final class E2eClientHarness {
         });
     }
 
-    private static void settle() {
+    static void step(Runnable action) {
+        STEPS.add(minecraft -> {
+            action.run();
+            return true;
+        });
+    }
+
+    static void until(String id, BooleanSupplier condition, String why) {
+        STEPS.add(new Until(id, condition, 3600, why));
+    }
+
+    static void settle() {
         STEPS.add(new Wait(20));
     }
 
@@ -658,7 +738,7 @@ public final class E2eClientHarness {
         });
     }
 
-    private static void check(String id, BooleanSupplier ok, String why) {
+    static void check(String id, BooleanSupplier ok, String why) {
         STEPS.add(minecraft -> {
             boolean pass;
             try {

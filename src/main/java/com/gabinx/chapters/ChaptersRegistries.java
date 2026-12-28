@@ -4,6 +4,8 @@ import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
 import com.gabinx.chapters.stage.PlayerStages;
+import net.minecraft.Util;
+import net.minecraft.core.UUIDUtil;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -11,6 +13,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
+import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class ChaptersRegistries {
@@ -22,6 +25,14 @@ public final class ChaptersRegistries {
             () -> AttachmentType.builder(PlayerStages::empty)
                     .serialize(PlayerStages.CODEC)
                     .copyOnDeath()
+                    .build()
+    );
+
+    /** Player who placed a furnace or a Crafter. Absent on machines placed by anything else, which are never gated. */
+    public static final Supplier<AttachmentType<UUID>> MACHINE_OWNER = ATTACHMENTS.register(
+            "machine_owner",
+            () -> AttachmentType.builder(() -> Util.NIL_UUID)
+                    .serialize(UUIDUtil.CODEC)
                     .build()
     );
 

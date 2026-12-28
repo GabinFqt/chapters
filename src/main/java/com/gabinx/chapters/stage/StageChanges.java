@@ -111,6 +111,38 @@ public final class StageChanges {
         return EffectiveStages.has(player, stage) ? TeamStageResult.ALREADY_PRESENT : TeamStageResult.UNAVAILABLE;
     }
 
+    /** What became of a change for a player who is away. */
+    public enum Away {
+        CHANGED,
+        /** The stage was already there, or already gone. */
+        UNCHANGED,
+        /** A required stage is missing. */
+        REFUSED,
+        /** Their file is the only place that has their stages: {@link PendingChanges} waits for their login. */
+        AT_LOGIN
+    }
+
+    /**
+     * For a player who is not online. There is nobody to ask, so {@link StageEvent.Adding} and {@link StageEvent.Removing}
+     * do not fire. Online members of their party get the change like any other.
+     */
+    public static Away changeAway(MinecraftServer server, UUID playerId, ResourceLocation stage, boolean add) {
+        Set<ResourceLocation> owned = EffectiveStages.storedAway(playerId);
+        if (owned == null) {
+            PendingChanges.get(server).put(playerId, stage, add);
+            return Away.AT_LOGIN;
+        }
+        boolean changes = owned.contains(stage) != add;
+        Set<ResourceLocation> missing = changes && add ? missingRequirements(stage, owned) : Set.of();
+        if (!missing.isEmpty()) {
+            refuse(stage, playerId.toString(), missing);
+            return Away.REFUSED;
+        }
+        // Also when the party has it already: the player has earned it too.
+        EffectiveStages.changeAway(playerId, stage, add);
+        return changes ? Away.CHANGED : Away.UNCHANGED;
+    }
+
     /**
      * The same rule for a mod that writes straight into a team, such as an FTB Quests Stage Reward set as a team reward:
      * the stage is there already, so the caller takes it out again. What the team had before is known from its online
@@ -146,12 +178,13 @@ public final class StageChanges {
         return missing;
     }
 
-    private static Set<ResourceLocation> requirements(ResourceLocation stage) {
+    /** The stages that {@code stage} requires. Empty when it is not defined. */
+    public static Set<ResourceLocation> requirements(ResourceLocation stage) {
         return StageManager.get().get(stage).map(StageDefinition::requires).orElse(Set.of());
     }
 
     /** In the log, because a quest reward or a script that grants too early shows nothing by itself. */
-    private static void refuse(ResourceLocation stage, String owner, Set<ResourceLocation> missing) {
+    public static void refuse(ResourceLocation stage, String owner, Set<ResourceLocation> missing) {
         Chapters.LOGGER.warn("Stage {} was not given to {}: it requires {}", stage, owner, missing);
     }
 

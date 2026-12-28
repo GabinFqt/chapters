@@ -133,8 +133,73 @@ public class TeamGameTests {
                 Set.of(E2eStages.PLANKS, E2eStages.OR_B, E2eStages.TEASE_QUARTZ, E2eStages.USE),
                 "stages of B after leaving");
         helper.assertTrue(
-                ChaptersAPI.hasStage(a, E2eStages.FULL_PRISMARINE) && ChaptersAPI.hasStage(a, E2eStages.PLANKS),
-                "the party should keep everything");
+                ChaptersAPI.hasStage(a, E2eStages.FULL_PRISMARINE) && ChaptersAPI.hasStage(a, E2eStages.USE),
+                "the party should keep everything it was given");
+        helper.succeed();
+    }
+
+    /** An advanced player who joins and leaves again must not open everything for the party. */
+    @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
+    public static void party_losesWhatAVisitorBrought(GameTestHelper helper) {
+        teamsReady(helper);
+        ServerPlayer a = E2ePlayers.join(helper).player();
+        ServerPlayer b = E2ePlayers.join(helper).player();
+        ServerPlayer c = E2ePlayers.join(helper).player();
+        E2eSupport.grant(a, E2eStages.OR_A);
+        for (ResourceLocation stage : List.of(
+                E2eStages.PLANKS, E2eStages.TEASE_QUARTZ, E2eStages.RULES_FIRST, E2eStages.USE, E2eStages.OR_A)) {
+            E2eSupport.grant(b, stage);
+        }
+        E2eSupport.grant(c, E2eStages.USE);
+        Team team = createParty(a);
+        join(helper, team, b);
+        join(helper, team, c);
+        helper.assertTrue(ChaptersAPI.hasStage(a, E2eStages.PLANKS), "the party should have the stages of a visitor while they are there");
+        // The party earns one that B brought, and one that needs another one of B.
+        E2eSupport.grant(a, E2eStages.TEASE_QUARTZ);
+        E2eSupport.grant(a, E2eStages.RULES);
+
+        leave(team, b.getUUID());
+        helper.assertValueEqual(ChaptersAPI.getStages(a),
+                Set.of(E2eStages.OR_A, E2eStages.TEASE_QUARTZ, E2eStages.RULES, E2eStages.RULES_FIRST, E2eStages.USE),
+                "stages of the party after B left");
+        helper.assertValueEqual(ChaptersAPI.getStages(b),
+                Set.of(E2eStages.PLANKS, E2eStages.TEASE_QUARTZ, E2eStages.RULES_FIRST, E2eStages.USE, E2eStages.OR_A),
+                "stages of B, who leaves as they came");
+        leave(team, c.getUUID());
+        helper.assertFalse(ChaptersAPI.hasStage(a, E2eStages.USE), "the last one who brought it has left");
+        helper.succeed();
+    }
+
+    /** B lost the first stage, which leaves the second one alone. The party must not get it without the first one. */
+    @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
+    public static void party_requiresHoldForAVisitor(GameTestHelper helper) {
+        teamsReady(helper);
+        ServerPlayer a = E2ePlayers.join(helper).player();
+        ServerPlayer b = E2ePlayers.join(helper).player();
+        E2eSupport.grant(b, E2eStages.RULES_FIRST);
+        E2eSupport.grant(b, E2eStages.RULES);
+        E2eSupport.revoke(b, E2eStages.RULES_FIRST);
+        Team team = createParty(a);
+        join(helper, team, b);
+        helper.assertFalse(ChaptersAPI.hasStage(a, E2eStages.RULES), "the party lacks what this stage requires");
+        leave(team, b.getUUID());
+        helper.assertTrue(ChaptersAPI.hasStage(b, E2eStages.RULES), "B should get it back when they leave");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
+    public static void command_reachesThePartyOfAPlayerWhoIsAway(GameTestHelper helper) {
+        Party party = party(helper);
+        ServerPlayer a = party.a.player();
+        UUID away = party.b.player().getUUID();
+        E2eSupport.logOut(party.b.player());
+        helper.assertTrue(OfflinePlayerGameTests.run(helper, "add " + away + " " + E2eStages.PLANKS) == 1
+                && ChaptersAPI.hasStage(a, E2eStages.PLANKS), "the party should have the stage at once");
+        helper.assertTrue(OfflinePlayerGameTests.run(helper, "add " + away + " " + E2eStages.RULES) == 0,
+                "a stage that requires another one should be refused");
+        helper.assertTrue(OfflinePlayerGameTests.run(helper, "remove " + away + " " + E2eStages.PLANKS) == 1
+                && !ChaptersAPI.hasStage(a, E2eStages.PLANKS), "and lose it at once");
         helper.succeed();
     }
 
@@ -268,6 +333,7 @@ public class TeamGameTests {
 
             leave(team, b.getUUID());
             expect(helper, log,
+                    line("removed", a, E2eStages.TEASE_QUARTZ, true),
                     line("removed", b, E2eStages.FULL_PRISMARINE, false), line("removed", b, E2eStages.PLANKS, false));
             ChaptersAPI.removeStage(b, E2eStages.TEASE_QUARTZ);
             expect(helper, log,
@@ -334,9 +400,6 @@ public class TeamGameTests {
         TeamStagesHelper.removeTeamStage(solo.team(), E2eStages.RULES_FIRST.toString());
         TeamStagesHelper.addTeamStage(solo.team(), E2eStages.PLANKS.toString());
         helper.assertTrue(ChaptersAPI.hasStage(player, E2eStages.RULES), "a later write should leave what was there");
-        ServerPlayer owner = E2ePlayers.join(helper).player();
-        join(helper, createParty(owner), player);
-        helper.assertTrue(ChaptersAPI.hasStage(owner, E2eStages.RULES), "a new member should bring all their stages");
         helper.succeed();
     }
 

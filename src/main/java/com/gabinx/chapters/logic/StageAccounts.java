@@ -12,6 +12,7 @@ import java.util.function.Function;
  * Team rules used by the FTB Teams listeners, kept free of FTB types so they can be unit tested.
  * <ul>
  *   <li>Party join: union of party + previous team + player attachment into the party</li>
+ *   <li>What leaves the party again: {@link BroughtStages}</li>
  *   <li>Party leave: the personal team gets a copy of the party stages, or only those the player brought or earned</li>
  *   <li>A write of another mod: refused for a stage whose required stages are not all there</li>
  *   <li>Legacy migration: attachment → personal team only (never into a party)</li>

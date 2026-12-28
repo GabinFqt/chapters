@@ -64,7 +64,7 @@ At the **next login**, JEI has forgotten everything too, so the recipes must be 
 
 **EMI** needs no search: Chapters filters its lists when EMI reads them, with one table lookup per output.
 
-**REI** asks Chapters about a recipe when the player opens a page: one table lookup per output, and nothing to do at a stage change. Locked items leave REI's list in one call, and unlocked ones come back in one call, with the visible items that belong after them, so that the order stays. On the machine of GitHub, with the 1 332 vanilla items: 5 ms to hide them all, 8 ms to show them again.
+**REI** asks Chapters about a recipe when the player opens a page: one table lookup per output, and nothing to do at a stage change. Locked items leave REI's list in one call, and unlocked ones come back in one call, with the visible items that belong after them, so that the order stays. On the machine of GitHub, with the 1 332 vanilla items: 5 to 8 ms to hide them all, 8 ms to show them again.
 
 ### Measured in the game
 

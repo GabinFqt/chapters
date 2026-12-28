@@ -3,6 +3,7 @@ package com.gabinx.chapters.stage;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.api.TeamStageResult;
 import com.gabinx.chapters.api.event.StageEvent;
+import com.gabinx.chapters.logic.StageAccounts;
 import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageDiff;
 import net.minecraft.resources.ResourceLocation;
@@ -12,6 +13,7 @@ import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -109,13 +111,43 @@ public final class StageChanges {
         return EffectiveStages.has(player, stage) ? TeamStageResult.ALREADY_PRESENT : TeamStageResult.UNAVAILABLE;
     }
 
+    /**
+     * The same rule for a mod that writes straight into a team, such as an FTB Quests Stage Reward set as a team reward:
+     * the stage is there already, so the caller takes it out again. What the team had before is known from its online
+     * members. Nobody online means nothing to compare with, and then nothing is refused.
+     *
+     * @param online players whose stages are those of this team
+     * @param now    the stages of the team
+     * @return the stages to take out
+     */
+    public static Set<ResourceLocation> refusedOnTeam(
+            Collection<ServerPlayer> online, UUID teamId, Set<ResourceLocation> now) {
+        Set<ResourceLocation> before = null;
+        for (ServerPlayer player : online) {
+            Set<ResourceLocation> known = KNOWN.get().get(player.getUUID());
+            if (known != null) {
+                before = before == null ? new HashSet<>() : before;
+                before.addAll(known);
+            }
+        }
+        if (before == null) {
+            return Set.of();
+        }
+        Map<ResourceLocation, Set<ResourceLocation>> refused =
+                StageAccounts.refusedOnTeam(before, now, StageChanges::requirements);
+        refused.forEach((stage, missing) -> refuse(stage, "team " + teamId, missing));
+        return refused.keySet();
+    }
+
     /** What {@code stage} requires and is not in {@code owned}. Empty when it can be granted, or is not defined. */
     public static Set<ResourceLocation> missingRequirements(ResourceLocation stage, Set<ResourceLocation> owned) {
-        Set<ResourceLocation> missing = new LinkedHashSet<>(StageManager.get().get(stage)
-                .map(StageDefinition::requires)
-                .orElse(Set.of()));
+        Set<ResourceLocation> missing = new LinkedHashSet<>(requirements(stage));
         missing.removeAll(owned);
         return missing;
+    }
+
+    private static Set<ResourceLocation> requirements(ResourceLocation stage) {
+        return StageManager.get().get(stage).map(StageDefinition::requires).orElse(Set.of());
     }
 
     /** In the log, because a quest reward or a script that grants too early shows nothing by itself. */

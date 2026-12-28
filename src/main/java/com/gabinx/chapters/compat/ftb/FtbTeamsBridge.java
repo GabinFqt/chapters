@@ -18,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Direct FTB Teams interactions. This class only loads when {@code ftbteams}
@@ -34,7 +35,18 @@ import java.util.UUID;
 final class FtbTeamsBridge {
     private static final ServerState.Part<ParsedStageCache<UUID>> PARSED_STAGES = ServerState.part(ParsedStageCache::new);
 
+    /** The team whose stages this class is writing, until {@link #isOwnWrite} has been asked. */
+    private static final ServerState.Part<AtomicReference<Team>> WRITING = ServerState.part(AtomicReference::new);
+
     private FtbTeamsBridge() {
+    }
+
+    /**
+     * Whether the change that is being announced was made here, where the rules for stages have been followed. A party
+     * also gets what its new member already had. Asked once: a listener that hears of the same change may write too.
+     */
+    static boolean isOwnWrite(Team team) {
+        return WRITING.get().compareAndSet(team, null);
     }
 
     /** The stages of this team may have changed in a way that its set does not show. */
@@ -204,7 +216,20 @@ final class FtbTeamsBridge {
         }
         team.setProperty(TeamProperties.TEAM_STAGES, new HashSet<>(shared));
         shared.clear();
-        // TeamStagesHelper still sends the shared set to the clients after this event, so send the right one later.
+        sendLater(team);
+    }
+
+    /** Takes stages out that another mod has just written. Call it while that change is being announced. */
+    static void takeOut(Team team, Set<ResourceLocation> stages) {
+        Set<String> next = isolatedCopy(team);
+        stages.forEach(stage -> next.remove(stage.toString()));
+        team.setProperty(TeamProperties.TEAM_STAGES, next);
+        forgetParsed(team);
+        sendLater(team);
+    }
+
+    /** {@code TeamStagesHelper} still sends the set it wrote to the clients after its event: this sends the right one. */
+    private static void sendLater(Team team) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server != null) {
             server.tell(new TickTask(server.getTickCount(), () -> team.syncOnePropertyToTeam(
@@ -235,6 +260,7 @@ final class FtbTeamsBridge {
     private static void commitStages(Team team, Set<String> next) {
         TeamPropertyCollection old = team.getProperties().copy();
         team.setProperty(TeamProperties.TEAM_STAGES, next);
+        WRITING.get().set(team);
         TeamEvent.PROPERTIES_CHANGED.invoker().accept(new TeamPropertiesChangedEvent(team, old));
         team.syncOnePropertyToTeam(TeamProperties.TEAM_STAGES, next);
     }

@@ -9,6 +9,9 @@ public enum TeamStageResult {
     ADDED,
     /** The stage was already there. Nothing changed. */
     ALREADY_PRESENT,
-    /** Nothing was stored: no team has this id and no online player does, or a listener refused the change. */
+    /**
+     * Nothing was stored, and it can work later: no team has this id and no online player does, a listener refused the
+     * change, or the stage {@code requires} one that the team lacks. The log says which one for the last case.
+     */
     UNAVAILABLE
 }

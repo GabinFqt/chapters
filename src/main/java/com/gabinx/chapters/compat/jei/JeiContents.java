@@ -2,6 +2,7 @@ package com.gabinx.chapters.compat.jei;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.compat.mekanism.MekanismJeiChemicals;
+import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.ItemVariant;
@@ -13,7 +14,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,7 +30,7 @@ final class JeiContents {
         contents.put(ContentKind.ITEM, new JeiContent<>(jei, ContentKind.ITEM, new Items()));
         jei.getIngredientManager().getIngredientTypeChecked(FluidStack.class)
                 .ifPresent(type -> contents.put(ContentKind.FLUID, new JeiContent<>(jei, ContentKind.FLUID, new FluidStacks(type))));
-        if (ModList.get().isLoaded("mekanism")) {
+        if (InstalledMods.isUsable("mekanism")) {
             MekanismJeiChemicals.ingredientType(jei.getIngredientManager()).ifPresentOrElse(
                     type -> contents.put(ContentKind.CHEMICAL, new JeiContent<>(jei, ContentKind.CHEMICAL, new ChemicalStacks(type))),
                     () -> Chapters.LOGGER.warn(

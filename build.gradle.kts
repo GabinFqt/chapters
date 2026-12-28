@@ -1,6 +1,7 @@
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
+import java.util.Properties
 
 plugins {
     java
@@ -9,6 +10,17 @@ plugins {
     id("me.modmuss50.mod-publish-plugin") version "2.2.0"
     id("com.diffplug.spotless") version "8.12.0"
 }
+
+// -Plowest runs the game with the versions of lowest-versions.properties. Chapters is still compiled against those of
+// gradle.properties, like the jar that players get. Only NeoForge has one version for both.
+val lowestVersions = Properties().apply { file("lowest-versions.properties").inputStream().use { load(it) } }
+
+/**
+ * The version of a mod or of NeoForge in the runs. `-Pneo=<version>` is for the mods that need a newer NeoForge
+ * than Chapters does.
+ */
+fun runVersion(name: String) =
+    (if (hasProperty("lowest")) lowestVersions.getProperty(name) else null) ?: property(name).toString()
 
 group = property("mod_group_id")!!
 version = property("mod_version")!!
@@ -223,7 +235,7 @@ val reiClientSourceSet = sourceSets.create("e2erei")
 val reiJeiClientSourceSet = sourceSets.create("e2ereijei")
 
 neoForge {
-    version = property("neo_version").toString()
+    version = findProperty("neo")?.toString() ?: runVersion("neo_version")
     addModdingDependenciesTo(emiClientSourceSet)
     addModdingDependenciesTo(emiJeiClientSourceSet)
     addModdingDependenciesTo(reiClientSourceSet)
@@ -465,9 +477,9 @@ configurations.configureEach {
 }
 
 dependencies {
-    val mekanism = "mekanism:Mekanism:${property("mekanism_version")}"
-    val emi = "dev.emi:emi-neoforge:${property("emi_version")}"
-    "e2emekImplementation"(mekanism)
+    val mekanism = "mekanism:Mekanism:${runVersion("mekanism_version")}"
+    val emi = "dev.emi:emi-neoforge:${runVersion("emi_version")}"
+    "e2emekRuntimeOnly"(mekanism)
     "e2emekRuntimeOnly"(emi)
     "e2emekjeiRuntimeOnly"(mekanism)
     "e2emekemiRuntimeOnly"(mekanism)
@@ -518,13 +530,16 @@ val slotModRuns = listOf("ae2", "curios", "create").associateWith { mod ->
     }
 }
 dependencies {
-    "e2eae2Implementation"("org.appliedenergistics:appliedenergistics2:${property("ae2_version")}")
+    "e2eae2CompileOnly"("org.appliedenergistics:appliedenergistics2:${property("ae2_version")}")
+    "e2eae2RuntimeOnly"("org.appliedenergistics:appliedenergistics2:${runVersion("ae2_version")}")
     "e2eae2RuntimeOnly"("org.appliedenergistics:guideme:${property("guideme_version")}")
-    "e2ecuriosImplementation"("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}")
+    "e2ecuriosCompileOnly"("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}")
+    "e2ecuriosRuntimeOnly"("top.theillusivec4.curios:curios-neoforge:${runVersion("curios_version")}")
     "e2ecuriosImplementation"("maven.modrinth:sophisticated-core:${property("sophisticated_core_version")}")
     "e2ecuriosImplementation"("maven.modrinth:sophisticated-backpacks:${property("sophisticated_backpacks_version")}")
     // Its jar holds Ponder, Flywheel and Registrate, and its Maven file asks for a dozen mods it only knows how to talk to.
-    "e2ecreateImplementation"("com.simibubi.create:create-1.21.1:${property("create_version")}") { isTransitive = false }
+    "e2ecreateCompileOnly"("com.simibubi.create:create-1.21.1:${property("create_version")}") { isTransitive = false }
+    "e2ecreateRuntimeOnly"("com.simibubi.create:create-1.21.1:${runVersion("create_version")}") { isTransitive = false }
     // Block entities of Create have a parent class there. When the tests run it comes out of the jar above.
     "e2ecreateCompileOnly"("net.createmod.ponder:ponder-neoforge:${property("ponder_version")}") { isTransitive = false }
 }
@@ -670,12 +685,11 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     compileOnly("dev.latvian.mods:kubejs-neoforge:${property("kubejs_version")}")
-    runtimeOnly("dev.latvian.mods:kubejs-neoforge:${property("kubejs_version")}")
+    runtimeOnly("dev.latvian.mods:kubejs-neoforge:${runVersion("kubejs_version")}")
     runtimeOnly("dev.latvian.mods:rhino:${property("rhino_version")}")
     val minecraftVersion = property("minecraft_version").toString()
-    val jeiVersion = property("jei_version").toString()
-    compileOnly("mezz.jei:jei-$minecraftVersion-neoforge:$jeiVersion")
-    runtimeOnly("mezz.jei:jei-$minecraftVersion-neoforge:$jeiVersion")
+    compileOnly("mezz.jei:jei-$minecraftVersion-neoforge:${property("jei_version")}")
+    runtimeOnly("mezz.jei:jei-$minecraftVersion-neoforge:${runVersion("jei_version")}")
     // JEI 19.71+ requires this mod, but declares the Maven dependency optional, so dev runs must ask for it.
     runtimeOnly("net.mezzdev.config:mezz_config_gui-$minecraftVersion-neoforge:mc$minecraftVersion-0.7.1")
 
@@ -683,14 +697,14 @@ dependencies {
     val emi = "dev.emi:emi-neoforge:${property("emi_version")}"
     compileOnly(emi)
     testImplementation(emi)
-    "e2eemiRuntimeOnly"(emi)
-    "e2eemijeiRuntimeOnly"(emi)
+    listOf("e2eemiRuntimeOnly", "e2eemijeiRuntimeOnly").forEach { config ->
+        config("dev.emi:emi-neoforge:${runVersion("emi_version")}")
+    }
 
     // The api jar is enough: ChaptersReiView needs nothing else. The whole mod is on the classpath of the REI client runs.
-    val reiVersion = property("rei_version").toString()
-    compileOnly("me.shedaniel:RoughlyEnoughItems-api-neoforge:$reiVersion") { isTransitive = false }
+    compileOnly("me.shedaniel:RoughlyEnoughItems-api-neoforge:${property("rei_version")}") { isTransitive = false }
     listOf("e2ereiRuntimeOnly", "e2ereijeiRuntimeOnly").forEach { config ->
-        config("me.shedaniel:RoughlyEnoughItems-neoforge:$reiVersion")
+        config("me.shedaniel:RoughlyEnoughItems-neoforge:${runVersion("rei_version")}")
         config("me.shedaniel.cloth:cloth-config-neoforge:${property("cloth_config_version")}")
     }
 
@@ -703,24 +717,22 @@ dependencies {
     compileOnly("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}") { isTransitive = false }
 
     compileOnly("maven.modrinth:jade:${property("jade_version")}")
+    runtimeOnly("maven.modrinth:jade:${runVersion("jade_version")}")
 
     val architecturyVersion = property("architectury_version").toString()
-    val ftbLibraryVersion = property("ftb_library_version").toString()
-    val ftbTeamsVersion = property("ftb_teams_version").toString()
-    val ftbQuestsVersion = property("ftb_quests_version").toString()
     compileOnly("dev.architectury:architectury-neoforge:$architecturyVersion")
-    compileOnly("dev.ftb.mods:ftb-library-neoforge:$ftbLibraryVersion")
-    compileOnly("dev.ftb.mods:ftb-teams-neoforge:$ftbTeamsVersion")
+    compileOnly("dev.ftb.mods:ftb-library-neoforge:${property("ftb_library_version")}")
+    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${property("ftb_teams_version")}")
     runtimeOnly("dev.architectury:architectury-neoforge:$architecturyVersion")
-    runtimeOnly("dev.ftb.mods:ftb-library-neoforge:$ftbLibraryVersion")
-    runtimeOnly("dev.ftb.mods:ftb-teams-neoforge:$ftbTeamsVersion")
-    runtimeOnly("dev.ftb.mods:ftb-quests-neoforge:$ftbQuestsVersion")
+    runtimeOnly("dev.ftb.mods:ftb-library-neoforge:${runVersion("ftb_library_version")}")
+    runtimeOnly("dev.ftb.mods:ftb-teams-neoforge:${runVersion("ftb_teams_version")}")
+    runtimeOnly("dev.ftb.mods:ftb-quests-neoforge:${runVersion("ftb_quests_version")}")
 }
 
 tasks.withType<ProcessResources>().configureEach {
     val properties = mapOf(
         "minecraft_version" to project.property("minecraft_version"),
-        "neo_version" to project.property("neo_version"),
+        "lowest_neo_version" to lowestVersions.getProperty("neo_version"),
         "mod_id" to project.property("mod_id"),
         "mod_name" to project.property("mod_name"),
         "mod_version" to project.property("mod_version"),

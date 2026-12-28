@@ -1,6 +1,5 @@
 package com.gabinx.chapters.e2e.client;
 
-import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
 import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.registry.EmiStackList;
@@ -66,7 +65,7 @@ final class ChemicalScript {
     private static final class Jei implements Viewer {
         @Override
         public boolean settled() {
-            return !ChaptersJeiModPlugin.hasPendingOutputs();
+            return !ModInternals.jeiBusy();
         }
 
         @Override
@@ -85,7 +84,7 @@ final class ChemicalScript {
         }
 
         private static IJeiRuntime runtime() {
-            return ChaptersJeiModPlugin.runtimeOrNull();
+            return E2eJeiPlugin.runtime();
         }
 
         private static IIngredientType<ChemicalStack> type() {

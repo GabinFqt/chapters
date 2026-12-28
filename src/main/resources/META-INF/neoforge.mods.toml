@@ -13,7 +13,7 @@ description='''${mod_description}'''
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"
-versionRange="[${neo_version},)"
+versionRange="[${lowest_neo_version},)"
 ordering="NONE"
 side="BOTH"
 
@@ -24,59 +24,187 @@ versionRange="[${minecraft_version}]"
 ordering="NONE"
 side="BOTH"
 
+# The optional mods. A version outside the range of an "optional" entry stops the game, so those take any version. The
+# "discouraged" entry of each mod names the versions that Chapters does not support: the game warns about them at startup
+# and starts, and Chapters leaves the mod alone (InstalledMods). Each lower bound is a version of lowest-versions.properties.
+
 [[dependencies.${mod_id}]]
 modId="kubejs"
 type="optional"
-versionRange="[2101.7.2,)"
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="kubejs"
+type="discouraged"
+reason="Chapters works with KubeJS 2101.7.2 or later, before 2102. It leaves this version alone, so its locks do nothing there."
+versionRange="(,2101.7.2),[2102,)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="jei"
 type="optional"
-versionRange="[19,)"
+versionRange="[0,)"
 ordering="NONE"
-side="CLIENT"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="jei"
+type="discouraged"
+reason="Chapters works with JEI 19.19 or later, before 20. It leaves this version alone, so its locks do nothing there."
+versionRange="(,19.19),[20,)"
+ordering="NONE"
+side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="emi"
 type="optional"
-versionRange="[1.1.13,)"
+versionRange="[0,)"
 ordering="NONE"
-side="CLIENT"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="emi"
+type="discouraged"
+reason="Chapters works with EMI 1.1.13 or later, before 2. It leaves this version alone, so its locks do nothing there."
+versionRange="(,1.1.13),[2,)"
+ordering="NONE"
+side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="roughlyenoughitems"
 type="optional"
-versionRange="[16.0.754,)"
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="roughlyenoughitems"
+type="discouraged"
+reason="Chapters works with REI 16.0.754 or later, before 17. It leaves this version alone, so its locks do nothing there."
+versionRange="(,16.0.754),[17,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="jade"
+type="optional"
+versionRange="[0,)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.${mod_id}]]
+modId="jade"
+type="discouraged"
+reason="Chapters works with Jade 15.10.0 or later, before 16. It leaves this version alone, so its locks do nothing there."
+versionRange="(,15.10.0),[16,)"
 ordering="NONE"
 side="CLIENT"
 
 [[dependencies.${mod_id}]]
 modId="mekanism"
 type="optional"
-versionRange="[10.7.19,)"
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="mekanism"
+type="discouraged"
+reason="Chapters works with Mekanism 10.7.15 or later, before 10.8. It leaves this version alone, so its locks do nothing there."
+versionRange="(,10.7.15),[10.8,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="create"
+type="optional"
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="create"
+type="discouraged"
+reason="Chapters works with Create 6.0.8 or later, before 6.1. It leaves this version alone, so its locks do nothing there."
+versionRange="(,6.0.8),[6.1,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="ae2"
+type="optional"
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="ae2"
+type="discouraged"
+reason="Chapters works with Applied Energistics 2 19.2.4 or later, before 20. It leaves this version alone, so its locks do nothing there."
+versionRange="(,19.2.4),[20,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="curios"
+type="optional"
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="curios"
+type="discouraged"
+reason="Chapters works with Curios 9.2.0 or later, before 10. It leaves this version alone, so its locks do nothing there."
+versionRange="(,9.2.0),[10,)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="ftblibrary"
 type="optional"
-versionRange="[2101.1.0,)"
+versionRange="[0,)"
+ordering="BEFORE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="ftblibrary"
+type="discouraged"
+reason="Chapters works with FTB Library 2101.1.25 or later, before 2102. It leaves this version alone, so its locks do nothing there."
+versionRange="(,2101.1.25),[2102,)"
 ordering="BEFORE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="ftbteams"
 type="optional"
-versionRange="[2101.1.0,)"
+versionRange="[0,)"
+ordering="BEFORE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="ftbteams"
+type="discouraged"
+reason="Chapters works with FTB Teams 2101.1.8 or later, before 2102. It leaves this version alone, so its locks do nothing there."
+versionRange="(,2101.1.8),[2102,)"
 ordering="BEFORE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="ftbquests"
 type="optional"
-versionRange="[2101.1.0,)"
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="ftbquests"
+type="discouraged"
+reason="Chapters works with FTB Quests 2101.1.17 or later, before 2102. It leaves this version alone, so its locks do nothing there."
+versionRange="(,2101.1.17),[2102,)"
 ordering="NONE"
 side="BOTH"
 

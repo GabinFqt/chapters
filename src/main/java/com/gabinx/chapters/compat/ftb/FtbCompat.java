@@ -2,15 +2,15 @@ package com.gabinx.chapters.compat.ftb;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.event.LoadingProblems;
+import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.stage.EffectiveStages;
-import net.neoforged.fml.ModList;
 
 /**
  * Single entry point for FTB Library / FTB Teams compatibility.
  * <p>
  * This class itself never touches any FTB types directly — it only references
  * {@link FtbLibraryHook} and {@link FtbTeamsListeners}, which are loaded
- * lazily on first invocation. Combined with {@code ModList.isLoaded(...)}
+ * lazily on first invocation. Combined with {@code InstalledMods.isUsable(...)}
  * gating, that ensures the JVM never tries to resolve FTB symbols when the
  * corresponding mod is absent.
  * <p>
@@ -27,13 +27,12 @@ public final class FtbCompat {
     }
 
     public static void bootstrap() {
-        ModList mods = ModList.get();
-        if (mods.isLoaded(FTB_LIBRARY)
+        if (InstalledMods.isUsable(FTB_LIBRARY)
                 && LoadingProblems.connect("FTB Library (stage rewards, tasks and barriers of FTB Quests)",
                         () -> FtbLibraryHook.installStageProvider())) {
             Chapters.LOGGER.info("Chapters: registered as FTB Library stage provider");
         }
-        if (mods.isLoaded(FTB_TEAMS)
+        if (InstalledMods.isUsable(FTB_TEAMS)
                 && LoadingProblems.connect("FTB Teams (stages shared in a party)", () -> {
                     FtbTeamsListeners.register();
                     EffectiveStages.use(new TeamStageOwnership());

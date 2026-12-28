@@ -1,6 +1,5 @@
 package com.gabinx.chapters.e2e.client;
 
-import com.gabinx.chapters.compat.emi.ChaptersEmiView;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 
@@ -75,7 +74,7 @@ final class EmiScript {
 
         // The way back when EMI's fields change: EMI's own plugin API and one reload per change.
         markLoad();
-        step(ChaptersEmiView::useFullReload);
+        step(ModInternals::reloadEmiFromNowOn);
         untilLoadedAgain("emi.full");
         check("emi.full.1", () -> EmiProbes.itemVisible(Items.PRISMARINE_SHARD) && planksHidden(), "same content as before");
         markLoad();

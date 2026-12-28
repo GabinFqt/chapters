@@ -35,8 +35,6 @@ public final class ChaptersReiView {
     /** What that list was last changed for, or {@code null}. */
     @Nullable
     private static HiddenReiContent shownFor;
-    @Nullable
-    private static ViewerWork lastWork;
 
     private ChaptersReiView() {
     }
@@ -79,19 +77,7 @@ public final class ChaptersReiView {
             return;
         }
         long took = System.nanoTime() - started;
-        lastWork = new ViewerWork(took, took, took);
-        Chapters.LOGGER.debug("Recipe viewer refresh (REI): {} ms", took / 1_000_000L);
-    }
-
-    /** True while REI's list matches the locks. For the client harness. */
-    public static synchronized boolean isSettled() {
-        return !loading && shownFor == hidden;
-    }
-
-    /** The last time the list was changed, or {@code null}. For the client harness. */
-    @Nullable
-    public static synchronized ViewerWork lastWork() {
-        return lastWork;
+        new ViewerWork(took, took, took).log("REI matches the locks");
     }
 
     private static final class ReiList implements EntryHider.Shown<EntryStack<?>> {

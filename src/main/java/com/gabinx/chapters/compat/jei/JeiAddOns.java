@@ -1,6 +1,7 @@
 package com.gabinx.chapters.compat.jei;
 
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.compat.RecipeViewerCompat;
 import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeType;
@@ -17,7 +18,8 @@ import java.util.Map;
  * The recipe manager plugins that other mods gave JEI. Only they may know recipes for one ingredient that are not in
  * the list of their category: JEI lists all of its own.
  * <p>
- * JEI has no call for them, so they are read from its fields. Through JEI, each question also goes to its plugin for
+ * JEI has no call for them, so they are read from its fields, here and nowhere else. When a field is gone, {@link #of}
+ * says so and JEI itself is asked. That is the slower way: through JEI, each question also goes to its plugin for
  * firework stars, which walks through every item of the game to answer.
  */
 final class JeiAddOns {
@@ -44,7 +46,8 @@ final class JeiAddOns {
             }
             return new JeiAddOns(found);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            Chapters.LOGGER.debug("Could not read the plugins of this JEI. Its recipes take longer to hide", e);
+            RecipeViewerCompat.worksSlower("This JEI does not tell which mods add recipes to it."
+                    + " After a login, the recipes of locked items take longer to go", e);
             return null;
         }
     }

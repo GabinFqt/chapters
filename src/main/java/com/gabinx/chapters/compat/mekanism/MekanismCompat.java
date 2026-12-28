@@ -2,12 +2,12 @@ package com.gabinx.chapters.compat.mekanism;
 
 import com.gabinx.chapters.event.LoadingProblems;
 import com.gabinx.chapters.hook.HookCheck;
+import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.logic.ChemicalCatalog;
 import com.gabinx.chapters.stage.CoveredRecipeTypes;
 import com.gabinx.chapters.stage.MachineOwners;
 import com.gabinx.chapters.stage.RegistryContentCatalog;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.fml.ModList;
 
 import java.util.List;
 import java.util.Set;
@@ -31,7 +31,7 @@ public final class MekanismCompat {
     }
 
     public static void bootstrap() {
-        if (!ModList.get().isLoaded("mekanism")) {
+        if (!InstalledMods.isUsable("mekanism")) {
             return;
         }
         RegistryContentCatalog.INSTANCE.useChemicals(new ChemicalCatalog() {
@@ -51,7 +51,7 @@ public final class MekanismCompat {
 
     /** Once it is known whether the machines ask. */
     public static void declareCovered() {
-        if (ModList.get().isLoaded("mekanism") && HookCheck.areInPlace("RecipeCacheLookupMonitorMixin", "CachedRecipeMixin")) {
+        if (InstalledMods.isUsable("mekanism") && HookCheck.areInPlace("RecipeCacheLookupMonitorMixin", "CachedRecipeMixin")) {
             CoveredRecipeTypes.add(MACHINE_RECIPES.stream()
                     .map(type -> ResourceLocation.fromNamespaceAndPath("mekanism", type))
                     .toList());

@@ -3,6 +3,7 @@ package com.gabinx.chapters.event;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.hook.HookCheck;
+import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.network.chat.Component;
@@ -14,7 +15,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.stream.Collectors;
 
 /**
@@ -30,6 +33,9 @@ public final class LoadingProblems {
 
     /** Connections to other mods that failed. They are made once per game, so they outlive a server. */
     private static final List<String> NOT_CONNECTED = new ArrayList<>();
+
+    /** What still works, only slower. No lock is off, so {@code strictLoading} does not count it. */
+    private static final Set<String> SLOWER = new CopyOnWriteArraySet<>();
 
     private LoadingProblems() {
     }
@@ -52,9 +58,31 @@ public final class LoadingProblems {
         }
     }
 
-    /** What {@link #connect} could not do. The log says why. */
+    /** Mods in a version that Chapters does not support. Nothing here touches them, so what they need is not enforced. */
+    public static void reportLeftOut(List<InstalledMods.LeftOut> mods) {
+        for (InstalledMods.LeftOut mod : mods) {
+            Chapters.LOGGER.error("Chapters leaves {} {} alone. {}", mod.mod(), mod.version(), mod.reason());
+            NOT_CONNECTED.add(mod.mod() + " " + mod.version() + ". " + mod.reason());
+        }
+    }
+
+    /** What {@link #connect} could not do, and the mods left alone. The log says why. */
     public static List<String> notConnected() {
         return List.copyOf(NOT_CONNECTED);
+    }
+
+    /**
+     * Another mod has not the insides that Chapters reads, so Chapters took a slower way that needs none.
+     *
+     * @return whether nobody has said so before
+     */
+    public static boolean worksSlower(String what) {
+        return SLOWER.add(what);
+    }
+
+    /** What {@link #worksSlower} was told. On a dedicated server, never about the recipe viewers of the players. */
+    public static List<String> slower() {
+        return List.copyOf(SLOWER);
     }
 
     public static void onServerAboutToStart(ServerAboutToStartEvent event) {

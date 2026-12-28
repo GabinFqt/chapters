@@ -1,14 +1,14 @@
 package com.gabinx.chapters.compat.emi;
 
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.compat.RecipeViewerCompat;
 import com.gabinx.chapters.compat.ViewerWork;
 import com.gabinx.chapters.compat.mekanism.MekanismChemicalIndex;
+import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.logic.ClientStageView;
 import dev.emi.emi.api.stack.EmiStack;
 import net.minecraft.client.Minecraft;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -26,6 +26,8 @@ import java.util.function.Predicate;
  * Loaded only when EMI is installed.
  */
 public final class ChaptersEmiView {
+    private static final String RELOADS = "It is reloaded at each stage change instead, which takes seconds on a large pack";
+
     private static volatile HiddenEmiContent hidden = HiddenEmiContent.NONE;
     private static volatile boolean fullReload = !canFilterInPlace();
 
@@ -34,7 +36,6 @@ public final class ChaptersEmiView {
     /** The list we gave EMI, and the content it was filtered for. */
     private static List<EmiStack> shownIndex;
     private static HiddenEmiContent shownFor;
-    private static ViewerWork lastWork;
 
     private ChaptersEmiView() {
     }
@@ -43,9 +44,7 @@ public final class ChaptersEmiView {
     private static boolean canFilterInPlace() {
         List<String> missing = EmiInternals.missing();
         if (!missing.isEmpty()) {
-            Chapters.LOGGER.warn(
-                    "This EMI version has no {}. Chapters reloads EMI at each stage change instead of filtering it in place",
-                    String.join(", ", missing));
+            RecipeViewerCompat.worksSlower("This EMI has no " + String.join(", ", missing) + ". " + RELOADS, null);
         }
         return missing.isEmpty();
     }
@@ -73,12 +72,6 @@ public final class ChaptersEmiView {
         }
     }
 
-    /** The last time the item list was filtered, or {@code null}. For the client harness. */
-    @Nullable
-    public static ViewerWork lastWork() {
-        return lastWork;
-    }
-
     public static void onClientTick(ClientTickEvent.Post event) {
         if (!fullReload) {
             keepFiltered();
@@ -90,7 +83,7 @@ public final class ChaptersEmiView {
             EmiInternals.filterRecipes(ChaptersEmiView::hidden);
             filterIndex();
         } catch (LinkageError | RuntimeException e) {
-            Chapters.LOGGER.warn("Could not filter EMI in place. Chapters now reloads EMI at each stage change", e);
+            RecipeViewerCompat.worksSlower("Could not filter EMI in place. " + RELOADS, e);
             useFullReload();
         }
     }
@@ -121,13 +114,7 @@ public final class ChaptersEmiView {
         EmiInternals.bakeVisibleIndex();
         EmiInternals.refreshScreens();
         long took = System.nanoTime() - started;
-        lastWork = new ViewerWork(took, took, took);
-        Chapters.LOGGER.debug(
-                "Recipe viewer refresh (EMI): {} of {} stacks visible, {} ms",
-                visible.size(),
-                full.size(),
-                took / 1_000_000L
-        );
+        new ViewerWork(took, took, took).log("EMI matches the locks");
     }
 
     /** From EMI's thread, at the start of each EMI load. */
@@ -138,14 +125,14 @@ public final class ChaptersEmiView {
         try {
             EmiInternals.filterWorkstations(ChaptersEmiView::hidden);
         } catch (LinkageError | RuntimeException e) {
-            Chapters.LOGGER.warn("Could not filter EMI in place. Chapters now reloads EMI at each stage change", e);
+            RecipeViewerCompat.worksSlower("Could not filter EMI in place. " + RELOADS, e);
             // This load has not reached the plugins' register step, so it already hides through the predicates.
             fullReload = true;
         }
     }
 
-    /** Slower way that needs almost nothing from EMI's internals. Public so the client harness can check it. */
-    public static void useFullReload() {
+    /** Slower way that needs almost nothing from EMI's internals. */
+    private static void useFullReload() {
         fullReload = true;
         reload();
     }
@@ -163,6 +150,6 @@ public final class ChaptersEmiView {
     }
 
     private static Predicate<Object> chemicalKeys() {
-        return ModList.get().isLoaded("mekanism") ? MekanismChemicalIndex::isChemical : key -> false;
+        return InstalledMods.isUsable("mekanism") ? MekanismChemicalIndex::isChemical : key -> false;
     }
 }

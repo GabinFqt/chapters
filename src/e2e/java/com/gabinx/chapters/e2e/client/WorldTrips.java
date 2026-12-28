@@ -1,6 +1,5 @@
 package com.gabinx.chapters.e2e.client;
 
-import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.ClientStageCache;
@@ -37,7 +36,7 @@ final class WorldTrips {
     /** Sends {@code /reload} and waits until JEI has built a new runtime, then one more second. */
     static void reloadAndWait(String id) {
         add(minecraft -> {
-            runtimeBeforeReload = ChaptersJeiModPlugin.runtimeOrNull();
+            runtimeBeforeReload = E2eJeiPlugin.runtime();
             return true;
         });
         command("reload");
@@ -46,7 +45,7 @@ final class WorldTrips {
     }
 
     private static boolean jeiRestarted() {
-        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        IJeiRuntime runtime = E2eJeiPlugin.runtime();
         return runtime != null && runtime != runtimeBeforeReload && settledInWorld();
     }
 

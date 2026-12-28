@@ -1,5 +1,9 @@
 package com.gabinx.chapters.compat;
 
+import com.gabinx.chapters.Chapters;
+
+import java.util.Locale;
+
 /**
  * The time a recipe viewer took to follow a change of the locks.
  *
@@ -8,6 +12,17 @@ package com.gabinx.chapters.compat;
  * @param totalNanos   from the change until the viewer fully showed it, the ticks in between included
  */
 public record ViewerWork(long workNanos, long longestNanos, long totalNanos) {
+    /** @param what the viewer and what it did */
+    public void log(String what) {
+        Chapters.LOGGER.debug("{}: {}", what, this);
+    }
+
+    @Override
+    public String toString() {
+        return String.format(Locale.ROOT, "%.1f ms of work, at most %.1f ms in one go, %.1f ms in all",
+                workNanos / 1e6, longestNanos / 1e6, totalNanos / 1e6);
+    }
+
     public static final class Clock {
         private final long started = System.nanoTime();
         private long work;

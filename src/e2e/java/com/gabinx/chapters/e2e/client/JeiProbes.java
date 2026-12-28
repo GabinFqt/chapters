@@ -1,6 +1,5 @@
 package com.gabinx.chapters.e2e.client;
 
-import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
 import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.neoforge.NeoForgeTypes;
@@ -26,11 +25,11 @@ public final class JeiProbes {
     }
 
     public static boolean ready() {
-        return ChaptersJeiModPlugin.runtimeOrNull() != null;
+        return E2eJeiPlugin.runtime() != null;
     }
 
     public static boolean itemVisible(Item item) {
-        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        IJeiRuntime runtime = E2eJeiPlugin.runtime();
         if (runtime == null) {
             return false;
         }
@@ -38,13 +37,13 @@ public final class JeiProbes {
     }
 
     static boolean potionVisible(Holder<Potion> potion) {
-        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        IJeiRuntime runtime = E2eJeiPlugin.runtime();
         return runtime != null && runtime.getJeiHelpers().getIngredientVisibility()
                 .isIngredientVisible(VanillaTypes.ITEM_STACK, PotionContents.createItemStack(Items.POTION, potion));
     }
 
     static boolean brewingVisible(Holder<Potion> potion) {
-        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        IJeiRuntime runtime = E2eJeiPlugin.runtime();
         if (runtime == null) {
             return false;
         }
@@ -55,7 +54,7 @@ public final class JeiProbes {
     }
 
     public static boolean fluidVisible(Fluid fluid) {
-        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        IJeiRuntime runtime = E2eJeiPlugin.runtime();
         if (runtime == null) {
             return false;
         }
@@ -64,7 +63,7 @@ public final class JeiProbes {
 
     /** True when the item is in the list the player scrolls, not only marked visible. */
     public static boolean itemListed(Item item) {
-        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        IJeiRuntime runtime = E2eJeiPlugin.runtime();
         if (runtime == null) {
             return false;
         }
@@ -75,7 +74,7 @@ public final class JeiProbes {
 
     /** Types in JEI's search bar. */
     public static void search(String text) {
-        ChaptersJeiModPlugin.runtimeOrNull().getIngredientFilter().setFilterText(text);
+        E2eJeiPlugin.runtime().getIngredientFilter().setFilterText(text);
     }
 
     public static boolean craftingRecipeVisible(ResourceLocation recipeId, Item output) {
@@ -97,7 +96,7 @@ public final class JeiProbes {
 
     /** The recipe exists in JEI, and it is still hidden by {@link E2eJeiPlugin}. */
     public static boolean otherModsRecipeStillHidden() {
-        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        IJeiRuntime runtime = E2eJeiPlugin.runtime();
         if (runtime == null) {
             return false;
         }
@@ -110,14 +109,14 @@ public final class JeiProbes {
 
     /** Looked up without a focus: what the player sees when browsing the machine's category. */
     static boolean machineRecipeVisible(E2eJeiPlugin.MachineRecipe recipe) {
-        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        IJeiRuntime runtime = E2eJeiPlugin.runtime();
         return runtime != null && runtime.getRecipeManager().createRecipeLookup(E2eJeiPlugin.MACHINE).get()
                 .anyMatch(recipe::equals);
     }
 
     /** Asked for by its output, the only way to get this recipe. */
     static boolean unlistedRecipeVisible() {
-        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        IJeiRuntime runtime = E2eJeiPlugin.runtime();
         if (runtime == null) {
             return false;
         }
@@ -128,7 +127,7 @@ public final class JeiProbes {
     }
 
     private static boolean recipeVisible(RecipeType<?> type, ResourceLocation recipeId, Item output) {
-        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        IJeiRuntime runtime = E2eJeiPlugin.runtime();
         if (runtime == null) {
             return false;
         }

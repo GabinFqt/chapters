@@ -1,9 +1,6 @@
 package com.gabinx.chapters.e2e.client;
 
 import com.gabinx.chapters.compat.ViewerWork;
-import com.gabinx.chapters.compat.emi.ChaptersEmiView;
-import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
-import com.gabinx.chapters.compat.rei.ChaptersReiView;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.perf.MachineSpeed;
@@ -36,6 +33,7 @@ import static com.gabinx.chapters.e2e.client.WorldTrips.rejoin;
  */
 final class LargePackScript {
     private static final int TIMEOUT_TICKS = 6000;
+    private static final String JEI_CHECKS = "JEI was asked about each locked item";
 
     /**
      * What the rows need from the one recipe viewer of the run. The others may not be installed.
@@ -69,18 +67,18 @@ final class LargePackScript {
     }
 
     private static Viewer emi() {
-        return new Viewer("emi", EmiProbes::itemVisible, EmiProbes::ready, ChaptersEmiView::lastWork,
+        return new Viewer("emi", EmiProbes::itemVisible, EmiProbes::ready, () -> LogTap.lastWork("EMI matches the locks"),
                 EmiProbes::recipeVisible, EmiProbes::recipeVisible, new Limit(40, 40, 40));
     }
 
     private static Viewer rei() {
-        return new Viewer("rei", ReiProbes::itemVisible, ReiProbes::ready, ChaptersReiView::lastWork,
+        return new Viewer("rei", ReiProbes::itemVisible, ReiProbes::ready, () -> LogTap.lastWork("REI matches the locks"),
                 ReiProbes::recipeVisible, ReiProbes::recipeVisible, new Limit(120, 120, 120));
     }
 
     private static Viewer jei() {
-        return new Viewer("jei", JeiProbes::itemVisible, () -> !ChaptersJeiModPlugin.hasPendingOutputs(),
-                ChaptersJeiModPlugin::lastWork, JeiProbes::craftingRecipeVisible, JeiProbes::smithingRecipeVisible, null);
+        return new Viewer("jei", JeiProbes::itemVisible, () -> !ModInternals.jeiBusy(),
+                () -> LogTap.lastWork("JEI matches the locks"), JeiProbes::craftingRecipeVisible, JeiProbes::smithingRecipeVisible, null);
     }
 
     static void build(boolean emi, boolean rei) {
@@ -141,10 +139,10 @@ final class LargePackScript {
 
     /** The recipes that no JEI category lists, searched item by item after the pass. */
     private static void jeiChecks(String id, Limit limit) {
-        until(id + "-done", () -> !ChaptersJeiModPlugin.hasPendingChecks() && ChaptersJeiModPlugin.lastCheck() != null,
+        until(id + "-done", () -> !ModInternals.jeiChecking() && LogTap.lastWork(JEI_CHECKS) != null,
                 TIMEOUT_TICKS, "JEI should have been asked about every locked item");
         step(() -> {
-            ViewerWork work = ChaptersJeiModPlugin.lastCheck();
+            ViewerWork work = LogTap.lastWork(JEI_CHECKS);
             if (work != null) {
                 limits(work, id, limit);
             }

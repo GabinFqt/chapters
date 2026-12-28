@@ -26,6 +26,7 @@ import com.gabinx.chapters.event.ServerStopHandler;
 import com.gabinx.chapters.event.StageEffectsHandler;
 import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.gabinx.chapters.hook.HookCheck;
+import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.message.ChaptersMessages;
 import com.gabinx.chapters.message.client.LockTooltip;
@@ -36,7 +37,6 @@ import com.mojang.logging.LogUtils;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
@@ -103,6 +103,7 @@ public final class Chapters {
 
         ChaptersMessages.register(modBus, NeoForge.EVENT_BUS);
 
+        LoadingProblems.reportLeftOut(InstalledMods.leftOut());
         FtbCompat.bootstrap();
         MekanismCompat.bootstrap();
         CuriosCompat.bootstrap();
@@ -112,7 +113,7 @@ public final class Chapters {
     }
 
     private void onCommonSetup(FMLCommonSetupEvent event) {
-        HookCheck.reportMissing(ModList.get()::isLoaded);
+        HookCheck.reportMissing(InstalledMods::isUsable);
         MekanismCompat.declareCovered();
         CreateCompat.declareCovered();
         // Every mod is constructed. A kind of content that comes later now always fails, and not only sometimes.

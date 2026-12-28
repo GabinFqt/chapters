@@ -2,7 +2,7 @@ package com.gabinx.chapters.compat.jei;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.compat.RecipeViewerCompat;
-import com.gabinx.chapters.compat.ViewerWork;
+import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.logic.ClientStageView;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -29,6 +29,9 @@ public final class ChaptersJeiModPlugin implements IModPlugin {
 
     @Override
     public void onRuntimeAvailable(IJeiRuntime runtime) {
+        if (!InstalledMods.isUsable("jei")) {
+            return;
+        }
         use(new JeiLocks(runtime));
         // The stages and the locks may have come before JEI was ready.
         RecipeViewerCompat.refresh();
@@ -53,33 +56,5 @@ public final class ChaptersJeiModPlugin implements IModPlugin {
         if (current != null) {
             current.work();
         }
-    }
-
-    /** True while JEI does not match the locks yet: the rest follows, a slice per client tick. */
-    public static synchronized boolean hasPendingOutputs() {
-        return current != null && current.isBusy();
-    }
-
-    /** The last change of the locks that this JEI fully shows, or {@code null}. For the client harness. */
-    @Nullable
-    public static synchronized ViewerWork lastWork() {
-        return current == null ? null : current.lastWork();
-    }
-
-    /** True while recipes that no JEI category lists may still have to be hidden. Slower, and nobody waits for it. */
-    public static synchronized boolean hasPendingChecks() {
-        return current != null && current.isChecking();
-    }
-
-    /** The last time these checks came to an end, or {@code null}. For the client harness. */
-    @Nullable
-    public static synchronized ViewerWork lastCheck() {
-        return current == null ? null : current.lastCheck();
-    }
-
-    /** {@code null} while JEI is not running. */
-    @Nullable
-    public static synchronized IJeiRuntime runtimeOrNull() {
-        return current == null ? null : current.runtime();
     }
 }

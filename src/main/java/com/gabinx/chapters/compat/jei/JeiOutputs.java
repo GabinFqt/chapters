@@ -61,6 +61,7 @@ final class JeiOutputs {
     private final Map<RecipeType<?>, Map<Object, List<Lock>>> built = new HashMap<>();
     private boolean firstPass = true;
     private boolean warned;
+    private boolean canAskForOneRole = true;
 
     JeiOutputs(IJeiRuntime jei, Map<ContentKind, JeiContent<?>> contents, RegistryAccess registries, RecipeHash hash) {
         this.manager = jei.getRecipeManager();
@@ -156,6 +157,15 @@ final class JeiOutputs {
     /** What JEI itself does for each recipe when it starts. The recipe was read from {@code type}, so the cast holds. */
     @SuppressWarnings("unchecked")
     private <T> IIngredientSupplier ingredients(RecipeType<T> type, Object recipe) {
-        return manager.getRecipeIngredients(manager.getRecipeCategory(type), (T) recipe, Set.of(RecipeIngredientRole.OUTPUT));
+        if (canAskForOneRole) {
+            try {
+                return manager.getRecipeIngredients(
+                        manager.getRecipeCategory(type), (T) recipe, Set.of(RecipeIngredientRole.OUTPUT));
+            } catch (NoSuchMethodError e) {
+                // JEI has it since 19.69.
+                canAskForOneRole = false;
+            }
+        }
+        return manager.getRecipeIngredients(manager.getRecipeCategory(type), (T) recipe);
     }
 }

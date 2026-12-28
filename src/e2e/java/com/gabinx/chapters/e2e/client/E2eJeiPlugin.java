@@ -22,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -44,6 +45,15 @@ public final class E2eJeiPlugin implements IModPlugin {
 
     /** In no category: JEI only gives it to somebody who asks how to make a prismarine shard. */
     static final MachineRecipe UNLISTED = new MachineRecipe(Items.DIRT, List.of(Items.PRISMARINE_SHARD));
+
+    @Nullable
+    private static IJeiRuntime runtime;
+
+    /** {@code null} while JEI is not running. */
+    @Nullable
+    static IJeiRuntime runtime() {
+        return runtime;
+    }
 
     record MachineRecipe(Item input, List<Item> outputs) {
     }
@@ -70,10 +80,16 @@ public final class E2eJeiPlugin implements IModPlugin {
 
     @Override
     public void onRuntimeAvailable(IJeiRuntime runtime) {
+        E2eJeiPlugin.runtime = runtime;
         var recipes = runtime.getRecipeManager();
         recipes.hideRecipes(RecipeTypes.CRAFTING, recipes.createRecipeLookup(RecipeTypes.CRAFTING).get()
                 .filter(holder -> HIDDEN_BY_OTHER.equals(holder.id()))
                 .toList());
+    }
+
+    @Override
+    public void onRuntimeUnavailable() {
+        runtime = null;
     }
 
     private static final class UnlistedRecipes implements ISimpleRecipeManagerPlugin<MachineRecipe> {

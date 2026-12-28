@@ -1,6 +1,5 @@
 package com.gabinx.chapters.e2e.client;
 
-import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
@@ -78,7 +77,7 @@ final class PerfScript {
             perf("remove_max_frame_ms", maxFrameNs / 1_000_000.0);
             return true;
         });
-        until("perf-remove-recipes", () -> !ChaptersJeiModPlugin.hasPendingOutputs(), 2400,
+        until("perf-remove-recipes", () -> !ModInternals.jeiBusy(), 2400,
                 "recipes of the bulk items should be hidden");
         add(minecraft -> {
             perf("remove_recipes_ms", (System.nanoTime() - perfMarkNs) / 1_000_000.0);

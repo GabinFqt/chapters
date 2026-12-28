@@ -1,7 +1,7 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.hook.HookCheck;
-import net.neoforged.fml.loading.LoadingModList;
+import com.gabinx.chapters.hook.InstalledMods;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -26,7 +26,7 @@ public final class ChaptersMixinPlugin implements IMixinConfigPlugin {
         // A mixin for another mod sits in compat.<mod id>.
         for (String mod : OPTIONAL_MODS) {
             if (mixinClassName.contains(".compat." + mod + ".")) {
-                return LoadingModList.get().getModFileById(mod) != null;
+                return InstalledMods.isUsable(mod);
             }
         }
         return true;

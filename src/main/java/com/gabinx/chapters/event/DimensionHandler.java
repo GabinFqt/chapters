@@ -10,7 +10,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 
@@ -98,12 +97,5 @@ public final class DimensionHandler {
                 yaw,
                 0.0F);
         player.displayClientMessage(Component.translatable("commands.chapters.dimension.ejected", currentId.toString()), true);
-    }
-
-    /** Convenience for callers that hold a generic {@link Player}. */
-    public static void auditIfServerPlayer(Player player) {
-        if (player instanceof ServerPlayer serverPlayer) {
-            auditNow(serverPlayer);
-        }
     }
 }

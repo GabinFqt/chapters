@@ -86,7 +86,8 @@ public final class DimensionHandler {
         if (overworld == null) {
             return;
         }
-        var pos = overworld.getSharedSpawnPos();
+        // The spawn position itself can be inside a block: look for a free place, like a respawn does.
+        var pos = player.adjustSpawnLocation(overworld, overworld.getSharedSpawnPos());
         float yaw = overworld.getSharedSpawnAngle();
         player.teleportTo(
                 overworld,

@@ -1,5 +1,6 @@
 package com.gabinx.chapters.stage;
 
+import com.gabinx.chapters.Chapters;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -52,10 +53,24 @@ public final class OwnerStages extends SavedData {
     public static OwnerStages load(CompoundTag tag, HolderLookup.Provider registries) {
         OwnerStages loaded = new OwnerStages();
         for (String key : tag.getAllKeys()) {
-            PlayerStages.CODEC.parse(NbtOps.INSTANCE, tag.get(key))
-                    .ifSuccess(stages -> loaded.byOwner.put(UUID.fromString(key), stages));
+            UUID owner = parseId(key);
+            if (owner != null) {
+                PlayerStages.CODEC.parse(NbtOps.INSTANCE, tag.get(key))
+                        .ifSuccess(stages -> loaded.byOwner.put(owner, stages));
+            }
         }
         return loaded;
+    }
+
+    /** One damaged entry must cost that owner alone, not every machine of the world. */
+    @Nullable
+    private static UUID parseId(String key) {
+        try {
+            return UUID.fromString(key);
+        } catch (IllegalArgumentException e) {
+            Chapters.LOGGER.warn("Ignored an entry of {} whose key is not a player id: {}", FILE, key);
+            return null;
+        }
     }
 
     @Override

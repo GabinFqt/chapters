@@ -23,7 +23,9 @@ class OwnerStagesTest {
         stages.refresh(OWNER, Set.of(TIER_EARLY, TIER_MID));
         stages.refresh(VISITOR, Set.of(TIER_EARLY));
 
-        OwnerStages loaded = OwnerStages.load(stages.save(new CompoundTag(), null), null);
+        CompoundTag saved = stages.save(new CompoundTag(), null);
+        saved.put("not a player id", saved.get(OWNER.toString()));
+        OwnerStages loaded = OwnerStages.load(saved, null);
         assertEquals(Set.of(TIER_EARLY, TIER_MID), loaded.stagesOf(OWNER));
         // Unknown is not "no stage": it must never lock a machine.
         assertNull(loaded.stagesOf(VISITOR));

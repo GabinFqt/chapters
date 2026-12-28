@@ -1,0 +1,26 @@
+{
+  "items": [
+    "minecraft:iron_ingot",
+    "minecraft:iron_nugget",
+    "minecraft:iron_block",
+    "minecraft:iron_sword",
+    "minecraft:iron_shovel",
+    "minecraft:iron_axe",
+    "minecraft:iron_hoe",
+    "minecraft:iron_helmet",
+    "minecraft:iron_chestplate",
+    "minecraft:iron_leggings",
+    "minecraft:iron_boots",
+    "minecraft:iron_horse_armor",
+    "minecraft:iron_bars",
+    "minecraft:iron_door",
+    "minecraft:iron_trapdoor",
+    {
+      "id": "minecraft:iron_pickaxe",
+      "dropFromInventory": false
+    }
+  ],
+  "dimensions": [
+    "minecraft:the_nether"
+  ]
+}

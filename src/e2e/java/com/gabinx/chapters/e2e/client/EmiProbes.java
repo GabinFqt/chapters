@@ -4,6 +4,7 @@ import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.config.EmiConfig;
 import dev.emi.emi.registry.EmiRecipes;
 import dev.emi.emi.registry.EmiStackList;
 import dev.emi.emi.runtime.EmiReloadManager;
@@ -41,6 +42,13 @@ public final class EmiProbes {
     /** True when the item is in the search result, which is the list the player scrolls. */
     public static boolean itemListed(Item item) {
         return listed(EmiSearch.stacks, item);
+    }
+
+    /** Types in EMI's search bar. */
+    public static void search(String text) {
+        // On by default in a dev environment. It adds warnings that a player never sees.
+        EmiConfig.devMode = false;
+        EmiApi.setSearchText(text);
     }
 
     private static boolean listed(List<? extends EmiIngredient> stacks, Object key) {

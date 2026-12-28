@@ -23,6 +23,8 @@ run-gametest/
 run-bare/
 run-perf/
 run-client-perf/
+run-gallery/
+run-gallery-emi/
 
 # Shared KubeJS dev folder (canonical source for run/kubejs and run-bob/kubejs symlinks).
 # We track the scripts you actually edit and ignore everything KubeJS regenerates on boot.

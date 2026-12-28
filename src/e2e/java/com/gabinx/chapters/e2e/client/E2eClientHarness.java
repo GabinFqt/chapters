@@ -41,6 +41,8 @@ public final class E2eClientHarness {
     private static final String WORLD_NAME = "flags-e2e";
     /** The EMI runs may have no JEI, so nothing on their way may touch {@link JeiProbes}. */
     private static final boolean EMI = ModList.get().isLoaded("emi");
+    /** Takes the pictures of the store pages instead of testing. */
+    private static final boolean GALLERY = Boolean.getBoolean("chapters.e2e.gallery");
     private static final Pattern RUNTIME_COUNT = Pattern.compile("at runtime: (\\d+)");
     private static final Pattern REFRESH_MS = Pattern.compile("(\\d+) ms");
 
@@ -140,7 +142,7 @@ public final class E2eClientHarness {
             buildScript();
             return;
         }
-        int bootLimit = Boolean.getBoolean("chapters.e2e.perf") ? 10800 : 3600;
+        int bootLimit = GALLERY || Boolean.getBoolean("chapters.e2e.perf") ? 10800 : 3600;
         if (bootTicks > bootLimit) {
             row("0.boot", false, "timed out waiting for a world with recipe viewer locks applied");
             finish();
@@ -154,6 +156,11 @@ public final class E2eClientHarness {
         ui.setAllowCommands(true);
         selectFlat(ui.getNormalPresetList(), ui);
         selectFlat(ui.getAltPresetList(), ui);
+        if (GALLERY) {
+            // The same bare ground in every run, with no village behind the scene.
+            ui.setSeed("chapters");
+            ui.setGenerateStructures(false);
+        }
         worldFolder = ui.getTargetFolder();
         try {
             Method onCreate = CreateWorldScreen.class.getDeclaredMethod("onCreate");
@@ -194,6 +201,10 @@ public final class E2eClientHarness {
     }
 
     private static void buildScript() {
+        if (GALLERY) {
+            GalleryScript.build(EMI);
+            return;
+        }
         if (EMI) {
             EmiScript.build();
             return;

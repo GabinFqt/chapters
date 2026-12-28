@@ -1,0 +1,59 @@
+name: Gallery
+
+# Pictures for the Modrinth and CurseForge pages. By hand only: nothing here tests the mod.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    # The runner has no GPU: every frame of the 1920x1080 window is drawn by the CPU.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - task: runClientGallery
+            dir: run-gallery
+            name: gallery-jei
+          - task: runClientGalleryEmi
+            dir: run-gallery-emi
+            name: gallery-emi
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Take the pictures
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libxcursor1 libxi6 libgl1 libopenal1 mesa-vulkan-drivers
+          chmod +x ./gradlew
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew ${{ matrix.task }} --no-daemon
+
+      - name: Require a passing report
+        if: always()
+        run: |
+          report=${{ matrix.dir }}/e2e-report.md
+          if [ ! -f "$report" ] || ! grep -q "Result: PASS" "$report"; then
+            echo "The gallery run did not report PASS"
+            cat "$report" 2>/dev/null || true
+            exit 1
+          fi
+
+      # Also after a failure: the pictures taken before it may be good, and the report says what went wrong.
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            ${{ matrix.dir }}/screenshots/
+            ${{ matrix.dir }}/e2e-report.md
+            ${{ matrix.dir }}/logs/latest.log
+          if-no-files-found: warn

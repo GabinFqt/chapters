@@ -141,6 +141,12 @@ Platforms with an empty project id are skipped.
 
 LAN with a second player and a dedicated server stay manual.
 
+#### Pictures for the store pages
+
+Run the **Gallery** workflow by hand (Actions tab, or `gh workflow run gallery.yml`) and download its `gallery-jei` and `gallery-emi` artifacts. It never runs on a push.
+
+It starts `./gradlew runClientGallery` and `./gradlew runClientGalleryEmi` under `xvfb`. Each one opens a real 1920x1080 client, builds a small scene and writes PNG files to `run-gallery/screenshots/` or `run-gallery-emi/screenshots/`. The stage in the pictures is `mypack:iron_age`, in `src/e2egallery`. The script is `GalleryScript`. Look at every picture before you use it: the run only checks that the game was in the right state.
+
 ### License
 
 MIT. See [LICENSE](LICENSE).

@@ -134,6 +134,9 @@ val e2ePerfSourceSet = sourceSets.create("e2eperf") {
 }
 tasks.named("processE2eperfResources") { dependsOn(generateE2ePerfPack) }
 
+// Stages of the store page pictures. Same reason: only the gallery runs load them.
+val e2eGallerySourceSet = sourceSets.create("e2egallery")
+
 // GameTests for Chapters with no optional mod at all. Its classpath gets the game from addModdingDependenciesTo and
 // nothing from the main runtime classpath, which holds KubeJS, JEI and the FTB mods.
 val e2eBareSourceSet = sourceSets.create("e2ebare") {
@@ -160,6 +163,7 @@ neoForge {
     var chaptersMod: net.neoforged.moddevgradle.dsl.ModModel? = null
     var e2eMod: net.neoforged.moddevgradle.dsl.ModModel? = null
     var e2ePerfMod: net.neoforged.moddevgradle.dsl.ModModel? = null
+    var e2eGalleryMod: net.neoforged.moddevgradle.dsl.ModModel? = null
     var e2eBareMod: net.neoforged.moddevgradle.dsl.ModModel? = null
 
     mods {
@@ -172,6 +176,9 @@ neoForge {
         e2ePerfMod = create("chapters_e2e_perf") {
             sourceSet(e2ePerfSourceSet)
         }
+        e2eGalleryMod = create("chapters_e2e_gallery") {
+            sourceSet(e2eGallerySourceSet)
+        }
         e2eBareMod = create("chapters_bare") {
             sourceSet(e2eBareSourceSet)
         }
@@ -180,6 +187,7 @@ neoForge {
     val chaptersOnly = setOf(chaptersMod!!)
     val withE2e = setOf(chaptersMod!!, e2eMod!!)
     val withPerf = setOf(chaptersMod!!, e2eMod!!, e2ePerfMod!!)
+    val withGallery = setOf(chaptersMod!!, e2eMod!!, e2eGalleryMod!!)
 
     unitTest {
         enable()
@@ -265,6 +273,24 @@ neoForge {
             systemProperty("chapters.e2e.perf", "true")
             logLevel.set(org.slf4j.event.Level.DEBUG)
             loadedMods.set(withPerf)
+        }
+        // Pictures for the store pages, in <run dir>/screenshots. The size is also in GalleryScript and gallery.yml.
+        create("clientGallery") {
+            client()
+            gameDirectory = file("run-gallery")
+            programArguments.addAll("--username", "Steve", "--width", "1920", "--height", "1080")
+            systemProperty("chapters.e2e", "true")
+            systemProperty("chapters.e2e.gallery", "true")
+            loadedMods.set(withGallery)
+        }
+        create("clientGalleryEmi") {
+            client()
+            sourceSet.set(emiClientSourceSet)
+            gameDirectory = file("run-gallery-emi")
+            programArguments.addAll("--username", "Steve", "--width", "1920", "--height", "1080")
+            systemProperty("chapters.e2e", "true")
+            systemProperty("chapters.e2e.gallery", "true")
+            loadedMods.set(withGallery)
         }
     }
 }

@@ -53,6 +53,11 @@ public final class JeiProbes {
                 .anyMatch(stack -> id.equals(BuiltInRegistries.ITEM.getKey(stack.getItem())));
     }
 
+    /** Types in JEI's search bar. */
+    public static void search(String text) {
+        ChaptersJeiModPlugin.runtimeOrNull().getIngredientFilter().setFilterText(text);
+    }
+
     public static boolean craftingRecipeVisible(ResourceLocation recipeId, Item output) {
         return recipeVisible(RecipeTypes.CRAFTING, recipeId, output);
     }

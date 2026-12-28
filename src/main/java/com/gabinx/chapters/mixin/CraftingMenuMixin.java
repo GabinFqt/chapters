@@ -5,7 +5,7 @@ import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.CraftingMenu;
@@ -19,7 +19,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 /**
  * The 3x3 table and the 2x2 inventory grid both call this method
@@ -27,27 +26,30 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
  */
 @Mixin(CraftingMenu.class)
 public abstract class CraftingMenuMixin {
+    /**
+     * Runs right after vanilla has stored the result, and reads it back from the container: other mods change the
+     * local variables of this method, so none is captured.
+     */
     @Inject(
         method = "slotChangedCraftingGrid",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/ResultContainer;setItem(ILnet/minecraft/world/item/ItemStack;)V"),
-        cancellable = true,
-        // Do not capture Optional<RecipeHolder<?>> here: other mods’ transformers often drop that local, which breaks
-        // CAPTURE_FAILHARD. We only need CraftingInput, ServerPlayer, and the computed result stack.
-        locals = LocalCapture.CAPTURE_FAILHARD
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/inventory/ResultContainer;setItem(ILnet/minecraft/world/item/ItemStack;)V",
+            shift = At.Shift.AFTER
+        ),
+        cancellable = true
     )
     private static void chapters$hideLockedResult(
         AbstractContainerMenu menu,
         Level level,
-        net.minecraft.world.entity.player.Player player,
+        Player player,
         CraftingContainer craftSlots,
         ResultContainer resultSlots,
         @Nullable RecipeHolder<CraftingRecipe> recipe,
-        CallbackInfo ci,
-        CraftingInput craftingInput,
-        ServerPlayer serverPlayer,
-        ItemStack result
+        CallbackInfo ci
     ) {
-        if (level.isClientSide || result.isEmpty()) {
+        ItemStack result = resultSlots.getItem(0);
+        if (result.isEmpty() || !(player instanceof ServerPlayer serverPlayer)) {
             return;
         }
 

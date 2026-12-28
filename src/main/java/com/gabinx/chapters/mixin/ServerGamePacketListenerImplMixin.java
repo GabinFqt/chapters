@@ -20,15 +20,27 @@ public abstract class ServerGamePacketListenerImplMixin {
 
     /** After the switch to the server thread: the packet first arrives on a network thread. */
     @Inject(
-            method = {"handlePlaceRecipe", "handleSelectTrade"},
+            method = "handlePlaceRecipe",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V",
                     shift = At.Shift.AFTER
-            ),
-            require = 0
+            )
     )
-    private void chapters$dropLockedStacksFirst(CallbackInfo ci) {
+    private void chapters$dropLockedBeforeRecipe(CallbackInfo ci) {
+        InventoryAuditor.auditNow(this.player);
+    }
+
+    /** Same moment as for the recipe book. */
+    @Inject(
+            method = "handleSelectTrade",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V",
+                    shift = At.Shift.AFTER
+            )
+    )
+    private void chapters$dropLockedBeforeTrade(CallbackInfo ci) {
         InventoryAuditor.auditNow(this.player);
     }
 }

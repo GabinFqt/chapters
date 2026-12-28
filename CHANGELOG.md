@@ -1,3 +1,23 @@
+# Chapters 1.9
+
+## Mekanism
+- Locked chemicals can no longer enter a machine from an item, convert in its slot, or move with the Gauge Dropper.
+- Mekanism fluid tanks and the Gauge Dropper respect fluid locks.
+- Fixed a chemical loss or double extraction with add-ons.
+
+## Closed ways around a lock
+- **Bottles**: glass bottles and water bottles now follow a fluid lock, on sources and cauldrons. If you lock water, players can no longer fill bottles.
+- **Arrows**: `preventPickup` now covers arrows and tridents stuck in the ground.
+- **Stations**: a smithing table or stonecutter result can no longer be taken after the stage is lost.
+- **Menus**: a locked item just received can no longer be spent through the recipe book or a villager's trade list, and a locked stack no longer leaves a bundle by right click.
+
+## Fixes
+- **Other mods**: another mod that changes the same game code no longer crashes the game because of Chapters. Only that lock is lost, and the log names it (`Lock not enforced`).
+- **Tanks**: a tank that fails in the middle of a transfer no longer leaves pipes judged against the player who used it.
+- **Changing servers**: the client forgets stages and locks when it leaves a server.
+
+---
+
 # Chapters 1.8
 
 Client and server need this same version: the lock list sent to the client has a new part.

@@ -1,7 +1,7 @@
 package com.gabinx.chapters.api;
 
-import com.gabinx.chapters.compat.ftb.EffectiveStages;
 import com.gabinx.chapters.network.StageSync;
+import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageDefinition;

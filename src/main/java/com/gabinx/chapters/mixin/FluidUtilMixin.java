@@ -2,6 +2,9 @@ package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -14,161 +17,124 @@ import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
+import java.util.function.Supplier;
+
+/**
+ * The transfer itself does not know its player, so the methods that do hold them for its duration. A transfer calls
+ * tanks of other mods, which can throw: the player must not stay the actor of what this thread does next, or pipes
+ * would be judged against them.
+ */
 @Mixin(value = FluidUtil.class, remap = false)
 public abstract class FluidUtilMixin {
+    @Unique
     private static final ThreadLocal<Player> CHAPTERS_FLUID_ACTOR = new ThreadLocal<>();
 
-    @Inject(
-        method = "tryFillContainer(Lnet/minecraft/world/item/ItemStack;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;ILnet/minecraft/world/entity/player/Player;Z)Lnet/neoforged/neoforge/fluids/FluidActionResult;",
-        at = @At("HEAD")
-    )
-    private static void chapters$beginTryFill(
-            ItemStack container,
-            IFluidHandler fluidSource,
-            int maxAmount,
-            @Nullable Player player,
-            boolean doFill,
-            CallbackInfoReturnable<FluidActionResult> cir
-    ) {
+    @Unique
+    private static <T> T chapters$as(@Nullable Player player, Supplier<T> transfer) {
+        Player outer = CHAPTERS_FLUID_ACTOR.get();
         CHAPTERS_FLUID_ACTOR.set(player);
-    }
-
-    @Inject(
-        method = "tryFillContainer(Lnet/minecraft/world/item/ItemStack;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;ILnet/minecraft/world/entity/player/Player;Z)Lnet/neoforged/neoforge/fluids/FluidActionResult;",
-        at = @At("RETURN")
-    )
-    private static void chapters$endTryFill(
-            ItemStack container,
-            IFluidHandler fluidSource,
-            int maxAmount,
-            @Nullable Player player,
-            boolean doFill,
-            CallbackInfoReturnable<FluidActionResult> cir
-    ) {
-        CHAPTERS_FLUID_ACTOR.remove();
-    }
-
-    @Inject(
-        method = "tryEmptyContainer(Lnet/minecraft/world/item/ItemStack;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;ILnet/minecraft/world/entity/player/Player;Z)Lnet/neoforged/neoforge/fluids/FluidActionResult;",
-        at = @At("HEAD")
-    )
-    private static void chapters$beginTryEmpty(
-            ItemStack container,
-            IFluidHandler fluidDestination,
-            int maxAmount,
-            @Nullable Player player,
-            boolean doDrain,
-            CallbackInfoReturnable<FluidActionResult> cir
-    ) {
-        CHAPTERS_FLUID_ACTOR.set(player);
-    }
-
-    @Inject(
-        method = "tryEmptyContainer(Lnet/minecraft/world/item/ItemStack;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;ILnet/minecraft/world/entity/player/Player;Z)Lnet/neoforged/neoforge/fluids/FluidActionResult;",
-        at = @At("RETURN")
-    )
-    private static void chapters$endTryEmpty(
-            ItemStack container,
-            IFluidHandler fluidDestination,
-            int maxAmount,
-            @Nullable Player player,
-            boolean doDrain,
-            CallbackInfoReturnable<FluidActionResult> cir
-    ) {
-        CHAPTERS_FLUID_ACTOR.remove();
-    }
-
-    @Inject(
-        method = "tryPlaceFluid(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/core/BlockPos;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;Lnet/neoforged/neoforge/fluids/FluidStack;)Z",
-        at = @At("HEAD"),
-        cancellable = true
-    )
-    private static void chapters$gatePlaceFluid(
-        @Nullable Player player,
-        Level level,
-        InteractionHand hand,
-        BlockPos pos,
-        IFluidHandler fluidSource,
-        FluidStack resource,
-        CallbackInfoReturnable<Boolean> cir
-    ) {
-        if (!resource.isEmpty()
-                && player instanceof ServerPlayer sp
-                && LockResolver.isFluidRestricted(sp, resource, Restriction.TRANSFER)) {
-            cir.setReturnValue(false);
-            return;
+        try {
+            return transfer.get();
+        } finally {
+            if (outer == null) {
+                CHAPTERS_FLUID_ACTOR.remove();
+            } else {
+                CHAPTERS_FLUID_ACTOR.set(outer);
+            }
         }
-        CHAPTERS_FLUID_ACTOR.set(player);
     }
 
-    @Inject(
-        method = "tryPlaceFluid(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/core/BlockPos;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;Lnet/neoforged/neoforge/fluids/FluidStack;)Z",
-        at = @At("RETURN")
+    @WrapMethod(
+        method = "tryFillContainer(Lnet/minecraft/world/item/ItemStack;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;ILnet/minecraft/world/entity/player/Player;Z)Lnet/neoforged/neoforge/fluids/FluidActionResult;"
     )
-    private static void chapters$releasePlaceFluid(
+    private static FluidActionResult chapters$holdFillActor(
+            ItemStack container,
+            IFluidHandler fluidSource,
+            int maxAmount,
+            @Nullable Player player,
+            boolean doFill,
+            Operation<FluidActionResult> original
+    ) {
+        return chapters$as(player, () -> original.call(container, fluidSource, maxAmount, player, doFill));
+    }
+
+    @WrapMethod(
+        method = "tryEmptyContainer(Lnet/minecraft/world/item/ItemStack;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;ILnet/minecraft/world/entity/player/Player;Z)Lnet/neoforged/neoforge/fluids/FluidActionResult;"
+    )
+    private static FluidActionResult chapters$holdEmptyActor(
+            ItemStack container,
+            IFluidHandler fluidDestination,
+            int maxAmount,
+            @Nullable Player player,
+            boolean doDrain,
+            Operation<FluidActionResult> original
+    ) {
+        return chapters$as(player, () -> original.call(container, fluidDestination, maxAmount, player, doDrain));
+    }
+
+    @WrapMethod(
+        method = "tryPlaceFluid(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/core/BlockPos;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;Lnet/neoforged/neoforge/fluids/FluidStack;)Z"
+    )
+    private static boolean chapters$gatePlaceFluid(
         @Nullable Player player,
         Level level,
         InteractionHand hand,
         BlockPos pos,
         IFluidHandler fluidSource,
         FluidStack resource,
-        CallbackInfoReturnable<Boolean> cir
+        Operation<Boolean> original
     ) {
-        CHAPTERS_FLUID_ACTOR.remove();
+        if (chapters$isLocked(player, resource)) {
+            return false;
+        }
+        return chapters$as(player, () -> original.call(player, level, hand, pos, fluidSource, resource));
     }
 
-    @Inject(
+    @WrapOperation(
         method = "tryFluidTransfer(Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;IZ)Lnet/neoforged/neoforge/fluids/FluidStack;",
         at = @At(
             value = "INVOKE",
             target = "Lnet/neoforged/neoforge/fluids/FluidUtil;tryFluidTransfer_Internal(Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;Lnet/neoforged/neoforge/fluids/FluidStack;Z)Lnet/neoforged/neoforge/fluids/FluidStack;"
-        ),
-        cancellable = true,
-        locals = LocalCapture.CAPTURE_FAILHARD
+        )
     )
-    private static void chapters$blockTransferByAmount(
+    private static FluidStack chapters$blockTransferByAmount(
         IFluidHandler fluidDestination,
         IFluidHandler fluidSource,
-        int maxAmount,
+        FluidStack drainable,
         boolean doTransfer,
-        CallbackInfoReturnable<FluidStack> cir,
-        FluidStack drainable
+        Operation<FluidStack> original
     ) {
-        Player actor = CHAPTERS_FLUID_ACTOR.get();
-        if (actor instanceof ServerPlayer sp
-                && !drainable.isEmpty()
-                && LockResolver.isFluidRestricted(sp, drainable, Restriction.TRANSFER)) {
-            cir.setReturnValue(FluidStack.EMPTY);
-        }
+        return chapters$isLocked(CHAPTERS_FLUID_ACTOR.get(), drainable)
+                ? FluidStack.EMPTY
+                : original.call(fluidDestination, fluidSource, drainable, doTransfer);
     }
 
-    @Inject(
+    @WrapOperation(
         method = "tryFluidTransfer(Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;Lnet/neoforged/neoforge/fluids/FluidStack;Z)Lnet/neoforged/neoforge/fluids/FluidStack;",
         at = @At(
             value = "INVOKE",
             target = "Lnet/neoforged/neoforge/fluids/FluidUtil;tryFluidTransfer_Internal(Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;Lnet/neoforged/neoforge/fluids/FluidStack;Z)Lnet/neoforged/neoforge/fluids/FluidStack;"
-        ),
-        cancellable = true,
-        locals = LocalCapture.CAPTURE_FAILHARD
+        )
     )
-    private static void chapters$blockTransferByStack(
+    private static FluidStack chapters$blockTransferByStack(
         IFluidHandler fluidDestination,
         IFluidHandler fluidSource,
-        FluidStack resource,
+        FluidStack drainable,
         boolean doTransfer,
-        CallbackInfoReturnable<FluidStack> cir,
-        FluidStack drainable
+        Operation<FluidStack> original
     ) {
-        Player actor = CHAPTERS_FLUID_ACTOR.get();
-        if (actor instanceof ServerPlayer sp
-                && !drainable.isEmpty()
-                && LockResolver.isFluidRestricted(sp, drainable, Restriction.TRANSFER)) {
-            cir.setReturnValue(FluidStack.EMPTY);
-        }
+        return chapters$isLocked(CHAPTERS_FLUID_ACTOR.get(), drainable)
+                ? FluidStack.EMPTY
+                : original.call(fluidDestination, fluidSource, drainable, doTransfer);
+    }
+
+    @Unique
+    private static boolean chapters$isLocked(@Nullable Player player, FluidStack fluid) {
+        return !fluid.isEmpty()
+                && player instanceof ServerPlayer serverPlayer
+                && LockResolver.isFluidRestricted(serverPlayer, fluid, Restriction.TRANSFER);
     }
 }

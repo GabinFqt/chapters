@@ -61,7 +61,9 @@ These are not checked:
 
 ## Pipes and automation
 
-A player placing or filling a vanilla bucket or a glass bottle, filling a tank, or moving a fluid or chemical through a GUI is blocked when `preventTransfer` is on (the default).
+A player placing or filling a vanilla bucket or a glass bottle, or using a bucket on a tank that relies on NeoForge's fluid helper, is blocked when `preventTransfer` is on (the default). Mekanism has its own ways: see [Mekanism](#mekanism) below.
+
+What a fluid container gives to a machine from a slot of its screen is not checked. A filled bucket is stopped there anyway: it counts as a locked item.
 
 A pipe, tube, or other insert that runs with no player attached still moves the fluid or chemical. So does a machine that acts as a player, and a dispenser with a bucket: it places and picks up a locked fluid in the world. The filled bucket stays locked for the player. Do not count on pipes to enforce a stage.
 
@@ -118,6 +120,8 @@ Travel into a locked dimension is cancelled: portals, `/tp`, ender pearls, vehic
 
 A bed or a respawn anchor in a locked dimension does not help: the player is sent to the Overworld spawn right after the respawn.
 
+It can also close the way out of the End. The exit portal leads to the player's respawn point, so when that point is in a locked dimension, the portal should do nothing for a player who has already seen the credits. Setting another respawn point or dying gets them out. This comes from reading the game code and was not tested.
+
 A player who is already inside is sent to the **Overworld spawn** on login, on respawn, when they lose the stage, and when definitions reload.
 
 If the Overworld is locked for them too, they are **not** moved. That avoids a loop. Unlock the Overworld, or do not lock it, if you still want the eject.
@@ -126,13 +130,29 @@ An item `@mod` line does not lock dimensions. Use `dimension:`.
 
 On **26**, prefer dimension ids over dimension tags for vanilla dimensions. Minecraft 26 reads dimension tags before the world has created its dimensions: a tag entry such as `minecraft:the_end` stops the world from loading unless it is written `{ "id": "minecraft:the_end", "required": false }`, and even then the tag stays empty until the first `/reload`. On **1.21** dimension tags work from the first start.
 
-## Mekanism chemicals
+## Mekanism
 
 On Minecraft **1.21** (Chapters **1.x**), with Mekanism installed, `chemical:` entries gate player transfers, JEI, and EMI. Without Mekanism, the lines are accepted and index nothing.
 
-On Minecraft **26** (Chapters **2.x**), chemical gating is not compiled in. `chemical:` entries do nothing. Items, fluids, recipes, and dimensions still lock.
+While a chemical is locked with `preventTransfer`, the player cannot:
 
-Tubes follow the pipe rule above.
+- Put an item that holds it into the slot of a machine that would take it
+- Put an item that becomes it into such a slot, like coal, which becomes carbon in a Metallurgic Infuser
+- Put an empty container into the slot of a machine that holds it
+- Fill or empty a Gauge Dropper with it
+
+The Gauge Dropper refuses a locked **fluid** too, and so does a right click on a Mekanism fluid tank or dynamic tank with a bucket or another container.
+
+These still work:
+
+- **Tubes and machines.** A machine makes the chemical, uses it, and moves it from and to the items already in its slots. A container that the player put in while the tank was empty is filled later.
+- **Destroying it.** The dump buttons, the dump of the Gauge Dropper on a gauge, and emptying the dropper in the hand. The player gains nothing.
+- **Carrying it.** An item that holds a locked chemical is not a locked item. A chemical tank keeps its content when it is broken and placed again. Lock the tank item as well if that matters.
+- **Burning it** in a jetpack, a flamethrower or a scuba tank that already holds it. Lock the item.
+- The bucket mode of the fluid tank **item**, which takes and places fluids in the world. Lock the item.
+- FramedBlocks camouflage, which takes a chemical out of the held item.
+
+On Minecraft **26** (Chapters **2.x**), chemical gating is not compiled in. `chemical:` entries do nothing. Items, fluids, recipes, and dimensions still lock.
 
 ## Who needs the mod installed
 

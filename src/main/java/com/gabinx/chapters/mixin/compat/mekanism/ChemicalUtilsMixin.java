@@ -1,18 +1,15 @@
 package com.gabinx.chapters.mixin.compat.mekanism;
 
-import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.compat.mekanism.ChemicalGate;
 import com.gabinx.chapters.stage.ChemicalInteractionActor;
-import com.gabinx.chapters.stage.LockResolver;
 import mekanism.api.AutomationType;
 import mekanism.api.Action;
-import mekanism.api.MekanismAPI;
 import mekanism.api.chemical.ChemicalStack;
 import mekanism.api.chemical.ChemicalUtils;
 import mekanism.api.container.InContainerGetter;
 import mekanism.api.container.ContainerInteraction;
 import mekanism.api.container.LongContainerInteraction;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
@@ -36,11 +33,6 @@ public abstract class ChemicalUtilsMixin {
         return p instanceof ServerPlayer && !bypassAutomation(automationType);
     }
 
-    private static boolean isLocked(ServerPlayer player, ChemicalStack stack) {
-        ResourceLocation key = MekanismAPI.CHEMICAL_REGISTRY.getKey(stack.getChemical());
-        return key != null && LockResolver.isChemicalRestricted(player, key, Restriction.TRANSFER);
-    }
-
     @Inject(
         method = "insert(Lmekanism/api/chemical/ChemicalStack;Lnet/minecraft/core/Direction;Lmekanism/api/Action;"
             + "Ljava/util/function/ToIntFunction;Lmekanism/api/container/InContainerGetter;Lmekanism/api/container/ContainerInteraction;)Lmekanism/api/chemical/ChemicalStack;",
@@ -62,8 +54,7 @@ public abstract class ChemicalUtilsMixin {
         if (!shouldGate(null)) {
             return;
         }
-        ServerPlayer sp = (ServerPlayer) ChemicalInteractionActor.get();
-        if (isLocked(sp, stack)) {
+        if (ChemicalGate.refusesClicker(stack)) {
             cir.setReturnValue(stack);
         }
     }
@@ -87,8 +78,7 @@ public abstract class ChemicalUtilsMixin {
         if (!shouldGate(automationType)) {
             return;
         }
-        ServerPlayer sp = (ServerPlayer) ChemicalInteractionActor.get();
-        if (isLocked(sp, stack)) {
+        if (ChemicalGate.refusesClicker(stack)) {
             cir.setReturnValue(stack);
         }
     }
@@ -121,8 +111,7 @@ public abstract class ChemicalUtilsMixin {
         CHAPTERS_CHEMICAL_RECURSION.set(depth + 1);
         try {
             ChemicalStack trial = ChemicalUtils.extract(amount, side, Action.SIMULATE, tankCount, inTankGetter, extractChemical);
-            ServerPlayer sp = (ServerPlayer) ChemicalInteractionActor.get();
-            if (!trial.isEmpty() && isLocked(sp, trial)) {
+            if (ChemicalGate.refusesClicker(trial)) {
                 cir.setReturnValue(ChemicalStack.EMPTY);
             }
         } finally {
@@ -155,9 +144,9 @@ public abstract class ChemicalUtilsMixin {
         }
         CHAPTERS_CHEMICAL_RECURSION.set(depth + 1);
         try {
-            ChemicalStack trial = ChemicalUtils.extract(amount, action, automationType, size, chemicalTanks);
-            ServerPlayer sp = (ServerPlayer) ChemicalInteractionActor.get();
-            if (!trial.isEmpty() && isLocked(sp, trial)) {
+            // Always a simulation: the real extraction runs after this check, and must not run when it refuses.
+            ChemicalStack trial = ChemicalUtils.extract(amount, Action.SIMULATE, automationType, size, chemicalTanks);
+            if (ChemicalGate.refusesClicker(trial)) {
                 cir.setReturnValue(ChemicalStack.EMPTY);
             }
         } finally {
@@ -186,8 +175,7 @@ public abstract class ChemicalUtilsMixin {
         if (!shouldGate(null)) {
             return;
         }
-        ServerPlayer sp = (ServerPlayer) ChemicalInteractionActor.get();
-        if (isLocked(sp, stack)) {
+        if (ChemicalGate.refusesClicker(stack)) {
             cir.setReturnValue(ChemicalStack.EMPTY);
         }
     }
@@ -211,8 +199,7 @@ public abstract class ChemicalUtilsMixin {
         if (!shouldGate(automationType)) {
             return;
         }
-        ServerPlayer sp = (ServerPlayer) ChemicalInteractionActor.get();
-        if (isLocked(sp, stack)) {
+        if (ChemicalGate.refusesClicker(stack)) {
             cir.setReturnValue(ChemicalStack.EMPTY);
         }
     }

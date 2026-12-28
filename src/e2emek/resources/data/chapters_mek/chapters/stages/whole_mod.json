@@ -1,0 +1,13 @@
+{
+  "_comment": "Locks only the chemicals and fluids of the mod, so that the players of the tests can hold its blocks.",
+  "items": [
+    {
+      "id": "@mekanism",
+      "preventPickup": false,
+      "dropFromInventory": false,
+      "preventUse": false,
+      "preventCraft": false,
+      "hideInJei": false
+    }
+  ]
+}

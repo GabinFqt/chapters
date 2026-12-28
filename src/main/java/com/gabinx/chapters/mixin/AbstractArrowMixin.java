@@ -24,8 +24,7 @@ public abstract class AbstractArrowMixin {
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/entity/projectile/AbstractArrow;tryPickup(Lnet/minecraft/world/entity/player/Player;)Z"
             ),
-            cancellable = true,
-            require = 0
+            cancellable = true
     )
     private void chapters$blockPickup(Player player, CallbackInfo ci) {
         if (player instanceof ServerPlayer serverPlayer

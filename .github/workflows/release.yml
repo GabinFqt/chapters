@@ -23,7 +23,7 @@ jobs:
               ;;
           esac
 
-  # Unit tests, both GameTest runs and the client harness. Nothing is published unless all of them pass.
+  # Unit tests, every GameTest run and the client harness. Nothing is published unless all of them pass.
   checks:
     needs: guard
     uses: ./.github/workflows/build.yml

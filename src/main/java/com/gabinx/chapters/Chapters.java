@@ -6,6 +6,7 @@ import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
+import com.gabinx.chapters.compat.mekanism.MekanismCompat;
 import com.gabinx.chapters.event.CauldronHandler;
 import com.gabinx.chapters.event.CraftingHandler;
 import com.gabinx.chapters.event.DimensionHandler;
@@ -14,12 +15,17 @@ import com.gabinx.chapters.event.ItemUseHandler;
 import com.gabinx.chapters.event.MachineOwnerHandler;
 import com.gabinx.chapters.event.PickupHandler;
 import com.gabinx.chapters.event.PlayerJoinHandler;
+import com.gabinx.chapters.event.StageEffectsHandler;
+import com.gabinx.chapters.hook.HookCheck;
+import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
@@ -35,6 +41,11 @@ public final class Chapters {
         ChaptersRegistries.register(modBus);
         container.registerConfig(ModConfig.Type.COMMON, ChaptersConfig.SPEC);
 
+        // The core knows none of the packages above it: this is where they are plugged in, and in the compat bootstraps below.
+        StageChanges.connect(new StageEffectsHandler());
+        StageManager.get().useScriptedStages(ChaptersKubeJSBridge::takeScheduled);
+
+        modBus.addListener(this::onCommonSetup);
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListener);
         NeoForge.EVENT_BUS.addListener(StageManager.get()::onTagsUpdated);
@@ -57,8 +68,13 @@ public final class Chapters {
         }
 
         FtbCompat.bootstrap();
+        MekanismCompat.bootstrap();
 
         RecipeViewerBootstrap.logDetectedRecipeViewers();
+    }
+
+    private void onCommonSetup(FMLCommonSetupEvent event) {
+        HookCheck.reportMissing(ModList.get()::isLoaded);
     }
 
     private void onRegisterCommands(RegisterCommandsEvent event) {

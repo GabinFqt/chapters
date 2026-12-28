@@ -1,6 +1,5 @@
 package com.gabinx.chapters.logic;
 
-import com.gabinx.chapters.compat.mekanism.MekanismChemicalIndex;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -13,19 +12,25 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Production catalog backed by {@link BuiltInRegistries} (and Mekanism when present).
+ * Production catalog backed by {@link BuiltInRegistries}, and by {@link ChemicalCatalog} for chemicals.
  */
 public final class RegistryContentCatalog implements ContentCatalog {
     public static final RegistryContentCatalog INSTANCE = new RegistryContentCatalog();
 
+    private ChemicalCatalog chemicals = ChemicalCatalog.NONE;
+
     private RegistryContentCatalog() {
+    }
+
+    /** Called once while the mod is constructed. */
+    public void useChemicals(ChemicalCatalog next) {
+        chemicals = next;
     }
 
     @Override
@@ -83,18 +88,12 @@ public final class RegistryContentCatalog implements ContentCatalog {
 
     @Override
     public Set<ResourceLocation> chemicalsInTag(ResourceLocation tagId) {
-        if (!ModList.get().isLoaded("mekanism")) {
-            return Set.of();
-        }
-        return MekanismChemicalIndex.chemicalsInTag(tagId);
+        return chemicals.inTag(tagId);
     }
 
     @Override
     public Set<ResourceLocation> chemicalsInNamespace(String namespace) {
-        if (!ModList.get().isLoaded("mekanism")) {
-            return Set.of();
-        }
-        return MekanismChemicalIndex.chemicalsInNamespace(namespace);
+        return chemicals.inNamespace(namespace);
     }
 
     @Override

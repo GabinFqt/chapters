@@ -2,6 +2,7 @@ package com.gabinx.chapters.compat.jei;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.compat.RecipeViewerCompat;
+import com.gabinx.chapters.compat.mekanism.MekanismJeiChemicals;
 import com.gabinx.chapters.logic.RecipeHideLedger;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -14,7 +15,6 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.runtime.IIngredientManager;
 import mezz.jei.api.runtime.IJeiRuntime;
-import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -27,7 +27,6 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -92,7 +91,7 @@ public final class ChaptersJeiModPlugin implements IModPlugin {
     private static final long LOOKUP_BUDGET_NANOS = 8_000_000L;
 
     private static boolean tickListenerRegistered;
-    private static boolean mekanismFailureLogged;
+    private static boolean missingChemicalsLogged;
 
     /** True while recipes of locked content are still being hidden, a few per client tick. */
     public static boolean hasPendingOutputs() {
@@ -116,7 +115,7 @@ public final class ChaptersJeiModPlugin implements IModPlugin {
             IIngredientManager ingredients = jei.getIngredientManager();
             IRecipeManager recipeManager = jei.getRecipeManager();
             Optional<IIngredientType<FluidStack>> fluidType = ingredients.getIngredientTypeChecked(FluidStack.class);
-            Optional<IIngredientType<Object>> chemicalType = mekanismChemicalIngredientType();
+            Optional<IIngredientType<Object>> chemicalType = mekanismChemicalIngredientType(ingredients);
 
             Set<ResourceLocation> itemsToLock = difference(newLockedItems, lastLockedItems);
             Set<ResourceLocation> itemsToUnlock = difference(lastLockedItems, newLockedItems);
@@ -303,10 +302,10 @@ public final class ChaptersJeiModPlugin implements IModPlugin {
                 yield type == null ? List.of() : outputFoci(jei, type, stacks);
             }
             case CHEMICAL -> {
-                IIngredientType<Object> type = mekanismChemicalIngredientType().orElse(null);
+                IIngredientType<Object> type = mekanismChemicalIngredientType(jei.getIngredientManager()).orElse(null);
                 List<Object> stacks = chemicalIngredientSnapshots.get(lock.id);
                 if (stacks == null) {
-                    Object plain = type == null ? null : chemicalProbeStack(lock.id);
+                    Object plain = type == null ? null : MekanismJeiChemicals.stackOf(lock.id);
                     stacks = plain == null ? List.of() : List.of(plain);
                 }
                 yield type == null ? List.of() : outputFoci(jei, type, stacks);
@@ -407,72 +406,18 @@ public final class ChaptersJeiModPlugin implements IModPlugin {
         return all;
     }
 
-    private static Optional<IIngredientType<Object>> mekanismChemicalIngredientType() {
+    private static Optional<IIngredientType<Object>> mekanismChemicalIngredientType(IIngredientManager ingredients) {
         if (!ModList.get().isLoaded("mekanism")) {
             return Optional.empty();
         }
-        try {
-            Class<?> mz = Class.forName("mekanism.client.recipe_viewer.jei.MekanismJEI");
-            Object type = mz.getField("TYPE_CHEMICAL").get(null);
-            @SuppressWarnings("unchecked")
-            IIngredientType<Object> cast = (IIngredientType<Object>) type;
-            return Optional.of(cast);
-        } catch (ReflectiveOperationException | ClassCastException | LinkageError e) {
-            logMekanismFailure(e);
-            return Optional.empty();
+        Optional<IIngredientType<Object>> type = MekanismJeiChemicals.ingredientType(ingredients);
+        if (type.isEmpty() && !missingChemicalsLogged) {
+            missingChemicalsLogged = true;
+            Chapters.LOGGER.warn("Mekanism lists no chemicals in JEI. Locked chemicals cannot be hidden there.");
         }
+        return type;
     }
 
-    /** Resolves Mekanism's stack helper once per batch; {@code null} when Mekanism's JEI integration is missing. */
-    @Nullable
-    private static Function<Object, ResourceLocation> chemicalIdResolver() {
-        try {
-            Class<?> mz = Class.forName("mekanism.client.recipe_viewer.jei.MekanismJEI");
-            Object helper = mz.getField("CHEMICAL_STACK_HELPER").get(null);
-            Class<?> cs = Class.forName("mekanism.api.chemical.ChemicalStack");
-            Method getId = helper.getClass().getMethod("getResourceLocation", cs);
-            return ingredient -> {
-                try {
-                    return getId.invoke(helper, ingredient) instanceof ResourceLocation rl ? rl : null;
-                } catch (ReflectiveOperationException | IllegalArgumentException e) {
-                    logMekanismFailure(e);
-                    return null;
-                }
-            };
-        } catch (ReflectiveOperationException | ClassCastException | LinkageError e) {
-            logMekanismFailure(e);
-            return null;
-        }
-    }
-
-    @Nullable
-    private static Object chemicalProbeStack(ResourceLocation chemicalId) {
-        try {
-            Class<?> api = Class.forName("mekanism.api.MekanismAPI");
-            Registry<?> registry = (Registry<?>) api.getField("CHEMICAL_REGISTRY").get(null);
-            // A stage may list a chemical that is not installed: nothing to hide, and nothing wrong with Mekanism.
-            if (!registry.containsKey(chemicalId)) {
-                return null;
-            }
-            Class<?> chemicalClass = Class.forName("mekanism.api.chemical.Chemical");
-            Class<?> stackClass = Class.forName("mekanism.api.chemical.ChemicalStack");
-            return stackClass.getConstructor(chemicalClass, long.class).newInstance(registry.get(chemicalId), 1L);
-        } catch (ReflectiveOperationException | ClassCastException | LinkageError e) {
-            logMekanismFailure(e);
-            return null;
-        }
-    }
-
-    /** Once per game: a Mekanism update that moves these classes would otherwise fail on every refresh. */
-    private static void logMekanismFailure(Throwable cause) {
-        if (!mekanismFailureLogged) {
-            mekanismFailureLogged = true;
-            Chapters.LOGGER.warn(
-                    "Could not read Mekanism's JEI integration. Locked chemicals may stay visible in JEI.", cause);
-        }
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private static void restoreChemicalIngredientsBatch(
             IIngredientManager ingredients,
             IIngredientType<Object> chemicalType,
@@ -480,11 +425,10 @@ public final class ChaptersJeiModPlugin implements IModPlugin {
     ) {
         List<Object> toAdd = takeSnapshots(chemicalIngredientSnapshots, chemicalIds);
         if (!toAdd.isEmpty()) {
-            ingredients.addIngredientsAtRuntime((IIngredientType) chemicalType, (List) toAdd);
+            ingredients.addIngredientsAtRuntime(chemicalType, toAdd);
         }
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private static void hideIngredientsForChemicalsBatch(
             IIngredientManager ingredients,
             IIngredientType<Object> chemicalType,
@@ -493,19 +437,15 @@ public final class ChaptersJeiModPlugin implements IModPlugin {
         if (chemicalIds.isEmpty()) {
             return;
         }
-        Function<Object, ResourceLocation> idOf = chemicalIdResolver();
-        if (idOf == null) {
-            return;
-        }
         Map<ResourceLocation, List<Object>> stacksById = new LinkedHashMap<>();
-        for (Object stack : ingredients.getAllIngredients((IIngredientType) chemicalType)) {
-            ResourceLocation id = idOf.apply(stack);
+        for (Object stack : ingredients.getAllIngredients(chemicalType)) {
+            ResourceLocation id = MekanismJeiChemicals.idOf(stack);
             if (id != null && chemicalIds.contains(id)) {
                 stacksById.computeIfAbsent(id, k -> new ArrayList<>()).add(stack);
             }
         }
         if (!stacksById.isEmpty()) {
-            ingredients.removeIngredientsAtRuntime((IIngredientType) chemicalType, (List) flatten(stacksById));
+            ingredients.removeIngredientsAtRuntime(chemicalType, flatten(stacksById));
             putSnapshots(chemicalIngredientSnapshots, stacksById);
         }
     }

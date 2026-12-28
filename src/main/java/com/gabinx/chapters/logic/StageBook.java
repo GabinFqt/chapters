@@ -179,6 +179,14 @@ public final class StageBook {
         return id != null && LockRules.isLocked(index().stages(kind).get(id), ownedStages);
     }
 
+    /**
+     * Whether some stage lists {@code id}. Most content is in none: ask this before reading a player's stages, which
+     * another mod may own.
+     */
+    public boolean isListed(ContentKind kind, @Nullable ResourceLocation id) {
+        return id != null && built.edges(kind).containsKey(id);
+    }
+
     /** Whether {@code id} is locked and one of its stages enables {@code restriction}. */
     public boolean isRestricted(
             ContentKind kind,

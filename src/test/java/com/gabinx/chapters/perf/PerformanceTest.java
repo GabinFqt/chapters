@@ -3,8 +3,10 @@ package com.gabinx.chapters.perf;
 import com.gabinx.chapters.FixedContentCatalog;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.InventoryPlan;
 import com.gabinx.chapters.logic.LockIndex;
+import com.gabinx.chapters.logic.ParsedStageCache;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.network.EncodedLockIndex;
@@ -31,6 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -50,6 +53,7 @@ class PerformanceTest {
     private static final int LOCKED_ITEMS = STAGES * ITEMS_PER_STAGE;
     /** Main inventory, armour, offhand and the cursor. */
     private static final int SLOTS = 42;
+    private static final int TEAM_STAGES = 10_000;
 
     private static final List<String> REPORT = new ArrayList<>();
     private static final FixedContentCatalog CATALOG = new FixedContentCatalog();
@@ -187,6 +191,48 @@ class PerformanceTest {
             }
         }) / audits;
         atMost("Inventory audit of one player, once per second", nanos / 1_000, 100, "µs");
+    }
+
+    /** With FTB Teams each lock check of listed content reads the team's stages, stored as strings by another mod. */
+    @Test
+    void teamStageRead() {
+        ParsedStageCache<UUID> teams = new ParsedStageCache<>();
+        UUID team = new UUID(0, 1);
+        Set<String> stored = new HashSet<>();
+        for (int i = 0; i < TEAM_STAGES; i++) {
+            stored.add("pack:chapter_" + i);
+        }
+        assertEquals(TEAM_STAGES, teams.get(team, stored).size());
+        int reads = 1_000;
+        double nanos = medianNanos(() -> {
+            for (int i = 0; i < reads; i++) {
+                sink = teams.get(team, stored);
+            }
+        }) / reads;
+        atMost("Reading the stages of a team that owns 10 000", nanos, 1_000, "ns");
+    }
+
+    /** A lit furnace asks this on every tick. The output is free, then locked by a stage that the owner has. */
+    @Test
+    void furnaceTick() {
+        ResourceLocation recipe = id("pack", "smelting");
+        ResourceLocation free = ITEMS[LOCKED_ITEMS];
+        ResourceLocation unlocked = ITEMS[0];
+        int[] blocked = new int[1];
+        int ticks = 1_000;
+        double freeNanos = medianNanos(() -> smelt(recipe, free, ticks, blocked)) / ticks;
+        double unlockedNanos = medianNanos(() -> smelt(recipe, unlocked, ticks, blocked)) / ticks;
+        assertEquals(0, blocked[0]);
+        atMost("One tick of a lit furnace, output in no stage", freeNanos, 1_000, "ns");
+        atMost("One tick of a lit furnace, output unlocked by its owner", unlockedNanos, 1_000, "ns");
+    }
+
+    private static void smelt(ResourceLocation recipe, ResourceLocation output, int ticks, int[] blocked) {
+        for (int i = 0; i < ticks; i++) {
+            if (CraftGate.blocksStation(BOOK, recipe, output, null, () -> OWNED)) {
+                blocked[0]++;
+            }
+        }
     }
 
     private static void atMost(String what, double measured, double limit, String unit) {

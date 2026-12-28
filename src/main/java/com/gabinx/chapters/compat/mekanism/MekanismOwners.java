@@ -50,7 +50,8 @@ public final class MekanismOwners {
         if (placer != null) {
             return placer;
         }
-        return machine instanceof ISecurityTile secured ? known(level, secured.getOwnerUUID()) : null;
+        UUID secured = machine instanceof ISecurityTile tile ? known(level, tile.getOwnerUUID()) : null;
+        return secured != null ? secured : MachineOwners.adopt(machine);
     }
 
     @Nullable

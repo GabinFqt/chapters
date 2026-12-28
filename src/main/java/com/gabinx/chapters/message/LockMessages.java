@@ -115,6 +115,12 @@ public final class LockMessages {
         tell(player, "screen", menuType, title, LockResolver.stagesUnlocking(player, ContentKind.SCREEN, menuType));
     }
 
+    /** The player may not touch what is inside the structure. */
+    public static void structure(ServerPlayer player, ResourceLocation structure) {
+        tell(player, "structure", structure, Component.literal(structure.toString()),
+                LockResolver.stagesUnlocking(player, ContentKind.STRUCTURE, structure));
+    }
+
     /** The player was sent out of a dimension. */
     public static void ejected(ServerPlayer player, ResourceLocation dimension) {
         tell(player, "ejected", dimension, Component.literal(dimension.toString()),

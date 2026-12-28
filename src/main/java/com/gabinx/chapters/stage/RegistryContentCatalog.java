@@ -36,6 +36,23 @@ import java.util.function.Predicate;
 public final class RegistryContentCatalog implements ContentCatalog {
     public static final RegistryContentCatalog INSTANCE = new RegistryContentCatalog();
 
+    private static final KindLookup NOTHING = new KindLookup() {
+        @Override
+        public Set<ResourceLocation> inTag(ResourceLocation tagId) {
+            return Set.of();
+        }
+
+        @Override
+        public Set<ResourceLocation> inNamespace(String namespace) {
+            return Set.of();
+        }
+
+        @Override
+        public boolean exists(ResourceLocation id) {
+            return false;
+        }
+    };
+
     /** Filled while mods are constructed, and only read while an index is built. */
     private final Map<ContentKind, KindLookup> lookups = new ConcurrentHashMap<>();
 
@@ -48,6 +65,7 @@ public final class RegistryContentCatalog implements ContentCatalog {
         use(ContentKind.ENTITY, ofRegistry(BuiltInRegistries.ENTITY_TYPE));
         use(ContentKind.BLOCK, ofRegistry(BuiltInRegistries.BLOCK));
         use(ContentKind.SCREEN, ofRegistry(BuiltInRegistries.MENU));
+        use(ContentKind.STRUCTURE, new Structures());
         useChemicals(ChemicalCatalog.NONE);
     }
 
@@ -192,6 +210,29 @@ public final class RegistryContentCatalog implements ContentCatalog {
         public boolean exists(ResourceLocation id) {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
             return server != null && server.getRecipeManager().byKey(id).isPresent();
+        }
+    }
+
+    /** In datapacks, so there are none before a server runs. */
+    private static final class Structures implements KindLookup {
+        private static KindLookup ofServer() {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            return server == null ? NOTHING : ofRegistry(server.registryAccess().registryOrThrow(Registries.STRUCTURE));
+        }
+
+        @Override
+        public Set<ResourceLocation> inTag(ResourceLocation tagId) {
+            return ofServer().inTag(tagId);
+        }
+
+        @Override
+        public Set<ResourceLocation> inNamespace(String namespace) {
+            return ofServer().inNamespace(namespace);
+        }
+
+        @Override
+        public boolean exists(ResourceLocation id) {
+            return ofServer().exists(id);
         }
     }
 

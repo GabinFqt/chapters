@@ -508,9 +508,10 @@ neoForge {
     }
 }
 
-// Chapters with AE2, with Curios and Sophisticated Backpacks, and with Create: no other run loads them. One source set each,
-// src/e2eae2, src/e2ecurios and src/e2ecreate, with its GameTests and stages, and the players of src/e2e.
-val slotModRuns = listOf("ae2", "curios", "create").associateWith { mod ->
+// Chapters with AE2, with Curios and Sophisticated Backpacks, with Create, and with two mods it knows nothing about, Farmer's
+// Delight and Energized Power: no other run loads them. One source set each, src/e2eae2, src/e2ecurios, src/e2ecreate,
+// src/e2efarmers and src/e2eenergized, with its GameTests and stages, and the players of src/e2e.
+val slotModRuns = listOf("ae2", "curios", "create", "farmers", "energized").associateWith { mod ->
     sourceSets.create("e2e$mod") {
         compileClasspath += sourceSets.main.get().compileClasspath
         compileClasspath += sourceSets.main.get().output
@@ -525,6 +526,8 @@ dependencies {
     "e2ecuriosImplementation"("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}")
     "e2ecuriosImplementation"("maven.modrinth:sophisticated-core:${property("sophisticated_core_version")}")
     "e2ecuriosImplementation"("maven.modrinth:sophisticated-backpacks:${property("sophisticated_backpacks_version")}")
+    "e2efarmersImplementation"("maven.modrinth:farmers-delight:${property("farmers_delight_version")}")
+    "e2eenergizedImplementation"("maven.modrinth:energized-power:${property("energized_power_version")}")
     // Its jar holds Ponder, Flywheel and Registrate, and its Maven file asks for a dozen mods it only knows how to talk to.
     "e2ecreateImplementation"("com.simibubi.create:create-1.21.1:${property("create_version")}") { isTransitive = false }
     // Block entities of Create have a parent class there. When the tests run it comes out of the jar above.

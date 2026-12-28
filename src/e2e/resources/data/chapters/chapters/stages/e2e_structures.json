@@ -1,0 +1,13 @@
+{
+  "name": "Explorer Age",
+  "structures": [
+    "minecraft:desert_pyramid",
+    "#minecraft:village",
+    "!minecraft:village_snowy",
+    {
+      "id": "minecraft:igloo",
+      "preventOpen": false,
+      "preventLoot": true
+    }
+  ]
+}

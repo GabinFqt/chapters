@@ -20,8 +20,8 @@ import java.util.function.Predicate;
  * <p>
  * Tell Chapters which blocks are your machines with {@link #trackOwners}, then ask {@link #mayCraft} where a machine
  * picks its recipe. A craft is refused when its recipe id or its output is locked for the owner with
- * {@code preventStationCraft} on. It is allowed when nobody knows the owner, or when the pack turns
- * {@code lockMachinesByOwner} off. Call these on the server thread. Without a lock on items, fluids or recipes an answer
+ * {@code preventStationCraft} on. It is allowed when nobody knows the owner (unless the pack gives such machines to the
+ * nearest player, with {@code machinesWithoutOwner}), or when the pack turns {@code lockMachinesByOwner} off. Call these on the server thread. Without a lock on items, fluids or recipes an answer
  * costs two field reads, and a few hash lookups otherwise.
  */
 public final class MachineGate {
@@ -31,6 +31,10 @@ public final class MachineGate {
     /**
      * Remembers who places these blocks. Call it in the constructor of your mod. The predicate is asked once, when a
      * player places a block that has a block entity.
+     * <p>
+     * Chapters also stops machines it does not know, when they ask the recipe manager in their own tick. It leaves these
+     * blocks out of that: from now on your mod asks for them. For this the predicate is asked once more per type of block
+     * entity.
      */
     public static void trackOwners(Predicate<BlockEntity> machines) {
         MachineOwners.track(machines);

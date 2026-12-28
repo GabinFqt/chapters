@@ -27,7 +27,7 @@ public final class StageBook {
 
     /**
      * @param locks       by kind ordinal: content id → lock. A flat array, so a lookup costs one array read
-     * @param removesLoot whether some item or filled bucket has {@link Restriction#LOOT} on
+     * @param removesLoot whether some item, filled bucket or structure has {@link Restriction#LOOT} on
      */
     private record Built(Map<ResourceLocation, ContentLock>[] locks, LockIndex index, boolean removesLoot) {
         Map<ResourceLocation, ContentLock> locks(ContentKind kind) {
@@ -92,7 +92,8 @@ public final class StageBook {
             locksByKind[kind.ordinal()] = collected.finish(index);
         }
         boolean removesLoot = canRestrict(locksByKind[ContentKind.ITEM.ordinal()], Restriction.LOOT)
-                || canRestrict(locksByKind[ContentKind.FLUID.ordinal()], Restriction.LOOT);
+                || canRestrict(locksByKind[ContentKind.FLUID.ordinal()], Restriction.LOOT)
+                || canRestrict(locksByKind[ContentKind.STRUCTURE.ordinal()], Restriction.LOOT);
         built = new Built(locksByKind, index.build(), removesLoot);
     }
 
@@ -215,7 +216,7 @@ public final class StageBook {
         return hasNoLocks(ContentKind.RECIPE) && hasNoItemOrFluidLocks();
     }
 
-    /** True when no lock takes an item out of loot, as in every pack that does not ask for it. */
+    /** True when no lock takes anything out of loot, as in every pack that does not ask for it. */
     public boolean leavesLootAlone() {
         return !built.removesLoot;
     }

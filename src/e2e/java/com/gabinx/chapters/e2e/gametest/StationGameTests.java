@@ -1,9 +1,11 @@
 package com.gabinx.chapters.e2e.gametest;
 
 import com.gabinx.chapters.ChaptersConfig;
+import com.gabinx.chapters.api.MachineGate;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
+import com.gabinx.chapters.logic.UnknownOwner;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -23,6 +25,7 @@ import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.level.block.entity.CrafterBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
@@ -79,6 +82,31 @@ public class StationGameTests {
         helper.getLevel().setBlock(pos, Blocks.FURNACE.defaultBlockState(), 3);
         helper.assertTrue(
                 E2eSupport.smeltCactus(helper, pos).is(Items.GREEN_DYE), "a furnace without an owner is never locked");
+        helper.succeed();
+    }
+
+    /** What a schematic leaves behind, with {@code machinesWithoutOwner = NEAREST_PLAYER}. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void furnaceWithoutOwner_goesToTheNearestPlayer(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer near = E2ePlayers.join(helper, false).player();
+        BlockPos pos = helper.absolutePos(MACHINE_POS);
+        helper.getLevel().setBlock(pos, Blocks.FURNACE.defaultBlockState(), 3);
+        BlockEntity furnace = helper.getLevel().getBlockEntity(pos);
+        BlockPos farAway = pos.above(200);
+        helper.getLevel().setBlock(farAway, Blocks.FURNACE.defaultBlockState(), 3);
+        ChaptersConfig.MACHINES_WITHOUT_OWNER.set(UnknownOwner.NEAREST_PLAYER);
+        try {
+            helper.assertTrue(E2eSupport.smeltCactus(helper, pos).isEmpty(), "the nearest player has no stage");
+            helper.assertTrue(near.getUUID().equals(MachineGate.getOwner(furnace)), "and owns the furnace from then on");
+            helper.assertTrue(E2eSupport.smeltCactus(helper, farAway).is(Items.GREEN_DYE), "nobody is near this one");
+        } finally {
+            ChaptersConfig.MACHINES_WITHOUT_OWNER.set(UnknownOwner.ALLOW);
+            helper.getLevel().setBlock(farAway, Blocks.AIR.defaultBlockState(), 3);
+        }
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).isEmpty(), "the owner stays when the option goes");
+        E2eSupport.grant(near, E2eStages.STATIONS);
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).is(Items.GREEN_DYE), "their stage should open it");
         helper.succeed();
     }
 

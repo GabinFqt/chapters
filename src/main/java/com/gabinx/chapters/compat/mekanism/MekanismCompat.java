@@ -4,6 +4,7 @@ import com.gabinx.chapters.event.LoadingProblems;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.logic.ChemicalCatalog;
 import com.gabinx.chapters.stage.CoveredRecipeTypes;
+import com.gabinx.chapters.stage.GenericGate;
 import com.gabinx.chapters.stage.MachineOwners;
 import com.gabinx.chapters.stage.RegistryContentCatalog;
 import net.minecraft.resources.ResourceLocation;
@@ -46,7 +47,10 @@ public final class MekanismCompat {
             }
         });
         // A lambda, not a method reference: that would load the class here.
-        LoadingProblems.connect("Mekanism (owners of its machines)", () -> MachineOwners.track(block -> MekanismOwners.isMachine(block)));
+        LoadingProblems.connect("Mekanism (owners of its machines)", () -> {
+            MachineOwners.track(block -> MekanismOwners.isMachine(block));
+            GenericGate.leaveTo("mekanism");
+        });
     }
 
     /** Once it is known whether the machines ask. */

@@ -73,7 +73,7 @@ public final class CreateMachines {
         Set<UUID> owners = new LinkedHashSet<>();
         for (Direction side : Direction.values()) {
             if (controller.getLevel().getBlockEntity(controller.getBlockPos().relative(side)) instanceof CrushingWheelBlockEntity wheel) {
-                UUID owner = MachineOwners.ownerOf(wheel);
+                UUID owner = MachineOwners.resolve(wheel);
                 if (owner != null) {
                     owners.add(owner);
                 }

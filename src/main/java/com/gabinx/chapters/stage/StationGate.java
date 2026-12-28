@@ -29,8 +29,8 @@ import java.util.function.Supplier;
 /**
  * Craft locks outside the crafting grid. A menu knows its player; a furnace or a Crafter only knows who placed it.
  * <p>
- * The checks sit where each vanilla station uses its recipe, not in {@code RecipeManager}: vanilla and many mods share
- * one cache of lookups between all their machines, so an answer filtered for one owner would reach the others.
+ * The checks sit where each vanilla station uses its recipe. The machines of mods that nobody has looked at are asked
+ * for in {@link GenericGate}, on the way out of {@code RecipeManager}.
  */
 public final class StationGate {
     private StationGate() {
@@ -137,7 +137,7 @@ public final class StationGate {
 
     @Nullable
     private static Set<ResourceLocation> stagesOfOwner(ServerLevel level, BlockEntity machine) {
-        UUID owner = MachineOwners.ownerOf(machine);
+        UUID owner = MachineOwners.resolve(machine);
         return owner == null ? null : EffectiveStages.view(level.getServer(), owner);
     }
 

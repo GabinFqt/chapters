@@ -1,5 +1,6 @@
 package com.gabinx.chapters;
 
+import com.gabinx.chapters.logic.UnknownOwner;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
@@ -10,6 +11,8 @@ public final class ChaptersConfig {
     public static final ModConfigSpec.BooleanValue KEEP_PARTY_STAGES_ON_LEAVE;
     public static final ModConfigSpec.BooleanValue CHECK_CARRIED_CONTAINERS;
     public static final ModConfigSpec.BooleanValue LOCK_MACHINES_BY_OWNER;
+    public static final ModConfigSpec.BooleanValue LOCK_MACHINES_OF_OTHER_MODS;
+    public static final ModConfigSpec.EnumValue<UnknownOwner> MACHINES_WITHOUT_OWNER;
     public static final ModConfigSpec.BooleanValue STRICT_LOADING;
     public static final ModConfigSpec.BooleanValue SHOW_STAGE_NAMES;
     public static final ModConfigSpec.BooleanValue LOCKED_TOOLTIP;
@@ -49,10 +52,24 @@ public final class ChaptersConfig {
         LOCK_MACHINES_BY_OWNER = builder
                 .comment(
                         "When true (default), furnaces, blast furnaces, smokers, brewing stands and Crafters refuse a craft that is locked",
-                        "for the player who placed them (or for that player's FTB team). A machine with no known owner,",
-                        "such as one placed before this option existed, always crafts. When false, these blocks always craft.",
+                        "for the player who placed them (or for that player's FTB team), and so do the machines of other mods",
+                        "that Chapters covers. When false, all of them always craft.",
                         "One entry can opt out with the preventStationCraft flag instead.")
                 .define("lockMachinesByOwner", true);
+        LOCK_MACHINES_OF_OTHER_MODS = builder
+                .comment(
+                        "When true (default), lockMachinesByOwner also stops machines of mods that Chapters does not know, when they",
+                        "ask the game for a recipe in their own tick, as most do. The block tag chapters:unchecked_machines lists",
+                        "machines to leave alone. When false, only the machines of the game, Mekanism, Create and the mods that",
+                        "ask Chapters themselves are stopped.")
+                .define("lockMachinesOfOtherMods", true);
+        MACHINES_WITHOUT_OWNER = builder
+                .comment(
+                        "What a machine does when nobody knows who placed it: a Deployer or a schematic did, or it is older than",
+                        "Chapters in this world. ALLOW (default): it crafts everything. NEAREST_PLAYER: the nearest player within",
+                        "64 blocks becomes its owner for good, when it is placed or when it first tries a locked craft. While",
+                        "nobody is that near, it crafts everything.")
+                .defineEnum("machinesWithoutOwner", UnknownOwner.ALLOW);
         builder.pop();
         builder.push("loading");
         STRICT_LOADING = builder
@@ -117,5 +134,13 @@ public final class ChaptersConfig {
 
     public static boolean lockMachinesByOwner() {
         return LOCK_MACHINES_BY_OWNER.get();
+    }
+
+    public static boolean lockMachinesOfOtherMods() {
+        return LOCK_MACHINES_OF_OTHER_MODS.get();
+    }
+
+    public static UnknownOwner machinesWithoutOwner() {
+        return MACHINES_WITHOUT_OWNER.get();
     }
 }

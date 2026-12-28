@@ -39,6 +39,8 @@ public final class ContentKind {
             .groups().clientFlags(Restriction.PLACE, Restriction.BREAK, Restriction.INTERACT).registerBuiltIn();
     /** Container screens, by menu type. The server alone opens them, so clients do not get the list. */
     public static final ContentKind SCREEN = named("screen").groups().registerBuiltIn();
+    /** What is inside the pieces of a structure. A client does not know where structures are, so it gets no list. */
+    public static final ContentKind STRUCTURE = named("structure").groups().needsServer().registerBuiltIn();
 
     private enum Trait {
         /** {@code #tag} and {@code @mod} entries work, not only plain ids. */

@@ -1,5 +1,6 @@
 package com.gabinx.chapters.event;
 
+import com.gabinx.chapters.stage.GenericGate;
 import com.gabinx.chapters.stage.ServerState;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
@@ -13,6 +14,7 @@ public final class ServerStopHandler {
     }
 
     public static void onServerStopped(ServerStoppedEvent event) {
+        GenericGate.stop();
         ServerState.drop();
     }
 }

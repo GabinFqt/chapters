@@ -24,11 +24,13 @@ import com.gabinx.chapters.event.ReturnedItems;
 import com.gabinx.chapters.event.ScreenLockHandler;
 import com.gabinx.chapters.event.ServerStopHandler;
 import com.gabinx.chapters.event.StageEffectsHandler;
+import com.gabinx.chapters.event.StructureLockHandler;
 import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.message.ChaptersMessages;
 import com.gabinx.chapters.message.client.LockTooltip;
+import com.gabinx.chapters.stage.GenericGate;
 import com.gabinx.chapters.stage.OwnerRevision;
 import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
@@ -47,6 +49,7 @@ import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 
@@ -76,6 +79,7 @@ public final class Chapters {
         ItemUseHandler.register(NeoForge.EVENT_BUS);
         EntityHandler.register(NeoForge.EVENT_BUS);
         BlockLockHandler.register(NeoForge.EVENT_BUS);
+        StructureLockHandler.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(ScreenLockHandler::onOpened);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onCrafted);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onServerTick);
@@ -92,6 +96,13 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(ChaptersKubeJSBridge::onServerTickPost);
         // After the line above, which adds the stages of scripts.
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> StageManager.get().onServerTick(event));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre event) -> GenericGate.refresh());
+        NeoForge.EVENT_BUS.addListener((LevelTickEvent.Post event) -> {
+            // In singleplayer the client ticks its own level at the same time, on its thread.
+            if (!event.getLevel().isClientSide()) {
+                GenericGate.endOfTick();
+            }
+        });
         NeoForge.EVENT_BUS.addListener(ServerStopHandler::onServerStopped);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogin);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogout);

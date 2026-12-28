@@ -4,6 +4,7 @@
   "commands.chapters.dimension.blocked": "You cannot enter this dimension yet: %s",
   "commands.chapters.dimension.ejected": "You were returned to the Overworld; this dimension is locked: %s",
   "commands.chapters.add.success": "Added stage '%s' to %s.",
+  "commands.chapters.add.already": "%s already has stage '%s'.",
   "commands.chapters.remove.success": "Removed stage '%s' from %s.",
   "commands.chapters.list.header": "Stages for %s: %s",
   "commands.chapters.check.true": "%s has stage '%s'.",

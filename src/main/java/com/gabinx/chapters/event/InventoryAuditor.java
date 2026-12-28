@@ -6,6 +6,7 @@ import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -17,6 +18,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.BundleContents;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.ArrayList;
@@ -155,7 +157,10 @@ public final class InventoryAuditor {
                 ? player.getInventory().getItem(button)
                 : ItemStack.EMPTY;
         ItemStack carried = menu.getCarried();
-        ItemStack locked = InventoryPlan.lockedStackMoved(
+        ItemStack fromBundle = clickType == ClickType.PICKUP && button == 1 && slot != null
+                ? takenOutOfBundle(inSlot, carried)
+                : ItemStack.EMPTY;
+        ItemStack locked = isForcedOut(fromBundle, owned) ? fromBundle : InventoryPlan.lockedStackMoved(
                 clickType,
                 slot != null,
                 // A slot that never gives its item (ghost or filter slot) only shows it.
@@ -167,6 +172,15 @@ public final class InventoryAuditor {
         }
         player.displayClientMessage(Component.translatable("chapters.item.locked", locked.getHoverName()), true);
         return true;
+    }
+
+    /** What a right click takes out of a bundle, into an empty slot or onto an empty cursor. */
+    private static ItemStack takenOutOfBundle(ItemStack inSlot, ItemStack carried) {
+        if (inSlot.isEmpty() == carried.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        BundleContents contents = (carried.isEmpty() ? inSlot : carried).get(DataComponents.BUNDLE_CONTENTS);
+        return contents == null || contents.isEmpty() ? ItemStack.EMPTY : contents.getItemUnsafe(0);
     }
 
     private static boolean isForcedOut(ItemStack stack, Set<ResourceLocation> owned) {

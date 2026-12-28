@@ -1,3 +1,26 @@
+# Chapters 1.10
+
+Client and server need this same version: the lock list is sent in a new way.
+
+## Stages
+- **Stages in order**: `requires` on a stage refuses it until the player has the stages you name.
+- **Several stages together**: `withStages` on an entry unlocks it only when the player has all of them, not any one.
+- **One potion, one enchanted book**: an entry with `components` or `predicates` locks only the stacks that match.
+- **Leave something out**: `!create:wrench` next to `@create` or a `#tag` keeps that item free.
+- **Recipes by mod or type**: `recipe:@create` and `recipe_type:create:crushing`, or `recipe_types` in a stage file.
+- All of this works in stage files and in KubeJS, and the log names the mistakes.
+
+## For mods
+- **New kinds of content**: a mod can add its own with `LockKind`, and packs lock it like items.
+- **Machines**: `MachineGate` tells a mod whether the player who placed a machine may craft a recipe or an output.
+- `ChaptersAPI.getStage` describes a stage with a type of the API. `getDefinition` still works and is deprecated.
+- Lock queries take an `ItemStack`, and see locks on components.
+
+## Under the hood
+- Everything the mod remembers about a server is in one object, dropped when the server stops. The client does the same for its connection.
+
+---
+
 # Chapters 1.9
 
 Client and server need this same version: the lock list is sent in a new way.

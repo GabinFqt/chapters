@@ -35,7 +35,7 @@ Several `defineStage` calls in the same load are applied together.
 | --- | --- |
 | `stageId` | `'mypack:iron_age'` |
 | `entries` | Strings, or objects `{ id: '…', hideInJei: false }` |
-| `restrictions` | Optional defaults for the whole stage, such as `{ hideInJei: false }` |
+| `restrictions` | Optional defaults for the whole stage, such as `{ hideInJei: false }`. Also takes `requires` |
 
 `restrictions` can be omitted. Missing flags stay at their default, which is `true` (fully locked).
 
@@ -53,9 +53,12 @@ Several `defineStage` calls in the same load are applied together.
 | `'chemical:#mekanism:dirty'` | Chemical tag (same 1.21 rule) |
 | `'chemical:@mekanism'` | Chemicals from that mod only |
 | `'recipe:minecraft:diamond_pickaxe'` | That recipe id. Vanilla grid, vanilla stations and JEI. The output item stays free unless you also lock the item |
+| `'recipe:@create'` | Every recipe id of that mod |
+| `'recipe_type:minecraft:smelting'` | Every recipe of that type |
 | `'dimension:minecraft:the_nether'` | One dimension |
 | `'dimension:#namespace:tag'` | Dimension tag |
 | `'dimension:@modid'` | Every loaded dimension from that namespace |
+| `'!create:wrench'`, `'fluid:!create:honey'` | Not this one. Takes it out of the `#` and `@` lines of the same kind in this stage |
 
 An item `'@mod'` line does **not** lock dimensions.
 
@@ -66,6 +69,22 @@ Object form, when one entry needs different flags:
 ```
 
 `item` is accepted as an alias of `id`. The object starts from the stage `restrictions`, then applies the keys you set.
+
+### Rules between stages, and item components
+
+From 1.10. The same keys as in a stage file, explained in [[Stages-datapack]]:
+
+```js
+ChaptersEvents.defineStage('mypack:sky', [
+  '@create', '!create:wrench',
+  { id: 'minecraft:beacon', withStages: ['mypack:nether', 'mypack:ocean'] },
+  { id: 'minecraft:potion', components: { 'minecraft:potion_contents': { potion: 'minecraft:strength' } } }
+], { requires: ['mypack:nether'] })
+```
+
+- `requires`: the stage is refused until the player has these. `add` then returns `false`.
+- `withStages`: this stage unlocks the entry only next to these.
+- `components` and `predicates`: only these stacks of the item are locked.
 
 ### Remove a runtime stage
 
@@ -83,7 +102,8 @@ This drops the KubeJS definition. It does not take the stage away from players w
 | --- | --- |
 | `PlayerStages.of(player).has(stageId)` | `true` / `false` |
 | `PlayerStages.of(player).get()` | Stage ids that player effectively has |
-| `PlayerStages.of(player).add(stageId)` | Grant |
+| `PlayerStages.of(player).add(stageId)` | Grant. `false` when nothing was added |
+| `PlayerStages.of(player).missingFor(stageId)` | The stages it still `requires`. Empty when it can be granted |
 | `PlayerStages.of(player).remove(stageId)` | Revoke |
 
 ```js
@@ -102,10 +122,10 @@ With **FTB Teams** and `syncWithFtbTeams` left on (the default), these calls rea
 
 | Call | Use |
 | --- | --- |
-| `PlayerStages.of(player).isLocked(content)` | `true` while the player owns none of the stages that list it |
-| `PlayerStages.of(player).unlockedBy(content)` | Stage ids of which **any one** unlocks it. Empty when it is not locked for the player |
+| `PlayerStages.of(player).isLocked(content)` | `true` while the player's stages do not unlock it |
+| `PlayerStages.of(player).unlockedBy(content)` | Stage ids of which **any one** unlocks it, or with `withStages`, those the player still lacks. Empty when it is not locked for the player |
 
-`content` is one id, written as in `defineStage`: `'minecraft:diamond'`, `'fluid:minecraft:lava'`, `'recipe:minecraft:diamond_pickaxe'`, `'dimension:minecraft:the_nether'`. Tags, `@mod`, and `chemical:` are not accepted. An unknown item or fluid is a script error.
+`content` is one id, written as in `defineStage`: `'minecraft:diamond'`, `'fluid:minecraft:lava'`, `'recipe:minecraft:diamond_pickaxe'`, `'dimension:minecraft:the_nether'`. `chemical:` and the prefixes that other mods add work too. Tags and `@mod` are not accepted. An unknown item or fluid is a script error. A lock on some stacks of an item does not count here.
 
 A restriction flag can still allow some uses of locked content. See [[Restriction-flags]].
 

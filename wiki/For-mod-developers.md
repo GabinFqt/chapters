@@ -4,7 +4,7 @@ Other mods can grant stages, react to stage changes, and ask what is locked.
 
 Only `com.gabinx.chapters.api` and `com.gabinx.chapters.api.event` are stable. They keep their signatures for the whole **1.x** line. Everything else is internal and can change in any release. Methods marked `@Deprecated` still work, but you do not need them.
 
-The events, the lock queries, `addTeamStage`, and `ChaptersClientAPI` need version **1.8** or later.
+The events, the lock queries, `addTeamStage`, and `ChaptersClientAPI` need version **1.8** or later. `getStage`, `LockKind`, `MachineGate` and the queries that take an `ItemStack` need **1.10**.
 
 ## Dependency
 
@@ -35,8 +35,12 @@ Use a **1.x** version for Minecraft 1.21. If Chapters is optional for your mod, 
 | `hasStage(player, id)` | `true` / `false` |
 | `getStages(player)` | A copy of the player's stages |
 | `addTeamStage(server, teamId, id)` | Grant to an FTB team, even with nobody online |
+| `getMissingRequirements(player, id)` | The stages it `requires` and the player lacks. Until this is empty, a grant is refused |
+| `getStageIds()`, `getStage(id)` | What the stage files and scripts define |
 
 They sync the clients and check inventories and dimensions themselves. With FTB Teams, they read and write the team. See [[FTB-integration]].
+
+`getStage` returns a `StageInfo`: its `id()`, what it `requires()`, and its `entries(LockKind.ITEM)`, with for each the text, the active `LockFlag`s, `withStages`, and the components. It is a read-only copy of what the pack wrote. Tags are not resolved in it: to know what is locked, use the queries below. It replaces `getDefinition`, which is deprecated because it returns an internal type.
 
 `addTeamStage` returns `ADDED`, `ALREADY_PRESENT`, or `UNAVAILABLE` when nothing could be stored, so you can try again later. A player's personal team has the player's id, also while they are in a party: pass the party's id to reach the party. Without FTB Teams, or with `syncWithFtbTeams` off, pass the id of an online player.
 
@@ -71,15 +75,75 @@ Nothing fires at login for stages the player already had. A member who was offli
 | Call | Client too |
 | --- | --- |
 | `isItemLocked(player, item)` | yes |
+| `isItemLocked(player, stack)` | yes |
 | `isFluidLocked(player, fluid)` | yes |
 | `isRecipeLocked(player, recipeId)` | yes |
 | `isDimensionLocked(player, dimensionId)` | no |
 
 Each one has a `getStagesUnlocking…` twin, such as `getStagesUnlockingItem(player, item)`. It returns the stages of which **any one** unlocks the content. The set is empty when the content is not locked for that player.
 
+- Prefer the call with the stack when you have one: a pack can lock some stacks of an item by their components.
+- For content that needs several stages together (`withStages`), the twin returns the stages the player still lacks.
 - Locked means the player owns none of the stages that list the content. A restriction flag can still allow some uses. See [[Restriction-flags]].
 - A filled bucket is also locked while its fluid is.
 - A locked recipe does not lock its output item.
 - On the client, the answer is for the local player. `ChaptersClientAPI` asks the same without a player: `isLocked(item)`, `getLockingStages(item)`, both also for a fluid, and `getStages()`.
 
 Each call is a hash lookup, so it is safe in a tooltip or a tick.
+
+## Lock your own content
+
+A `LockKind` is a kind of content that stages can lock. Add one, and pack authors can write it in stage files and scripts:
+
+```java
+public static final LockKind SPELL = LockKind.builder("spell", LockCatalog.ofRegistry(MyMod.SPELLS))
+        .shownToClients(LockFlag.PREVENT_USE)
+        .register();
+```
+
+Call `register()` in the **constructor of your mod**, on both sides. Later it throws, because the list of kinds is closed before the first lock is read. It also throws when the prefix is taken.
+
+The pack author then writes `"spells": ["mymod:fireball", "#mymod:fire", "@othermod", "!mymod:spark"]`, or `'spell:mymod:fireball'` in KubeJS. Flags, `withStages`, exclusions, the report of mistakes and `/reload` work without more code.
+
+| Part | What it does |
+| --- | --- |
+| `"spell"` | The prefix in a script. With an `s`, the list in a stage file. Change that with `listKey` |
+| `LockCatalog` | Says what exists, for `@mod`, `#tag` and the report. `ofRegistry` covers a registry that is filled before any world. Write your own for anything else. It is asked while the locks are built, never by a check |
+| `shownToClients(flags)` | Sends the locked ids to clients, with these flags. Without it, a client answers "not locked" |
+| `needsServer()` | For a catalog that knows its groups only while a server runs |
+
+Chapters does not know what a spell does: **your mod** refuses it. Ask where it is used:
+
+```java
+if (SPELL.isBlocked(player, spellId, LockFlag.PREVENT_USE)) {
+    return;
+}
+```
+
+It is one hash lookup, on both sides. `getStagesUnlocking(player, id)` gives the stages for a message. The five kinds of Chapters are there too: `LockKind.ITEM`, `FLUID`, `CHEMICAL`, `RECIPE`, `DIMENSION`.
+
+## Lock your machines
+
+A machine runs without a player, so Chapters looks at who **placed** it. Tell it which blocks are yours, in the constructor of your mod:
+
+```java
+MachineGate.trackOwners(block -> block instanceof CrusherBlockEntity);
+```
+
+Then ask where the machine picks its recipe:
+
+```java
+if (!MachineGate.mayCraft(this, recipe.id(), result)) {
+    return Optional.empty();
+}
+```
+
+| Call | Use |
+| --- | --- |
+| `mayCraft(machine, recipeId, output)` | For the owner of a block. Either of the last two can be missing: `null`, or an empty stack |
+| `mayCraft(server, ownerId, recipeId, output)` | For a machine that keeps its own owner |
+| `mayCraft(player, recipeId, output)` | For a menu that knows its player |
+| `mayProduce(machine, kind, id)` | For an output that is not an item, such as `LockKind.FLUID` |
+| `getOwner(machine)`, `setOwner(machine, player)` | For a machine that is not placed like a block |
+
+The answer is `true` when nobody knows the owner, when the owner has the stage, also offline, and when the pack sets `lockMachinesByOwner = false`. It follows `preventStationCraft`. Ask for each output when there are several, and do not keep the answer: the owner can gain the stage at any moment. A check is a few hash lookups, or nothing when no stage locks a craft.

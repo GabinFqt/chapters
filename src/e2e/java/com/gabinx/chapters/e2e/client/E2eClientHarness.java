@@ -11,11 +11,19 @@ import net.minecraft.client.gui.screens.WinScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -226,6 +234,11 @@ public final class E2eClientHarness {
                 && !JeiProbes.itemVisible(Items.LAVA_BUCKET), "lava and lava bucket should be hidden");
         check("7A.1", () -> !JeiProbes.fluidVisible(net.minecraft.world.level.material.Fluids.WATER)
                 && !JeiProbes.itemVisible(Items.WATER_BUCKET), "water and water bucket should be hidden");
+        // The server does not send the hand back after a refused use: a predicted success would leave a ghost bucket.
+        check("7A.2-place", () -> clientRefusesBucket(Items.WATER_BUCKET, Blocks.STONE),
+                "the client should not predict that locked water is poured");
+        check("7A.2-fill", () -> clientRefusesBucket(Items.BUCKET, Blocks.WATER),
+                "the client should not predict that locked water is picked up");
 
         // The client predicts preventUse from the synced index. Creative is exempt, so check it in survival.
         command("item replace entity @s weapon.mainhand with minecraft:sponge");
@@ -692,6 +705,26 @@ public final class E2eClientHarness {
         LocalPlayer player = Minecraft.getInstance().player;
         return player != null && player.getMainHandItem().is(Items.SPONGE)
                 && LockResolver.isUseLocked(player, player.getMainHandItem());
+    }
+
+    /** Uses a bucket on the client alone, on a block under the player's eyes that only the client sees. */
+    private static boolean clientRefusesBucket(Item bucket, Block target) {
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        BlockPos pos = player.blockPosition();
+        BlockState before = minecraft.level.getBlockState(pos);
+        ItemStack held = player.getMainHandItem();
+        float pitch = player.getXRot();
+        try {
+            minecraft.level.setBlock(pos, target.defaultBlockState(), Block.UPDATE_CLIENTS);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(bucket));
+            player.setXRot(90.0F);
+            return bucket.use(minecraft.level, player, InteractionHand.MAIN_HAND) == InteractionResult.FAIL;
+        } finally {
+            player.setXRot(pitch);
+            player.setItemInHand(InteractionHand.MAIN_HAND, held);
+            minecraft.level.setBlock(pos, before, Block.UPDATE_CLIENTS);
+        }
     }
 
     private static void command(String command) {

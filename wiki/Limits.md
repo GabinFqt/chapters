@@ -164,6 +164,47 @@ An item `@mod` line does not lock dimensions. Use `dimension:`.
 
 On **26**, prefer dimension ids over dimension tags for vanilla dimensions. Minecraft 26 reads dimension tags before the world has created its dimensions: a tag entry such as `minecraft:the_end` stops the world from loading unless it is written `{ "id": "minecraft:the_end", "required": false }`, and even then the tag stays empty until the first `/reload`. On **1.21** dimension tags work from the first start.
 
+## Entities
+
+From 1.10. What each flag stops: [[Restriction-flags]]. An item `@mod` line does not lock the entities of the mod. Use `entity:`.
+
+**Attacks.** These still work on a locked entity:
+
+- Damage that no longer knows its player: poison and other effects, fire, lava, a fall, a trap, an arrow whose shooter has left.
+- Golems, turrets and machines, and a pet whose owner is not in the same dimension.
+- Pushing it, or pulling it with a fishing rod.
+
+**Right clicks.** A player who already rides the entity or trades with it when they lose the stage can finish. Dispensers and machines still shear, milk and feed.
+
+**Spawns.** Only the natural spawns that the game makes around players, all the time, ask for a stage. These still appear:
+
+- Animals that come with a new chunk, and mobs that come with a structure
+- Spawners, trial spawners, spawn eggs, commands, and mods that spawn mobs themselves
+- Phantoms, patrols, raids, village cats, the wandering trader, and zombie sieges
+- Chicken jockeys and other riders, which come with a mob that is free
+
+A mob that spawned next to a player who has the stage can walk to one who has not.
+
+## Loot
+
+`preventLoot` works on what loot tables give, and only when a player caused it. It does not see:
+
+- What a mob wore or picked up. Those drops come from no loot table
+- What another mod adds to the loot after Chapters has looked. NeoForge calls the loot modifiers of all mods in no fixed order
+- Trades, piglin barter, gifts of villagers and cats, and quest rewards
+- An item inside another one, such as a filled shulker box or bundle
+
+The other flags still refuse such an item: the player cannot pick it up or take it out of the chest.
+
+A chest rolls its loot once, for the player who opens it **first**. What was taken out for them is gone for everybody.
+
+To turn the removal off for some tables, override `data/chapters/loot_modifiers/remove_locked_items.json` in a datapack and write `conditions` in it, as in a loot table.
+
+## Not covered at all
+
+- **Structures.** Chapters does not hide a structure, and does not keep a player out of one. Lock what is inside.
+- **Ore disguise.** A locked ore looks like itself. Other stage mods show it as stone: see [[Coming-from-other-stage-mods]].
+
 ## Mekanism
 
 On Minecraft **1.21** (Chapters **1.x**), with Mekanism installed, `chemical:` entries gate player transfers, JEI, and EMI. Without Mekanism, the lines are accepted and index nothing.

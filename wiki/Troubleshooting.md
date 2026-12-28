@@ -21,7 +21,7 @@ Click a line to copy it, or the title to copy the whole report. That is the best
 | `/chapters why` | The item in your main hand, with the locks on its components |
 | `/chapters why held <player>` | The item in the hand of that player |
 | `/chapters why item <id> [player]` | An item. For a bucket, its fluid too |
-| `/chapters why fluid <id> [player]`, `chemical`, `recipe`, `dimension` | The same for the other kinds |
+| `/chapters why fluid <id> [player]`, `chemical`, `recipe`, `dimension`, `entity` | The same for the other kinds |
 
 To let every player run the first form about themselves, set `playersCanAskWhy = true` under `[commands]` in `config/chapters-common.toml`. They read the names of the stages, without ids or flags, and "A secret stage" for a hidden one.
 

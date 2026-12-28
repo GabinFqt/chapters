@@ -36,9 +36,12 @@ Hidden when `hideInJei` is on and the player has none of the stages that list th
 
 - The item, fluid, or chemical
 - The filled bucket of a hidden fluid, when Chapters can resolve that bucket
+- Every recipe that shows a hidden item, fluid, or chemical as an output, in any JEI category. A by-product counts
 - Any recipe whose id you locked
 
-When the player gains a stage that lists the content, JEI shows it again. Chapters does not keep something hidden after that unlock, even if the stage was defined with `hideInJei: false`.
+The items disappear at once. Their recipes follow over the next client ticks, so that the recipe search does not stop the game in a pack that locks thousands of items.
+
+When the player gains a stage that lists the content, JEI shows it again. A recipe with several hidden outputs comes back when the last one is unlocked. Chapters only shows again what it hid itself: a recipe or an item removed from JEI by KubeJS or by another mod stays hidden. Chapters does not keep something hidden after that unlock, even if the stage was defined with `hideInJei: false`.
 
 While still locked, JEI hides the content if **at least one** of its stages has `hideInJei: true`. A stage with `hideInJei: false` leaves it on screen and can still block pickup or crafting.
 

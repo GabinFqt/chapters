@@ -66,6 +66,26 @@ public final class JeiProbes {
         return recipeVisible(RecipeTypes.SMELTING, ResourceLocation.fromNamespaceAndPath("minecraft", "quartz"), Items.QUARTZ);
     }
 
+    /** The recipe exists in JEI, and it is still hidden by {@link E2eJeiPlugin}. */
+    public static boolean otherModsRecipeStillHidden() {
+        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        if (runtime == null) {
+            return false;
+        }
+        boolean known = runtime.getRecipeManager().createRecipeLookup(RecipeTypes.CRAFTING).includeHidden().get()
+                .anyMatch(holder -> E2eJeiPlugin.HIDDEN_BY_OTHER.equals(holder.id()));
+        boolean visible = runtime.getRecipeManager().createRecipeLookup(RecipeTypes.CRAFTING).get()
+                .anyMatch(holder -> E2eJeiPlugin.HIDDEN_BY_OTHER.equals(holder.id()));
+        return known && !visible;
+    }
+
+    /** Looked up without a focus: what the player sees when browsing the machine's category. */
+    static boolean machineRecipeVisible(E2eJeiPlugin.MachineRecipe recipe) {
+        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        return runtime != null && runtime.getRecipeManager().createRecipeLookup(E2eJeiPlugin.MACHINE).get()
+                .anyMatch(recipe::equals);
+    }
+
     private static boolean recipeVisible(RecipeType<?> type, ResourceLocation recipeId, Item output) {
         IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
         if (runtime == null) {

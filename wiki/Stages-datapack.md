@@ -1,6 +1,6 @@
 # Datapack stages
 
-Use this when the pack should not depend on KubeJS. The stage ids, the prefixes, and the flags are the same as [[KubeJS]]. A KubeJS `defineStage` with the **same id** replaces the JSON. It does not merge.
+Use this when the pack should not depend on KubeJS. The stage ids, the prefixes, and the flags are the same as [[KubeJS]]. A KubeJS `defineStage` with the **same id** replaces the JSON. It does not merge, and `/chapters problems` names the stage.
 
 Most packs should use KubeJS. Start on [[Home]] if you can ship scripts.
 

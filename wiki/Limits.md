@@ -18,7 +18,7 @@ The same locks also apply to these blocks, on **1.21** and on **26** (from 1.8 a
 | --- | --- |
 | Smithing table, stonecutter | The player using it |
 | Campfire | The player who puts the food on it |
-| Furnace, blast furnace, smoker, Crafter, brewing stand | The player who **placed** it, or that player's FTB team |
+| Furnace, blast furnace, smoker, Crafter, brewing stand | The player who **placed** it, or that player's FTB team. See [Whose stages count for a machine](#whose-stages-count-for-a-machine) |
 
 The stonecutter still lists a locked recipe. Choosing it gives nothing. A result that was already on screen when the player lost the stage cannot be taken either.
 
@@ -29,20 +29,50 @@ A potion has no recipe id, so a brewing stand only looks at what comes out: the 
 A furnace, a brewing stand or a Crafter with **no known owner** is never locked:
 
 - It was placed before you updated Chapters (1.10 for brewing stands). Existing bases keep working. Break it and place it again to give it an owner.
-- It came with a structure, a command, or a block placer from another mod.
-
-The result slot is not guarded. Another player can take what the owner's furnace smelted, and a player without the stage can use the furnace of a player who has it.
-
-Without FTB Teams, two players who share a base do not share stages. A furnace placed by the one without the stage refuses the craft for both: the player with the stage must place it.
+- It came with a structure, a command, or a block placer from another mod whose owner nobody knows.
 
 To leave the stations open:
 
 - For one entry or one stage: `preventStationCraft: false`. See [[Restriction-flags]].
 - For every furnace, brewing stand and Crafter, and the machines of Mekanism and Create: `lockMachinesByOwner = false` in `config/chapters-common.toml`. Smithing tables, stonecutters and campfires stay locked.
 
+## Whose stages count for a machine
+
+One rule, from 1.10, for the furnaces, the Crafter, the brewing stand, and the machines of Mekanism and Create:
+
+1. A machine makes what the player who **placed** it may make, also while they are offline.
+2. It also makes what the last player who **clicked it** with a stage that it lacked may make. So in a base that two players share, the one with the stage opens the machine of the other one once, and it works from then on, for both. It forgets that player when it is broken, or when somebody else brings another stage.
+3. When nobody knows who placed it, it makes everything.
+4. A player takes out of its **result slot** only what they may make themselves. So a player without the stage can fill the furnace of a player who has it, and cannot take what it made.
+
+With FTB Teams, "the player" is their whole team.
+
+In a menu where the player crafts themselves, only that player counts: the crafting grid, the smithing table, the stonecutter, and the crafting terminals of AE2.
+
+What rule 4 does not see:
+
+- The slots of a brewing stand: what comes out lies where the bottle went in. Lock the potion as an item, so that nobody without the stage can take it out.
+- A lock on a recipe alone, in a machine of Mekanism. A furnace knows which recipes it used, Mekanism does not. Lock the item to guard the slot.
+- Hoppers and pipes, and the machines of Create, which put their results on a belt, in a depot or on the ground. A locked item is still refused at the pickup.
+
+`lockMachinesByOwner = false` turns the four of them off. `preventStationCraft: false` does it for one entry.
+
+A block that a **machine** places, such as a furnace set by a Deployer, belongs to the owner of that machine when Chapters knows them: see [Machines that act as a player](#machines-that-act-as-a-player).
+
+## Machines that act as a player
+
+A Deployer, a block breaker or a block placer uses a player who does not exist (a "fake player"). From 1.10, every lock of their **owner** holds for them: items, blocks, fluids, pickup, crafting, entities and loot. The owner is:
+
+- The player whose id the machine uses. A Deployer of Create does that, and so do many others.
+- Otherwise, the player who placed the machine, when the fake player stands in the block of a machine that Chapters remembers: those of the list above, and those that a mod declares with [`MachineGate`](For-mod-developers#lock-your-machines).
+
+An unknown owner means that **no lock** applies, as before: nothing could ever open one for it. This is the case for a machine that uses the same nameless player for everybody and that Chapters does not remember, and for an owner whose stages Chapters does not know. Without FTB Teams, it knows those of a player who is online or has placed one of the machines above.
+
+The owner's stages count, not their game mode. Set `fakePlayersFollowOwner = false` under `[machines]` in `config/chapters-common.toml` to free all of these machines, as in Chapters 1.9.
+
 ## Machines of Mekanism and Create
 
-On **1.21**, from 1.10, the machines of these two mods refuse a locked recipe too, whoever feeds them: a hopper, a pipe, a belt or a player. As for a furnace, the stages of the player who **placed** the machine count, also while they are offline. `preventStationCraft: false` and `lockMachinesByOwner = false` leave these machines open too.
+On **1.21**, from 1.10, the machines of these two mods refuse a locked recipe too, whoever feeds them: a hopper, a pipe, a belt or a player. For whom they work is the [rule above](#whose-stages-count-for-a-machine). In the table below, "who placed it" also stands for the player who used it. `preventStationCraft: false` and `lockMachinesByOwner = false` leave these machines open too.
 
 A recipe is refused when its id is locked, or when **one** of its outputs is: an item, a fluid or a chemical, by-products included.
 
@@ -72,7 +102,7 @@ A recipe is refused when its id is locked, or when **one** of its outputs is: an
 
 These still work without the stage:
 
-- A Create machine that no player placed by hand: from a schematic, a Symmetry Wand, a Deployer or a command. The same is true for Mekanism when it knows no owner either. See below for what a screen lock adds.
+- A Create machine that no player placed by hand: from a schematic, a Symmetry Wand or a command. The same is true for Mekanism when it knows no owner either. See below for what a screen lock adds.
 - Filling and emptying buckets, bottles and tanks in a Spout or an Item Drain, and by hand on a block of Create. Only their recipes are checked.
 - What a machine of Mekanism turns into a chemical or into energy in its slot, such as redstone in a Metallurgic Infuser (`mekanism:chemical_conversion` and `mekanism:energy_conversion`).
 - What Mekanism makes without a recipe: the SPS, the reactors, the Digital Miner, the flamethrower.
@@ -102,18 +132,18 @@ An item that reaches the inventory without a pickup or a click (`/give`, a quest
 
 These are not checked:
 
-- Slots added by other mods, except those of Curios: see below
+- Slots added by other mods, except those of Curios and Accessories: see below
 - Items already inside a machine or a crafting grid
 - Blocks of a locked item that already stand in the world. Lock the **block** as well: see [Blocks](#blocks)
-- Machines that act as a player (fake players). No lock applies to them, for items, fluids, pickup, or crafting. See [[Restriction-flags]]
+- Machines that act as a player and whose owner is not known: see [above](#machines-that-act-as-a-player)
 
-### Curios slots
+### Curios and Accessories slots
 
-On 1.21, with Curios, a locked item does not go into a Curios slot. One that is already there is taken off when the player loses the stage. An item that they may hold but not use goes back to the inventory.
+On 1.21, with Curios or Accessories, a locked item does not go into one of their slots. One that is already there is taken off when the player loses the stage. An item that they may hold but not use goes back to the inventory.
 
 ### Containers the player carries
 
-A locked item inside a shulker box, a bundle or a backpack counts as carried: it is thrown out like one in the inventory, and the container stays. This also covers containers inside containers, up to four deep, and a backpack worn in a Curios slot.
+A locked item inside a shulker box, a bundle or a backpack counts as carried: it is thrown out like one in the inventory, and the container stays. This also covers containers inside containers, up to four deep, and a backpack worn in a slot of Curios or Accessories.
 
 - **Shulker boxes and bundles** are opened when their content has changed, within a second.
 - **Backpacks and other containers** do not say when they change. They are opened when the player closes a screen, picks one up, logs in or loses a stage, and when definitions reload. An upgrade that fills a backpack on its own, such as a magnet, is seen at the next of these moments. The pickup upgrade of Sophisticated Backpacks leaves a locked item on the ground.
@@ -126,9 +156,15 @@ To leave one container alone, such as a bag that opens a storage shared between 
 
 They wait on the ground for their owner. This includes items a player already had when they lose a stage, or when a `/reload` locks something new. They do not despawn, and fire, lava and explosions do not destroy them. The owner can take them back once the item is unlocked. With FTB Teams and shared stages, the other members of the owner's team can take them too. Nobody else can, not even a player who has the stage.
 
-Hoppers leave them, and so do the magnets and collectors that respect the pickup delay or the `PreventRemoteMovement` mark of an item. When they fall into the void, or when 128 such stacks already lie around one place, the world keeps up to 128 stacks for the player. They get them back as soon as they may hold them.
+Hoppers leave them, and so do the magnets and collectors that respect the pickup delay or the `PreventRemoteMovement` mark of an item. There are limits, for a machine or a script that gives a locked item again and again:
 
-They can still be lost: a machine that ignores both marks can collect them, and `/kill` or a mod that clears items on the ground deletes them. When the world already keeps 128 stacks for the player, the next ones are ordinary drops that despawn after 5 minutes. This is for a machine or a script that gives a locked item again and again.
+1. For each player, at most **128 stacks** wait on the ground, in all dimensions together. At most 128 lie around one place, whoever they wait for.
+2. What comes after that, and what falls into the void, is not on the ground: the world keeps it, up to 128 stacks for each player. They get it back as soon as they may hold it.
+3. When that is full too, the next stacks are ordinary drops that despawn after 5 minutes.
+
+A stack that is picked up or destroyed makes room for another one. Stacks thrown out before 1.10 do not count.
+
+They can still be lost: a machine that ignores both marks can collect them, and `/kill` or a mod that clears items on the ground deletes them.
 
 ## Blocks
 
@@ -140,7 +176,7 @@ Only what a **player** does is stopped. These still work:
 
 - Explosions, pistons, endermen, and water that washes a torch away
 - A block that falls off because the player broke the one that held it
-- Dispensers, block placers and breakers, and every machine that acts as a player
+- Dispensers, and block placers and breakers [whose owner is not known](#machines-that-act-as-a-player)
 - Hoppers and pipes: they still fill and empty a locked chest
 - Another player who has the stage. What they place stays, and stays locked for the others
 - A bucket that places or takes a fluid. Lock the **fluid**
@@ -173,7 +209,7 @@ A player placing or filling a vanilla bucket or a glass bottle, or using a bucke
 
 What a fluid container gives to a machine from a slot of its screen is not checked. A filled bucket is stopped there anyway: it counts as a locked item.
 
-A pipe, tube, or other insert that runs with no player attached still moves the fluid or chemical. So does a machine that acts as a player, and a dispenser with a bucket: it places and picks up a locked fluid in the world. The filled bucket stays locked for the player. Do not count on pipes to enforce a stage.
+A pipe, tube, or other insert that runs with no player attached still moves the fluid or chemical. So does a dispenser with a bucket, and a machine that acts as a player [without a known owner](#machines-that-act-as-a-player): it places and picks up a locked fluid in the world. The filled bucket stays locked for the player. Do not count on pipes to enforce a stage.
 
 These also get past a fluid lock:
 
@@ -265,10 +301,10 @@ From 1.10. What each flag stops: [[Restriction-flags]]. An item `@mod` line does
 **Attacks.** These still work on a locked entity:
 
 - Damage that no longer knows its player: poison and other effects, fire, lava, a fall, a trap, an arrow whose shooter has left.
-- Golems, turrets and machines, and a pet whose owner is not in the same dimension.
+- Golems, turrets, machines without a known owner, and a pet whose owner is not in the same dimension.
 - Pushing it, or pulling it with a fishing rod.
 
-**Right clicks.** A player who already rides the entity or trades with it when they lose the stage can finish. Dispensers and machines still shear, milk and feed.
+**Right clicks.** A player who already rides the entity or trades with it when they lose the stage can finish. Dispensers and machines without a known owner still shear, milk and feed.
 
 **Spawns.** Only the natural spawns that the game makes around players, all the time, ask for a stage. These still appear:
 

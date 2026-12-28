@@ -42,7 +42,7 @@ Two more lines can come up in chat. `Could not connect to` names a mod whose ver
 
 ## I want the server to refuse to start with a lock missing
 
-By default a broken stage file or a lock that is not enforced does not stop the server, and the operators read it in chat at login. To stop it instead, set this in `config/chapters-common.toml`:
+By default a broken stage file or a lock that is not enforced does not stop the server, and the operators read it in chat at login. Once the server runs, the log also sums it up in one warning that starts with `SOME LOCKS ARE OPEN`: read it on the first start, before players join. To stop the server instead, set this in `config/chapters-common.toml`:
 
 ```toml
 [loading]
@@ -65,7 +65,7 @@ If the item is listed on **several** stages, **any one** of those stages unlocks
 
 If a quest or a script gave the stage, check its id. `iron_age` means `minecraft:iron_age`, not `mypack:iron_age`. The log says `Unknown stage granted`, and `/chapters problems` lists it.
 
-A KubeJS `defineStage` with the same id as a datapack file **replaces** the JSON. The item may no longer be on the stage.
+A KubeJS `defineStage` with the same id as a datapack file **replaces** the JSON. The item may no longer be on the stage. The log and `/chapters problems` name such a stage when the two are not the same.
 
 ## The message or the tooltip should not name the stage
 
@@ -120,7 +120,7 @@ If the player is already inside and also locked out of the Overworld, Chapters d
 ## Party stages look wrong
 
 - `syncWithFtbTeams` in `config/chapters-common.toml` defaults to `true`.
-- Joining a party **unions** stages onto the party. A player who leaves keeps only their own stages, unless `keepPartyStagesOnLeave = true`. See [[FTB-integration]].
+- Joining a party **unions** stages onto the party. A player who leaves keeps only their own stages, unless `keepPartyStagesOnLeave = true`, and the party loses what only they had brought, unless `partyKeepsBroughtStages = true`. See [[FTB-integration]].
 - `/chapters reload` does not wipe team stages.
 
 ## Mekanism chemicals do nothing

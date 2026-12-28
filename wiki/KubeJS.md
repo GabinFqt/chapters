@@ -2,7 +2,7 @@
 
 KubeJS is the way to define stages. Install **KubeJS** next to **Chapters**. The script API shows up when both mods load.
 
-A datapack works if you cannot ship scripts: [[Stages-datapack]]. A KubeJS `defineStage` with the **same id** as a datapack file **replaces** that file. It does not merge entries. Prefer one source per stage id.
+A datapack works if you cannot ship scripts: [[Stages-datapack]]. A KubeJS `defineStage` with the **same id** as a datapack file **replaces** that file. It does not merge entries, and `/chapters problems` names the stage. Prefer one source per stage id.
 
 Flag meanings: [[Restriction-flags]]. FTB Teams storage: [[FTB-integration]].
 

@@ -37,9 +37,11 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Mekanism machines**: they refuse a locked recipe, or one that makes a locked item, fluid or chemical, for the player who placed them. Factories, the Thermal Evaporation Plant, the Robit and the Formulaic Assemblicator too. Machines from before this version follow their Mekanism owner, so they are locked as well.
 - **Create machines**: the same for mixing, compacting, pressing, crushing, milling, cutting, deploying, filling, emptying, the fan, mechanical crafting and sequenced assembly, and for casings and sandpaper by hand. Create machines placed before this version are not locked. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits) for what stays open.
 - To keep the old behaviour for an entry, set `preventStationCraft: false` on it.
+- **Whose stages count for a machine**: one rule for furnaces, the Crafter, the brewing stand, Mekanism and Create. A machine works for whoever placed it, and for the last player who clicked it with a stage that it lacked. Nobody takes a result out of a furnace or a Mekanism machine that is locked for them. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits#whose-stages-count-for-a-machine).
+- **Machines that act as a player**, such as a Deployer, follow the locks of their owner when the owner is known, and what they place belongs to that owner. New option `fakePlayersFollowOwner`, on by default.
 - **AE2**: the crafting terminals no longer craft a locked item or recipe, and a refused craft costs nothing.
 - **Containers**: a locked item inside a shulker box, a bundle or a backpack that a player carries is thrown out too. New option `checkCarriedContainers`, on by default, and item tag `chapters:unchecked_containers` for containers to leave alone.
-- **Curios**: a locked item no longer goes into a Curios slot, and one that is there is taken off.
+- **Curios and Accessories**: a locked item no longer goes into one of their slots, and one that is there is taken off.
 - **Sophisticated Backpacks**: the pickup upgrade leaves a locked item on the ground.
 - **REI**: the "+" button cannot spend a locked item just received.
 - **Campfire and brewing stand**: craft locks now cover them. A campfire follows the player who cooks, a brewing stand the player who placed it. Brewing stands placed before this version are not locked.
@@ -48,8 +50,14 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Creative**: no lock applies to a player in creative or spectator any more. Before, only the use, wearing and menu locks were off.
 - **Leaving a party**: `keepPartyStagesOnLeave` is now off by default. A player who leaves an FTB party keeps their own stages, not a copy of what the others earned. A config file that already has the option keeps its value.
 
+- **A visitor in a party**: a stage that a player had before they joined leaves the party with them, unless the party earned it too, another member brought it, or one of its stages requires it. New option `partyKeepsBroughtStages`, off by default. Stages that a party already has stay.
+- **Joining a party**: a stage whose `requires` the party lacks is held back until the player leaves.
+
 ## Safer
 - **Thrown items**: hoppers and most item magnets leave what a lock threw out. What falls into the void is kept, and returned when the player may hold it.
+- **A limit for thrown items**: 128 stacks at most wait on the ground for each player, and 128 more are kept with the world. What another mod refuses to let out is kept too, and no longer lost.
+- **Open locks at the start**: once the server runs, one warning in the log names the broken stage files and the locks that are off, before anybody joins.
+- **Same stage in a file and a script**: only the script counts, and the log and `/chapters problems` now say so.
 - **Machines of other mods**: the log, the operators at login and `/chapters problems` tell which recipe types still make locked recipes.
 - **FTB mods and Curios**: operators are told in chat when Chapters could not connect to one of them.
 
@@ -57,7 +65,11 @@ Client and server need this same version: the lock list is sent in a new way.
 - **FTB Quests**: a Stage Barrier stayed closed for a player who had the stage when `syncWithFtbTeams` was off.
 - **End portal**: a player whose respawn point is in a locked dimension is no longer stuck in the End.
 
+## Commands
+- `/chapters add` and `remove` take the name or the UUID of a player who is away. The change waits for their next login. With FTB Teams it reaches their team at once.
+
 ## For translators
+- New key `chapters.refused.interact_block` for blocks. `chapters.refused.interact` is for entities.
 - Messages to players moved to `chapters.refused.*`: `chapters.item.locked` is now `chapters.refused.use`, `commands.chapters.craft.*` are `chapters.refused.craft` and `chapters.refused.recipe`, and `commands.chapters.dimension.*` are `chapters.refused.travel` and `chapters.refused.ejected`.
 
 ## Performance

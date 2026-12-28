@@ -148,7 +148,7 @@ if (!MachineGate.mayCraft(this, recipe.id(), result)) {
 | `coversRecipeTypes(ids...)` | Once: every machine that uses these recipe types asks |
 | `getOwner(machine)`, `setOwner(machine, player)` | For a machine that is not placed like a block |
 
-The answer is `true` when nobody knows the owner, when the owner has the stage, also offline, and when the pack sets `lockMachinesByOwner = false`. It follows `preventStationCraft`. Ask for each output when there are several, and do not keep the answer for more than a second: the owner can gain the stage at any moment. A check is a few hash lookups, or nothing when no stage locks a craft.
+For a block, the last player who used it with a stage that the owner lacks counts too: see the [rule](Limits#whose-stages-count-for-a-machine). For that, the block must be tracked and answer a right click. The answer is `true` when nobody knows the owner, when the owner has the stage, also offline, and when the pack sets `lockMachinesByOwner = false`. It follows `preventStationCraft`. Ask for each output when there are several, and do not keep the answer for more than a second: the owner can gain the stage at any moment. A check is a few hash lookups, or nothing when no stage locks a craft.
 
 Chapters only sees recipes, so it warns the pack author about locked ones in any recipe type that it does not know, `mymod:crushing` for instance. Once **all** your machines of that type ask, say so with `coversRecipeTypes`, and the warning goes away. An id that no recipe type has is ignored.
 

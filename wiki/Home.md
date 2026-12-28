@@ -96,8 +96,8 @@ Ops, as usual.
 
 | Command | What it does |
 | --- | --- |
-| `/chapters add <players> <stage>` | Grants the stage. `@a` works |
-| `/chapters remove <players> <stage>` | Revokes it. `@a` works. Also works for a stage the player still has after you deleted it from the datapack or scripts |
+| `/chapters add <players> <stage>` | Grants the stage. `@a` works. So does the name or the UUID of a player who is [away](#players-who-are-away) |
+| `/chapters remove <players> <stage>` | Revokes it, for the same players. Also works for a stage the player still has after you deleted it from the datapack or scripts |
 | `/chapters why` | Why the item in your hand is locked. Also `why item <id> [player]`, and `fluid`, `chemical`, `recipe`, `dimension`, `entity`, `block`, `screen` |
 | `/chapters problems` | What is wrong with the stages: broken files, wrong ids, locks that do not work. Click to copy |
 | `/chapters list` | Every stage, and how many online players have it |
@@ -105,6 +105,13 @@ Ops, as usual.
 | `/chapters info <stage>` | Where the stage comes from, what it requires, how much it locks, and who has it online |
 | `/chapters check <player> <stage>` | `true` or `false` |
 | `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`). Does not take stages away from players |
+
+### Players who are away
+
+`/chapters add` and `remove` take the name or the UUID of a player who has been on this server and is not online now. A selector such as `@a` only finds players who are online.
+
+- **Without FTB Teams**, the change waits for their next login, in the order of the commands. `requires` is checked at that moment, and the log says when it refuses. Until then, their machines follow the stages they had.
+- **With FTB Teams** and shared stages, their team gets it at once, with the other members who are online.
 
 ## Pages
 

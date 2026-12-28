@@ -69,8 +69,8 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 
 | Command | What it does |
 | --- | --- |
-| `/chapters add <players> <stage>` | Grants the stage. `@a` works. Fails if every player already has it |
-| `/chapters remove <players> <stage>` | Revokes it. `@a` works. Fails if no player has it |
+| `/chapters add <players> <stage>` | Grants the stage. `@a` works, and so does the name or UUID of a player who is away: it is then added at their next login, or at once to their FTB team. Fails if every player already has it |
+| `/chapters remove <players> <stage>` | Revokes it, for the same players. Fails if no player has it |
 | `/chapters why` | Why the item in your hand is locked. Also `why item <id> [player]`, and `fluid`, `chemical`, `recipe`, `dimension`, `entity`, `block`, `screen` |
 | `/chapters problems` | What is wrong with the stages: broken files, wrong ids, locks that do not work. Click to copy |
 | `/chapters list` | Every stage, and how many online players have it |
@@ -144,6 +144,7 @@ Platforms with an empty project id are skipped.
 ./gradlew runMekanismGameTestServer
 ./gradlew runAe2GameTestServer
 ./gradlew runCuriosGameTestServer
+./gradlew runAccessoriesGameTestServer
 ./gradlew runCreateGameTestServer
 ./gradlew runClientE2e
 ./gradlew runClientE2eEmi
@@ -165,7 +166,7 @@ Platforms with an empty project id are skipped.
 
 `runMekanismGameTestServer` starts Chapters with Mekanism, on the stages and tests of `src/e2emek`. It moves chemicals the way a player does (machine slots, Gauge Dropper), runs its machines on locked recipes, and checks the lock index and what Chapters expects of Mekanism's JEI and EMI ingredients. Its count is `EXPECTED_MEK_GAMETESTS`.
 
-`runAe2GameTestServer` starts Chapters with Applied Energistics 2 (`src/e2eae2`) and crafts in a real terminal. `runCuriosGameTestServer` starts it with Curios and Sophisticated Backpacks (`src/e2ecurios`). `runCreateGameTestServer` starts it with Create (`src/e2ecreate`) and runs each of its machines on a locked recipe. Their counts are `EXPECTED_AE2_GAMETESTS`, `EXPECTED_CURIOS_GAMETESTS` and `EXPECTED_CREATE_GAMETESTS`.
+`runAe2GameTestServer` starts Chapters with Applied Energistics 2 (`src/e2eae2`) and crafts in a real terminal. `runCuriosGameTestServer` starts it with Curios and Sophisticated Backpacks (`src/e2ecurios`), and `runAccessoriesGameTestServer` with Accessories (`src/e2eaccessories`). `runCreateGameTestServer` starts it with Create (`src/e2ecreate`) and runs each of its machines on a locked recipe. Their counts are `EXPECTED_AE2_GAMETESTS`, `EXPECTED_CURIOS_GAMETESTS`, `EXPECTED_ACCESSORIES_GAMETESTS` and `EXPECTED_CREATE_GAMETESTS`.
 
 `runClientE2e` opens a flat creative world and checks JEI, the recipe-viewer log lines, respawn, and rejoin. It writes `run-e2e/e2e-report.md`, with the time JEI takes to hide and show every vanilla item (`timing` rows, never a failure). It needs a display. GitHub Actions runs it under `xvfb`.
 

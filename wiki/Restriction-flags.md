@@ -113,13 +113,13 @@ ChaptersEvents.defineStage('mypack:nether_loot', [
 | --- | --- |
 | Survival, adventure | All of them |
 | Creative, spectator | None |
-| Fake player (a machine that acts as a player) | None |
+| Fake player (a machine that acts as a player) | Those of its owner. None when nobody knows the owner |
 
 A player in creative builds and tests the pack: they can hold, use, craft, and move everything, and enter every dimension. Back in survival, every lock holds again, and what they may not hold is thrown out within a second. To test a lock, use survival.
 
-Two things follow the stages and not the game mode. JEI, EMI and REI still hide locked content in creative. A furnace, a brewing stand or a Crafter that a builder placed follows the stages of that builder.
+Two things follow the stages and not the game mode. JEI, EMI and REI still hide locked content in creative. A machine that a builder placed follows the stages of that builder.
 
-No lock applies to a fake player: not for items, fluids, pickup, or crafting. It owns no stage, so a lock would still stop the machine after everybody has unlocked the content. Pipes are free for the same reason. To keep a player away from such a machine, lock the machine's item.
+A fake player owns no stage, so Chapters looks at the stages of its **owner**, for every kind of lock. When nobody knows the owner, no lock applies: it would still stop the machine after everybody has unlocked the content. Pipes are free for the same reason. [[Limits]] says who the owner is, and how to turn this off with `fakePlayersFollowOwner`. To keep a player away from such a machine, lock the machine's item.
 
 ---
 

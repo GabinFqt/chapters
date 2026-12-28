@@ -84,7 +84,7 @@ The last column says which of the mods above have something for it. How far each
 Two more things:
 
 - **Chapters does not decide when a stage is earned.** A quest, an advancement function, a script or a command does.
-- **Pipes, machines and fake players are not stopped.** See [[Limits]].
+- **Pipes, and machines whose owner is not known, are not stopped.** See [[Limits]].
 
 If the pack depends on one of these, keep the mod that does it, for that part only. Do not lock the same item in two mods: the player would need a stage in each.
 

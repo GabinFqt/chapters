@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Exact count, so a test that silently stops registering fails CI. Bump it with every GameTest you add or remove.
-      EXPECTED_GAMETESTS: "144"
+      EXPECTED_GAMETESTS: "155"
     steps:
       - uses: actions/checkout@v5
 
@@ -53,7 +53,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Same rule as above, for src/e2ebare.
-      EXPECTED_BARE_GAMETESTS: "3"
+      EXPECTED_BARE_GAMETESTS: "4"
     steps:
       - uses: actions/checkout@v5
 
@@ -331,7 +331,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2emek.
-      EXPECTED_MEK_GAMETESTS: "24"
+      EXPECTED_MEK_GAMETESTS: "25"
     steps:
       - uses: actions/checkout@v5
 
@@ -391,13 +391,35 @@ jobs:
         if: always()
         run: ./scripts/require-gametests.sh run-curios/logs/latest.log "$EXPECTED_CURIOS_GAMETESTS"
 
+  # Chapters with Accessories.
+  gametest-accessories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Same rule as EXPECTED_GAMETESTS, for src/e2eaccessories.
+      EXPECTED_ACCESSORIES_GAMETESTS: "2"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Game tests with Accessories
+        run: chmod +x ./gradlew && ./gradlew runAccessoriesGameTestServer --no-daemon
+
+      - name: Require a passing GameTest summary
+        if: always()
+        run: ./scripts/require-gametests.sh run-accessories/logs/latest.log "$EXPECTED_ACCESSORIES_GAMETESTS"
+
   # Chapters with Create and its machines.
   gametest-create:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2ecreate.
-      EXPECTED_CREATE_GAMETESTS: "16"
+      EXPECTED_CREATE_GAMETESTS: "17"
     steps:
       - uses: actions/checkout@v5
 

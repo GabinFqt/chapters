@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Set;
 
 public final class ChaptersMixinPlugin implements IMixinConfigPlugin {
-    private static final List<String> OPTIONAL_MODS = List.of("emi", "jei", "mekanism");
+    private static final List<String> OPTIONAL_MODS = List.of("ae2", "emi", "jei", "mekanism");
 
     @Override
     public void onLoad(String mixinPackage) {

@@ -6,13 +6,13 @@ import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
 import com.gabinx.chapters.stage.StationGate;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.RecipeCraftingHolder;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
@@ -26,8 +26,9 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.Optional;
+import java.util.List;
 import java.util.Set;
 
 public final class CraftingHandler {
@@ -38,31 +39,63 @@ public final class CraftingHandler {
     private CraftingHandler() {
     }
 
-    /** For grids of other mods, which may neither hide the result nor go through {@link #refusesTake}. */
+    /**
+     * For grids of other mods, which may neither hide the result nor go through {@link #refusesTake}. Some fire this
+     * with the stack already on the cursor, others hand it over once every listener is done.
+     */
     public static void onCrafted(PlayerEvent.ItemCraftedEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) {
+        ItemStack crafted = event.getCrafting();
+        if (!(event.getEntity() instanceof ServerPlayer player)
+                || crafted.isEmpty()
+                || StageManager.get().book().hasNoCraftLocks()
+                || Exemptions.isFree(player)) {
             return;
         }
-
-        ItemStack crafted = event.getCrafting();
-        boolean itemLocked = !crafted.isEmpty() && LockResolver.isRestricted(player, crafted, Restriction.CRAFT);
-        boolean recipeLocked = !crafted.isEmpty()
-                && !itemLocked
-                && !StageManager.get().recipeStagesIndexView().isEmpty()
-                && isCraftingRecipeLocked(player, event.getInventory(), crafted);
-
+        Container grid = event.getInventory();
+        boolean itemLocked = LockResolver.isRestricted(player, crafted, Restriction.CRAFT);
+        if (!itemLocked && StageManager.get().recipeStagesIndexView().isEmpty()) {
+            return;
+        }
+        CraftingInput input = inputOf(grid);
+        RecipeHolder<CraftingRecipe> recipe = input == null ? null : recipeOf(player, grid, input, crafted);
+        boolean recipeLocked = !itemLocked
+                && recipe != null
+                && LockResolver.isRecipeRestricted(player, recipe.id(), Restriction.CRAFT);
         if (!CraftGate.shouldBlock(itemLocked, recipeLocked)) {
             return;
         }
 
-        boolean refundable = givesNothingBack(player, event.getInventory());
-        if (removeOutput(player, crafted)) {
-            if (refundable) {
-                CraftRefund.expect(event.getInventory());
-            }
-            player.containerMenu.broadcastChanges();
-            tellBlocked(player, crafted, itemLocked);
+        ItemStack output = crafted.copy();
+        boolean refundable = recipe != null && givesNothingBack(recipe, input);
+        removeOutput(player, crafted);
+        if (refundable) {
+            CraftRefund.expect(player, output, grid);
         }
+        player.containerMenu.broadcastChanges();
+        tellBlocked(player, output.getHoverName(), itemLocked);
+    }
+
+    /**
+     * Whether a grid of another mod must not craft {@code result} for this player. For a hook that comes before the
+     * craft, so that nothing is consumed. Tells the player why.
+     */
+    public static boolean refusesCraft(Player crafter, ItemStack result, Container grid) {
+        if (!(crafter instanceof ServerPlayer player)
+                || result.isEmpty()
+                || StageManager.get().book().hasNoCraftLocks()
+                || Exemptions.isFree(player)) {
+            return false;
+        }
+        boolean itemLocked = LockResolver.isRestricted(player, result, Restriction.CRAFT);
+        if (!itemLocked) {
+            CraftingInput input = StageManager.get().recipeStagesIndexView().isEmpty() ? null : inputOf(grid);
+            RecipeHolder<CraftingRecipe> recipe = input == null ? null : recipeOf(player, grid, input, result);
+            if (recipe == null || !LockResolver.isRecipeRestricted(player, recipe.id(), Restriction.CRAFT)) {
+                return false;
+            }
+        }
+        tellBlocked(player, result.getHoverName(), itemLocked);
+        return true;
     }
 
     public static void onServerTick(ServerTickEvent.Post event) {
@@ -73,15 +106,37 @@ public final class CraftingHandler {
      * A recipe that gives something back, like the buckets of a cake, may already have put it in the inventory: with
      * the ingredients returned as well, the player would gain it.
      */
-    private static boolean givesNothingBack(ServerPlayer player, Container craftMatrix) {
-        if (!(craftMatrix instanceof CraftingContainer crafting)) {
-            return false;
+    private static boolean givesNothingBack(RecipeHolder<CraftingRecipe> recipe, CraftingInput input) {
+        return recipe.value().getRemainingItems(input).stream().allMatch(ItemStack::isEmpty);
+    }
+
+    /** What lies in a grid, which a mod may show as a plain square container. {@code null} when it is no grid. */
+    @Nullable
+    private static CraftingInput inputOf(@Nullable Container grid) {
+        if (grid instanceof CraftingContainer crafting) {
+            return crafting.asCraftInput();
         }
-        CraftingInput input = crafting.asCraftInput();
+        int size = grid == null ? 0 : grid.getContainerSize();
+        int side = (int) Math.sqrt(size);
+        if (size == 0 || side * side != size) {
+            return null;
+        }
+        List<ItemStack> items = new ArrayList<>(size);
+        for (int slot = 0; slot < size; slot++) {
+            items.add(grid.getItem(slot));
+        }
+        return CraftingInput.of(side, side, items);
+    }
+
+    /** The crafting recipe that made {@code crafted}. The container of a machine can match another one by chance. */
+    @Nullable
+    private static RecipeHolder<CraftingRecipe> recipeOf(
+            ServerPlayer player, Container grid, CraftingInput input, ItemStack crafted) {
         return player.level().getRecipeManager()
                 .getRecipeFor(RecipeType.CRAFTING, input, player.level(), lastCraftingRecipe(player))
-                .filter(recipe -> recipe.value().getRemainingItems(input).stream().allMatch(ItemStack::isEmpty))
-                .isPresent();
+                .filter(recipe -> grid instanceof CraftingContainer
+                        || recipe.value().assemble(input, player.registryAccess()).is(crafted.getItem()))
+                .orElse(null);
     }
 
     /**
@@ -99,7 +154,8 @@ public final class CraftingHandler {
         if (!TAKES.contains(clickType)
                 || slotId < 0
                 || slotId >= menu.slots.size()
-                || StageManager.get().book().hasNoCraftLocks()) {
+                || StageManager.get().book().hasNoCraftLocks()
+                || Exemptions.isFree(player)) {
             return false;
         }
         Slot slot = menu.getSlot(slotId);
@@ -111,7 +167,7 @@ public final class CraftingHandler {
             if (!StationGate.isLockedResult(player, slot)) {
                 return false;
             }
-            tellBlocked(player, result, LockResolver.isRestricted(player, result, Restriction.STATION));
+            tellBlocked(player, result.getHoverName(), LockResolver.isRestricted(player, result, Restriction.STATION));
             return true;
         }
         boolean itemLocked = LockResolver.isRestricted(player, result, Restriction.CRAFT);
@@ -122,66 +178,50 @@ public final class CraftingHandler {
         if (!CraftGate.shouldBlock(itemLocked, recipeLocked)) {
             return false;
         }
-        tellBlocked(player, result, itemLocked);
+        tellBlocked(player, result.getHoverName(), itemLocked);
         return true;
     }
 
-    private static void tellBlocked(ServerPlayer player, ItemStack stack, boolean itemLocked) {
+    static void tellBlocked(ServerPlayer player, Component name, boolean itemLocked) {
         String key = itemLocked ? "commands.chapters.craft.blocked" : "commands.chapters.craft.blocked_recipe";
-        player.displayClientMessage(Component.translatable(key, stack.getHoverName()), true);
-    }
-
-    private static boolean isCraftingRecipeLocked(ServerPlayer player, Container craftMatrix, ItemStack crafted) {
-        if (crafted.isEmpty() || !(craftMatrix instanceof CraftingContainer crafting)) {
-            return false;
-        }
-        if (player.level() == null || player.level().isClientSide) {
-            return false;
-        }
-        Optional<ResourceLocation> recipeId =
-                player.level().getRecipeManager().getRecipeFor(
-                        RecipeType.CRAFTING,
-                        crafting.asCraftInput(),
-                        player.level(),
-                        lastCraftingRecipe(player)).map(RecipeHolder<CraftingRecipe>::id);
-        return recipeId
-                .map(id -> LockResolver.isRecipeRestricted(player, id, Restriction.CRAFT))
-                .orElse(false);
+        player.displayClientMessage(Component.translatable(key, name), true);
     }
 
     /**
-     * Recipe vanilla matched for the open menu's result slot, used as a lookup hint (the recipe manager re-checks it
-     * against the grid) so each craft does not scan every crafting recipe again.
+     * Recipe that the open menu matched for its result, used as a lookup hint (the recipe manager re-checks it against
+     * the grid) so each craft does not scan every crafting recipe again. A mod can keep it in the slot itself.
      */
     @Nullable
     @SuppressWarnings("unchecked")
     private static RecipeHolder<CraftingRecipe> lastCraftingRecipe(ServerPlayer player) {
         for (Slot slot : player.containerMenu.slots) {
-            if (slot.container instanceof ResultContainer result
-                    && result.getRecipeUsed() instanceof RecipeHolder<?> holder
-                    && holder.value() instanceof CraftingRecipe) {
-                return (RecipeHolder<CraftingRecipe>) holder;
+            RecipeHolder<?> used = slot.container instanceof ResultContainer result ? result.getRecipeUsed()
+                    : slot instanceof RecipeCraftingHolder holder ? holder.getRecipeUsed()
+                    : null;
+            if (used != null && used.value() instanceof CraftingRecipe) {
+                return (RecipeHolder<CraftingRecipe>) used;
             }
         }
         return null;
     }
 
     /**
-     * Removes the very stack the craft handed over, on the cursor or in the inventory. An equal stack may be one the
-     * player already owned, so when the output is somewhere else it is left to the inventory drop.
+     * Removes the very stack of the craft, on the cursor or in the inventory. An equal stack may be one the player
+     * already owned. When it is in neither, the grid hands it over after the event, as the AE2 terminal does: emptied
+     * here, there is nothing left to hand over.
      */
-    private static boolean removeOutput(ServerPlayer player, ItemStack crafted) {
+    private static void removeOutput(ServerPlayer player, ItemStack crafted) {
         if (player.containerMenu.getCarried() == crafted) {
             player.containerMenu.setCarried(ItemStack.EMPTY);
-            return true;
+            return;
         }
         Inventory inventory = player.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             if (inventory.getItem(slot) == crafted) {
                 inventory.setItem(slot, ItemStack.EMPTY);
-                return true;
+                return;
             }
         }
-        return false;
+        crafted.setCount(0);
     }
 }

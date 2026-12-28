@@ -71,6 +71,9 @@ public final class HookCheck {
             new HookedClass("StonecutterMenuMixin", "net.minecraft.world.inventory.StonecutterMenu", null, List.of(
                     new Hook("chapters$rememberPlayer", "locked recipes in the stonecutter"),
                     new Hook("chapters$hideLockedResult", "locked recipes in the stonecutter"))),
+            new HookedClass("CraftingTermSlotMixin", "appeng.menu.slot.CraftingTermSlot", "ae2", List.of(
+                    new Hook("chapters$refuseLockedCraft",
+                            "refusing a locked craft in an AE2 terminal before it takes the ingredients (its output is still taken away)"))),
             new HookedClass("BasicRecipeTransferHandlerServerMixin", "mezz.jei.common.transfer.BasicRecipeTransferHandlerServer", "jei", List.of(
                     new Hook("chapters$dropLockedBeforeTransfer",
                             "filling a grid from JEI with a locked item (the inventory check still runs every second)"))),

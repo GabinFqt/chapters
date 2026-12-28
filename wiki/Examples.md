@@ -4,7 +4,7 @@ Each block is one pack decision. Stage ids are yours: rename `mypack:` to your p
 
 Grant a stage with `/chapters add <player> <stage>`, with `PlayerStages.of(player).add('…')`, or with an FTB Quests Stage Reward ([[FTB-integration]]).
 
-Scripts go in `kubejs/server_scripts/`. The samples use `ServerEvents.loaded`, which KubeJS fires only when the server starts. Take `defineStage` out of it to apply edits with `/reload`. See [[KubeJS]].
+Scripts go in `kubejs/server_scripts/`. Write `defineStage` at the top of the script, as in these samples, so that `/reload` applies your edits. Do not wrap it in `ServerEvents.loaded`: KubeJS fires that only when the server starts. See [[KubeJS]].
 
 Repo copies: [KubeJS on `main`](https://github.com/GabinFqt/chapters/tree/main/examples/kubejs) · [on `26`](https://github.com/GabinFqt/chapters/tree/26/examples/kubejs).
 
@@ -15,9 +15,7 @@ Repo copies: [KubeJS on `main`](https://github.com/GabinFqt/chapters/tree/main/e
 Lock netherite until the stage exists.
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage('mypack:netherite', ['minecraft:netherite_ingot'])
-})
+ChaptersEvents.defineStage('mypack:netherite', ['minecraft:netherite_ingot'])
 ```
 
 Until the player has `mypack:netherite`, the ingot is hidden in JEI, cannot be picked up, is dropped from the inventory, and will not craft on the vanilla grid.
@@ -33,12 +31,10 @@ Until the player has `mypack:netherite`, the ingot is hidden in JEI, cannot be p
 Lock Create, and keep the Nether closed, until the iron age.
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage('mypack:iron_age', [
-    '@create',
-    'dimension:minecraft:the_nether'
-  ])
-})
+ChaptersEvents.defineStage('mypack:iron_age', [
+  '@create',
+  'dimension:minecraft:the_nether'
+])
 ```
 
 `@create` covers that mod's items and fluids (and Mekanism chemicals, on 1.21). Dimensions need their own line. Create machines can still craft other unlocked items: see [[Limits]].
@@ -50,11 +46,9 @@ ServerEvents.loaded(() => {
 Three items, three stages. Owning the early stage does not open the later items.
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage('mypack:tier_early', ['minecraft:diamond'])
-  ChaptersEvents.defineStage('mypack:tier_mid', ['minecraft:emerald'])
-  ChaptersEvents.defineStage('mypack:tier_late', ['minecraft:golden_apple'])
-})
+ChaptersEvents.defineStage('mypack:tier_early', ['minecraft:diamond'])
+ChaptersEvents.defineStage('mypack:tier_mid', ['minecraft:emerald'])
+ChaptersEvents.defineStage('mypack:tier_late', ['minecraft:golden_apple'])
 ```
 
 With none of them, all three items are locked. With only `mypack:tier_early`, diamond works. Emerald and the golden apple stay locked.
@@ -66,9 +60,7 @@ If you list the **same** item on two stages, owning **either** stage unlocks it 
 ## A tag
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage('mypack:swords', ['#minecraft:swords'])
-})
+ChaptersEvents.defineStage('mypack:swords', ['#minecraft:swords'])
 ```
 
 Every item in `#minecraft:swords` at the time the stage is loaded. `/chapters reload` picks up a datapack tag change. A tag added by a KubeJS script needs that script to reload first.
@@ -78,9 +70,7 @@ Every item in `#minecraft:swords` at the time the stage is loaded. `/chapters re
 ## A fluid
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage('mypack:no_lava', ['fluid:minecraft:lava'])
-})
+ChaptersEvents.defineStage('mypack:no_lava', ['fluid:minecraft:lava'])
 ```
 
 The player cannot place lava or move it with a bucket or a tank. JEI hides it. A pipe can still move it ([[Limits]]).
@@ -92,11 +82,9 @@ Fluid only, without the mod's items: `'fluid:@create'`. The bare `'@create'` for
 ## One recipe
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage('mypack:no_diamond_pick', [
-    'recipe:minecraft:diamond_pickaxe'
-  ])
-})
+ChaptersEvents.defineStage('mypack:no_diamond_pick', [
+  'recipe:minecraft:diamond_pickaxe'
+])
 ```
 
 That recipe id will not craft on the vanilla grid or a vanilla station, and JEI hides it. A diamond pickaxe obtained another way still works. To lock the item too, add `'minecraft:diamond_pickaxe'` on this stage or another one.
@@ -108,12 +96,10 @@ Machines from other mods are not covered by a recipe lock. See [[Limits]].
 ## Dimensions
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage('mypack:late_dims', [
-    'dimension:minecraft:the_nether',
-    'dimension:minecraft:the_end'
-  ])
-})
+ChaptersEvents.defineStage('mypack:late_dims', [
+  'dimension:minecraft:the_nether',
+  'dimension:minecraft:the_end'
+])
 ```
 
 Portals and `/tp` are cancelled. A player already inside is sent to the Overworld spawn on login, on respawn, and when the stage is removed. If the Overworld is locked too, they stay where they are (so two locked dimensions cannot bounce forever).
@@ -127,9 +113,7 @@ Portals and `/tp` are cancelled. A player already inside is sent to the Overworl
 Minecraft **1.21** only, with Mekanism installed. On Minecraft **26** the line is accepted and locks nothing.
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage('mypack:hydrogen', ['chemical:mekanism:hydrogen'])
-})
+ChaptersEvents.defineStage('mypack:hydrogen', ['chemical:mekanism:hydrogen'])
 ```
 
 The player cannot move that chemical by hand. A tube still can. See [[Limits]].
@@ -141,13 +125,11 @@ The player cannot move that chemical by hand. A tube still can. See [[Limits]].
 The default hides the item. This one leaves it in JEI so a quest can point at it. Pickup, the inventory drop, and vanilla crafting stay on.
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage(
-    'mypack:tease_netherite',
-    ['minecraft:netherite_ingot'],
-    { hideInJei: false }
-  )
-})
+ChaptersEvents.defineStage(
+  'mypack:tease_netherite',
+  ['minecraft:netherite_ingot'],
+  { hideInJei: false }
+)
 ```
 
 More mixes (holdable, not craftable, one item inside a tag): [[Restriction-flags]].

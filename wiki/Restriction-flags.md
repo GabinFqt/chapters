@@ -21,13 +21,11 @@ Datapack: a `"restrictions"` object, and the same keys on one entry. See [[Stage
 Quest teaser. No pickup, no use, no vanilla crafting, and the inventory drop stays on.
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage(
-    'mypack:tease_netherite',
-    ['minecraft:netherite_ingot'],
-    { hideInJei: false }
-  )
-})
+ChaptersEvents.defineStage(
+  'mypack:tease_netherite',
+  ['minecraft:netherite_ingot'],
+  { hideInJei: false }
+)
 ```
 
 ### Let them hold it, still no use and no crafting
@@ -35,18 +33,16 @@ ServerEvents.loaded(() => {
 `/give` and loot stay in the inventory. The player still cannot use it, and the vanilla grid still refuses it. JEI still shows it.
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage(
-    'mypack:soft_copper',
-    ['minecraft:copper_ingot'],
-    {
-      preventPickup: true,
-      dropFromInventory: false,
-      preventCraft: true,
-      hideInJei: false
-    }
-  )
-})
+ChaptersEvents.defineStage(
+  'mypack:soft_copper',
+  ['minecraft:copper_ingot'],
+  {
+    preventPickup: true,
+    dropFromInventory: false,
+    preventCraft: true,
+    hideInJei: false
+  }
+)
 ```
 
 Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse` off too if the player may use the item they hold.
@@ -89,9 +85,9 @@ A filled bucket of a locked **fluid** is not covered here: `preventTransfer` on 
 | --- | --- | --- |
 | Survival, adventure | Locked | Locked |
 | Creative, spectator | Not locked | Locked. The inventory drop also runs in creative |
-| Fake player (a machine that acts as a player) | Not locked | Locked |
+| Fake player (a machine that acts as a player) | Not locked | Not locked |
 
-A machine owns no stage, so a use lock would stop it even after its owner has unlocked the item.
+No lock applies to a fake player: not for items, fluids, pickup, or crafting. It owns no stage, so a lock would still stop the machine after everybody has unlocked the content. Pipes are free for the same reason. To keep a player away from such a machine, lock the machine's item.
 
 ---
 
@@ -153,16 +149,14 @@ Every entry accepts every flag name. Handlers ignore the ones that are not their
 String entries inherit the third argument. An object starts from those defaults and overrides the keys you set.
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage(
-    'mypack:copper_era',
-    [
-      'minecraft:copper_ingot',
-      { id: 'minecraft:raw_copper', preventPickup: false }
-    ],
-    { hideInJei: false, dropFromInventory: false }
-  )
-})
+ChaptersEvents.defineStage(
+  'mypack:copper_era',
+  [
+    'minecraft:copper_ingot',
+    { id: 'minecraft:raw_copper', preventPickup: false }
+  ],
+  { hideInJei: false, dropFromInventory: false }
+)
 ```
 
 Copper ingots: visible, stay in the inventory, cannot be picked up, used, or crafted on the vanilla grid. Raw copper: same, and it **can** be picked up.

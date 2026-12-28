@@ -54,13 +54,13 @@ These are not checked:
 - Slots added by other mods, such as Curios or backpacks
 - Items already inside a machine or a crafting grid
 - Blocks of a locked item that already stand in the world. Chapters locks the item, not the block
-- Machines that act as a player (fake players), for the use of an item
+- Machines that act as a player (fake players). No lock applies to them, for items, fluids, pickup, or crafting. See [[Restriction-flags]]
 
 ## Pipes and automation
 
 A player placing or filling a vanilla bucket, filling a tank, or moving a fluid or chemical through a GUI is blocked when `preventTransfer` is on (the default).
 
-A pipe, tube, or other insert that runs with no player attached still moves the fluid or chemical. Do not count on pipes to enforce a stage.
+A pipe, tube, or other insert that runs with no player attached still moves the fluid or chemical. So does a machine that acts as a player. Do not count on pipes to enforce a stage.
 
 ## JEI
 

@@ -31,6 +31,7 @@ public final class ChaptersE2e {
     }
 
     public ChaptersE2e(IEventBus modBus) {
+        E2eExtension.register();
         if (Boolean.getBoolean("chapters.e2e.perf")) {
             for (int i = 0; i < PERF_ITEMS; i++) {
                 int index = i;

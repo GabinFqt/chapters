@@ -1,0 +1,303 @@
+package com.gabinx.chapters.logic;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
+
+/**
+ * Hides the recipes of locked content in a recipe viewer, and shows them again, a slice of work at a time.
+ * <p>
+ * There are two ways to find the recipes that output something. {@link Viewer#lookUp} asks for one lock: exact, and
+ * right for the few locks of a normal stage change, but thousands of them take seconds. A pass reads the outputs of
+ * every recipe once, whatever the number of locks. {@link #worthAPass} picks the cheaper one.
+ * <p>
+ * {@code L} is a lock, {@code T} a recipe category and {@code R} a recipe. Locks and categories are used as hash keys,
+ * recipes are compared by identity like the viewer does: two of them may share an id. Not thread safe.
+ */
+public final class RecipeHider<L, T, R> {
+    /**
+     * What one lookup costs, counted in recipes read by a pass. The first pass often has to build the layout of a
+     * recipe to know its outputs. The next ones find them in the viewer's memory.
+     */
+    private static final int RECIPES_PER_LOOKUP_FIRST = 10;
+    private static final int RECIPES_PER_LOOKUP_LATER = 100;
+
+    /** The recipe viewer. */
+    public interface Viewer<L, T, R> {
+        /** False when this viewer cannot tell the outputs of a recipe: then every lock is looked up. */
+        boolean canReadOutputs();
+
+        List<T> types();
+
+        /** Every recipe of the category, hidden ones too. */
+        List<R> recipes(T type);
+
+        /** The recipes of the category that a player can see now. */
+        Collection<R> visibleRecipes(T type);
+
+        /** The locks that would hide this recipe because of what it outputs. */
+        Collection<L> outputs(T type, R recipe);
+
+        /** Reports the recipes that output the content of this lock, hidden ones too. */
+        void lookUp(L lock, Finds<L, T, R> finds);
+
+        void hide(T type, Collection<R> recipes);
+
+        void show(T type, Collection<R> recipes);
+
+        /** Every recipe has been read once. */
+        void passDone();
+    }
+
+    /** Receives recipes that some locks must hide. */
+    public interface Finds<L, T, R> {
+        /**
+         * @param recipes hidden ones too: a recipe that is already hidden for one lock needs the others on record
+         * @param visible those of {@code recipes} that a player can see now, asked only when it matters
+         */
+        void found(T type, List<? extends R> recipes, Supplier<? extends Collection<? extends R>> visible,
+                Function<? super R, L> lockOf);
+    }
+
+    private final Viewer<L, T, R> viewer;
+    private final long budgetNanos;
+    private final LongSupplier clock;
+
+    /** Every recipe Chapters hides, and why. Nothing else may be shown again. */
+    private final RecipeHideLedger<L, Entry<T, R>> ledger = new RecipeHideLedger<>();
+    /** The locks that hide something now. The queues below bring the viewer there. */
+    private final Set<L> hidden = new HashSet<>();
+    private final Set<L> toShow = new LinkedHashSet<>();
+    private final Set<L> toHide = new LinkedHashSet<>();
+    /** Told to the viewer at the end of a slice, once for all. */
+    private final Map<T, Set<R>> freed = new LinkedHashMap<>();
+    private final Map<T, Set<R>> held = new LinkedHashMap<>();
+
+    private Pass pass;
+    private boolean passedOnce;
+    private int recipeCount = -1;
+
+    public RecipeHider(Viewer<L, T, R> viewer, long budgetNanos, LongSupplier clock) {
+        this.viewer = viewer;
+        this.budgetNanos = budgetNanos;
+        this.clock = clock;
+    }
+
+    /** These locks are gone. Their recipes come back over the next slices, unless another lock holds them. */
+    public void show(Collection<L> locks) {
+        for (L lock : locks) {
+            hidden.remove(lock);
+            toHide.remove(lock);
+            toShow.add(lock);
+        }
+    }
+
+    /** These locks are new. The recipes that output their content are hidden over the next slices. */
+    public void hide(Collection<L> locks) {
+        for (L lock : locks) {
+            want(lock);
+            toHide.add(lock);
+        }
+    }
+
+    /** These locks are new, and {@code finder} knows their recipes at once. */
+    public void hideNow(Collection<L> locks, Consumer<Finds<L, T, R>> finder) {
+        locks.forEach(this::want);
+        finder.accept(this::hold);
+        flushHeld();
+    }
+
+    private void want(L lock) {
+        hidden.add(lock);
+        toShow.remove(lock);
+    }
+
+    /** True while the viewer does not match the locks yet. */
+    public boolean isBusy() {
+        return pass != null || !toShow.isEmpty() || !toHide.isEmpty();
+    }
+
+    /** Works until the budget is spent. At least one step, so that slow work still comes to an end. */
+    public void runSlice() {
+        if (!isBusy()) {
+            return;
+        }
+        long started = clock.getAsLong();
+        do {
+            step();
+        } while (isBusy() && clock.getAsLong() - started < budgetNanos);
+        flushFreed();
+        flushHeld();
+    }
+
+    private void step() {
+        if (!toShow.isEmpty()) {
+            for (Entry<T, R> free : ledger.release(List.of(poll(toShow)))) {
+                add(freed, free.type, free.recipe);
+            }
+            return;
+        }
+        // Before anything is hidden: a freed recipe that the viewer still hides would look hidden by somebody else.
+        flushFreed();
+        if (pass != null) {
+            pass.step();
+        } else if (worthAPass()) {
+            // It meets the recipes of every lock, those that wait included.
+            toHide.clear();
+            pass = new Pass(viewer.types().iterator());
+        } else {
+            L lock = poll(toHide);
+            viewer.lookUp(lock, this::hold);
+        }
+    }
+
+    private boolean worthAPass() {
+        if (!viewer.canReadOutputs()) {
+            return false;
+        }
+        if (recipeCount < 0) {
+            recipeCount = 0;
+            for (T type : viewer.types()) {
+                recipeCount += viewer.recipes(type).size();
+            }
+        }
+        long perLookup = passedOnce ? RECIPES_PER_LOOKUP_LATER : RECIPES_PER_LOOKUP_FIRST;
+        return toHide.size() * perLookup > recipeCount;
+    }
+
+    /**
+     * Records the recipes in the ledger and notes those that must be hidden now. One that is hidden and not in the
+     * ledger was hidden by somebody else (KubeJS, another plugin): it is left alone, now and on unlock.
+     */
+    private void hold(T type, List<? extends R> recipes, Supplier<? extends Collection<? extends R>> visible,
+            Function<? super R, L> lockOf) {
+        Set<R> seen = null;
+        for (R recipe : recipes) {
+            Entry<T, R> entry = new Entry<>(type, recipe);
+            if (!ledger.holds(entry)) {
+                if (seen == null) {
+                    seen = identitySet();
+                    seen.addAll(visible.get());
+                }
+                if (!seen.contains(recipe)) {
+                    continue;
+                }
+            }
+            hold(lockOf.apply(recipe), entry);
+        }
+    }
+
+    private void hold(L lock, Entry<T, R> entry) {
+        if (ledger.hold(lock, entry)) {
+            add(held, entry.type, entry.recipe);
+        }
+    }
+
+    private void flushFreed() {
+        if (freed.isEmpty()) {
+            return;
+        }
+        freed.forEach(viewer::show);
+        freed.clear();
+        if (pass != null) {
+            pass.visible = null;
+        }
+    }
+
+    private void flushHeld() {
+        held.forEach(viewer::hide);
+        held.clear();
+    }
+
+    /** Reads the outputs of every recipe, one recipe per step. */
+    private final class Pass {
+        private final Iterator<T> types;
+        private Iterator<R> recipes = Collections.emptyIterator();
+        private T type;
+        /** Of the current category. Asked again after recipes of it came back. */
+        private Set<R> visible;
+
+        private Pass(Iterator<T> types) {
+            this.types = types;
+        }
+
+        private void step() {
+            if (recipes.hasNext()) {
+                read(recipes.next());
+            } else if (types.hasNext()) {
+                type = types.next();
+                recipes = viewer.recipes(type).iterator();
+                visible = null;
+            } else {
+                pass = null;
+                passedOnce = true;
+                viewer.passDone();
+            }
+        }
+
+        private void read(R recipe) {
+            Entry<T, R> entry = null;
+            for (L lock : viewer.outputs(type, recipe)) {
+                // Asked now and not when the pass began: a stage may come while it runs.
+                if (!hidden.contains(lock)) {
+                    continue;
+                }
+                if (entry == null) {
+                    entry = new Entry<>(type, recipe);
+                    if (!ledger.holds(entry) && !isVisible(recipe)) {
+                        return;
+                    }
+                }
+                hold(lock, entry);
+            }
+        }
+
+        private boolean isVisible(R recipe) {
+            if (visible == null) {
+                visible = identitySet();
+                visible.addAll(viewer.visibleRecipes(type));
+            }
+            return visible.contains(recipe);
+        }
+    }
+
+    private static <E> E poll(Set<E> waiting) {
+        Iterator<E> entries = waiting.iterator();
+        E entry = entries.next();
+        entries.remove();
+        return entry;
+    }
+
+    private static <T, R> void add(Map<T, Set<R>> batch, T type, R recipe) {
+        batch.computeIfAbsent(type, key -> identitySet()).add(recipe);
+    }
+
+    /** JEI's unhide tests every hidden recipe against the collection it is given, so that one must be a fast set. */
+    private static <E> Set<E> identitySet() {
+        return Collections.newSetFromMap(new IdentityHashMap<>());
+    }
+
+    /** A recipe of one category. */
+    private record Entry<T, R>(T type, R recipe) {
+        @Override
+        public boolean equals(Object obj) {
+            return obj instanceof Entry<?, ?> other && recipe == other.recipe && type.equals(other.type);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * type.hashCode() + System.identityHashCode(recipe);
+        }
+    }
+}

@@ -1,12 +1,14 @@
 package com.gabinx.chapters.compat.emi;
 
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.compat.ViewerWork;
 import com.gabinx.chapters.compat.mekanism.MekanismChemicalIndex;
 import com.gabinx.chapters.logic.ClientStageView;
 import dev.emi.emi.api.stack.EmiStack;
 import net.minecraft.client.Minecraft;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -32,6 +34,7 @@ public final class ChaptersEmiView {
     /** The list we gave EMI, and the content it was filtered for. */
     private static List<EmiStack> shownIndex;
     private static HiddenEmiContent shownFor;
+    private static ViewerWork lastWork;
 
     private ChaptersEmiView() {
     }
@@ -68,6 +71,12 @@ public final class ChaptersEmiView {
         } else {
             keepFiltered();
         }
+    }
+
+    /** The last time the item list was filtered, or {@code null}. For the client harness. */
+    @Nullable
+    public static ViewerWork lastWork() {
+        return lastWork;
     }
 
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -111,11 +120,13 @@ public final class ChaptersEmiView {
         }
         EmiInternals.bakeVisibleIndex();
         EmiInternals.refreshScreens();
+        long took = System.nanoTime() - started;
+        lastWork = new ViewerWork(took, took, took);
         Chapters.LOGGER.debug(
                 "Recipe viewer refresh (EMI): {} of {} stacks visible, {} ms",
                 visible.size(),
                 full.size(),
-                (System.nanoTime() - started) / 1_000_000L
+                took / 1_000_000L
         );
     }
 

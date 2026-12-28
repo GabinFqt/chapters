@@ -108,6 +108,19 @@ Portals and `/tp` are cancelled. A player already inside is sent to the Overworl
 
 ---
 
+## No villagers yet
+
+```js
+ChaptersEvents.defineStage('mypack:trade_age', [
+  'entity:minecraft:villager',
+  { id: 'entity:minecraft:creeper', preventAttack: false }
+])
+```
+
+Villagers cannot be hurt or traded with, and those of a village are still there. Creepers do not spawn naturally next to a player without the stage, and a player who meets one can still fight it. See [[Limits]].
+
+---
+
 ## Mekanism hydrogen
 
 Minecraft **1.21** only, with Mekanism installed. On Minecraft **26** the line is accepted and locks nothing.

@@ -1,0 +1,4 @@
+{
+  "type": "chapters:remove_locked_items",
+  "conditions": []
+}

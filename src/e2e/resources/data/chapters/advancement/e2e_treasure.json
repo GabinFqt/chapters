@@ -1,0 +1,10 @@
+{
+  "criteria": {
+    "has_stage": {
+      "trigger": "minecraft:tick",
+      "conditions": {
+        "player": [{ "condition": "chapters:has_stage", "stage": "chapters:e2e_treasure" }]
+      }
+    }
+  }
+}

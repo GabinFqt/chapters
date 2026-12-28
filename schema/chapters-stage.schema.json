@@ -65,6 +65,27 @@
         "$ref": "#/definitions/entry"
       }
     },
+    "entities": {
+      "description": "Entity types, #tags, or @mod. A ! in front leaves something out of them. @mod in items does not cover them.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/entry"
+      }
+    },
+    "blocks": {
+      "description": "Block ids, #tags, or @mod: no placing, breaking or using them. Their items stay free. A ! in front leaves something out.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/entry"
+      }
+    },
+    "screens": {
+      "description": "Menu type ids, such as minecraft:anvil, #tags, or @mod: these screens do not open. A ! in front leaves something out.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/entry"
+      }
+    },
     "namespaces": {
       "description": "Mod ids. Same as @mod in items.",
       "type": "array",
@@ -209,6 +230,27 @@
         },
         "preventStationCraft": {
           "$ref": "#/definitions/flags/properties/preventStationCraft"
+        },
+        "preventAttack": {
+          "$ref": "#/definitions/flags/properties/preventAttack"
+        },
+        "preventInteract": {
+          "$ref": "#/definitions/flags/properties/preventInteract"
+        },
+        "preventSpawn": {
+          "$ref": "#/definitions/flags/properties/preventSpawn"
+        },
+        "preventLoot": {
+          "$ref": "#/definitions/flags/properties/preventLoot"
+        },
+        "preventPlace": {
+          "$ref": "#/definitions/flags/properties/preventPlace"
+        },
+        "preventBreak": {
+          "$ref": "#/definitions/flags/properties/preventBreak"
+        },
+        "preventOpen": {
+          "$ref": "#/definitions/flags/properties/preventOpen"
         }
       },
       "patternProperties": {
@@ -272,6 +314,41 @@
         },
         "preventStationCraft": {
           "description": "Items, recipes, fluids and chemicals: smithing table, stonecutter, furnaces, Crafter and the machines of Mekanism and Create do not produce it. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventAttack": {
+          "description": "Entities: no damage from the player, their projectiles or their pets. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventInteract": {
+          "description": "Entities: no right click, so no trading, taming, riding, feeding or shearing. Blocks: no right click, so their screen does not open either. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventSpawn": {
+          "description": "Entities: no natural spawn while the nearest player does not have the stage. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventLoot": {
+          "description": "Items, and filled buckets of a locked fluid: taken out of chests, mob drops, fishing and other loot of the player. The item is lost. Off by default.",
+          "type": "boolean",
+          "default": false
+        },
+        "preventPlace": {
+          "description": "Blocks: no placing it. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventBreak": {
+          "description": "Blocks: no breaking it by hand or with a tool. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventOpen": {
+          "description": "Screens: it does not open, whatever opens it. On by default.",
           "type": "boolean",
           "default": true
         }

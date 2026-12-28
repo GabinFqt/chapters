@@ -1,0 +1,7 @@
+{
+  "name": "Screen Age",
+  "screens": [
+    "minecraft:hopper",
+    "minecraft:shulker_box"
+  ]
+}

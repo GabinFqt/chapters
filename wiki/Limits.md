@@ -88,7 +88,7 @@ These machines find their recipes in their own way, and many keep the answer in 
 
 When the stages load, Chapters looks for locked recipes of these machines. It writes one warning in the log for each recipe type, such as `ae2:inscriber`, with the number of recipes that stay open, and tells the operators in chat at login. `/chapters problems` lists them too. Set `preventStationCraft: false` on an entry to say that this is meant. A machine of another mod that uses the recipes of a vanilla block, such as an electric furnace, is not counted. The recipe types of Mekanism and Create that the section above covers are not counted either, and neither are those that a mod declares with [`MachineGate`](For-mod-developers#lock-your-machines).
 
-JEI and EMI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or keep the player out of the machine with a quest.
+JEI and EMI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or lock its **screen**: see [Screens](#screens).
 
 A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe that happens to output the same item. `recipe:@mod` and `recipe_type:` lock many ids at once, and reach the same places: a type that only a modded machine uses is hidden in JEI and EMI, and the machine still performs it, except those of Mekanism and Create and those whose mod asks Chapters (see [[For-mod-developers]]).
 
@@ -102,7 +102,7 @@ These are not checked:
 
 - Slots added by other mods, except those of Curios: see below
 - Items already inside a machine or a crafting grid
-- Blocks of a locked item that already stand in the world. Chapters locks the item, not the block
+- Blocks of a locked item that already stand in the world. Lock the **block** as well: see [Blocks](#blocks)
 - Machines that act as a player (fake players). No lock applies to them, for items, fluids, pickup, or crafting. See [[Restriction-flags]]
 
 ### Curios slots
@@ -127,6 +127,43 @@ They wait on the ground for their owner. This includes items a player already ha
 Hoppers leave them, and so do the magnets and collectors that respect the pickup delay or the `PreventRemoteMovement` mark of an item. When they fall into the void, or when 128 such stacks already lie around one place, the world keeps up to 128 stacks for the player. They get them back as soon as they may hold them.
 
 They can still be lost: a machine that ignores both marks can collect them, and `/kill` or a mod that clears items on the ground deletes them. When the world already keeps 128 stacks for the player, the next ones are ordinary drops that despawn after 5 minutes. This is for a machine or a script that gives a locked item again and again.
+
+## Blocks
+
+A locked block (`block:` in KubeJS, `blocks` in a stage file) cannot be placed, broken or clicked by a player without the stage. The client refuses it too, so the block does not flash and no item is lost. A tool that makes a locked block out of another one, such as an axe on a log, or flint and steel, is refused before it is worn. For what other items place, such as the fire of a fire charge, only the server refuses: the block can show for a moment.
+
+One entry covers the forms that share an item: `minecraft:torch` also locks the torch on a wall, and `minecraft:cauldron` the full ones. The block and its item are two things. The player can still pick up, hold and craft the item, and its tooltip says that the block is locked. Lock the item too if you want both.
+
+Only what a **player** does is stopped. These still work:
+
+- Explosions, pistons, endermen, and water that washes a torch away
+- A block that falls off because the player broke the one that held it
+- Dispensers, block placers and breakers, and every machine that acts as a player
+- Hoppers and pipes: they still fill and empty a locked chest
+- Another player who has the stage. What they place stays, and stays locked for the others
+- A bucket that places or takes a fluid. Lock the **fluid**
+- A block that changes on its own, such as a sapling that grows
+
+A mod that sets a block without telling NeoForge about it is not seen either.
+
+An `@mod` line for items does not lock the blocks of that mod. Write `block:@create`.
+
+## Screens
+
+A locked screen (`screen:` in KubeJS, `screens` in a stage file) does not open for a player without the stage. It does not matter whether a block, an item, an entity, a key or a command opens it.
+
+This is the way to lock a machine of another mod. For the Enrichment Chamber of Mekanism:
+
+```json
+{ "screens": ["mekanism:enrichment_chamber"] }
+```
+
+The id is that of the **menu type**, which is often the id of the block, but not always. Type `/chapters why screen` and a space: the game completes the ids of every mod.
+
+- The machine itself still runs. A player without the stage can feed it with hoppers and pipes, and take out what it makes. Lock its **block** or its item as well, so that they cannot place one.
+- One id can serve several blocks. `minecraft:generic_9x3` is the chest, the barrel, the ender chest and the chest minecart, and of many modded chests too. To close only one of them, lock the block.
+- The inventory of the player and that of a horse have no id. Neither do screens that hold no items, such as a book, a sign, or the settings screen of some machines. Lock the block or the item.
+- A tool that works on the machine without opening it, such as a wrench, is not stopped. A block lock stops it.
 
 ## Pipes and automation
 
@@ -202,6 +239,47 @@ If the Overworld is locked for them too, they are **not** moved. That avoids a l
 An item `@mod` line does not lock dimensions. Use `dimension:`.
 
 On **26**, prefer dimension ids over dimension tags for vanilla dimensions. Minecraft 26 reads dimension tags before the world has created its dimensions: a tag entry such as `minecraft:the_end` stops the world from loading unless it is written `{ "id": "minecraft:the_end", "required": false }`, and even then the tag stays empty until the first `/reload`. On **1.21** dimension tags work from the first start.
+
+## Entities
+
+From 1.10. What each flag stops: [[Restriction-flags]]. An item `@mod` line does not lock the entities of the mod. Use `entity:`.
+
+**Attacks.** These still work on a locked entity:
+
+- Damage that no longer knows its player: poison and other effects, fire, lava, a fall, a trap, an arrow whose shooter has left.
+- Golems, turrets and machines, and a pet whose owner is not in the same dimension.
+- Pushing it, or pulling it with a fishing rod.
+
+**Right clicks.** A player who already rides the entity or trades with it when they lose the stage can finish. Dispensers and machines still shear, milk and feed.
+
+**Spawns.** Only the natural spawns that the game makes around players, all the time, ask for a stage. These still appear:
+
+- Animals that come with a new chunk, and mobs that come with a structure
+- Spawners, trial spawners, spawn eggs, commands, and mods that spawn mobs themselves
+- Phantoms, patrols, raids, village cats, the wandering trader, and zombie sieges
+- Chicken jockeys and other riders, which come with a mob that is free
+
+A mob that spawned next to a player who has the stage can walk to one who has not.
+
+## Loot
+
+`preventLoot` works on what loot tables give, and only when a player caused it. It does not see:
+
+- What a mob wore or picked up. Those drops come from no loot table
+- What another mod adds to the loot after Chapters has looked. NeoForge calls the loot modifiers of all mods in no fixed order
+- Trades, piglin barter, gifts of villagers and cats, and quest rewards
+- An item inside another one, such as a filled shulker box or bundle
+
+The other flags still refuse such an item: the player cannot pick it up or take it out of the chest.
+
+A chest rolls its loot once, for the player who opens it **first**. What was taken out for them is gone for everybody.
+
+To turn the removal off for some tables, override `data/chapters/loot_modifiers/remove_locked_items.json` in a datapack and write `conditions` in it, as in a loot table.
+
+## Not covered at all
+
+- **Structures.** Chapters does not hide a structure, and does not keep a player out of one. Lock what is inside.
+- **Ore disguise.** A locked ore looks like itself. Other stage mods show it as stone: see [[Coming-from-other-stage-mods]].
 
 ## Mekanism
 

@@ -1,0 +1,4 @@
+{
+  "name": "Beast Age",
+  "entities": ["#chapters:e2e_beasts", "!minecraft:mooshroom"]
+}

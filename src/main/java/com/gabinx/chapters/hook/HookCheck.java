@@ -42,6 +42,9 @@ public final class HookCheck {
                     new Hook("chapters$holdChemicalActor", "moving a locked Mekanism chemical through a menu"))),
             new HookedClass("AbstractFurnaceBlockEntityMixin", "net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity", null, List.of(
                     new Hook("chapters$hideLockedRecipe", "locked recipes in furnaces, blast furnaces and smokers"))),
+            new HookedClass("BlockItemMixin", "net.minecraft.world.item.BlockItem", null, List.of(
+                    new Hook("chapters$refuseLockedBlock",
+                            "placing a locked block that is not put on another one, such as a lily pad (the others flash on screen and go away)"))),
             new HookedClass("BottleItemMixin", "net.minecraft.world.item.BottleItem", null, List.of(
                     new Hook("chapters$blockFill", "filling a glass bottle from locked water"))),
             new HookedClass("BrewingStandBlockEntityMixin", "net.minecraft.world.level.block.entity.BrewingStandBlockEntity", null, List.of(
@@ -57,6 +60,9 @@ public final class HookCheck {
                     new Hook("chapters$hideLockedPreview", "hiding a locked result in the Crafter screen (the block itself has its own check)"))),
             new HookedClass("CraftingMenuMixin", "net.minecraft.world.inventory.CraftingMenu", null, List.of(
                     new Hook("chapters$hideLockedResult", "hiding a locked result in the crafting grids (taking it has its own check)"))),
+            new HookedClass("FlintAndSteelItemMixin", "net.minecraft.world.item.FlintAndSteelItem", null, List.of(
+                    new Hook("chapters$refuseLockedFire",
+                            "refusing a locked fire before it burns (it still goes out at once, and the lighter is worn)"))),
             new HookedClass("FluidUtilMixin", "net.neoforged.neoforge.fluids.FluidUtil", null, List.of(
                     new Hook("chapters$holdFillActor", "filling a container with a locked fluid from a tank"),
                     new Hook("chapters$holdEmptyActor", "emptying a container of a locked fluid into a tank"),
@@ -65,11 +71,16 @@ public final class HookCheck {
                     new Hook("chapters$blockTransferByStack", "moving an exact amount of a locked fluid between a container and a tank"))),
             new HookedClass("HopperBlockEntityMixin", "net.minecraft.world.level.block.entity.HopperBlockEntity", null, List.of(
                     new Hook("chapters$leaveKeptStack", "keeping hoppers away from what a lock threw out of an inventory"))),
+            new HookedClass("NaturalSpawnerMixin", "net.minecraft.world.level.NaturalSpawner", null, List.of(
+                    new Hook("chapters$refuseLockedSpawn", "natural spawns of a locked entity"))),
             new HookedClass("ServerGamePacketListenerImplMixin", "net.minecraft.server.network.ServerGamePacketListenerImpl", null, List.of(
                     new Hook("chapters$dropLockedBeforeRecipe",
                             "filling a crafting grid from the recipe book with a locked item (the inventory check still runs every second)"),
                     new Hook("chapters$dropLockedBeforeTrade",
                             "paying a villager with a locked item from the trade list (the inventory check still runs every second)"))),
+            new HookedClass("ServerPlayerMixin", "net.minecraft.server.level.ServerPlayer", null, List.of(
+                    new Hook("chapters$refuseLockedScreen",
+                            "refusing a locked screen before it opens (it still closes at once)"))),
             new HookedClass("SmithingMenuMixin", "net.minecraft.world.inventory.SmithingMenu", null, List.of(
                     new Hook("chapters$hideLockedResult", "locked recipes in the smithing table"))),
             new HookedClass("StonecutterMenuMixin", "net.minecraft.world.inventory.StonecutterMenu", null, List.of(

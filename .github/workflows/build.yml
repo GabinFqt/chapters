@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Exact count, so a test that silently stops registering fails CI. Bump it with every GameTest you add or remove.
-      EXPECTED_GAMETESTS: "125"
+      EXPECTED_GAMETESTS: "144"
     steps:
       - uses: actions/checkout@v5
 
@@ -281,7 +281,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2emek.
-      EXPECTED_MEK_GAMETESTS: "22"
+      EXPECTED_MEK_GAMETESTS: "24"
     steps:
       - uses: actions/checkout@v5
 

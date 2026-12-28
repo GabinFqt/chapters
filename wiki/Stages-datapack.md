@@ -29,7 +29,7 @@ This is the datapack form of the KubeJS iron-age stage: all of Create, and the N
 }
 ```
 
-`@create` inside `items` also locks that mod's fluids and, on 1.21, its Mekanism chemicals. Dimensions are only locked by `dimensions`. Check and grant:
+`@create` inside `items` also locks that mod's fluids and, on 1.21, its Mekanism chemicals. Dimensions, entities, blocks and screens are only locked by their own lists. Check and grant:
 
 ```
 /chapters check Steve mypack:iron_age
@@ -52,11 +52,14 @@ Omit any key you do not use.
 | `recipes` | Recipe ids (`minecraft:diamond_pickaxe`), or `@` for every recipe id of a mod. Vanilla grid, vanilla stations, JEI and EMI. See [[Limits]] |
 | `recipe_types` | Recipe types (`minecraft:smelting`, `create:crushing`): every recipe of that type, whatever mod adds it |
 | `dimensions` | Dimension ids (`minecraft:the_nether`), `#` dimension tags, or `@` for every loaded dimension from a mod |
+| `entities` | Entity types (`minecraft:villager`), `#` entity tags (`#minecraft:raiders`), or `@` for every entity of a mod. From 1.10. See [[Restriction-flags]] |
+| `blocks` | Block ids (`minecraft:anvil`), `#` block tags, or `@` for every block of a mod: no placing, breaking or clicking them. Their items stay free. See [[Limits]] |
+| `screens` | Menu type ids (`minecraft:anvil`, `mekanism:enrichment_chamber`), or `@` for every container screen of a mod. See [[Limits]] |
 | `namespaces` | Mod ids. Same as writing `@mod` under items: items, fluids, and chemicals |
 | `fluid_namespaces` | Extra mod ids, fluids only |
 | `chemical_namespaces` | Extra mod ids, chemicals only |
 | `requires` | Stage ids a player must have before this stage can be given. See [below](#a-stage-that-requires-others) |
-| `restrictions` | Stage-wide flags. All `true` if you omit it. See [[Restriction-flags]] |
+| `restrictions` | Stage-wide flags. All `true` if you omit it, except `preventLoot`. See [[Restriction-flags]] |
 
 ### Prefixes
 
@@ -149,6 +152,26 @@ While the player lacks one of these stages, this one is **refused**: `/chapters 
 - The rule is only read when a stage is given. A player who loses `stone_age` later keeps this stage, and so do players who had it before you wrote the rule. A player who joins a party brings all their stages.
 - An FTB Quests Stage Reward set as a **team** reward follows the rule too: Chapters takes the stage out of the team again at once. The quest reward itself is spent, so make the quest depend on the one that gives `stone_age`.
 
+## A stage in a loot table
+
+From 1.10. The condition `chapters:has_stage` is true when the player who caused the loot has the stage, alone or through their team. It works in every loot table, and in every place that takes a loot condition:
+
+```json
+{
+  "rolls": 1,
+  "conditions": [{ "condition": "chapters:has_stage", "stage": "mypack:iron_age" }],
+  "entries": [{ "type": "minecraft:item", "name": "minecraft:iron_ingot" }]
+}
+```
+
+- The player is the one who opened the chest, killed the mob, fished, or broke the block. Without a player, or for a machine that acts as one, it is **false**.
+- It asks about the stage, not about a lock. A player in creative needs the stage too.
+- For the reverse, put it in `minecraft:inverted`. For several stages, in `minecraft:all_of` or `minecraft:any_of`.
+- In an advancement, put it in the `player` of a criterion: `"conditions": { "player": [{ "condition": "chapters:has_stage", "stage": "mypack:iron_age" }] }`.
+- A stage that nobody defined is reported in the log and by `/chapters problems`, the first time a player without it meets the condition.
+
+To take locked items out of all loot instead of editing tables, see `preventLoot` in [[Restriction-flags]].
+
 ## A name for players
 
 When a lock refuses something, the player reads which stage is needed: `You cannot use this item yet: Iron Pickaxe (needs Iron Age)`. The tooltip of a locked item says it too, and Jade for a block. Stages that only work together are named together: `(needs Nether and Ocean)`.
@@ -195,7 +218,7 @@ You can also name it in one file, with `"$schema"` and that address. Chapters ig
 Every start and every `/reload` checks the stages and writes what it found in `logs/latest.log`. `/chapters problems` shows the same in chat:
 
 - A file that is not valid JSON or not an object, or a key that should be a list and is not, is skipped as a whole. The other files still load. The line starts with `Skipped stage file` and names the file and the key. On a `/reload`, a stage that was already loaded keeps its previous definition until the file is fixed, so a typo does not open its locks. At a server start there is nothing to keep: the stage is missing and what it locks is open. Every operator is then told in chat at login, once, with the name of the file. To refuse to start instead, see [[Troubleshooting]].
-- Everything else is listed once, stage by stage, under `Stage definitions: N problems`: an entry that is not a valid id, an item, fluid, recipe or dimension that does not exist, an empty tag, an `@mod` that matches nothing, a flag that is not `true` or `false`, a `requires` or `withStages` that names an unknown stage or goes round in a circle, a `!` with nothing to take it out of, components that cannot be read, a key that Chapters does not know, such as `hideInJEI`. The rest of the stage still locks.
+- Everything else is listed once, stage by stage, under `Stage definitions: N problems`: an entry that is not a valid id, an item, fluid, recipe, dimension, entity, block or screen that does not exist, an empty tag, an `@mod` that matches nothing, a flag that is not `true` or `false`, a `requires` or `withStages` that names an unknown stage or goes round in a circle, a `!` with nothing to take it out of, components that cannot be read, a key that Chapters does not know, such as `hideInJEI`. The rest of the stage still locks.
 
 To leave a note in a file, start the key with `_`, as in `"_comment"`: those keys are not listed.
 
@@ -203,7 +226,7 @@ An id from a mod that is not installed is listed too. You can ignore it. Chemica
 
 ## Same id in two files
 
-If several stages list the same item, fluid, recipe, or dimension:
+If several stages list the same item, fluid, recipe, dimension, entity, block, or screen:
 
 - Owning **any one** of them unlocks it completely, unless an entry says `withStages`.
 - While the player has none, a behaviour is blocked if **any** listing has that flag on.

@@ -1,6 +1,6 @@
 # Restriction flags
 
-Flags choose **which** behaviours stay on while the player does not have the stage. If you omit them, every flag is `true`: the lock is full. That is what you want for almost every stage.
+Flags choose **which** behaviours stay on while the player does not have the stage. If you omit them, every flag is `true` except `preventLoot`: the lock is full. That is what you want for almost every stage.
 
 Set a flag to `false` to turn that one behaviour off. Flags do not imply each other, with one exception: `preventCraft: false` also opens the stations. `dropFromInventory: false` leaves pickup and crafting blocked.
 
@@ -61,6 +61,13 @@ Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse
 | `hideInViewers` | Items, fluids, chemicals, recipes | Hidden in JEI and EMI. Its first name, `hideInJei`, still works |
 | `preventTransfer` | Fluids, chemicals | The player cannot place, fill, or transfer it (buckets, glass bottles, cauldrons, and tanks) |
 | `preventTravel` | Dimensions | Travel is cancelled, and a player already inside is sent back to the Overworld |
+| `preventAttack` | Entities | The player deals no damage to it: by hand, with a projectile or an explosion of theirs, or through their pet |
+| `preventInteract` | Entities, blocks | No right click on it. Entities: no trading, taming, riding, feeding, shearing, or milking. Blocks: no answer to a click, so no screen, and no tool or other item works on it. Another block can still be put against it |
+| `preventSpawn` | Entities | It does not spawn naturally while the nearest player lacks the stage |
+| `preventLoot` | Items, and filled buckets of a locked fluid | **Off by default.** Taken out of the loot the player causes: chests, mob drops, fishing, ores |
+| `preventPlace` | Blocks | The player cannot place the block, from either hand, or make it with a tool |
+| `preventBreak` | Blocks | The player cannot break it, by hand or with a tool |
+| `preventOpen` | Screens | The screen does not open, whatever opens it. One that is open closes when the player loses the stage |
 
 Who a furnace or a Crafter answers to, other machines, and pipes: [[Limits]].
 
@@ -78,6 +85,27 @@ A filled bucket of a locked **fluid** is not covered here: `preventTransfer` on 
 ### Picked up, then dropped
 
 `preventPickup: false` with `dropFromInventory: true` lets the player pick the item up, and the inventory drop throws it out again. It then stays on the ground, for this player or their FTB team and without despawning, until they have the stage. If the player should keep it, set `dropFromInventory: false` too.
+
+### What `preventSpawn` looks at
+
+One player decides: the one **nearest** to the place, which the game has already looked for. Their stages count, and with FTB Teams those of their team. A player with the stage who stands further away changes nothing. In creative, the nearest player lets everything spawn.
+
+Only natural spawns ask. A mob that already stands there stays. Spawners, spawn eggs, commands, and the other ways a mob appears are in [[Limits]].
+
+### What `preventLoot` does
+
+A locked item that lies in a chest or falls from a mob is already refused: the player cannot take it, and it waits there for them or for somebody else. With `preventLoot: true` it is not in the loot at all. It is **lost**, also for a player who gets the stage later. That is why this flag is off until you write it, on a stage or on one entry, and why updating Chapters changes no loot.
+
+```js
+ChaptersEvents.defineStage('mypack:nether_loot', [
+  { id: 'minecraft:netherite_scrap', preventLoot: true }
+])
+```
+
+- The player who counts opens the chest, kills the mob (also with an arrow or a pet), holds the fishing rod, or breaks the ore.
+- Loot without a player stays whole: a hopper that opens a chest, a mob killed by a fall, a machine.
+- A block that drops **itself** keeps its drop, so breaking a locked machine or shulker box does not destroy it.
+- To give something else instead, see the loot condition in [[Stages-datapack]].
 
 ### Creative, spectator, and machines
 
@@ -97,7 +125,7 @@ No lock applies to a fake player: not for items, fluids, pickup, or crafting. It
 
 ## Read this once
 
-A lock is a list of stages that mention a given item, fluid, recipe, or dimension.
+A lock is a list of stages that mention a given item, fluid, recipe, dimension, entity, block, or screen.
 
 While the player has **none** of those stages, a behaviour is blocked if **any** of the stages has that flag on.
 
@@ -138,11 +166,14 @@ Every entry accepts every flag name. Handlers ignore the ones that are not their
 
 | Entry | Flags that do something |
 | --- | --- |
-| Item (`'minecraft:…'`, `'#tag'`, `'@mod'`) | `preventPickup`, `dropFromInventory`, `preventUse`, `preventCraft`, `preventStationCraft`, `hideInViewers` |
-| Fluid (`'fluid:…'`) | `preventTransfer`, `preventStationCraft`, `hideInViewers`. Filled buckets follow the fluid for the inventory drop and for JEI |
+| Item (`'minecraft:…'`, `'#tag'`, `'@mod'`) | `preventPickup`, `dropFromInventory`, `preventUse`, `preventCraft`, `preventStationCraft`, `hideInViewers`, `preventLoot` |
+| Fluid (`'fluid:…'`) | `preventTransfer`, `preventStationCraft`, `hideInViewers`, `preventLoot`. Filled buckets follow the fluid for the inventory drop, for loot and for JEI |
 | Chemical (`'chemical:…'`, 1.21 with Mekanism) | `preventTransfer`, `preventStationCraft`, `hideInViewers` |
 | Recipe (`'recipe:…'`) | `preventCraft`, `preventStationCraft`, `hideInViewers` |
 | Dimension (`'dimension:…'`) | `preventTravel` |
+| Entity (`'entity:…'`) | `preventAttack`, `preventInteract`, `preventSpawn` |
+| Block (`'block:…'`) | `preventPlace`, `preventBreak`, `preventInteract` |
+| Screen (`'screen:…'`) | `preventOpen` |
 
 `preventTravel` on an item does nothing. `preventPickup` on a dimension does nothing. A dimension with `preventTravel: false` is still an unlock key, and travel stays allowed.
 
@@ -206,6 +237,23 @@ ChaptersEvents.defineStage('mypack:fluids', [
 Lava, with the defaults: the player cannot place it or move it, and JEI hides it. Water, here: JEI hides it, and Chapters does not block buckets or tanks. Both are still unlock keys.
 
 Pipes are outside this flag. See [[Limits]].
+
+---
+
+## Blocks and screens
+
+```js
+ChaptersEvents.defineStage('mypack:enchanting', [
+  // Nobody without the stage places, breaks or opens it. The item stays free.
+  'block:minecraft:enchanting_table',
+  // It can be mined and moved, and does not work until then.
+  { id: 'block:minecraft:anvil', preventPlace: false, preventBreak: false },
+  // The machine stands there and runs, and the player cannot open it.
+  'screen:mekanism:enrichment_chamber'
+])
+```
+
+A block lock and an item lock do not include each other. To close both, write both lines. What they leave alone: [[Limits]].
 
 ---
 

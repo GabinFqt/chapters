@@ -3,12 +3,19 @@ package com.gabinx.chapters.logic;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
+import java.util.Arrays;
+
 /**
- * Per-entry / per-stage toggles for lock behaviours, one bit per {@link Restriction}. Every flag defaults to
- * {@code true} so stages without an explicit {@code restrictions} object keep full enforcement.
+ * Per-entry / per-stage toggles for lock behaviours, one bit per {@link Restriction}. A flag defaults to
+ * {@code true}, except where {@link Restriction#isOnByDefault} says otherwise, so stages without an explicit
+ * {@code restrictions} object keep full enforcement.
  */
 public record RestrictionFlags(int bits) {
-    public static final RestrictionFlags ALL = new RestrictionFlags((1 << Restriction.values().length) - 1);
+    /** What a stage that says nothing has: every flag that is on by default. */
+    public static final RestrictionFlags ALL = new RestrictionFlags(Arrays.stream(Restriction.values())
+            .filter(Restriction::isOnByDefault)
+            .mapToInt(Restriction::bit)
+            .reduce(0, (bits, bit) -> bits | bit));
 
     public boolean allows(Restriction restriction) {
         return (bits & restriction.mask()) == restriction.mask();

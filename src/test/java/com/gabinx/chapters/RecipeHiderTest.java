@@ -158,6 +158,16 @@ class RecipeHiderTest {
     }
 
     @Test
+    void nothingIsLookedUpWhenEveryRecipeIsListed() {
+        viewer.mayHaveUnlistedRecipes = false;
+        viewer.add("crafting", "a");
+        hider.hide(List.of("a"));
+        finish();
+        assertFalse(hider.isChecking());
+        assertEquals(1, viewer.hiddenCount());
+    }
+
+    @Test
     void anItemUnlockedBeforeItsCheckIsNotLookedUp() {
         viewer.add("crafting", "a");
         FakeRecipe unlisted = viewer.addUnlisted("crafting", "a");

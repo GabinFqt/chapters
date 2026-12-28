@@ -24,8 +24,9 @@ import java.util.function.Supplier;
  * every recipe once, whatever the number of locks. {@link #worthAPass} picks the cheaper one.
  * <p>
  * A viewer may know recipes that it leaves out of its categories and only gives when asked for their output. A pass
- * cannot see them, so each lock of a pass is looked up afterwards, when there is nothing else to do. A lock for which
- * this finds nothing new is remembered: see {@link Viewer#completeLocks}.
+ * cannot see them, so where {@link Viewer#mayHaveUnlistedRecipes} says so, each lock of a pass is looked up afterwards,
+ * when there is nothing else to do. A lock for which this finds nothing new is remembered: see
+ * {@link Viewer#completeLocks}.
  * <p>
  * {@code L} is a lock, {@code T} a recipe category and {@code R} a recipe. Locks and categories are used as hash keys,
  * recipes are compared by identity like the viewer does: two of them may share an id. Not thread safe.
@@ -63,6 +64,12 @@ public final class RecipeHider<L, T, R> {
 
         /** Every recipe has been read once. */
         void passDone();
+
+        /** False when every recipe is in the list of its category, so that a pass misses none. */
+        boolean mayHaveUnlistedRecipes();
+
+        /** Like {@link #lookUp}, and may leave out the recipes that are in the list of their category. */
+        void lookUpUnlisted(L lock, Finds<L, T, R> finds);
 
         /**
          * The locks whose recipes a pass is known to find all, for the recipes that the viewer has now. The hider adds
@@ -188,7 +195,7 @@ public final class RecipeHider<L, T, R> {
             return;
         }
         boolean[] foundMore = new boolean[1];
-        viewer.lookUp(lock, (type, recipes, visible, lockOf) -> {
+        viewer.lookUpUnlisted(lock, (type, recipes, visible, lockOf) -> {
             for (R recipe : recipes) {
                 foundMore[0] |= !ledger.holds(lock, new Entry<>(type, recipe));
             }
@@ -212,7 +219,9 @@ public final class RecipeHider<L, T, R> {
             pass.step();
         } else if (worthAPass()) {
             // It meets the recipes of every lock, those that wait included.
-            toCheck.addAll(toHide);
+            if (viewer.mayHaveUnlistedRecipes()) {
+                toCheck.addAll(toHide);
+            }
             toHide.clear();
             pass = new Pass(viewer.types().iterator());
         } else {

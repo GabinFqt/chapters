@@ -261,6 +261,8 @@ jobs:
         if: always()
         run: |
           {
+            echo "$(nproc) CPUs: $(lscpu | sed -n 's/^Model name: *//p')"
+            echo
             echo "| Id | Result | Detail |"
             echo "| --- | --- | --- |"
             grep "^| timing.large" ${{ matrix.dir }}/e2e-report.md

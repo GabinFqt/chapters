@@ -70,7 +70,7 @@ The client keeps its last 8 lists in `chapters/lock-index-cache` in the game fol
 - **A few**, as in a normal stage change: Chapters asks JEI for the recipes of each item.
 - **Many**, as at login: Chapters reads the outputs of every recipe once. The time follows the number of recipes, not items × lookups. Crafting, smelting and stonecutting recipes tell their result at once. For any other recipe, JEI has to build its page, which is the slow part.
 
-After such a login, Chapters also asks JEI about each locked item, for the recipes that a mod keeps out of the list of its category. Nobody waits for that: it takes 4 ms per tick, only when the rest is done. Chapters remembers the items for which JEI had nothing more to say, and skips them until the recipes of the server change or you close the game.
+After such a login, Chapters looks for the recipes that a mod keeps out of the list of its category. Only a mod that adds a *recipe manager plugin* to JEI can do that, so Chapters asks those plugins about each locked item, and does nothing when there are none. Nobody waits for that: it takes 4 ms per tick, only when the rest is done. Chapters remembers the items for which they had nothing more to say, and skips them until the recipes of the server change or you close the game.
 
 Only the difference is applied. A `/chapters` command or a script that changes ten locks costs ten lookups. `/reload` is different: JEI itself starts again and forgets what was hidden.
 
@@ -82,16 +82,24 @@ At the **next login**, JEI has forgotten everything too, so the recipes must be 
 
 Two client runs do this on every push, one with JEI and one with EMI. Their pack locks every item and fluid of the game and of the mods in the run: 20 000 items of a test mod and all the vanilla ones. It has 20 000 recipes that make them, half crafting and half smithing, and 2 000 locked recipe ids. The run fails when one of these limits is passed.
 
-| Row of the report | What happens | Limit, work on the render thread | Limit, until it all shows |
-| --- | --- | --- | --- |
-| `first-login` | A new world | 5 s | 20 s |
-| `second-login` | The same world again | 3 s | 10 s |
-| `first-login-checks` | JEI only: every locked item is asked for, after `first-login` | 20 s | 250 s |
-| `second-login-checks` | The same after `second-login` | 3 s | 60 s |
-| `one-unlock`, `one-relock` | A stage with one item | 0.5 s | 2 s |
-| `all-unlock`, `all-relock` | A stage with everything | 5 s | 20 s |
+Each cell has the measured time, then the limit. *Work* is the time taken from the render thread, *in all* is until everything shows.
 
-To read the measured times, open a run of the **Build** workflow on GitHub: they are on its page, under `client-large`. The full names are `timing.large.jei.first-login`, `timing.large.emi.first-login` and so on, and `timing.large.jei.content` gives the exact number of items, fluids and recipes. That machine has no graphics card, so expect better on a player's computer.
+| Row of the report | What happens | JEI, work | JEI, in all | EMI, in one call |
+| --- | --- | --- | --- | --- |
+| `first-login` | A new world | 1 017 ms (5 s) | 2.3 s (12 s) | 20 ms (250 ms) |
+| `first-login-checks` | The recipes that are in no category, after `first-login` | 164 ms (0.8 s) | 1.7 s (8 s) | |
+| `second-login` | The same world again | 806 ms (4 s) | 1.3 s (6.5 s) | 13 ms (250 ms) |
+| `second-login-checks` | The same after `second-login` | 48 ms (0.25 s) | 0.5 s (2.6 s) | |
+| `one-unlock` | A stage with one item | 3 ms (100 ms) | 3 ms (100 ms) | 14 ms (250 ms) |
+| `one-relock` | The same stage taken back | 14 ms (100 ms) | 14 ms (100 ms) | 13 ms (250 ms) |
+| `all-unlock` | A stage with everything | 205 ms (1 s) | 1.0 s (5 s) | 30 ms (250 ms) |
+| `all-relock` | The same stage taken back | 317 ms (1.6 s) | 0.4 s (2 s) | 14 ms (250 ms) |
+
+In JEI, one frame is longer than the others: the one where all 21 347 items leave its list. It took 417 ms at the first login, 318 ms at the second one and 272 ms for `all-relock`.
+
+These are the times of one run, on December 28, 2026, with 21 347 locked items, 21 299 recipes and 2 001 locked recipe ids. The machine is the standard `ubuntu-latest` runner of GitHub: 4 virtual CPUs and no graphics card, so expect better on a player's computer. The limits are about five times higher, because the time of these machines changes from one run to the next.
+
+To read the times of the last push, open a run of the **Build** workflow on GitHub: they are on its page, under `client-large`. The full names are `timing.large.jei.first-login`, `timing.large.emi.first-login` and so on.
 
 Before Chapters 1.10, JEI was asked about each locked item. The same workflow then needed 2.2 s for 1 332 vanilla items, at every login.
 

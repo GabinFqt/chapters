@@ -17,6 +17,8 @@ Client and server need this same version: the lock list sent to the client has a
 ## For scripts and mods
 - **Events**: KubeJS scripts (`ChaptersEvents.stageAdded`, `stageRemoved`) and mods (`StageEvent`) can react when a player gains or loses a stage, and mods can refuse a change.
 - **Lock queries**: ask whether an item, fluid, recipe, or dimension is locked for a player, and which stages unlock it.
+- **Team grants**: `ChaptersAPI.addTeamStage` gives a stage to an FTB team, even with nobody online.
+- **Client API**: `ChaptersClientAPI` answers what the local player has and what is locked, for mods that draw on the client.
 - `/chapters add` and `remove` accept several players, such as `@a`, and fail when nothing changed.
 - Stages defined at the top of a server script follow `/reload`, deletions included. Do not wrap `defineStage` in `ServerEvents.loaded`: KubeJS runs it only when the server starts.
 

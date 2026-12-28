@@ -12,7 +12,7 @@ import java.util.Arrays;
 import java.util.Set;
 
 /**
- * A kind of content that stages can lock. Chapters has five, and another mod can add its own:
+ * A kind of content that stages can lock. Chapters has its own, and another mod can add more:
  * <pre>{@code
  * public static final LockKind SPELL = LockKind.builder("spell", LockCatalog.ofRegistry(SPELLS))
  *         .shownToClients(LockFlag.PREVENT_USE)
@@ -31,6 +31,8 @@ public final class LockKind {
     public static final LockKind RECIPE = new LockKind(ContentKind.RECIPE);
     /** Not sent to clients: there, nothing of this kind is locked. */
     public static final LockKind DIMENSION = new LockKind(ContentKind.DIMENSION);
+    /** Entity types. */
+    public static final LockKind ENTITY = new LockKind(ContentKind.ENTITY);
 
     private final ContentKind kind;
 

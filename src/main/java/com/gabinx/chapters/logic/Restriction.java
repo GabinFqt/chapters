@@ -19,20 +19,35 @@ public enum Restriction {
     TRAVEL("preventTravel"),
     USE("preventUse"),
     /** Narrows {@link #CRAFT}: a lock that leaves the grid open leaves the stations open. */
-    STATION("preventStationCraft", null, CRAFT);
+    STATION("preventStationCraft", null, CRAFT),
+    ATTACK("preventAttack"),
+    INTERACT("preventInteract"),
+    SPAWN("preventSpawn"),
+    /** Off unless a pack asks for it: it destroys the item, which the other locks leave for later or for somebody else. */
+    LOOT("preventLoot", false);
 
     private final String key;
     @Nullable
     private final String oldKey;
+    private final boolean onByDefault;
     private final int mask;
 
     Restriction(String key) {
-        this(key, null, null);
+        this(key, true);
+    }
+
+    Restriction(String key, boolean onByDefault) {
+        this(key, null, null, onByDefault);
     }
 
     Restriction(String key, @Nullable String oldKey, @Nullable Restriction narrows) {
+        this(key, oldKey, narrows, true);
+    }
+
+    Restriction(String key, @Nullable String oldKey, @Nullable Restriction narrows, boolean onByDefault) {
         this.key = key;
         this.oldKey = oldKey;
+        this.onByDefault = onByDefault;
         this.mask = bit() | (narrows == null ? 0 : narrows.mask);
     }
 
@@ -43,6 +58,11 @@ public enum Restriction {
     /** Every key that sets it, the current one first. */
     public List<String> keys() {
         return oldKey == null ? List.of(key) : List.of(key, oldKey);
+    }
+
+    /** Whether a stage that says nothing about it has it. */
+    public boolean isOnByDefault() {
+        return onByDefault;
     }
 
     int bit() {

@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  * What a stage can lock. A kind says how its entries are written and which lists a client needs. The parsers,
  * {@link StageBook}, the network payload and the client mirror loop over {@link #values()} and name none of them.
  * <p>
- * The five kinds here and those of other mods take the same path: {@link Builder#register()}, then a lookup in
+ * The kinds here and those of other mods take the same path: {@link Builder#register()}, then a lookup in
  * {@code stage.RegistryContentCatalog} and the handler that enforces it. Other mods go through {@code api.LockKind}.
  * <p>
  * The list closes when it is first read, before the first index is built. {@link #ordinal()} is then the place of the
@@ -31,6 +31,9 @@ public final class ContentKind {
     public static final ContentKind RECIPE = named("recipe")
             .groups().tagsAre("recipe_type").needsServer().clientFlags(Restriction.JEI).registerBuiltIn();
     public static final ContentKind DIMENSION = named("dimension").groups().needsServer().registerBuiltIn();
+    /** Entity types. An {@code @mod} for items does not cover them: packs written before this kind lock no mob. */
+    public static final ContentKind ENTITY = named("entity").listKey("entities")
+            .groups().clientFlags(Restriction.ATTACK, Restriction.INTERACT).registerBuiltIn();
 
     private enum Trait {
         /** {@code #tag} and {@code @mod} entries work, not only plain ids. */

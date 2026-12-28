@@ -32,6 +32,7 @@ public final class ChaptersEventsBinding {
      * Optional {@code chemical:} prefix for Mekanism chemicals only ({@code chemical:mekanism:hydrogen}, {@code chemical:#mekanism:dirty}, {@code chemical:@mekanism}) when Mekanism is installed.
      * Optional {@code recipe:} prefix locks a recipe by id only ({@code recipe:minecraft:diamond_pickaxe}); the output item can stay visible if not otherwise locked.
      * Optional {@code dimension:} prefix locks a dimension by id ({@code dimension:minecraft:the_nether}, {@code dimension:#ns:tag}, {@code dimension:@modid}).
+     * Optional {@code entity:} prefix locks an entity type ({@code entity:minecraft:villager}, {@code entity:#minecraft:raiders}, {@code entity:@modid}).
      * <p>
      * {@code recipe:@mod_id} takes the recipes of a mod and {@code recipe_type:minecraft:smelting} those of a type.
      * A {@code !} takes content out of the tags and mods of the list: {@code !create:wrench}, {@code fluid:!#c:water}.

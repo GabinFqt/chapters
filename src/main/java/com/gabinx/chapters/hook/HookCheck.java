@@ -65,6 +65,8 @@ public final class HookCheck {
                     new Hook("chapters$blockTransferByStack", "moving an exact amount of a locked fluid between a container and a tank"))),
             new HookedClass("HopperBlockEntityMixin", "net.minecraft.world.level.block.entity.HopperBlockEntity", null, List.of(
                     new Hook("chapters$leaveKeptStack", "keeping hoppers away from what a lock threw out of an inventory"))),
+            new HookedClass("NaturalSpawnerMixin", "net.minecraft.world.level.NaturalSpawner", null, List.of(
+                    new Hook("chapters$refuseLockedSpawn", "natural spawns of a locked entity"))),
             new HookedClass("ServerGamePacketListenerImplMixin", "net.minecraft.server.network.ServerGamePacketListenerImpl", null, List.of(
                     new Hook("chapters$dropLockedBeforeRecipe",
                             "filling a crafting grid from the recipe book with a locked item (the inventory check still runs every second)"),

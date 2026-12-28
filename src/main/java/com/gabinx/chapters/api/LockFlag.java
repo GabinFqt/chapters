@@ -16,7 +16,12 @@ public enum LockFlag {
     PREVENT_TRAVEL(Restriction.TRAVEL),
     PREVENT_USE(Restriction.USE),
     /** Crafts outside the crafting grid. Off as well when {@link #PREVENT_CRAFT} is. */
-    PREVENT_STATION_CRAFT(Restriction.STATION);
+    PREVENT_STATION_CRAFT(Restriction.STATION),
+    PREVENT_ATTACK(Restriction.ATTACK),
+    PREVENT_INTERACT(Restriction.INTERACT),
+    PREVENT_SPAWN(Restriction.SPAWN),
+    /** The only flag that is off until a pack turns it on. */
+    PREVENT_LOOT(Restriction.LOOT);
 
     private final Restriction restriction;
 

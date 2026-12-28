@@ -65,6 +65,13 @@
         "$ref": "#/definitions/entry"
       }
     },
+    "entities": {
+      "description": "Entity types, #tags, or @mod. A ! in front leaves something out of them. @mod in items does not cover them.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/entry"
+      }
+    },
     "namespaces": {
       "description": "Mod ids. Same as @mod in items.",
       "type": "array",
@@ -209,6 +216,18 @@
         },
         "preventStationCraft": {
           "$ref": "#/definitions/flags/properties/preventStationCraft"
+        },
+        "preventAttack": {
+          "$ref": "#/definitions/flags/properties/preventAttack"
+        },
+        "preventInteract": {
+          "$ref": "#/definitions/flags/properties/preventInteract"
+        },
+        "preventSpawn": {
+          "$ref": "#/definitions/flags/properties/preventSpawn"
+        },
+        "preventLoot": {
+          "$ref": "#/definitions/flags/properties/preventLoot"
         }
       },
       "patternProperties": {
@@ -274,6 +293,26 @@
           "description": "Items and recipes: smithing table, stonecutter, furnaces and Crafter do not produce it. On by default.",
           "type": "boolean",
           "default": true
+        },
+        "preventAttack": {
+          "description": "Entities: no damage from the player, their projectiles or their pets. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventInteract": {
+          "description": "Entities: no right click, so no trading, taming, riding, feeding or shearing. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventSpawn": {
+          "description": "Entities: no natural spawn while the nearest player does not have the stage. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventLoot": {
+          "description": "Items, and filled buckets of a locked fluid: taken out of chests, mob drops, fishing and other loot of the player. The item is lost. Off by default.",
+          "type": "boolean",
+          "default": false
         }
       },
       "patternProperties": {

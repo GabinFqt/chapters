@@ -26,7 +26,8 @@
     "compat.mekanism.ChemicalInventorySlotMixin",
     "compat.mekanism.ChemicalUtilsMixin",
     "compat.mekanism.FluidUtilsMixin",
-    "compat.mekanism.PacketDropperUseMixin"
+    "compat.mekanism.PacketDropperUseMixin",
+    "compat.roughlyenoughitems.InputSlotCrafterMixin"
   ],
   "injectors": {
     "defaultRequire": 0

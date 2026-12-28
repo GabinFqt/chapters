@@ -18,7 +18,7 @@ import static com.gabinx.chapters.e2e.client.HarnessSteps.row;
 
 /**
  * Creates a fresh creative world and drives it through the script of the run: {@link JeiScript}, {@link EmiScript} when
- * EMI is installed, {@link ChemicalScript} when Mekanism is, {@link PerfScript} or {@link LargePackScript}. With a
+ * EMI is installed, {@link ReiScript} when REI is, {@link ChemicalScript} when Mekanism is, {@link PerfScript} or {@link LargePackScript}. With a
  * server to join it runs {@link DedicatedScript} instead, without a world of its own. Writes {@code e2e-report.md}. The
  * process exits 0 only when every row passes.
  */
@@ -26,6 +26,9 @@ public final class E2eClientHarness {
     private static final String WORLD_NAME = "flags-e2e";
     /** The EMI runs may have no JEI, so nothing on their way may touch {@link JeiProbes}. */
     static final boolean EMI = ModList.get().isLoaded("emi");
+    /** The REI runs may have no JEI either. */
+    static final boolean REI = ModList.get().isLoaded("roughlyenoughitems");
+    private static final boolean JEI = ModList.get().isLoaded("jei");
     /** Takes the pictures of the store pages instead of testing. */
     private static final boolean GALLERY = Boolean.getBoolean("chapters.e2e.gallery");
     /** Times the recipe viewer on the pack of {@code generateE2eLargePack} instead of testing. */
@@ -110,7 +113,7 @@ public final class E2eClientHarness {
                 && minecraft.level != null
                 && minecraft.screen == null
                 && WorldTrips.viewerReady()
-                && !(EMI ? EmiProbes.itemVisible(Items.PRISMARINE_SHARD) : JeiProbes.itemVisible(Items.PRISMARINE_SHARD))) {
+                && !shardVisible()) {
             LogTap.mark();
             PerfScript.locksApplied();
             inWorld = true;
@@ -122,6 +125,13 @@ public final class E2eClientHarness {
             row("0.boot", false, "timed out waiting for a world with recipe viewer locks applied");
             finish();
         }
+    }
+
+    private static boolean shardVisible() {
+        if (EMI) {
+            return EmiProbes.itemVisible(Items.PRISMARINE_SHARD);
+        }
+        return REI ? ReiProbes.itemVisible(Items.PRISMARINE_SHARD) : JeiProbes.itemVisible(Items.PRISMARINE_SHARD);
     }
 
     private static void submitWorld(CreateWorldScreen screen) {
@@ -190,6 +200,10 @@ public final class E2eClientHarness {
         }
         if (EMI) {
             EmiScript.build();
+            return;
+        }
+        if (REI) {
+            ReiScript.build(JEI);
             return;
         }
         if (PerfScript.wanted()) {

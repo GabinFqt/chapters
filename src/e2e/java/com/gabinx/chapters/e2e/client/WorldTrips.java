@@ -144,7 +144,10 @@ final class WorldTrips {
     }
 
     static boolean viewerReady() {
-        return E2eClientHarness.EMI ? EmiProbes.ready() : JeiProbes.ready();
+        if (E2eClientHarness.EMI) {
+            return EmiProbes.ready();
+        }
+        return E2eClientHarness.REI ? ReiProbes.ready() : JeiProbes.ready();
     }
 
     /**

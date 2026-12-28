@@ -27,7 +27,8 @@ public final class RecipeViewerClientHooks {
 
     /**
      * The recipe viewers need no refresh here. JEI stops with the world and its plugin forgets everything; EMI keeps
-     * what it hides until the next server's data arrives, and then only applies the difference.
+     * what it hides until the next server's data arrives, and then only applies the difference; REI makes its list again
+     * for each server and tells its plugin.
      */
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientStageCache.forgetServer();

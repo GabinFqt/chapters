@@ -21,6 +21,8 @@ run-e2e-dedicated/
 run-e2e-dedicated-server/
 run-e2e-emi/
 run-e2e-emi-jei/
+run-e2e-rei/
+run-e2e-rei-jei/
 run-gametest/
 run-bare/
 run-mek/

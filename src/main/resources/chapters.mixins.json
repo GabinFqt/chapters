@@ -6,9 +6,14 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "AbstractContainerMenuMixin",
+    "AbstractFurnaceBlockEntityMixin",
     "BucketItemMixin",
+    "CrafterBlockMixin",
+    "CrafterMenuMixin",
     "CraftingMenuMixin",
     "FluidUtilMixin",
+    "SmithingMenuMixin",
+    "StonecutterMenuMixin",
     "compat.mekanism.ChemicalUtilsMixin"
   ],
   "injectors": {

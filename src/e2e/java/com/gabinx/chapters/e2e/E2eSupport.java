@@ -4,10 +4,13 @@ import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
@@ -16,6 +19,11 @@ import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -128,5 +136,35 @@ public final class E2eSupport {
             grid[i] = stacks[i];
         }
         return grid;
+    }
+
+    /** Places a block the way a right click does, which is what records the owner of a machine. */
+    public static BlockPos placeAs(GameTestHelper helper, ServerPlayer player, Item block, BlockPos relative) {
+        BlockPos pos = helper.absolutePos(relative);
+        helper.getLevel().setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 3);
+        BlockHitResult hit = new BlockHitResult(Vec3.atBottomCenterOf(pos), Direction.UP, pos.below(), false);
+        ItemStack stack = new ItemStack(block);
+        stack.useOn(new UseOnContext(helper.getLevel(), player, InteractionHand.MAIN_HAND, stack, hit));
+        return pos;
+    }
+
+    /** Runs a furnace long enough for one cactus and returns its result slot. */
+    public static ItemStack smeltCactus(GameTestHelper helper, BlockPos pos) {
+        ServerLevel level = helper.getLevel();
+        if (!(level.getBlockEntity(pos) instanceof AbstractFurnaceBlockEntity furnace)) {
+            throw new IllegalStateException("no furnace at " + pos);
+        }
+        furnace.setItem(2, ItemStack.EMPTY);
+        furnace.setItem(1, new ItemStack(Items.COAL));
+        furnace.setItem(0, new ItemStack(Items.CACTUS));
+        for (int tick = 0; tick < 210; tick++) {
+            AbstractFurnaceBlockEntity.serverTick(level, pos, level.getBlockState(pos), furnace);
+        }
+        return furnace.getItem(2);
+    }
+
+    /** Logs a player out, which saves them and leaves only what the server remembers. */
+    public static void logOut(ServerPlayer player) {
+        player.server.getPlayerList().remove(player);
     }
 }

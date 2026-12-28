@@ -16,6 +16,8 @@ public final class E2eStages {
     public static final ResourceLocation OR_A = id("e2e_or_a");
     public static final ResourceLocation OR_B = id("e2e_or_b");
     public static final ResourceLocation BIG = id("e2e_big");
+    /** Smithing, stonecutting and Crafter recipes by id, and the green dye item for furnaces. */
+    public static final ResourceLocation STATIONS = id("e2e_stations");
 
     private E2eStages() {
     }

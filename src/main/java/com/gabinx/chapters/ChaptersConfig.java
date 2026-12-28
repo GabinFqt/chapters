@@ -7,6 +7,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  */
 public final class ChaptersConfig {
     public static final ModConfigSpec.BooleanValue SYNC_WITH_FTB_TEAMS;
+    public static final ModConfigSpec.BooleanValue LOCK_MACHINES_BY_OWNER;
     public static final ModConfigSpec SPEC;
 
     static {
@@ -21,6 +22,15 @@ public final class ChaptersConfig {
                         "FTB Library / Quests Stage Reward and Stage Task still work either way.")
                 .define("syncWithFtbTeams", true);
         builder.pop();
+        builder.push("machines");
+        LOCK_MACHINES_BY_OWNER = builder
+                .comment(
+                        "When true (default), furnaces, blast furnaces, smokers and Crafters refuse a craft that is locked",
+                        "for the player who placed them (or for that player's FTB team). A machine with no known owner,",
+                        "such as one placed before this option existed, always crafts. When false, these blocks always craft.",
+                        "One entry can opt out with the preventStationCraft flag instead.")
+                .define("lockMachinesByOwner", true);
+        builder.pop();
         SPEC = builder.build();
     }
 
@@ -29,5 +39,9 @@ public final class ChaptersConfig {
 
     public static boolean syncWithFtbTeams() {
         return SYNC_WITH_FTB_TEAMS.get();
+    }
+
+    public static boolean lockMachinesByOwner() {
+        return LOCK_MACHINES_BY_OWNER.get();
     }
 }

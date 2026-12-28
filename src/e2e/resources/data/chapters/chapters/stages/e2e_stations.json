@@ -1,0 +1,15 @@
+{
+  "restrictions": {
+    "preventPickup": false,
+    "dropFromInventory": false,
+    "hideInJei": false
+  },
+  "items": [
+    "minecraft:green_dye"
+  ],
+  "recipes": [
+    "minecraft:netherite_hoe_smithing",
+    "minecraft:cut_copper_from_copper_block_stonecutting",
+    "minecraft:bone_meal"
+  ]
+}

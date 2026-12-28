@@ -73,7 +73,7 @@ Every lock is full until the stage is granted: hidden in JEI, no pickup, dropped
 | `'#minecraft:swords'` | Every item in the tag |
 | `'@create'` | That mod's items, fluids, and Mekanism chemicals |
 | `'fluid:minecraft:lava'` | That fluid only |
-| `'recipe:minecraft:diamond_pickaxe'` | That recipe id on the vanilla grid, plus JEI |
+| `'recipe:minecraft:diamond_pickaxe'` | That recipe id on the vanilla grid and stations, plus JEI |
 | `'dimension:minecraft:the_nether'` | Travel into that dimension |
 | `'chemical:mekanism:hydrogen'` | That Mekanism chemical, on **1.21** when Mekanism is installed |
 
@@ -81,7 +81,7 @@ Full prefix list: [[KubeJS]]. More scripts: [[Examples]].
 
 ## What stays possible
 
-- Smithing tables, mechanical crafters, and other machines can still craft. Lock the item as well when those must stay closed.
+- Campfires, mechanical crafters, and machines from other mods can still craft. Lock the item as well when those must stay closed.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
 - Mekanism chemicals are gated on Minecraft **1.21** only. Chapters **2.x** ignores `chemical:` entries.
 

@@ -16,9 +16,9 @@ This page is the **Minecraft 26** line (Chapters **2.x**, Java 25). Minecraft 1.
 
 ## What you can lock
 
-- **Items.** Hidden in JEI, no ground pickup, dropped from the inventory (about once a second), no use, no wearing, no crafting on the vanilla grid.
+- **Items.** Hidden in JEI, no ground pickup, dropped from the inventory (about once a second), no use, no wearing, no crafting on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter.
 - **Fluids.** The player cannot place them or move them with buckets and tanks. JEI hides them.
-- **One recipe.** That recipe id will not craft on the vanilla grid, and JEI hides it. The output item stays free unless you also lock the item.
+- **One recipe.** That recipe id will not craft on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter, and JEI hides it. The output item stays free unless you also lock the item.
 - **Dimensions.** Travel is cancelled (portals, `/tp`). Players already inside are sent back to the Overworld.
 - **A whole mod.** `@create` locks that mod's items and fluids. It does not lock dimensions. Add a `dimension:` line for those.
 
@@ -54,7 +54,7 @@ Copy-paste recipes: [Examples](https://github.com/GabinFqt/chapters/wiki/Example
 
 ## What stays possible
 
-- Smithing tables, mechanical crafters, and other machines can still craft. Lock the item as well when those must stay closed.
+- Campfires, mechanical crafters, and machines from other mods can still craft. Lock the item as well when those must stay closed.
 - Pipes and other automation can still move locked fluids. A player clicking a tank is blocked.
 - Mekanism chemicals are not gated on this line. A `chemical:` entry is accepted and locks nothing. Chemical gating is in Chapters **1.x** (Minecraft 1.21), when Mekanism is installed.
 

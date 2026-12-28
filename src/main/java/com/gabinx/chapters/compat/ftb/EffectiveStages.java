@@ -2,12 +2,16 @@ package com.gabinx.chapters.compat.ftb;
 
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.ChaptersRegistries;
+import com.gabinx.chapters.stage.OwnerStages;
 import com.gabinx.chapters.stage.PlayerStages;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Single source of truth for "what stages does this player effectively have?".
@@ -53,6 +57,20 @@ public final class EffectiveStages {
             }
         }
         return player.getData(ChaptersRegistries.PLAYER_STAGES.get()).view();
+    }
+
+    /**
+     * Read-only effective stages of a player who may be offline, for the machines they placed.
+     *
+     * @return {@code null} when their stages are not known, which must never lock anything
+     */
+    @Nullable
+    public static Set<Identifier> view(MinecraftServer server, UUID playerId) {
+        ServerPlayer online = server.getPlayerList().getPlayer(playerId);
+        if (online != null) {
+            return view(online);
+        }
+        return useTeamStages() ? FtbTeamsBridge.cachedStages(playerId) : OwnerStages.get(server).stagesOf(playerId);
     }
 
     /**

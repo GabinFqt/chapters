@@ -10,6 +10,7 @@ import com.gabinx.chapters.event.CraftingHandler;
 import com.gabinx.chapters.event.DimensionHandler;
 import com.gabinx.chapters.event.InventoryAuditor;
 import com.gabinx.chapters.event.ItemUseHandler;
+import com.gabinx.chapters.event.MachineOwnerHandler;
 import com.gabinx.chapters.event.PickupHandler;
 import com.gabinx.chapters.event.PlayerJoinHandler;
 import com.gabinx.chapters.stage.StageManager;
@@ -43,6 +44,8 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(PickupHandler::onPickup);
         ItemUseHandler.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onCrafted);
+        NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlaced);
+        NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlayerSaved);
         NeoForge.EVENT_BUS.addListener(InventoryAuditor::onTick);
         NeoForge.EVENT_BUS.addListener(DimensionHandler::onTravel);
         NeoForge.EVENT_BUS.addListener(ChaptersKubeJSBridge::onServerTickPost);

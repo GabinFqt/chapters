@@ -1,0 +1,101 @@
+package com.gabinx.chapters.stage;
+
+import com.gabinx.chapters.ChaptersConfig;
+import com.gabinx.chapters.ChaptersRegistries;
+import com.gabinx.chapters.compat.ftb.EffectiveStages;
+import com.gabinx.chapters.logic.CraftGate;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ResultContainer;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.AbstractCookingRecipe;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+/**
+ * Craft locks outside the crafting grid. A menu knows its player; a furnace or a Crafter only knows who placed it.
+ * <p>
+ * The checks sit where each vanilla station uses its recipe, not in {@code RecipeManager}: vanilla and many mods share
+ * one cache of lookups between all their machines, so an answer filtered for one owner would reach the others.
+ */
+public final class StationGate {
+    private StationGate() {
+    }
+
+    /** Empties the result slot of a station menu when its player may not craft what it shows. */
+    public static void clearLockedResult(ServerPlayer player, AbstractContainerMenu menu, int resultSlot) {
+        if (StageManager.get().book().hasNoCraftLocks()) {
+            return;
+        }
+        Slot slot = menu.getSlot(resultSlot);
+        ItemStack result = slot.getItem();
+        // A non-empty result means the menu just stored the matched recipe via setRecipeUsed.
+        if (result.isEmpty()
+                || !(slot.container instanceof ResultContainer container)
+                || container.getRecipeUsed() == null
+                || !blocks(container.getRecipeUsed().id().identifier(), result, () -> EffectiveStages.view(player))) {
+            return;
+        }
+        // The client does not work out results by itself, so the menu's own sync is enough.
+        slot.set(ItemStack.EMPTY);
+    }
+
+    /** The recipe a furnace found, or nothing when it is locked for the owner. Runs on every tick of a lit furnace. */
+    public static Optional<RecipeHolder<? extends AbstractCookingRecipe>> filterFurnace(
+            Optional<RecipeHolder<? extends AbstractCookingRecipe>> found, AbstractFurnaceBlockEntity furnace) {
+        if (found.isEmpty()
+                || StageManager.get().book().hasNoCraftLocks()
+                || !(furnace.getLevel() instanceof ServerLevel level)) {
+            return found;
+        }
+        RecipeHolder<? extends AbstractCookingRecipe> recipe = found.get();
+        ItemStack result = recipe.value().assemble(new SingleRecipeInput(furnace.getItem(0)));
+        return isLockedForOwner(level, furnace, recipe.id().identifier(), result) ? Optional.empty() : found;
+    }
+
+    /** The recipe a Crafter found, or nothing when it is locked for the owner. Runs on a redstone pulse or a slot change. */
+    public static Optional<RecipeHolder<CraftingRecipe>> filterCrafter(
+            Optional<RecipeHolder<CraftingRecipe>> found, BlockEntity crafter, CraftingInput input) {
+        if (found.isEmpty()
+                || StageManager.get().book().hasNoCraftLocks()
+                || !(crafter.getLevel() instanceof ServerLevel level)) {
+            return found;
+        }
+        RecipeHolder<CraftingRecipe> recipe = found.get();
+        // Assembled, because special recipes have no fixed result.
+        ItemStack result = recipe.value().assemble(input);
+        return isLockedForOwner(level, crafter, recipe.id().identifier(), result) ? Optional.empty() : found;
+    }
+
+    private static boolean isLockedForOwner(
+            ServerLevel level, BlockEntity machine, Identifier recipeId, ItemStack result) {
+        return ChaptersConfig.lockMachinesByOwner() && blocks(recipeId, result, () -> {
+            UUID owner = machine.getExistingDataOrNull(ChaptersRegistries.MACHINE_OWNER);
+            return owner == null ? null : EffectiveStages.view(level.getServer(), owner);
+        });
+    }
+
+    private static boolean blocks(
+            Identifier recipeId, ItemStack result, Supplier<Set<Identifier>> crafterStages) {
+        boolean noResult = result.isEmpty();
+        return CraftGate.blocksStation(
+                StageManager.get().book(),
+                recipeId,
+                noResult ? null : BuiltInRegistries.ITEM.getKey(result.getItem()),
+                noResult ? null : LockResolver.bucketFluidId(result.getItem()),
+                crafterStages);
+    }
+}

@@ -75,6 +75,11 @@ public final class E2eGameTests {
         instance(event, normal, "use_exempt", 40, ItemUseGameTests::useLock_skipsCreativeAndFakePlayers);
         instance(event, normal, "use_chest_cursor", 40, ItemUseGameTests::lockedStack_doesNotLeaveChestOnCursor);
         instance(event, normal, "use_no_pickup_loop", 40, ItemUseGameTests::droppedByLock_isNotPickedUpAgain);
+        instance(event, normal, "station_smithing", 40, StationGameTests::smithing_lockedRecipeHasNoResult);
+        instance(event, normal, "station_stonecutter", 40, StationGameTests::stonecutter_locksOnlyTheListedRecipe);
+        instance(event, normal, "station_furnace", 40, StationGameTests::furnace_followsTheStagesOfItsOwner);
+        instance(event, normal, "station_furnace_offline", 40, StationGameTests::furnace_remembersItsOwnerWhoLeft);
+        instance(event, normal, "station_crafter", 40, StationGameTests::crafter_followsTheStagesOfItsOwner);
         instance(event, normal, "commands_report", 40, StageLoadingGameTests::commands_reportWhatChanged);
         instance(event, reloadSync, "reload_syncs_once", 400, StageLoadingGameTests::reload_syncsIndicesOnce);
         instance(event, normal, "end_travel", 40, TravelGameTests::endTravel_blockedUntilStage);
@@ -88,6 +93,7 @@ public final class E2eGameTests {
         instance(event, teams, "legacy_login_remove", 80, TeamGameTests::legacy_login_remove);
         instance(event, teams, "legacy_remove_team_only", 80, TeamGameTests::legacy_remove_reportsTeamOnly);
         instance(event, teams, "party_join_clears_file", 80, TeamGameTests::party_joinClearsPlayerFile);
+        instance(event, teams, "party_furnace_offline", 80, TeamGameTests::furnace_followsThePartyOfAnOfflineOwner);
     }
 
     private static void instance(

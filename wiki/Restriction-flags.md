@@ -2,7 +2,7 @@
 
 Flags choose **which** behaviours stay on while the player does not have the stage. If you omit them, every flag is `true`: the lock is full. That is what you want for almost every stage.
 
-Set a flag to `false` to turn that one behaviour off. Flags do not imply each other. `dropFromInventory: false` leaves pickup and crafting blocked.
+Set a flag to `false` to turn that one behaviour off. Flags do not imply each other, with one exception: `preventCraft: false` also opens the stations. `dropFromInventory: false` leaves pickup and crafting blocked.
 
 KubeJS:
 
@@ -61,11 +61,12 @@ Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse
 | `dropFromInventory` | Items, and filled buckets of a locked fluid | Dropped from the inventory, about once a second, and again when the stage is removed. The stack on the cursor counts too, and a locked stack cannot be moved in a menu |
 | `preventUse` | Items | The player cannot use it, place it, hit or break with it, wear it, or keep it in the offhand |
 | `preventCraft` | Items, recipe ids | The vanilla crafting grid will not produce it |
+| `preventStationCraft` | Items, recipe ids | The smithing table, stonecutter, furnaces, and Crafter will not produce it. Only while `preventCraft` is on too |
 | `hideInJei` | Items, fluids, chemicals, recipes | Hidden in JEI |
 | `preventTransfer` | Fluids, chemicals | The player cannot place, fill, or transfer it (buckets, cauldrons, and tanks) |
 | `preventTravel` | Dimensions | Travel is cancelled, and a player already inside is sent back to the Overworld |
 
-Other machines and pipes: [[Limits]].
+Who a furnace or a Crafter answers to, other machines, and pipes: [[Limits]].
 
 ### What `preventUse` stops
 
@@ -118,6 +119,7 @@ ChaptersEvents.defineStage(
     preventPickup: false,
     dropFromInventory: false,
     preventCraft: false,
+    preventStationCraft: false,
     hideInJei: false,
     preventTransfer: false,
     preventTravel: false,
@@ -136,10 +138,10 @@ Every entry accepts every flag name. Handlers ignore the ones that are not their
 
 | Entry | Flags that do something |
 | --- | --- |
-| Item (`'minecraft:…'`, `'#tag'`, `'@mod'`) | `preventPickup`, `dropFromInventory`, `preventUse`, `preventCraft`, `hideInJei` |
+| Item (`'minecraft:…'`, `'#tag'`, `'@mod'`) | `preventPickup`, `dropFromInventory`, `preventUse`, `preventCraft`, `preventStationCraft`, `hideInJei` |
 | Fluid (`'fluid:…'`) | `preventTransfer`, `hideInJei`. Filled buckets follow the fluid for the inventory drop and for JEI |
 | Chemical (`'chemical:…'`, 1.21 with Mekanism) | `preventTransfer`, `hideInJei` |
-| Recipe (`'recipe:…'`) | `preventCraft`, `hideInJei` |
+| Recipe (`'recipe:…'`) | `preventCraft`, `preventStationCraft`, `hideInJei` |
 | Dimension (`'dimension:…'`) | `preventTravel` |
 
 `preventTravel` on an item does nothing. `preventPickup` on a dimension does nothing. A dimension with `preventTravel: false` is still an unlock key, and travel stays allowed.
@@ -183,14 +185,14 @@ Across **different** stages, flags still combine while locked, and owning either
 ## Recipe id and item craft
 
 ```js
-// The diamond item cannot be crafted on the vanilla grid.
+// The diamond item cannot be crafted on the vanilla grid, nor smelted in a furnace.
 ChaptersEvents.defineStage('mypack:no_diamond', ['minecraft:diamond'])
 
 // This recipe id cannot craft. The pickaxe item is free if obtained another way.
 ChaptersEvents.defineStage('mypack:no_pick_recipe', ['recipe:minecraft:diamond_pickaxe'])
 ```
 
-`preventCraft: false` leaves the vanilla grid alone. JEI can still hide the entry when `hideInJei` is true.
+`preventCraft: false` leaves the vanilla grid and the stations alone. `preventStationCraft: false` keeps the grid locked and leaves the stations alone. JEI can still hide the entry when `hideInJei` is true.
 
 ---
 

@@ -10,5 +10,6 @@ public enum Restriction {
     JEI,
     TRANSFER,
     TRAVEL,
-    USE
+    USE,
+    STATION
 }

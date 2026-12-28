@@ -6,11 +6,16 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "AbstractContainerMenuMixin",
+    "AbstractFurnaceBlockEntityMixin",
     "BucketItemMixin",
     "CauldronInteractionsMixin",
+    "CrafterBlockMixin",
+    "CrafterMenuMixin",
     "CraftingMenuMixin",
     "FluidUtilMixin",
-    "PiercingWeaponMixin"
+    "PiercingWeaponMixin",
+    "SmithingMenuMixin",
+    "StonecutterMenuMixin"
   ],
   "injectors": {
     "defaultRequire": 1

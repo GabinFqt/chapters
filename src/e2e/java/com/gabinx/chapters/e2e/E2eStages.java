@@ -16,6 +16,8 @@ public final class E2eStages {
     public static final Identifier OR_B = id("e2e_or_b");
     public static final Identifier USE = id("e2e_use");
     public static final Identifier BIG = id("e2e_big");
+    /** Smithing, stonecutting and Crafter recipes by id, and the green dye item for furnaces. */
+    public static final Identifier STATIONS = id("e2e_stations");
 
     private E2eStages() {
     }

@@ -45,6 +45,8 @@ public final class RegistryContentCatalog implements ContentCatalog {
                 fluid -> fluid == Fluids.EMPTY ? null : StageDefinition.fluidKindRegistryKey(fluid)));
         use(ContentKind.RECIPE, new Recipes());
         use(ContentKind.DIMENSION, new Dimensions());
+        use(ContentKind.BLOCK, ofRegistry(BuiltInRegistries.BLOCK));
+        use(ContentKind.SCREEN, ofRegistry(BuiltInRegistries.MENU));
         useChemicals(ChemicalCatalog.NONE);
     }
 

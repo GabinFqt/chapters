@@ -19,7 +19,11 @@ public enum Restriction {
     TRAVEL("preventTravel"),
     USE("preventUse"),
     /** Narrows {@link #CRAFT}: a lock that leaves the grid open leaves the stations open. */
-    STATION("preventStationCraft", null, CRAFT);
+    STATION("preventStationCraft", null, CRAFT),
+    PLACE("preventPlace"),
+    BREAK("preventBreak"),
+    INTERACT("preventInteract"),
+    OPEN("preventOpen");
 
     private final String key;
     @Nullable

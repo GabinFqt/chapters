@@ -43,7 +43,9 @@ record LockExplanation(
             ContentKind.FLUID, EnumSet.of(Restriction.TRANSFER, Restriction.INVENTORY, Restriction.JEI),
             ContentKind.CHEMICAL, EnumSet.of(Restriction.TRANSFER, Restriction.JEI),
             ContentKind.RECIPE, EnumSet.of(Restriction.CRAFT, Restriction.STATION, Restriction.JEI),
-            ContentKind.DIMENSION, EnumSet.of(Restriction.TRAVEL));
+            ContentKind.DIMENSION, EnumSet.of(Restriction.TRAVEL),
+            ContentKind.BLOCK, EnumSet.of(Restriction.PLACE, Restriction.BREAK, Restriction.INTERACT),
+            ContentKind.SCREEN, EnumSet.of(Restriction.OPEN));
 
     static LockExplanation of(StageBook book, ContentKind kind, ResourceLocation id, Set<ResourceLocation> owned) {
         // Asked for a player without any stage: these are the flags of the lock itself.

@@ -65,6 +65,20 @@
         "$ref": "#/definitions/entry"
       }
     },
+    "blocks": {
+      "description": "Block ids, #tags, or @mod: no placing, breaking or using them. Their items stay free. A ! in front leaves something out.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/entry"
+      }
+    },
+    "screens": {
+      "description": "Menu type ids, such as minecraft:anvil, #tags, or @mod: these screens do not open. A ! in front leaves something out.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/entry"
+      }
+    },
     "namespaces": {
       "description": "Mod ids. Same as @mod in items.",
       "type": "array",
@@ -209,6 +223,18 @@
         },
         "preventStationCraft": {
           "$ref": "#/definitions/flags/properties/preventStationCraft"
+        },
+        "preventPlace": {
+          "$ref": "#/definitions/flags/properties/preventPlace"
+        },
+        "preventBreak": {
+          "$ref": "#/definitions/flags/properties/preventBreak"
+        },
+        "preventInteract": {
+          "$ref": "#/definitions/flags/properties/preventInteract"
+        },
+        "preventOpen": {
+          "$ref": "#/definitions/flags/properties/preventOpen"
         }
       },
       "patternProperties": {
@@ -272,6 +298,26 @@
         },
         "preventStationCraft": {
           "description": "Items and recipes: smithing table, stonecutter, furnaces and Crafter do not produce it. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventPlace": {
+          "description": "Blocks: no placing it. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventBreak": {
+          "description": "Blocks: no breaking it by hand or with a tool. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventInteract": {
+          "description": "Blocks: no right click on it, so its screen does not open either. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventOpen": {
+          "description": "Screens: it does not open, whatever opens it. On by default.",
           "type": "boolean",
           "default": true
         }

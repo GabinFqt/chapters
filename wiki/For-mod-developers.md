@@ -4,7 +4,7 @@ Other mods can grant stages, react to stage changes, and ask what is locked.
 
 Only `com.gabinx.chapters.api` and `com.gabinx.chapters.api.event` are stable. They keep their signatures for the whole **1.x** line. Everything else is internal and can change in any release. Methods marked `@Deprecated` still work, but you do not need them.
 
-The events, the lock queries, `addTeamStage`, and `ChaptersClientAPI` need a version newer than **1.7**.
+The events, the lock queries, `addTeamStage`, and `ChaptersClientAPI` need version **1.8** or later.
 
 ## Dependency
 

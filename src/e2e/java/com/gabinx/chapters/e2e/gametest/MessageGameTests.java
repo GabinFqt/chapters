@@ -85,6 +85,15 @@ public class MessageGameTests {
         helper.assertTrue(asOperator(player, "chapters why item minecraft:lava_bucket " + name).result == 1, "the fluid counts");
         helper.assertTrue(asOperator(player, "chapters why fluid minecraft:flowing_lava " + name).result == 1, "flowing lava is lava");
         helper.assertTrue(asOperator(player, "chapters why dimension minecraft:the_end " + name).result == 1, "the End is locked");
+        assertSaid(helper, List.of(
+                "- Block Age (chapters:e2e_blocks): missing",
+                "While it is locked, these flags apply: preventPlace, preventInteract"),
+                asOperator(player, "chapters why block minecraft:dragon_egg " + name).lines.subList(1, 3));
+        helper.assertTrue(asOperator(player, "chapters why screen minecraft:hopper " + name).result == 1, "the screen is locked");
+        Answer torch = asOperator(player, "chapters why item minecraft:redstone_torch " + name);
+        helper.assertTrue(torch.result == 0 && torch.lines.getFirst().startsWith("No stage locks")
+                && torch.lines.contains("- Block Age (chapters:e2e_blocks): missing"),
+                "a free item should also tell about its block, said " + torch.lines);
         assertSaid(helper, List.of("No stage locks minecraft:stick."), asOperator(player, "chapters why item minecraft:stick").lines);
         assertSaid(helper, List.of("No item has the id 'minecraft:stik'."), asOperator(player, "chapters why item minecraft:stik").lines);
         helper.succeed();

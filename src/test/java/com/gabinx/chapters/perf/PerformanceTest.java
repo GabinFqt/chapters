@@ -2,6 +2,7 @@ package com.gabinx.chapters.perf;
 
 import com.gabinx.chapters.FakeViewer;
 import com.gabinx.chapters.FixedContentCatalog;
+import com.gabinx.chapters.logic.BlockLock;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.CraftGate;
@@ -28,6 +29,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.block.Block;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -216,6 +218,40 @@ class PerformanceTest {
         atMost("One lock check", nanos, 1_000, "ns");
         // Walking the stages of an item takes a small iterator. A copy of the player's stages would take thousands.
         atMost("Memory allocated by one lock check", (double) allocated / ITEMS.length, 100, "bytes");
+    }
+
+    /** What a click, a hit or a placed block pays, with every block of the game locked, then none. */
+    @Test
+    void blockCheck() {
+        FixedContentCatalog catalog = new FixedContentCatalog();
+        JsonArray blocks = new JsonArray();
+        for (ResourceLocation block : BuiltInRegistries.BLOCK.keySet()) {
+            catalog.add(ContentKind.BLOCK, block);
+            blocks.add(block.toString());
+        }
+        JsonObject json = new JsonObject();
+        json.add("blocks", blocks);
+        ResourceLocation missing = id("pack", "blocks");
+        StageBook book = new StageBook(catalog);
+        book.replaceDatapack(Map.of(missing, StageDefinition.fromJson(missing, json)));
+        StageBook empty = new StageBook(catalog);
+        empty.replaceDatapack(Map.of());
+        List<Block> all = BuiltInRegistries.BLOCK.stream().toList();
+        int[] locked = new int[1];
+        double lockedNanos = medianNanos(() -> checkBlocks(book, all, locked)) / all.size();
+        assertEquals(50 * all.size(), locked[0], "every check of every run finds a locked block");
+        double freeNanos = medianNanos(() -> checkBlocks(empty, all, locked)) / all.size();
+        assertEquals(50 * all.size(), locked[0], "no block is locked without a stage");
+        atMost("One lock check of a locked block", lockedNanos, 1_000, "ns");
+        atMost("One lock check of a block in no stage", freeNanos, 500, "ns");
+    }
+
+    private static void checkBlocks(StageBook book, List<Block> blocks, int[] locked) {
+        for (Block block : blocks) {
+            if (BlockLock.isRestricted(book, block, () -> OWNED, Restriction.BREAK)) {
+                locked[0]++;
+            }
+        }
     }
 
     @Test

@@ -6,7 +6,9 @@ import dev.ftb.mods.ftblibrary.integration.stages.StageHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -15,14 +17,19 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.CommonHooks;
 
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 
 import static com.gabinx.chapters.e2e.client.HarnessSteps.add;
 import static com.gabinx.chapters.e2e.client.HarnessSteps.check;
@@ -110,6 +117,13 @@ final class JeiScript {
                 "the tooltip of a locked item should name its stage");
         check("14.2-tooltip", () -> !tooltipHas(Items.STICK, "chapters.tooltip.locked"),
                 "the tooltip of a free item should have no line of ours");
+        check("15.1-place", () -> !clientPlaces(Items.REDSTONE_TORCH),
+                "the client should not predict that a locked block is placed");
+        check("15.2-place", () -> clientPlaces(Items.TORCH), "the client should place a free block on its own");
+        check("15.3-break", () -> clientHitRefused(Blocks.REDSTONE_TORCH) && !clientHitRefused(Blocks.TORCH),
+                "the client should not start to break a locked block");
+        check("15.4-tooltip", () -> tooltipHas(Items.REDSTONE_TORCH, "chapters.tooltip.block_locked_by"),
+                "the tooltip of a free item should say that its block is locked");
         // What a Stage Barrier of FTB Quests asks on the client before it lets the player through.
         check("13.4", () -> !barrierOpensFor("chapters:e2e_use"), "a barrier should be closed without the stage");
         command("chapters add @s chapters:e2e_use");
@@ -396,6 +410,42 @@ final class JeiScript {
 
     private static boolean barrierOpensFor(String stage) {
         return StageHelper.INSTANCE.getProvider().has(Minecraft.getInstance().player, stage);
+    }
+
+    /** Places a block on the client alone, on a stone that only the client sees. */
+    private static boolean clientPlaces(Item item) {
+        return onClientBlock(Blocks.STONE, pos -> {
+            Minecraft minecraft = Minecraft.getInstance();
+            BlockPos above = pos.above();
+            BlockState before = minecraft.level.getBlockState(above);
+            BlockHitResult hit = new BlockHitResult(Vec3.atBottomCenterOf(above), Direction.UP, pos, false);
+            try {
+                minecraft.level.setBlock(above, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                item.useOn(new UseOnContext(
+                        minecraft.level, minecraft.player, InteractionHand.MAIN_HAND, new ItemStack(item), hit));
+                return !minecraft.level.getBlockState(above).isAir();
+            } finally {
+                minecraft.level.setBlock(above, before, Block.UPDATE_CLIENTS);
+            }
+        });
+    }
+
+    private static boolean clientHitRefused(Block block) {
+        return onClientBlock(block, pos -> CommonHooks.onLeftClickBlock(Minecraft.getInstance().player, pos, Direction.UP,
+                ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK).isCanceled());
+    }
+
+    /** Asks with {@code block} next to the player, where only the client sees it, and puts the old block back. */
+    private static boolean onClientBlock(Block block, Predicate<BlockPos> question) {
+        Minecraft minecraft = Minecraft.getInstance();
+        BlockPos pos = minecraft.player.blockPosition().east(2);
+        BlockState before = minecraft.level.getBlockState(pos);
+        try {
+            minecraft.level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS);
+            return question.test(pos);
+        } finally {
+            minecraft.level.setBlock(pos, before, Block.UPDATE_CLIENTS);
+        }
     }
 
     /** Uses a bucket on the client alone, on a block under the player's eyes that only the client sees. */

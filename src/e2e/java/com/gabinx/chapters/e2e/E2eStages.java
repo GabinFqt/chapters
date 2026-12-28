@@ -29,6 +29,11 @@ public final class E2eStages {
     public static final ResourceLocation RULES = id("e2e_rules");
     public static final ResourceLocation RULES_FIRST = id("e2e_rules_first");
 
+    /** Blocks, whose items stay free. */
+    public static final ResourceLocation BLOCKS = id("e2e_blocks");
+    /** The screens of hoppers and shulker boxes. */
+    public static final ResourceLocation SCREENS = id("e2e_screens");
+
     private E2eStages() {
     }
 

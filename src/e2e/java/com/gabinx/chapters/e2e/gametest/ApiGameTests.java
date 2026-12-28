@@ -188,6 +188,8 @@ public class ApiGameTests {
                       && stages.isLocked('minecraft:prismarine_shard')
                       && stages.isLocked('fluid:minecraft:lava')
                       && stages.isLocked('dimension:minecraft:the_end')
+                      && stages.isLocked('block:minecraft:dragon_egg')
+                      && stages.isLocked('screen:minecraft:hopper')
                       && !stages.isLocked('minecraft:stick')
                       && stages.unlockedBy('recipe:minecraft:spyglass')[0] == 'chapters:e2e_recipe_spyglass') {
                     stages.add('chapters:e2e_tease_quartz')

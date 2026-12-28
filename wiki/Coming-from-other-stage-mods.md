@@ -4,42 +4,83 @@ The idea is the same: a player has a set of stages, and content stays closed unt
 
 There is no importer. You write the stages again, and players do not keep the stages that another mod stored.
 
+What this page says about another mod was read in its source code, not tried in game, for Minecraft 1.21.1 and in this version only:
+
+| Mod | Version read |
+| --- | --- |
+| AStages, with its add-ons | 2.5.3 |
+| History Stages | 6.4.0 |
+| ProgressiveStages | 3.1.0 |
+| Decursio Stages | 1.2.1 |
+| Another Stages | commit `7f56fc2` |
+| Stagelock | 0.1.4 |
+| Game Stages Reborn, an unofficial port of GameStages | 15.1.1 |
+
+GameStages itself was not read. The page only repeats its public [README](https://github.com/Darkhax-Minecraft/Game-Stages), and says so. A later version of any of them can be different.
+
+## Where your locks are now
+
+In Chapters, one stage holds everything it opens: `ChaptersEvents.defineStage('mypack:iron_age', [...])` in KubeJS, or one JSON file in a datapack. See [[KubeJS]] and [[Stages-datapack]].
+
+| Mod | Where the locks are written |
+| --- | --- |
+| GameStages | Not in the mod. Its README says that it "does not alter game mechanics", and names ItemStages for recipes, blocks and items |
+| Game Stages Reborn | Not in the mod either: it stores stages, and other mods or scripts lock |
+| AStages | KubeJS, one `addRestrictionFor...` call for each restriction. Simple ones by command |
+| History Stages | One JSON file for each stage in `config/historystages/`, or its editor in the game |
+| ProgressiveStages | TOML stage files, in the config folder or a datapack, or its editor in the browser |
+| Decursio Stages | JSON in a config folder, KubeJS, or its editor in the game |
+| Another Stages | Datapack JSON in `data/<namespace>/load/`, KubeJS, or its generator in the game |
+| Stagelock | Datapack JSON in `data/<namespace>/stagelock/restrictions/`, or KubeJS |
+
+Chapters has no editor in the game.
+
 ## The same thing, by another name
 
-| You had | In Chapters |
+| You want | In Chapters |
 | --- | --- |
-| A stage name, `iron_age` | An id with a namespace, `mypack:iron_age`. Without a namespace it means `minecraft:iron_age`, which is nearly always a mistake |
-| A list of known stages in a config file | No list. A stage exists as soon as a script or a file defines it |
-| `/gamestage add <player> iron_age` | `/chapters add <player> mypack:iron_age`. `remove`, `check` and `list` work the same way |
-| One script line for each item and its stage | One stage with everything it opens: `ChaptersEvents.defineStage('mypack:iron_age', [...])`, or a JSON file. See [[KubeJS]] and [[Stages-datapack]] |
-| ItemStages: an item | `'minecraft:iron_ingot'`, `'#minecraft:swords'` for a tag, `'@create'` for a whole mod |
-| ItemStages: hidden in JEI | On by default, in JEI and EMI. `hideInViewers: false` shows the item |
-| RecipeStages: a recipe | `'recipe:minecraft:diamond_pickaxe'`, by recipe id. You do not remove or replace the recipe |
-| DimensionStages: a dimension | `'dimension:minecraft:the_nether'` |
-| Fluids of a locked mod | `'fluid:minecraft:lava'`, and included in `'@create'` |
-| An FTB Quests Stage Reward or Stage Task | The same field, with the full id. See [[FTB-integration]] |
-| A team or party add-on | Built in with FTB Teams |
-| A Java mod that adds or reads stages | The API and its events: [[For-mod-developers]] |
+| A stage | An id with a namespace, `mypack:iron_age`. Without a namespace it means `minecraft:iron_age`, which is nearly always a mistake |
+| A list of known stages, such as `known_stages.json` in Game Stages Reborn | No list. A stage exists as soon as a script or a file defines it |
+| `/gamestage add <player> <stage>` (GameStages README) | `/chapters add <player> mypack:iron_age`. There are `remove`, `check` and `list` too |
+| An item, a tag, a whole mod | `'minecraft:iron_ingot'`, `'#minecraft:swords'`, `'@create'` |
+| A recipe | `'recipe:minecraft:diamond_pickaxe'`, by recipe id. The recipe stays in the game for the others |
+| A dimension | `'dimension:minecraft:the_nether'` |
+| A fluid | `'fluid:minecraft:lava'`, and included in `'@create'` |
+| Hidden in the recipe viewer | On by default, in JEI and EMI. `hideInViewers: false` shows it. REI is not covered |
+| Stages from FTB Quests | The Stage fields of FTB Quests, with the full id. See [[FTB-integration]] |
+| Stages for a team | FTB Teams, built in: the party owns the stages, so a player who joins later has them too |
+| Another mod that adds or reads stages | The API and its events: [[For-mod-developers]] |
 
 ## What works differently
 
-- **A lock is complete by default.** The item is hidden, cannot be picked up, used or crafted, and leaves the inventory. Turn off what you do not want, for a stage or for one entry: [[Restriction-flags]].
-- **Several stages on one item mean "any one of them".** In some other mods they mean "all of them".
-- **A recipe lock follows a player.** It works on the vanilla grid and stations. A machine of another mod has no player, so it still crafts. Lock the item too.
+- **A lock is complete by default.** The item is hidden, cannot be picked up, used or crafted, and leaves the inventory. History Stages lets the player keep a locked item in the main hand, and ProgressiveStages does not drop locked items unless you turn that on. For the same result, turn flags off for a stage or for one entry: [[Restriction-flags]].
+- **Fluids are locked in the game too.** AStages and Decursio Stages only hide them in recipe viewers. In Chapters, a player cannot fill, place or move a locked fluid by hand either, unless you write `preventTransfer: false`.
+- **Several stages on one item mean "any one of them".** Another Stages and Stagelock can also ask for all of them. Chapters cannot.
+- **Machines of other mods still craft a locked recipe.** Vanilla furnaces and the Crafter follow the player who placed them. Another Stages also locks recipes in the machines of many mods, and History Stages does it for its server-wide stages. Here, lock the item as well. See [[Limits]].
 - **Players read the name of the stage** when something is refused, and in the tooltip. Set it with `name`, or keep it secret with `hidden`: [[Stages-datapack]].
 
 ## What Chapters does not do
 
-- **Mobs**: no stage for spawning, attacking or trading.
-- **Ores and blocks in the world**: a locked ore looks like itself. Chapters does not disguise or replace blocks, and does not change what they drop.
-- **Structures, biomes, regions**: only whole dimensions.
-- **Loot tables**: a locked item in a chest stays there, and the player cannot take it.
-- **Screens and containers**: a menu opens. Lock the item of the block instead.
-- **Unknown items under another name**: a locked item keeps its real name.
-- **Skills, levels, time or conditions**: Chapters does not decide when a stage is earned. A quest, an advancement function, a script or a command does.
-- **Automation**: pipes, machines and fake players are not stopped. See [[Limits]].
+The last column says which of the mods above have something for it. How far each one goes is different.
 
-If the pack depends on one of these, keep the mod that does it, for that part only. Do not lock the same item in two mods: a player would need both, and only one of them explains why.
+| Not in Chapters | Found in |
+| --- | --- |
+| Mobs: spawning, attacking, using them | AStages, History Stages, ProgressiveStages, Stagelock. Decursio Stages for spawning |
+| Ores and blocks that look like another block | AStages, History Stages, ProgressiveStages, Decursio Stages, Another Stages, Stagelock |
+| Using or breaking a block that already stands in the world | All of them in part, except Game Stages Reborn |
+| Structures | AStages, History Stages, ProgressiveStages, Decursio Stages |
+| Loot: a locked item in a chest stays there, and the player cannot take it | AStages, ProgressiveStages, and in part History Stages and Stagelock |
+| Opening a menu | AStages, History Stages, ProgressiveStages, Another Stages |
+| Enchantments | AStages, History Stages, ProgressiveStages, Stagelock |
+| Stages for the whole server | AStages, History Stages, Another Stages, Stagelock |
+| Stages that end after a time | AStages, History Stages |
+
+Two more things:
+
+- **Chapters does not decide when a stage is earned.** A quest, an advancement function, a script or a command does.
+- **Pipes, machines and fake players are not stopped.** See [[Limits]].
+
+If the pack depends on one of these, keep the mod that does it, for that part only. Do not lock the same item in two mods: the player would need a stage in each.
 
 ## Move a pack
 

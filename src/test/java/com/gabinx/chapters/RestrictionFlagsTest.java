@@ -285,6 +285,26 @@ class RestrictionFlagsTest {
     }
 
 
+    @Test
+    void stationFlagNarrowsCraftFlag() {
+        assertTrue(RestrictionFlags.ALL.allows(Restriction.STATION));
+
+        // Packs written before the station flag: a lock that leaves the grid open must leave furnaces open too.
+        JsonObject gridOpen = new JsonObject();
+        gridOpen.addProperty("preventCraft", false);
+        RestrictionFlags open = RestrictionFlags.fromJson(gridOpen);
+        assertFalse(open.allows(Restriction.STATION));
+
+        JsonObject gridOnly = new JsonObject();
+        gridOnly.addProperty("preventStationCraft", false);
+        RestrictionFlags grid = RestrictionFlags.fromJson(gridOnly);
+        assertTrue(grid.allows(Restriction.CRAFT));
+        assertFalse(grid.allows(Restriction.STATION));
+
+        // Neither side locks stations, so a tag and a namespace merged together must not either.
+        assertFalse(open.or(grid).allows(Restriction.STATION));
+        assertTrue(open.or(RestrictionFlags.ALL).allows(Restriction.STATION));
+    }
 
     private static JsonObject stageRestrictions(
             boolean preventPickup,

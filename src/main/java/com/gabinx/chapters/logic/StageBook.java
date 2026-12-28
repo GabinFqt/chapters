@@ -360,6 +360,12 @@ public final class StageBook {
         return current.itemEdges().isEmpty() && current.fluidEdges().isEmpty();
     }
 
+    /** True when no lock can stop a craft, so the station checks can stop early. Fluids count for filled buckets. */
+    public boolean hasNoCraftLocks() {
+        Indices current = indices;
+        return current.recipeEdges().isEmpty() && current.itemEdges().isEmpty() && current.fluidEdges().isEmpty();
+    }
+
     /** Whether a stage locks a dimension through a tag or a namespace, which only the running server can resolve. */
     public synchronized boolean usesDimensionExpansion() {
         for (StageDefinition def : allDefinitionsLocked().values()) {

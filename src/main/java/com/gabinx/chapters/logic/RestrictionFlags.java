@@ -9,7 +9,8 @@ import com.google.gson.JsonObject;
  * <p>
  * JSON / KubeJS keys describe what is <em>activated</em> while the content stays locked:
  * {@code preventPickup}, {@code dropFromInventory}, {@code preventCraft}, {@code hideInJei},
- * {@code preventTransfer}, {@code preventTravel}.
+ * {@code preventTransfer}, {@code preventTravel}, {@code preventStationCraft}.
+ * {@code preventStationCraft} narrows {@code preventCraft}: a lock that leaves the grid open leaves the stations open.
  */
 public record RestrictionFlags(
         boolean preventPickup,
@@ -17,10 +18,11 @@ public record RestrictionFlags(
         boolean preventCraft,
         boolean hideInJei,
         boolean preventTransfer,
-        boolean preventTravel
+        boolean preventTravel,
+        boolean preventStationCraft
 ) {
     public static final RestrictionFlags ALL =
-            new RestrictionFlags(true, true, true, true, true, true);
+            new RestrictionFlags(true, true, true, true, true, true, true);
 
     public boolean allows(Restriction restriction) {
         return switch (restriction) {
@@ -30,6 +32,7 @@ public record RestrictionFlags(
             case JEI -> hideInJei;
             case TRANSFER -> preventTransfer;
             case TRAVEL -> preventTravel;
+            case STATION -> preventCraft && preventStationCraft;
         };
     }
 
@@ -44,7 +47,9 @@ public record RestrictionFlags(
                 preventCraft || other.preventCraft,
                 hideInJei || other.hideInJei,
                 preventTransfer || other.preventTransfer,
-                preventTravel || other.preventTravel
+                preventTravel || other.preventTravel,
+                // Merge the effective values: one side's craft flag must not turn on the other side's station flag.
+                allows(Restriction.STATION) || other.allows(Restriction.STATION)
         );
     }
 
@@ -62,7 +67,8 @@ public record RestrictionFlags(
                 boolOr(json, "preventCraft", preventCraft),
                 boolOr(json, "hideInJei", hideInJei),
                 boolOr(json, "preventTransfer", preventTransfer),
-                boolOr(json, "preventTravel", preventTravel)
+                boolOr(json, "preventTravel", preventTravel),
+                boolOr(json, "preventStationCraft", preventStationCraft)
         );
     }
 

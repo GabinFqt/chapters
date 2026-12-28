@@ -1,5 +1,7 @@
 package com.gabinx.chapters.command;
 
+import com.gabinx.chapters.event.LoadingProblems;
+import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageContentCheck;
@@ -59,6 +61,8 @@ record ProblemReport(List<Section> sections) {
             sections.add(new Section("stages", Math.max(found.count(), stages.problemCount()), lines));
         }
         add(sections, "hooks", HookCheck.missingAtStartup().stream().map(HookCheck.Hook::lock).distinct().toList());
+        add(sections, "integrations", LoadingProblems.notConnected());
+        add(sections, "unenforced", UnenforcedRecipes.lines());
         add(sections, "grants", UnknownGrants.lines());
         return new ProblemReport(sections);
     }

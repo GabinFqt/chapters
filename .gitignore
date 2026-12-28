@@ -21,6 +21,8 @@ run-e2e-dedicated/
 run-e2e-dedicated-server/
 run-gametest/
 run-bare/
+run-ae2/
+run-curios/
 run-perf/
 run-client-perf/
 run-client-large/

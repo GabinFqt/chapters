@@ -90,11 +90,11 @@ public final class E2ePlayers {
         }
     }
 
+    /** In survival: no lock stops a creative player. */
     public static Joined join(GameTestHelper helper) {
-        return join(helper, true);
+        return join(helper, false);
     }
 
-    /** {@code creative} is false for crafting tests, where creative click behavior would hide a blocked take. */
     public static Joined join(GameTestHelper helper, boolean creative) {
         UUID uuid = UUID.randomUUID();
         String name = ("e" + uuid.toString().replace("-", "")).substring(0, 16);
@@ -118,6 +118,12 @@ public final class E2ePlayers {
                 .map(server::getLevel)
                 .orElseThrow(() -> new IllegalStateException("no dimension in the player file"));
         return connect(level, left.getGameProfile(), left.isCreative(), Optional.of(file));
+    }
+
+    /** Logs a player out and in again as a builder. */
+    public static ServerPlayer rejoinInCreative(GameTestHelper helper, ServerPlayer player) {
+        player.level().getServer().getPlayerList().remove(player);
+        return connect(helper.getLevel(), player.getGameProfile(), true, Optional.empty()).player();
     }
 
     private static Joined connect(ServerLevel level, GameProfile profile, boolean creative, Optional<ValueInput> file) {

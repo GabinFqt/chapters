@@ -1,0 +1,26 @@
+package com.gabinx.chapters.mixin;
+
+import com.gabinx.chapters.event.SlowStations;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.CampfireBlockEntity;
+import org.jetbrains.annotations.Nullable;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/** The only moment a campfire knows who cooks. Food that is already on it finishes. */
+@Mixin(CampfireBlockEntity.class)
+public abstract class CampfireBlockEntityMixin {
+    @Inject(method = "placeFood", at = @At("HEAD"), cancellable = true, require = 0)
+    private void chapters$refuseLockedFood(
+            ServerLevel level, @Nullable LivingEntity cook, ItemStack food, CallbackInfoReturnable<Boolean> cir) {
+        if (cook instanceof ServerPlayer player
+                && SlowStations.refusesFood(player, level, food)) {
+            cir.setReturnValue(false);
+        }
+    }
+}

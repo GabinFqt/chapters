@@ -25,7 +25,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Portal;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.LevelData;
 
 import java.util.LinkedHashSet;
@@ -100,6 +102,37 @@ public class TravelGameTests {
         helper.assertTrue(player.level() == overworld, "the player should be sent out of the End");
         helper.assertTrue(overworld.noCollision(player), "not into a block, landed at " + player.position());
         helper.assertTrue(player.blockPosition().distManhattan(buried) < 8, "and near the spawn, landed at " + player.position());
+        helper.succeed();
+    }
+
+    /**
+     * The portal under the dragon leads to the respawn point. When that is in a locked dimension, the trip is refused and
+     * the player would stay in the End, which has no other way out.
+     */
+    public static void endExit_withALockedRespawnPointLeadsToTheOverworld(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        ServerLevel nether = player.level().getServer().getLevel(Level.NETHER);
+        BlockPos bed = new BlockPos(0, 100, 0);
+        BlockPos.betweenClosed(bed, bed.above(2)).forEach(pos -> nether.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+        player.setRespawnPosition(
+                new ServerPlayer.RespawnConfig(LevelData.RespawnData.of(Level.NETHER, bed, 0.0F, 0.0F), true), false);
+        ServerLevel end = player.level().getServer().getLevel(Level.END);
+        E2eSupport.grant(player, E2eStages.END_TRAVEL);
+        player.teleportTo(end, 0.5, 80, 0.5, Set.of(), 0, 0, false);
+
+        player.setAsInsidePortal((Portal) Blocks.END_PORTAL, player.blockPosition());
+        TeleportTransition exit = player.portalProcess.getPortalDestination(end, player);
+        helper.assertTrue(exit.newLevel() == nether, "the portal should lead to the respawn point");
+        player.teleport(exit);
+        helper.assertTrue(player.level().dimension() == Level.OVERWORLD,
+                "the player should land in the Overworld, is in " + player.level().dimension().identifier());
+
+        E2eSupport.grant(player, E2eStages.NETHER_TRAVEL);
+        player.teleportTo(end, 0.5, 80, 0.5, Set.of(), 0, 0, false);
+        player.teleport(exit);
+        helper.assertTrue(player.level() == nether, "with the stage the portal should lead to the respawn point again");
+        E2eSupport.logOut(player);
         helper.succeed();
     }
 

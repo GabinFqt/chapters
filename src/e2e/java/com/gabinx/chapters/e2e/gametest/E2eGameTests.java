@@ -1,15 +1,8 @@
 package com.gabinx.chapters.e2e.gametest;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
-import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.block.Rotation;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 
 import java.util.List;
@@ -19,8 +12,6 @@ import java.util.List;
  * so each instance calls its test directly. Each reload test has its own environment so it runs alone.
  */
 public final class E2eGameTests {
-    private static final Identifier STRUCTURE = Identifier.fromNamespaceAndPath("chapters", "empty");
-
     private E2eGameTests() {
     }
 
@@ -131,7 +122,7 @@ public final class E2eGameTests {
         instance(event, teams, "party_share", 80, TeamGameTests::party_sharesUnlockAndAudit);
         instance(event, teams, "party_end", 80, TeamGameTests::party_ejectsBothFromEnd);
         instance(event, teams, "party_leave", 80, TeamGameTests::party_leaveKeepsCopyThenDiverges);
-        instance(event, teams, "party_leave_own_stages", 80, TeamGameTests::party_leaveCanKeepOwnStagesOnly);
+        instance(event, teams, "party_leave_own_stages", 80, TeamGameTests::party_leaveKeepsOwnStagesOnly);
         instance(event, teams, "party_sync", 80, TeamGameTests::party_syncsFullPayloadNotDelta);
         instance(event, teams, "legacy_login_remove", 80, TeamGameTests::legacy_login_remove);
         instance(event, teams, "legacy_remove_team_only", 80, TeamGameTests::legacy_remove_reportsTeamOnly);
@@ -162,6 +153,19 @@ public final class E2eGameTests {
         instance(event, alone(event, "recipetype"), "rule_recipe_type", 1200, RuleGameTests::recipeType_followsAReload);
         instance(event, normal, "rule_another_mod_adds_a_kind_and_a_machine", 80, RuleGameTests::anotherModAddsAKindAndAMachine);
         instance(event, normal, "message_rules", 40, MessageGameTests::rules_areExplained);
+        instance(event, normal, "station_campfire", 40, StationGameTests::campfire_asksThePlayerWhoCooks);
+        instance(event, normal, "station_brewing_stand", 40, StationGameTests::brewingStand_followsTheStagesOfItsOwner);
+        instance(event, normal, "station_brewing_stand_follows_a_lock_on_one_potion", 40, StationGameTests::brewingStand_followsALockOnOnePotion);
+        instance(event, eject, "travel_end_exit", 100, TravelGameTests::endExit_withALockedRespawnPointLeadsToTheOverworld);
+        instance(event, normal, "carried_container_shulker_box", 40, CarriedContainerGameTests::shulkerBox_losesOnlyWhatIsLocked);
+        instance(event, normal, "carried_container_bundle_in_a_box", 40, CarriedContainerGameTests::bundleInABox_isOpenedToo);
+        instance(event, normal, "carried_container_lock_on_components", 40, CarriedContainerGameTests::lockOnComponents_isFollowedInsideAContainer);
+        instance(event, alone(event, "containers"), "carried_container_option", 40, CarriedContainerGameTests::option_leavesCarriedContainersAlone);
+        instance(event, normal, "hook_output_handed_over_after_the_event", 40, HookGameTests::outputHandedOverAfterTheEvent_isRefused);
+        instance(event, normal, "creative_creative_player", 40, CreativeGameTests::creativePlayer_isFreeOfEveryLock);
+        instance(event, normal, "thrown_item_hopper", 40, ThrownItemGameTests::hopper_leavesWhatALockThrewOut);
+        instance(event, normal, "thrown_item_fallen_into_the_void", 40, ThrownItemGameTests::fallenIntoTheVoid_comesBackWithTheStage);
+        instance(event, normal, "thrown_item_refused_pickup", 40, ThrownItemGameTests::refusedPickup_showsADelayToOtherMods);
     }
 
     /** A test that no other one may run next to. */
@@ -170,53 +174,13 @@ public final class E2eGameTests {
                 Identifier.fromNamespaceAndPath("chapters", "e2e_" + name), new TestEnvironmentDefinition.AllOf(List.of()));
     }
 
-    @FunctionalInterface
-    private interface Test {
-        void run(GameTestHelper helper) throws Exception;
-    }
-
     private static void instance(
             RegisterGameTestsEvent event,
             Holder<TestEnvironmentDefinition<?>> environment,
             String path,
             int ticks,
-            Test function
+            DirectTest.Body body
     ) {
-        event.registerTest(
-                Identifier.fromNamespaceAndPath("chapters", path),
-                new DirectTest(path, function, new TestData<>(environment, STRUCTURE, ticks, 0, true, Rotation.NONE)));
-    }
-
-    /** In-memory test. Nothing encodes it, so the codec is only here to satisfy the type. */
-    private static final class DirectTest extends GameTestInstance {
-        private final String name;
-        private final Test function;
-
-        private DirectTest(String name, Test function, TestData<Holder<TestEnvironmentDefinition<?>>> info) {
-            super(info);
-            this.name = name;
-            this.function = function;
-        }
-
-        @Override
-        public void run(GameTestHelper helper) {
-            try {
-                function.run(helper);
-            } catch (RuntimeException e) {
-                throw e;
-            } catch (Exception e) {
-                throw new IllegalStateException(name, e);
-            }
-        }
-
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            throw new UnsupportedOperationException(name + " is not synced to clients");
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal(name);
-        }
+        DirectTest.register(event, environment, Identifier.fromNamespaceAndPath("chapters", path), ticks, body);
     }
 }

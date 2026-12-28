@@ -27,7 +27,7 @@ public final class ChaptersStageProvider implements StageProvider {
         if (player instanceof ServerPlayer sp) {
             return ChaptersAPI.hasStage(sp, id);
         }
-        return false;
+        return ClientStageAnswer.has(player.isLocalPlayer(), id);
     }
 
     @Override

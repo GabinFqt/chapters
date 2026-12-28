@@ -34,6 +34,8 @@ class StaticStateTest {
             Map.entry("EffectiveStages.ownership", "plugged in while the mod is constructed"),
             Map.entry("StageChanges.effects", "plugged in while the mod is constructed"),
             Map.entry("StageManager.scriptedStages", "plugged in while the mod is constructed"),
+            Map.entry("InventoryAuditor.extraSlots", "plugged in while the mod is constructed"),
+            Map.entry("LoadingProblems.NOT_CONNECTED", "filled while the mod is constructed"),
             Map.entry("FtbCompat.teamsActive", "whether a mod is installed"),
             Map.entry("ChaptersJeiModPlugin.current", "what JEI shows: JEI makes a new one for each connection"),
             Map.entry("JeiCompleteLocks.last", "compared with the hash of every recipe before use, so another server is fine"),

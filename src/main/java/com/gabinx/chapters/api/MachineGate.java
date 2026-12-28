@@ -14,7 +14,7 @@ import java.util.function.Predicate;
 
 /**
  * For a mod whose machines craft: asks whether a craft is allowed for whoever placed the machine, as Chapters does for
- * furnaces and the Crafter.
+ * furnaces, the brewing stand and the Crafter.
  * <p>
  * Tell Chapters which blocks are your machines with {@link #trackOwners}, then ask {@link #mayCraft} where a machine
  * picks its recipe. A craft is refused when its recipe id or its output is locked for the owner with

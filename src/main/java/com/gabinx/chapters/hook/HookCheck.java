@@ -44,6 +44,8 @@ public final class HookCheck {
                     new Hook("chapters$hideLockedRecipe", "locked recipes in furnaces, blast furnaces and smokers"))),
             new HookedClass("BottleItemMixin", "net.minecraft.world.item.BottleItem", null, List.of(
                     new Hook("chapters$blockFill", "filling a glass bottle from locked water"))),
+            new HookedClass("BrewingStandBlockEntityMixin", "net.minecraft.world.level.block.entity.BrewingStandBlockEntity", null, List.of(
+                    new Hook("chapters$refuseLockedBrew", "brewing a locked item"))),
             new HookedClass("BucketItemMixin", "net.minecraft.world.item.BucketItem", null, List.of(
                     new Hook("chapters$gateBucketUse", "using a bucket of a locked fluid (placing it has its own check)"),
                     new Hook("chapters$gateBucketPickup", "filling a bucket with a locked fluid"),
@@ -52,6 +54,8 @@ public final class HookCheck {
                     new Hook("chapters$gateCauldronFill", "taking a locked fluid out of a cauldron with a bucket"),
                     new Hook("chapters$gateCauldronEmpty", "emptying a bucket of a locked fluid into a cauldron"),
                     new Hook("chapters$gateCauldronBottles", "moving locked water between a bottle and a cauldron"))),
+            new HookedClass("CampfireBlockEntityMixin", "net.minecraft.world.level.block.entity.CampfireBlockEntity", null, List.of(
+                    new Hook("chapters$refuseLockedFood", "locked recipes on campfires"))),
             new HookedClass("CrafterBlockMixin", "net.minecraft.world.level.block.CrafterBlock", null, List.of(
                     new Hook("chapters$hideLockedRecipe", "locked recipes in Crafters"))),
             new HookedClass("CrafterMenuMixin", "net.minecraft.world.inventory.CrafterMenu", null, List.of(
@@ -70,6 +74,8 @@ public final class HookCheck {
                     new Hook("chapters$gateWorldPlace", "placing a locked fluid with a container of another mod"))),
             new HookedClass("PiercingWeaponMixin", "net.minecraft.world.item.component.PiercingWeapon", null, List.of(
                     new Hook("chapters$refuseLockedWeapon", "stabbing with a locked spear"))),
+            new HookedClass("HopperBlockEntityMixin", "net.minecraft.world.level.block.entity.HopperBlockEntity", null, List.of(
+                    new Hook("chapters$leaveKeptStack", "keeping hoppers away from what a lock threw out of an inventory"))),
             new HookedClass("ServerGamePacketListenerImplMixin", "net.minecraft.server.network.ServerGamePacketListenerImpl", null, List.of(
                     new Hook("chapters$dropLockedBeforeRecipe",
                             "filling a crafting grid from the recipe book with a locked item (the inventory check still runs every second)"),
@@ -80,6 +86,9 @@ public final class HookCheck {
             new HookedClass("StonecutterMenuMixin", "net.minecraft.world.inventory.StonecutterMenu", null, List.of(
                     new Hook("chapters$rememberPlayer", "locked recipes in the stonecutter"),
                     new Hook("chapters$hideLockedResult", "locked recipes in the stonecutter"))),
+            new HookedClass("CraftingTermSlotMixin", "appeng.menu.slot.CraftingTermSlot", "ae2", List.of(
+                    new Hook("chapters$refuseLockedCraft",
+                            "refusing a locked craft in an AE2 terminal before it takes the ingredients (its output is still taken away)"))),
             new HookedClass("BasicRecipeTransferHandlerServerMixin", "mezz.jei.common.transfer.BasicRecipeTransferHandlerServer", "jei", List.of(
                     new Hook("chapters$dropLockedBeforeTransfer",
                             "filling a grid from JEI with a locked item (the inventory check still runs every second)"))));

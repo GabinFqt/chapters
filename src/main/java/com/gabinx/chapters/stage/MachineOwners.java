@@ -4,6 +4,7 @@ import com.gabinx.chapters.ChaptersRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.level.block.entity.CrafterBlockEntity;
 import org.jetbrains.annotations.Nullable;
 
@@ -15,7 +16,9 @@ import java.util.function.Predicate;
 /** Which blocks remember who placed them, and who that is. The game's own machines are the first in the list. */
 public final class MachineOwners {
     private static final List<Predicate<BlockEntity>> MACHINES = new CopyOnWriteArrayList<>(List.of(
-            block -> block instanceof AbstractFurnaceBlockEntity || block instanceof CrafterBlockEntity));
+            block -> block instanceof AbstractFurnaceBlockEntity
+                    || block instanceof CrafterBlockEntity
+                    || block instanceof BrewingStandBlockEntity));
 
     private MachineOwners() {
     }

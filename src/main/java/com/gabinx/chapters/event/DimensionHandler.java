@@ -11,6 +11,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Portal;
 import net.minecraft.world.level.storage.LevelData;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 
@@ -38,6 +40,9 @@ public final class DimensionHandler {
         if (entity instanceof ServerPlayer player) {
             if (tryBlockPlayerTravel(player, destination)) {
                 event.setCanceled(true);
+                if (isLeavingTheEnd(player) && !isLocked(player, Level.OVERWORLD)) {
+                    sendToOverworld(player);
+                }
             }
             return;
         }
@@ -51,10 +56,24 @@ public final class DimensionHandler {
         }
     }
 
+    /**
+     * The portal under the dragon leads to the bed or respawn anchor of the player, and there is no other way out: with
+     * that dimension locked, the player would stand in the portal for ever.
+     */
+    private static boolean isLeavingTheEnd(ServerPlayer player) {
+        return player.level().dimension() == Level.END
+                && player.portalProcess != null
+                && player.portalProcess.isSamePortal((Portal) Blocks.END_PORTAL);
+    }
+
+    private static boolean isLocked(ServerPlayer player, ResourceKey<Level> dimension) {
+        return !LockResolver.isFree(player)
+                && LockResolver.isDimensionRestricted(player, dimension.identifier(), Restriction.TRAVEL);
+    }
+
     private static boolean tryBlockPlayerTravel(ServerPlayer player, ResourceKey<Level> destination) {
         Identifier destId = destination.identifier();
-        boolean locked = LockResolver.isDimensionRestricted(player, destId, Restriction.TRAVEL);
-        if (!DimensionGate.shouldBlockTravel(locked, false)) {
+        if (!DimensionGate.shouldBlockTravel(isLocked(player, destination), false)) {
             return false;
         }
         LockMessages.travel(player, destId);
@@ -66,9 +85,8 @@ public final class DimensionHandler {
             return;
         }
         Identifier currentId = player.level().dimension().identifier();
-        Identifier overworldId = Level.OVERWORLD.identifier();
-        boolean currentLocked = LockResolver.isDimensionRestricted(player, currentId, Restriction.TRAVEL);
-        boolean overworldLocked = LockResolver.isDimensionRestricted(player, overworldId, Restriction.TRAVEL);
+        boolean currentLocked = isLocked(player, player.level().dimension());
+        boolean overworldLocked = isLocked(player, Level.OVERWORLD);
         if (!DimensionGate.shouldEject(currentLocked, overworldLocked)) {
             if (currentLocked && overworldLocked) {
                 Chapters.LOGGER.warn(
@@ -78,19 +96,24 @@ public final class DimensionHandler {
             }
             return;
         }
+        if (sendToOverworld(player)) {
+            LockMessages.ejected(player, currentId);
+        }
+    }
 
+    private static boolean sendToOverworld(ServerPlayer player) {
         var server = player.level().getServer();
         if (server == null) {
-            return;
+            return false;
         }
         ServerLevel overworld = server.overworld();
         if (overworld == null) {
-            return;
+            return false;
         }
         LevelData.RespawnData spawn = server.getWorldData().overworldData().getRespawnData();
         // The spawn position itself can be inside a block: look for a free place, like a respawn does.
         var pos = player.adjustSpawnLocation(overworld, spawn.pos());
-        player.teleportTo(
+        return player.teleportTo(
                 overworld,
                 pos.getX() + 0.5,
                 pos.getY(),
@@ -99,6 +122,5 @@ public final class DimensionHandler {
                 spawn.yaw(),
                 spawn.pitch(),
                 true);
-        LockMessages.ejected(player, currentId);
     }
 }

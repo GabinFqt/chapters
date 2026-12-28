@@ -56,7 +56,7 @@ public final class StationGate {
                 && slot.container instanceof ResultContainer container
                 && container.getRecipeUsed() != null
                 && !StageManager.get().book().hasNoCraftLocks()
-                && !LockResolver.isMachine(player)
+                && !LockResolver.isFree(player)
                 && blocks(container.getRecipeUsed().id().identifier(), result, () -> EffectiveStages.view(player));
     }
 
@@ -103,7 +103,7 @@ public final class StationGate {
     }
 
     public static boolean mayCraft(ServerPlayer player, @Nullable Identifier recipeId, ItemStack result) {
-        return LockResolver.isMachine(player) || !blocks(recipeId, result, () -> EffectiveStages.view(player));
+        return LockResolver.isFree(player) || !blocks(recipeId, result, () -> EffectiveStages.view(player));
     }
 
     /** Same as {@link #mayCraft} for an output that is not an item. */

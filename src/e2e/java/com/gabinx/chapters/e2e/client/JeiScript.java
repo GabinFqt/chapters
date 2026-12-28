@@ -2,6 +2,7 @@ package com.gabinx.chapters.e2e.client;
 
 import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
 import com.gabinx.chapters.stage.LockResolver;
+import dev.ftb.mods.ftblibrary.integration.stages.StageHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -68,6 +69,8 @@ final class JeiScript {
             serverQuartzDrops.set(-1);
             return true;
         });
+        // The world is a creative one, and no lock stops a creative player. Back to creative at 13.1.
+        command("gamemode survival");
         command("give @s minecraft:quartz 16");
         until("2A.2-real", JeiScript::quartzDroppedByServerTick, 80, "the server tick should drop locked quartz");
         check("3A.1", () -> !JeiProbes.itemVisible(Items.PRISMARINE_SHARD) && !JeiProbes.itemListed(Items.PRISMARINE_SHARD),
@@ -94,8 +97,11 @@ final class JeiScript {
                 "the client should not predict that locked water is picked up");
 
         // The client predicts preventUse from the synced index. Creative is exempt, so check it in survival.
+        command("gamemode creative");
         command("item replace entity @s weapon.mainhand with minecraft:sponge");
         settle();
+        check("13.0", () -> !clientRefusesBucket(Items.WATER_BUCKET, Blocks.STONE),
+                "creative should not predict a refused bucket either");
         check("13.1", () -> !heldItemUseLocked(), "creative should not predict a locked use");
         command("gamemode survival");
         settle();
@@ -104,8 +110,11 @@ final class JeiScript {
                 "the tooltip of a locked item should name its stage");
         check("14.2-tooltip", () -> !tooltipHas(Items.STICK, "chapters.tooltip.locked"),
                 "the tooltip of a free item should have no line of ours");
+        // What a Stage Barrier of FTB Quests asks on the client before it lets the player through.
+        check("13.4", () -> !barrierOpensFor("chapters:e2e_use"), "a barrier should be closed without the stage");
         command("chapters add @s chapters:e2e_use");
         settle();
+        check("13.5", () -> barrierOpensFor("chapters:e2e_use"), "a barrier should open for a player with the stage");
         check("13.3", () -> !heldItemUseLocked(), "the unlocked item should be usable on the client");
         command("chapters remove @s chapters:e2e_use");
         command("gamemode creative");
@@ -383,6 +392,10 @@ final class JeiScript {
         LocalPlayer player = Minecraft.getInstance().player;
         return player != null && player.getMainHandItem().is(Items.SPONGE)
                 && LockResolver.isUseLocked(player, player.getMainHandItem());
+    }
+
+    private static boolean barrierOpensFor(String stage) {
+        return StageHelper.INSTANCE.getProvider().has(Minecraft.getInstance().player, stage);
     }
 
     /** Uses a bucket on the client alone, on a block under the player's eyes that only the client sees. */

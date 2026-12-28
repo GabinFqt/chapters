@@ -3,7 +3,6 @@ package com.gabinx.chapters.mixin;
 import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
-
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -46,7 +45,7 @@ public abstract class CraftingMenuMixin {
         CallbackInfo ci
     ) {
         ItemStack result = resultSlots.getItem(0);
-        if (result.isEmpty() || !(player instanceof ServerPlayer serverPlayer)) {
+        if (result.isEmpty() || !(player instanceof ServerPlayer serverPlayer) || LockResolver.isFree(player)) {
             return;
         }
 

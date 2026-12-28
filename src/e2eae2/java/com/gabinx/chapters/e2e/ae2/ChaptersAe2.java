@@ -1,0 +1,43 @@
+package com.gabinx.chapters.e2e.ae2;
+
+import com.gabinx.chapters.e2e.gametest.DirectTest;
+import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.resources.Identifier;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+
+import java.util.List;
+
+/** Dev-only mod loaded by the {@code ae2GameTestServer} run, the only one with AE2. */
+@Mod(ChaptersAe2.MOD_ID)
+public final class ChaptersAe2 {
+    public static final String MOD_ID = "chapters_ae2";
+
+    public ChaptersAe2(IEventBus modBus) {
+        modBus.addListener(ChaptersAe2::registerInstances);
+    }
+
+    private static void registerInstances(RegisterGameTestsEvent event) {
+        Holder<TestEnvironmentDefinition<?>> environment =
+                event.registerEnvironment(id("all"), new TestEnvironmentDefinition.AllOf(List.of()));
+        register(event, environment, "hooks", 40, Ae2GameTests::everyHookFoundItsPlace);
+        register(event, environment, "terminal", 200, Ae2GameTests::terminal_refusesALockedRecipeAndKeepsTheIngredients);
+        register(event, environment, "inscriber_report", 40, Ae2GameTests::lockedInscriberRecipes_areReported);
+    }
+
+    private static void register(
+            RegisterGameTestsEvent event,
+            Holder<TestEnvironmentDefinition<?>> environment,
+            String path,
+            int ticks,
+            DirectTest.Body body
+    ) {
+        DirectTest.register(event, environment, id(path), ticks, body);
+    }
+
+    private static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    }
+}

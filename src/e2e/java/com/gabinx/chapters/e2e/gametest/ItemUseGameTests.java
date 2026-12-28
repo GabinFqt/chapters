@@ -328,7 +328,8 @@ public class ItemUseGameTests {
         dropped.hurtServer(helper.getLevel(), helper.getLevel().damageSources().lava(), 100);
         helper.assertTrue(dropped.isAlive(), "lava should not destroy it");
 
-        dropped.setPickUpDelay(0);
+        // The time that any thrown item takes. The endless delay itself stays.
+        dropped.tickCount = 40;
         dropped.playerTouch(other);
         helper.assertTrue(dropped.isAlive() && E2eSupport.count(other, Items.PRISMARINE_SHARD) == 0,
                 "another player should not take it, even with the stage");

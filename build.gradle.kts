@@ -175,6 +175,11 @@ repositories {
             includeGroup("mekanism")
         }
     }
+    maven("https://maven.theillusivec4.top/") {
+        content {
+            includeGroup("top.theillusivec4.curios")
+        }
+    }
     maven("https://api.modrinth.com/maven") {
         content {
             includeGroup("maven.modrinth")
@@ -342,6 +347,44 @@ spotless {
     }
 }
 
+// Chapters with AE2, and Chapters with Curios and Sophisticated Backpacks: no other run loads them. One source set each,
+// src/e2eae2 and src/e2ecurios, with its GameTests and stages, and the players of src/e2e.
+val slotModRuns = listOf("ae2", "curios").associateWith { mod ->
+    sourceSets.create("e2e$mod") {
+        compileClasspath += sourceSets.main.get().compileClasspath
+        compileClasspath += sourceSets.main.get().output
+        compileClasspath += e2eSourceSet.output
+    }.also { set ->
+        configurations.named(set.runtimeOnlyConfigurationName) { extendsFrom(configurations.runtimeOnly.get()) }
+    }
+}
+dependencies {
+    "e2eae2Implementation"("org.appliedenergistics:appliedenergistics2:${property("ae2_version")}")
+    "e2eae2RuntimeOnly"("org.appliedenergistics:guideme:${property("guideme_version")}")
+    "e2ecuriosImplementation"("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}")
+    "e2ecuriosImplementation"("maven.modrinth:sophisticated-core:${property("sophisticated_core_version")}")
+    "e2ecuriosImplementation"("maven.modrinth:sophisticated-backpacks:${property("sophisticated_backpacks_version")}")
+}
+neoForge {
+    slotModRuns.forEach { (mod, set) ->
+        addModdingDependenciesTo(set)
+        val loaded = setOf(
+            mods.getByName(property("mod_id").toString()),
+            mods.getByName("chapters_e2e"),
+            mods.create("chapters_$mod") { sourceSet(set) }
+        )
+        runs.create("${mod}GameTestServer") {
+            server()
+            sourceSet = set
+            gameDirectory = file("run-$mod")
+            mainClass.set("net.neoforged.fml.startup.GameTestServer")
+            programArguments.addAll("--tests", "chapters_$mod:*")
+            systemProperty("neoforge.enableGameTest", "true")
+            loadedMods.set(loaded)
+        }
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
     // PerformanceTest writes its table there.
@@ -471,6 +514,9 @@ dependencies {
         val mekanismVersion = property("mekanism_version").toString()
         compileOnly("mekanism:Mekanism:$mekanismVersion:api")
     }
+    // The terminal is not in the api jar of AE2.
+    compileOnly("org.appliedenergistics:appliedenergistics2:${property("ae2_version")}") { isTransitive = false }
+    compileOnly("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}") { isTransitive = false }
 
     compileOnly("maven.modrinth:jade:${property("jade_version")}")
 

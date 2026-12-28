@@ -14,7 +14,7 @@ The stage id is `<namespace>:<name>`.
 
 `data/mypack/chapters/stages/iron_age.json` is the stage `mypack:iron_age`.
 
-Put the folder in the world's datapacks, enable it, then `/reload`. `/chapters reload` runs that same resource reload, so it picks up JSON edits too. A pack the world has never enabled still needs to be turned on first.
+Put the folder in the world's datapacks, enable it, then `/reload`. `/chapters reload` runs that same resource reload, so it picks up JSON edits too. It then says how many stages and problems it found, and names each broken file. A pack the world has never enabled still needs to be turned on first.
 
 ## The same example as the wiki home
 
@@ -82,7 +82,7 @@ Both stay visible in JEI. Diamond is fully locked otherwise. Emerald is visible,
 
 Every start and every `/reload` checks the stages and writes what it found in `logs/latest.log`:
 
-- A file that is not valid JSON or not an object, or a key that should be a list and is not, is skipped as a whole. The other files still load. The line starts with `Skipped stage file` and names the file and the key. On a `/reload`, a stage that was already loaded keeps its previous definition until the file is fixed, so a typo does not open its locks. At a server start there is nothing to keep, and the stage is missing.
+- A file that is not valid JSON or not an object, or a key that should be a list and is not, is skipped as a whole. The other files still load. The line starts with `Skipped stage file` and names the file and the key. On a `/reload`, a stage that was already loaded keeps its previous definition until the file is fixed, so a typo does not open its locks. At a server start there is nothing to keep: the stage is missing and what it locks is open. Every operator is then told in chat at login, once, with the name of the file. To refuse to start instead, see [[Troubleshooting]].
 - Everything else is listed once, stage by stage, under `Stage definitions: N problems`: an entry that is not a valid id, an item, fluid, recipe or dimension that does not exist, an empty tag, an `@mod` that matches nothing, a flag that is not `true` or `false`, a key that Chapters does not know, such as `hideInJEI`. The rest of the stage still locks.
 
 To leave a note in a file, start the key with `_`, as in `"_comment"`: those keys are not listed.

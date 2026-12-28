@@ -3,7 +3,7 @@
 ## Nothing is locked
 
 - Search `logs/latest.log` for `Stage definitions:` and `Skipped stage file`. A wrong id, an empty tag or a bad flag is listed there with its stage. See [[Stages-datapack]].
-- The Chapters jar is in `mods` on the server. For multiplayer JEI, the client needs it too. **1.x** for Minecraft 1.21, **2.x** for Minecraft 26.
+- The Chapters jar is in `mods` on the server and on every client. **1.x** for Minecraft 1.21, **2.x** for Minecraft 26.
 - KubeJS: the script is in `kubejs/server_scripts/`, and the log shows no script error. See [[KubeJS]].
 - A `defineStage` inside `ServerEvents.loaded` only runs when the server starts. Restart, or take it out of the event and run `/reload`. Then `/chapters check <player> <stage>`.
 - Datapack: the pack is enabled, `/reload` succeeded, and the file is `data/<namespace>/chapters/stages/<name>.json`. The stage id is `<namespace>:<name>`.
@@ -11,7 +11,18 @@
 
 ## One kind of lock does nothing
 
-Search `logs/latest.log` for `Lock not enforced`. Another mod can change the same part of the game as Chapters. The game then starts without that lock, and the line says which one it is, such as `locked recipes in the smithing table`. Every other lock still works. Report it with the line and your mod list.
+Search `logs/latest.log` for `Lock not enforced`. Another mod can change the same part of the game as Chapters. The game then starts without that lock, and the line says which one it is, such as `locked recipes in the smithing table`. Every other lock still works. Operators are told in chat at login too. Report it with the line and your mod list.
+
+## I want the server to refuse to start with a lock missing
+
+By default a broken stage file or a lock that is not enforced does not stop the server, and the operators read it in chat at login. To stop it instead, set this in `config/chapters-common.toml`:
+
+```toml
+[loading]
+	strictLoading = true
+```
+
+The crash report names the files and the locks. In single player the world does not open and the game stops. This covers broken files, not wrong ids inside a good file, and not KubeJS scripts that fail: KubeJS reports those itself.
 
 ## It worked, then an edit did nothing
 
@@ -31,7 +42,15 @@ A KubeJS `defineStage` with the same id as a datapack file **replaces** the JSON
 
 - `hideInJei: false` leaves it visible. Pickup, crafting, or the inventory drop can still be on.
 - Gaining a stage that lists the content shows it in JEI and opens the gameplay together.
-- Client and server jars differ, or a sync was missed: reconnect, or `/chapters add` then `remove` once. See [[Limits]].
+- A sync was missed: reconnect, or `/chapters add` then `remove` once. See [[Limits]].
+
+## A player cannot join: Chapters is missing or has another version
+
+Chapters must be on the server and on every client, in the same version. NeoForge refuses the connection otherwise. This is also what a player sees who has Chapters and joins a server without it.
+
+## A dropped item is gone
+
+What a lock throws out of the inventory stays on the ground where the player stood, without despawning, until the player or a member of their FTB team can pick it up. It is gone if a hopper or a machine collected it, or if it fell into the void. Before you take a stage away from a player, or lock something new on a running server, tell players to put those items in a chest. See [[Limits]].
 
 ## `/give` keeps a locked item
 
@@ -60,18 +79,19 @@ If the player is already inside and also locked out of the Overworld, Chapters d
 ## Party stages look wrong
 
 - `syncWithFtbTeams` in `config/chapters-common.toml` defaults to `true`.
-- Joining a party **unions** stages onto the party. Leaving copies the party stages onto the player, then the two sides diverge. See [[FTB-integration]].
+- Joining a party **unions** stages onto the party. Leaving copies the party stages onto the player, then the two sides diverge. With `keepPartyStagesOnLeave = false`, only the player's own stages. See [[FTB-integration]].
 - `/chapters reload` does not wipe team stages.
 
 ## Mekanism chemicals do nothing
 
 - Mekanism is not installed: the lines are kept, and nothing is indexed.
 - Minecraft **26** (Chapters **2.x**): chemical gating is not in the jar. Items, fluids, recipes, and dimensions still lock.
-- A tube can move a chemical that the player cannot. `preventTransfer: false` also turns the player gate off.
+- A tube or a machine can move a chemical that the player cannot. `preventTransfer: false` also turns the player gate off. [[Limits]] lists what is stopped and what is not.
+- The entry is a tag that Mekanism does not have. Unknown chemicals and chemical tags are not listed in the log.
 
 ## JEI is stale
 
-Reconnect. Keep the same Chapters line on client and server. Toggle `/chapters add` and `remove` once after a big edit. `hideInJei: false` is a visibility choice, not a full unlock.
+Reconnect. Keep the same Chapters version on client and server. Toggle `/chapters add` and `remove` once after a big edit. `hideInJei: false` is a visibility choice, not a full unlock.
 
 ## Client crash with KubeJS (Better Advanced Tooltips)
 

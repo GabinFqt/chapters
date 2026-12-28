@@ -6,9 +6,11 @@ What Chapters actually stops, and what it leaves alone. Flag names are documente
 
 Chapters blocks locked recipe ids and craft-locked items on the **vanilla crafting grid** (the 2x2 inventory grid and the 3x3 table).
 
+The crafting grid of another mod can show a locked result and let the player take it. Chapters then removes the output and puts the ingredients back into the grid. They are lost in two cases: the recipe gives something back, like the buckets of a cake, or that mod fills its grid from a network.
+
 ## Vanilla stations
 
-The same locks also apply to these blocks, on **1.21** and on **26**.
+The same locks also apply to these blocks, on **1.21** and on **26** (from 1.8 and 2.8).
 
 | Block | Whose stages count |
 | --- | --- |
@@ -41,7 +43,7 @@ To leave the stations open:
 
 These machines find their recipes in their own way, and many keep the answer in a cache shared by every machine of the server. Hiding a recipe from one player there could hide it from everybody.
 
-JEI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or keep the player out of the machine with a quest.
+JEI and EMI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or keep the player out of the machine with a quest.
 
 A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe that happens to output the same item.
 
@@ -49,7 +51,7 @@ A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe
 
 A locked item cannot be used, worn, or used to hit or break, from the first click. The inventory drop runs about once a second and covers the inventory, the armour, the offhand, and the stack on the cursor. A player cannot take a locked stack out of a chest or a machine. They can throw it out with the drop key, so it does not block a machine.
 
-An item that reaches the inventory without a pickup or a click (`/give`, a quest reward, an armor stand, a respawn with `keepInventory`, a login) can stay there for up to a second. The player cannot use it, pay a villager with it, or fill a crafting grid with it in the meantime.
+An item that reaches the inventory without a pickup or a click (`/give`, a quest reward, an armor stand, a respawn with `keepInventory`, a login) can stay there for up to a second. The player cannot use it, pay a villager with it, or fill a crafting grid with it in the meantime, whether from the recipe book or with the "+" button of JEI or EMI. The recipe transfer of another recipe viewer is not covered.
 
 These are not checked:
 
@@ -59,11 +61,15 @@ These are not checked:
 - Blocks of a locked item that already stand in the world. Chapters locks the item, not the block
 - Machines that act as a player (fake players). No lock applies to them, for items, fluids, pickup, or crafting. See [[Restriction-flags]]
 
+### Items the lock throws out
+
+They wait on the ground for their owner. This includes items a player already had when they lose a stage, or when a `/reload` locks something new. They do not despawn, and fire, lava and explosions do not destroy them. The owner can take them back once the item is unlocked. With FTB Teams and shared stages, the other members of the owner's team can take them too. Nobody else can, not even a player who has the stage.
+
+They can still be lost: a hopper or a machine can collect them, and the void destroys them. When 128 such stacks already lie around one place, the next ones are ordinary drops that despawn after 5 minutes. This is for a machine or a script that gives a locked item again and again.
+
 ## Pipes and automation
 
-A player placing or filling a vanilla bucket or a glass bottle, or using a bucket on a tank that relies on NeoForge's fluid helper, is blocked when `preventTransfer` is on (the default).
-
-On **26**, NeoForge has two fluid helpers, and Chapters checks only the older one (`net.neoforged.neoforge.fluids.FluidUtil`). A tank from a mod that uses the newer one (`net.neoforged.neoforge.transfer.fluid.FluidUtil`) still gives a locked fluid to a player and takes it from them. A filled bucket of that fluid is still a locked item.
+A player placing or filling a vanilla bucket or a glass bottle, or using a bucket on a tank that relies on NeoForge's fluid helper (on **26**, either of its two helpers), is blocked when `preventTransfer` is on (the default). Mekanism has its own ways: see [Mekanism](#mekanism) below.
 
 What a fluid container gives to a machine from a slot of its screen is not checked. A filled bucket is stopped there anyway: it counts as a locked item.
 
@@ -78,7 +84,7 @@ These also get past a fluid lock:
 
 JEI is optional. Without it, the server locks still run. You only lose the hidden list.
 
-With JEI installed, and Chapters on the **client**, the client receives:
+With JEI installed, the client uses what the server sends to every player:
 
 1. The stages this player has
 2. The lock lists from the server (datapack + KubeJS)
@@ -96,13 +102,25 @@ When the player gains a stage that lists the content, JEI shows it again. A reci
 
 While still locked, JEI hides the content if **at least one** of its stages has `hideInJei: true`. A stage with `hideInJei: false` leaves it on screen and can still block pickup or crafting.
 
-Mismatched jars, or a sync that did not land after `/chapters reload`, looks like "JEI shows locked items" or the reverse. Reconnect, or toggle `/chapters add` and `remove` once. See [[Troubleshooting]].
+If JEI shows a locked item, or the reverse, after a `/chapters reload`, reconnect, or toggle `/chapters add` and `remove` once. See [[Troubleshooting]].
 
 On **1.21**, with JEI, Chapters, and Mekanism together, chemical recipes are included in that hide. On **26**, chemical gating is not in the jar.
 
 ## EMI
 
-EMI: 1.21 line only for now. EMI has no build for Minecraft 26.1, so Chapters **2.x** hides content in JEI only.
+EMI works the same way on Minecraft **1.21**, from EMI 1.1.13. It is optional too. EMI has no build for Minecraft 26.1, so Chapters **2.x** hides content in JEI only. The flag is the same one, `hideInJei`: there is no separate flag for EMI.
+
+A recipe is hidden when **any** of its outputs is locked, machine recipes included, or when its id is locked. A gained or lost stage shows in EMI at once. Chapters filters EMI's lists in place and does not reload EMI.
+
+These can still show locked content:
+
+- Favorites and history. EMI keeps what the player saved.
+- Ingredient slots and tag pages. A visible recipe still shows its locked ingredients.
+- The recipe tree. It can break a locked ingredient down with the default recipe EMI has for it.
+
+With **JEI and EMI** together, EMI draws the lists and also shows the recipes of JEI plugins. Chapters hides them once, in EMI.
+
+EMI has no official way to hide something while the game runs: its plugin API only does it while EMI loads. Chapters therefore changes EMI's own lists. It checks once, when the game starts, that this EMI version still has them. If not, or if a change fails later, Chapters writes one warning in the log and reloads EMI at each stage change instead. That hides the same content through the plugin API, but EMI is empty for a few seconds each time, longer in a big pack.
 
 ## Dimensions
 
@@ -120,16 +138,34 @@ An item `@mod` line does not lock dimensions. Use `dimension:`.
 
 On **26**, prefer dimension ids over dimension tags for vanilla dimensions. Minecraft 26 reads dimension tags before the world has created its dimensions: a tag entry such as `minecraft:the_end` stops the world from loading unless it is written `{ "id": "minecraft:the_end", "required": false }`, and even then the tag stays empty until the first `/reload`. The log says so at the first start, with `dimension tag '#…' is empty or unknown`. On **1.21** dimension tags work from the first start.
 
-## Mekanism chemicals
+## Mekanism
 
-On Minecraft **1.21** (Chapters **1.x**), with Mekanism installed, `chemical:` entries gate player transfers and JEI. Without Mekanism, the lines are accepted and index nothing.
+On Minecraft **1.21** (Chapters **1.x**), with Mekanism installed, `chemical:` entries gate player transfers, JEI, and EMI. Without Mekanism, the lines are accepted and index nothing.
+
+While a chemical is locked with `preventTransfer`, the player cannot:
+
+- Put an item that holds it into the slot of a machine that would take it
+- Put an item that becomes it into such a slot, like coal, which becomes carbon in a Metallurgic Infuser
+- Put an empty container into the slot of a machine that holds it
+- Fill or empty a Gauge Dropper with it
+
+The Gauge Dropper refuses a locked **fluid** too, and so does a right click on a Mekanism fluid tank or dynamic tank with a bucket or another container.
+
+These still work:
+
+- **Tubes and machines.** A machine makes the chemical, uses it, and moves it from and to the items already in its slots. A container that the player put in while the tank was empty is filled later.
+- **Destroying it.** The dump buttons, the dump of the Gauge Dropper on a gauge, and emptying the dropper in the hand. The player gains nothing.
+- **Carrying it.** An item that holds a locked chemical is not a locked item. A chemical tank keeps its content when it is broken and placed again. Lock the tank item as well if that matters.
+- **Burning it** in a jetpack, a flamethrower or a scuba tank that already holds it. Lock the item.
+- The bucket mode of the fluid tank **item**, which takes and places fluids in the world. Lock the item.
+- FramedBlocks camouflage, which takes a chemical out of the held item.
 
 On Minecraft **26** (Chapters **2.x**), chemical gating is not compiled in. `chemical:` entries do nothing. Items, fluids, recipes, and dimensions still lock.
 
-Tubes follow the pipe rule above.
-
 ## Who needs the mod installed
 
-Server locks (pickup, drop, use, craft, travel, player fluid transfer) come from the **server** jar.
+Everybody: the **server** and **every client**, in the same version. **1.x** on Minecraft 1.21, **2.x** on Minecraft 26.
 
-JEI hiding needs Chapters on the **client**, same major line as the server: **1.x** on Minecraft 1.21, **2.x** on Minecraft 26.
+The server decides every lock (pickup, drop, use, craft, travel, player fluid transfer). The client jar hides the content in JEI and EMI, and refuses a locked use at once instead of a moment later.
+
+NeoForge refuses the connection when one side has Chapters and the other does not, or when the two versions do not talk the same way.

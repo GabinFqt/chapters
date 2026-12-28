@@ -24,6 +24,8 @@ This page is the **Minecraft 26** line (Chapters **2.x**, Java 25). Minecraft 1.
 
 You can soften a lock (keep it visible in JEI, or let the player hold the item). See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
 
+The server and every client need the same version of Chapters, on NeoForge 26.1.2.94 or later.
+
 Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) works if you do not want scripts. JEI, FTB Quests, and FTB Teams are optional.
 
 ## Example
@@ -67,7 +69,7 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 | `/chapters remove <players> <stage>` | Revokes it. `@a` works. Fails if no player has it |
 | `/chapters list <player>` | Stages that player has |
 | `/chapters check <player> <stage>` | `true` or `false` |
-| `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`) |
+| `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`), then reports broken files and problems |
 
 ## Wiki
 
@@ -94,7 +96,7 @@ Depend on the jar from Modrinth Maven (`https://api.modrinth.com/maven`): `maven
 
 ### Development
 
-Requirements: Java 25, NeoForge 26.1.x.
+Requirements: Java 25, NeoForge 26.1.2.94 or later.
 
 ```bash
 ./gradlew build
@@ -108,7 +110,7 @@ No mixin may stop the game. An injector captures no local variable and is not re
 
 ### Releases
 
-Tag this branch `v2.0`, `v2.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v2.*` tag runs GitHub Actions: first every job of `build.yml` (unit tests, GameTests, client harness), then, only if they all pass, the GitHub Release, Modrinth and CurseForge via `publishMods`. Use `v1.*` only on `main`.
+Tag this branch `v2.0`, `v2.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v2.*` tag runs GitHub Actions. A tag that differs from `mod_version` stops there. Then come every job of `build.yml` (unit tests, GameTests, client harness), and, only if they all pass, the GitHub Release, Modrinth and CurseForge via `publishMods`. Use `v1.*` only on `main`.
 
 Publishing uses the [`mod-publish-plugin`](https://modmuss50.github.io/mod-publish-plugin/).
 
@@ -139,7 +141,7 @@ Platforms with an empty project id are skipped.
 
 `runBareGameTestServer` starts Chapters alone, without KubeJS, JEI or the FTB mods, on the stages and tests of `src/e2ebare`. It covers what those mods hide, such as the moment tags are bound. Its count is `EXPECTED_BARE_GAMETESTS`.
 
-`runClientE2e` opens a flat creative world and checks JEI, the recipe-viewer log lines, respawn, and rejoin. It writes `run-e2e/e2e-report.md`. It needs a display. GitHub Actions runs it under `xvfb`.
+`runClientE2e` opens a flat creative world and checks JEI, the recipe-viewer log lines, respawn, and rejoin. It writes `run-e2e/e2e-report.md`, with the time JEI takes to hide and show every vanilla item (`timing` rows, never a failure). It needs a display. GitHub Actions runs it under `xvfb`.
 
 `scripts/dedicated-e2e.sh` starts a dedicated server with the locks of `src/e2e/dedicated/first`, then a client that joins it over the network. The client checks the first login, a stage granted from the server console, a login that sends only the hash of the lock list, a damaged copy of that list, a second server with other locks at the same address, and the refusal of another version of Chapters. The report is `run-e2e-dedicated/e2e-report.md`. It needs a display. With `--server-only` it opens no window and only checks that both servers start, load their locks and listen.
 

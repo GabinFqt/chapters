@@ -33,10 +33,28 @@ A solo player keeps stages on their own personal team until they join a party.
 | Moment | What Chapters does |
 | --- | --- |
 | Player **joins** a party | The party gains the union of its stages and the stages the player had. Everyone online in the party sees the combined set |
-| Player **leaves** a party | They keep a copy of the party's stages at that moment. Later grants on either side stay separate |
+| Player **leaves** a party | They keep a copy of the party's stages at that moment. Later grants on either side stay separate. To let them keep only their own, see [below](#what-a-leaving-player-keeps) |
 | First login after you **add** FTB Teams to an old world | Stages that player already had move onto their personal team. They are not dumped into a party |
 
 `/chapters reload` re-reads datapack JSON and server scripts. It does not clear stages stored on teams. Use FTB Teams' own commands to wipe team stages.
+
+### What a leaving player keeps
+
+By default, a player who joins a party and leaves it keeps all its stages. On a server where players could join a party only to copy its progress, set this in `config/chapters-common.toml`:
+
+```toml
+[ftb]
+	keepPartyStagesOnLeave = false
+```
+
+A player who leaves, or is kicked, then keeps:
+
+- The stages they had when they joined
+- The stages they were given themselves in the party: a Stage Reward they claimed, `/chapters add` on them, a script that adds to them. This counts even when the party already had the stage
+
+Not kept: what the other members earned, a stage that the party has lost since, and a stage given to the whole team, such as an FTB Quests reward set as a **team reward**. The party itself loses nothing.
+
+You can change the option at any time: it is read when a player leaves. Stages earned in a party before Chapters 1.9 (2.9 on Minecraft 26) were not recorded as anybody's own, so for those parties only the stages from before the party count.
 
 ### Turn party sharing off
 

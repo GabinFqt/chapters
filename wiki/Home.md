@@ -6,10 +6,12 @@ A stage is an id you choose, like `mypack:iron_age`. `/chapters`, KubeJS, and th
 
 | Minecraft | Jar | Java |
 | --- | --- | --- |
-| **1.21** (NeoForge 21.1) | **1.x** | 21 |
-| **26** (NeoForge 26.1) | **2.x** | 25 |
+| **1.21.1** (NeoForge 21.1.264 or later) | **1.x** | 21 |
+| **26.1.2** (NeoForge 26.1.2.94 or later) | **2.x** | 25 |
 
 The jar ships **no** stages. You write them.
+
+Put the same version on the server and on every client: NeoForge refuses a player without it.
 
 - **[Releases](https://github.com/GabinFqt/chapters/releases)** (pick the jar for your Minecraft version)
 - **[Open an issue](https://github.com/GabinFqt/chapters/issues)** if a page is wrong or missing

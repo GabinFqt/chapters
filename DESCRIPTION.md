@@ -26,7 +26,7 @@ The slug stays `chapters` on both sites, so every existing link keeps working.
 - **One jar, no addon.** FTB Quests stage rewards and tasks, FTB Teams, KubeJS, JEI, and EMI work as soon as they are installed. All are optional.
 - **Teams own their stages.** With FTB Teams, a stage belongs to the party: a player who joins later has it too.
 - **Built for large packs.** A lock check is one lookup, whatever the number of locked items. Locking 20 000 items costs the server the same as locking 20.
-- **Tested on a real server and a real client** at every change: 91 game tests, plus JEI and EMI runs.
+- **Tested on a real server and a real client** at every change: 99 game tests, plus JEI and EMI runs.
 - **Minecraft 26.1** is supported today, next to 1.21.1.
 - **Open source, MIT.**
 
@@ -109,7 +109,7 @@ Copy from the next line through the end of this section.
 - **One jar, no addon.** FTB Quests stage rewards and tasks, FTB Teams, KubeJS, JEI, and EMI work as soon as they are installed. All are optional.
 - **Teams own their stages.** With FTB Teams, a stage belongs to the party: a player who joins later has it too.
 - **Built for large packs.** A lock check is one lookup, whatever the number of locked items. Locking 20 000 items costs the server the same as locking 20.
-- **Tested on a real server and a real client** at every change: 91 game tests, plus JEI and EMI runs.
+- **Tested on a real server and a real client** at every change: 99 game tests, plus JEI and EMI runs.
 - **Minecraft 26.1** is supported today, next to 1.21.1.
 - **Open source, MIT.**
 

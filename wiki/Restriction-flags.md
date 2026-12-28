@@ -58,7 +58,7 @@ Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse
 | `preventUse` | Items | The player cannot use it, place it, hit or break with it, wear it, or keep it in the offhand |
 | `preventCraft` | Items, recipe ids | The vanilla crafting grid will not produce it |
 | `preventStationCraft` | Items, recipe ids | The smithing table, stonecutter, furnaces, and Crafter will not produce it. Only while `preventCraft` is on too |
-| `hideInJei` | Items, fluids, chemicals, recipes | Hidden in JEI |
+| `hideInJei` | Items, fluids, chemicals, recipes | Hidden in JEI, and in EMI on Minecraft 1.21 |
 | `preventTransfer` | Fluids, chemicals | The player cannot place, fill, or transfer it (buckets, glass bottles, cauldrons, and tanks) |
 | `preventTravel` | Dimensions | Travel is cancelled, and a player already inside is sent back to the Overworld |
 
@@ -69,7 +69,7 @@ Who a furnace or a Crafter answers to, other machines, and pipes: [[Limits]].
 Added after the other flags, and `true` by default like them. A stage that lets the player hold an item (`dropFromInventory: false`) refuses its use until you also write `preventUse: false`.
 
 - **Right click**: in the air, on a block, on an entity. Only the item in the acting hand counts. A chest, a lever, or a door still answers a player who holds a locked item. An entity does not answer that hand, but it can answer an empty offhand.
-- **Left click**: hitting an entity, stabbing with a spear, and breaking a block with the locked item in the main hand.
+- **Left click**: hitting an entity, stabbing with a spear (Minecraft 26), and breaking a block with the locked item in the main hand.
 - **Wearing**: a locked armour piece, or a locked item in the offhand, goes back to the inventory at once. It is dropped when the inventory is full, or when `dropFromInventory` is on.
 - A locked totem of undying does not save the player.
 
@@ -77,7 +77,7 @@ A filled bucket of a locked **fluid** is not covered here: `preventTransfer` on 
 
 ### Picked up, then dropped
 
-`preventPickup: false` with `dropFromInventory: true` lets the player pick the item up, and the inventory drop throws it out again. It then stays on the ground until the player has the stage. If the player should keep it, set `dropFromInventory: false` too.
+`preventPickup: false` with `dropFromInventory: true` lets the player pick the item up, and the inventory drop throws it out again. It then stays on the ground, for this player or their FTB team and without despawning, until they have the stage. If the player should keep it, set `dropFromInventory: false` too.
 
 ### Creative, spectator, and machines
 

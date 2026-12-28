@@ -34,19 +34,24 @@ public final class HookCheck {
     }
 
     public static final List<HookedClass> ALL = List.of(
+            new HookedClass("AbstractArrowMixin", "net.minecraft.world.entity.projectile.arrow.AbstractArrow", null, List.of(
+                    new Hook("chapters$blockPickup", "picking up a locked arrow or trident stuck in the ground"))),
             new HookedClass("AbstractContainerMenuMixin", "net.minecraft.world.inventory.AbstractContainerMenu", null, List.of(
                     new Hook("chapters$refuseLockedClick",
                             "moving a locked item in a menu, or taking a locked result that still shows (the inventory check still runs every second)"),
                     new Hook("chapters$holdChemicalActor", "moving a locked Mekanism chemical through a menu"))),
             new HookedClass("AbstractFurnaceBlockEntityMixin", "net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity", null, List.of(
                     new Hook("chapters$hideLockedRecipe", "locked recipes in furnaces, blast furnaces and smokers"))),
+            new HookedClass("BottleItemMixin", "net.minecraft.world.item.BottleItem", null, List.of(
+                    new Hook("chapters$blockFill", "filling a glass bottle from locked water"))),
             new HookedClass("BucketItemMixin", "net.minecraft.world.item.BucketItem", null, List.of(
                     new Hook("chapters$gateBucketUse", "using a bucket of a locked fluid (placing it has its own check)"),
                     new Hook("chapters$gateBucketPickup", "filling a bucket with a locked fluid"),
                     new Hook("chapters$gateBucketPlace", "emptying a bucket of a locked fluid"))),
             new HookedClass("CauldronInteractionsMixin", "net.minecraft.core.cauldron.CauldronInteractions", null, List.of(
                     new Hook("chapters$gateCauldronFill", "taking a locked fluid out of a cauldron with a bucket"),
-                    new Hook("chapters$gateCauldronEmpty", "emptying a bucket of a locked fluid into a cauldron"))),
+                    new Hook("chapters$gateCauldronEmpty", "emptying a bucket of a locked fluid into a cauldron"),
+                    new Hook("chapters$gateCauldronBottles", "moving locked water between a bottle and a cauldron"))),
             new HookedClass("CrafterBlockMixin", "net.minecraft.world.level.block.CrafterBlock", null, List.of(
                     new Hook("chapters$hideLockedRecipe", "locked recipes in Crafters"))),
             new HookedClass("CrafterMenuMixin", "net.minecraft.world.inventory.CrafterMenu", null, List.of(
@@ -61,6 +66,11 @@ public final class HookCheck {
                     new Hook("chapters$blockTransferByStack", "moving an exact amount of a locked fluid between a container and a tank"))),
             new HookedClass("PiercingWeaponMixin", "net.minecraft.world.item.component.PiercingWeapon", null, List.of(
                     new Hook("chapters$refuseLockedWeapon", "stabbing with a locked spear"))),
+            new HookedClass("ServerGamePacketListenerImplMixin", "net.minecraft.server.network.ServerGamePacketListenerImpl", null, List.of(
+                    new Hook("chapters$dropLockedBeforeRecipe",
+                            "filling a crafting grid from the recipe book with a locked item (the inventory check still runs every second)"),
+                    new Hook("chapters$dropLockedBeforeTrade",
+                            "paying a villager with a locked item from the trade list (the inventory check still runs every second)"))),
             new HookedClass("SmithingMenuMixin", "net.minecraft.world.inventory.SmithingMenu", null, List.of(
                     new Hook("chapters$hideLockedResult", "locked recipes in the smithing table"))),
             new HookedClass("StonecutterMenuMixin", "net.minecraft.world.inventory.StonecutterMenu", null, List.of(

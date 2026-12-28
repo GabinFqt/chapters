@@ -1,0 +1,36 @@
+package com.gabinx.chapters.mixin;
+
+import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.stage.LockResolver;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.item.ItemStack;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** An arrow or a trident stuck in the ground is no item entity: no pickup event fires when a player walks over it. */
+@Mixin(AbstractArrow.class)
+public abstract class AbstractArrowMixin {
+    @Shadow
+    protected abstract ItemStack getPickupItem();
+
+    @Inject(
+            method = "playerTouch",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/entity/projectile/arrow/AbstractArrow;tryPickup(Lnet/minecraft/world/entity/player/Player;)Z"
+            ),
+            cancellable = true,
+            require = 0
+    )
+    private void chapters$blockPickup(Player player, CallbackInfo ci) {
+        if (player instanceof ServerPlayer serverPlayer
+                && LockResolver.isRestricted(serverPlayer, getPickupItem(), Restriction.PICKUP)) {
+            ci.cancel();
+        }
+    }
+}

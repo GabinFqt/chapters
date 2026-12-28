@@ -1,20 +1,20 @@
 package com.gabinx.chapters.e2e.gametest;
 
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.ChaptersRegistries;
 import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.api.TeamStageResult;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
-import com.gabinx.chapters.stage.EffectiveStages;
-import com.gabinx.chapters.stage.PlayerStages;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.e2e.StageEventLog;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
+import com.gabinx.chapters.stage.EffectiveStages;
+import com.gabinx.chapters.stage.PlayerStages;
 import com.gabinx.chapters.stage.StageManager;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
 import dev.ftb.mods.ftbteams.api.TeamStagesHelper;
@@ -355,6 +355,26 @@ public class TeamGameTests {
         helper.assertTrue(
                 E2eSupport.smeltCactus(helper, pos).is(Items.GREEN_DYE),
                 "a stage won by B should open the furnace A placed, even while A is away");
+        helper.succeed();
+    }
+
+    /** Attempt: log out in the locked dimension with locked items, and lose both stages while away. */
+    public static void stageLostWhileOffline_locksAtLogin(GameTestHelper helper) {
+        Solo solo = solo(helper);
+        ServerPlayer player = solo.player();
+        E2eSupport.grant(player, E2eStages.END_TRAVEL);
+        E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
+        player.teleportTo(player.level().getServer().getLevel(Level.END), 0.5, 80, 0.5, Set.<Relative>of(), 0, 0, false);
+        E2eSupport.give(player, Items.PRISMARINE_SHARD, 2);
+        E2eSupport.logOut(player);
+        helper.assertTrue(player.level().dimension() == Level.END, "the player should log out in the End");
+        TeamStagesHelper.removeTeamStage(solo.team(), E2eStages.END_TRAVEL.toString());
+        TeamStagesHelper.removeTeamStage(solo.team(), E2eStages.FULL_PRISMARINE.toString());
+
+        ServerPlayer back = E2ePlayers.rejoin(helper, player).player();
+        helper.assertTrue(back.level().dimension() == Level.OVERWORLD, "login should send the player out of the End");
+        E2eSupport.settle(back);
+        helper.assertTrue(E2eSupport.count(back, Items.PRISMARINE_SHARD) == 0, "the locked item should be dropped");
         helper.succeed();
     }
 

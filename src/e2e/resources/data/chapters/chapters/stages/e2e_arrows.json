@@ -1,0 +1,9 @@
+{
+  "restrictions": {
+    "dropFromInventory": false,
+    "hideInJei": false
+  },
+  "items": [
+    "minecraft:arrow"
+  ]
+}

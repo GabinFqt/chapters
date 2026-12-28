@@ -53,13 +53,13 @@ Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse
 
 | Flag | Applies to | While locked and `true` |
 | --- | --- | --- |
-| `preventPickup` | Items | No picking the item up off the ground |
+| `preventPickup` | Items | No picking the item up off the ground, including an arrow or a trident stuck in a block |
 | `dropFromInventory` | Items, and filled buckets of a locked fluid | Dropped from the inventory, about once a second, and again when the stage is removed. The stack on the cursor counts too, and a locked stack cannot be moved in a menu |
 | `preventUse` | Items | The player cannot use it, place it, hit or break with it, wear it, or keep it in the offhand |
 | `preventCraft` | Items, recipe ids | The vanilla crafting grid will not produce it |
 | `preventStationCraft` | Items, recipe ids | The smithing table, stonecutter, furnaces, and Crafter will not produce it. Only while `preventCraft` is on too |
 | `hideInJei` | Items, fluids, chemicals, recipes | Hidden in JEI |
-| `preventTransfer` | Fluids, chemicals | The player cannot place, fill, or transfer it (buckets, cauldrons, and tanks) |
+| `preventTransfer` | Fluids, chemicals | The player cannot place, fill, or transfer it (buckets, glass bottles, cauldrons, and tanks) |
 | `preventTravel` | Dimensions | Travel is cancelled, and a player already inside is sent back to the Overworld |
 
 Who a furnace or a Crafter answers to, other machines, and pipes: [[Limits]].

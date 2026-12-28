@@ -19,6 +19,9 @@ public final class E2eStages {
     /** Smithing, stonecutting and Crafter recipes by id, and the green dye item for furnaces. */
     public static final Identifier STATIONS = id("e2e_stations");
 
+    /** Arrows: no pickup, but they may stay in the inventory. */
+    public static final Identifier ARROWS = id("e2e_arrows");
+
     private E2eStages() {
     }
 

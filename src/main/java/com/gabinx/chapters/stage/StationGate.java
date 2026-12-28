@@ -36,20 +36,24 @@ public final class StationGate {
 
     /** Empties the result slot of a station menu when its player may not craft what it shows. */
     public static void clearLockedResult(ServerPlayer player, AbstractContainerMenu menu, int resultSlot) {
-        if (StageManager.get().book().hasNoCraftLocks() || LockResolver.isMachine(player)) {
-            return;
-        }
         Slot slot = menu.getSlot(resultSlot);
-        ItemStack result = slot.getItem();
-        // A non-empty result means the menu just stored the matched recipe via setRecipeUsed.
-        if (result.isEmpty()
-                || !(slot.container instanceof ResultContainer container)
-                || container.getRecipeUsed() == null
-                || !blocks(container.getRecipeUsed().id().identifier(), result, () -> EffectiveStages.view(player))) {
+        if (!isLockedResult(player, slot)) {
             return;
         }
         // The client does not work out results by itself, so the menu's own sync is enough.
         slot.set(ItemStack.EMPTY);
+    }
+
+    /** Whether the slot shows the result of a recipe that the player may not craft in a station. */
+    public static boolean isLockedResult(ServerPlayer player, Slot slot) {
+        ItemStack result = slot.getItem();
+        // A menu stores the recipe of a non-empty result via setRecipeUsed. An anvil or a grindstone has none.
+        return !result.isEmpty()
+                && slot.container instanceof ResultContainer container
+                && container.getRecipeUsed() != null
+                && !StageManager.get().book().hasNoCraftLocks()
+                && !LockResolver.isMachine(player)
+                && blocks(container.getRecipeUsed().id().identifier(), result, () -> EffectiveStages.view(player));
     }
 
     /** The recipe a furnace found, or nothing when it is locked for the owner. Runs on every tick of a lit furnace. */

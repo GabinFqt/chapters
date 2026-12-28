@@ -4,6 +4,7 @@ import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
+import com.gabinx.chapters.stage.StationGate;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -59,8 +60,9 @@ public final class CraftingHandler {
     }
 
     /**
-     * Whether a click would take a locked result out of a crafting grid. The grid normally hides it, but a result that
-     * was already there when the player lost the stage stays until the grid changes. Refused before anything moves, so
+     * Whether a click would take a locked result out of a crafting grid, a smithing table or a stonecutter. They
+     * normally hide it, but a result that was already there when the player lost the stage stays until the input
+     * changes. Refused before anything moves, so
      * the ingredients stay too.
      */
     public static boolean refusesTake(AbstractContainerMenu menu, int slotId, ContainerInput containerInput, Player clicker) {
@@ -68,12 +70,21 @@ public final class CraftingHandler {
                 || !TAKES.contains(containerInput)
                 || slotId < 0
                 || slotId >= menu.slots.size()
-                || !(menu.getSlot(slotId) instanceof ResultSlot slot)
-                || slot.getItem().isEmpty()
                 || StageManager.get().book().hasNoCraftLocks()) {
             return false;
         }
+        Slot slot = menu.getSlot(slotId);
         ItemStack result = slot.getItem();
+        if (result.isEmpty()) {
+            return false;
+        }
+        if (!(slot instanceof ResultSlot)) {
+            if (!StationGate.isLockedResult(player, slot)) {
+                return false;
+            }
+            tellBlocked(player, result, LockResolver.isRestricted(player, result, Restriction.STATION));
+            return true;
+        }
         boolean itemLocked = LockResolver.isRestricted(player, result, Restriction.CRAFT);
         boolean recipeLocked = !itemLocked
                 && slot.container instanceof ResultContainer container

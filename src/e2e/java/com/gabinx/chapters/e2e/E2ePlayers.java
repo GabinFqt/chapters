@@ -6,16 +6,21 @@ import com.gabinx.chapters.network.ClientboundStagesPayload;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.registration.ChannelAttributes;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
@@ -25,6 +30,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -77,10 +83,31 @@ public final class E2ePlayers {
 
     /** {@code creative} is false for crafting tests, where creative click behavior would hide a blocked take. */
     public static Joined join(GameTestHelper helper, boolean creative) {
-        ServerLevel level = helper.getLevel();
         UUID uuid = UUID.randomUUID();
         String name = ("e" + uuid.toString().replace("-", "")).substring(0, 16);
-        GameProfile profile = new GameProfile(uuid, name);
+        Joined joined = connect(helper.getLevel(), new GameProfile(uuid, name), creative, Optional.empty());
+        Vec3 feet = helper.absoluteVec(new Vec3(2.5, 1.0, 2.5));
+        joined.player().teleportTo(feet.x, feet.y, feet.z);
+        return joined;
+    }
+
+    /**
+     * Logs a player who left back in from their player file. They stay where the login puts them. Since 26 the file is
+     * read by the configuration task {@code PrepareSpawnTask}, which a mock connection never runs: same steps here.
+     */
+    public static Joined rejoin(GameTestHelper helper, ServerPlayer left) {
+        MinecraftServer server = helper.getLevel().getServer();
+        CompoundTag tag = server.getPlayerList().loadPlayerData(left.nameAndId()).orElseThrow(
+                () -> new IllegalStateException("no player file for " + left.getScoreboardName()));
+        ValueInput file = TagValueInput.create(ProblemReporter.DISCARDING, server.registryAccess(), tag);
+        ServerLevel level = file.read(ServerPlayer.SavedPosition.MAP_CODEC)
+                .flatMap(ServerPlayer.SavedPosition::dimension)
+                .map(server::getLevel)
+                .orElseThrow(() -> new IllegalStateException("no dimension in the player file"));
+        return connect(level, left.getGameProfile(), left.isCreative(), Optional.of(file));
+    }
+
+    private static Joined connect(ServerLevel level, GameProfile profile, boolean creative, Optional<ValueInput> file) {
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
         ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation()) {
             @Override
@@ -96,10 +123,11 @@ public final class E2ePlayers {
         // Respawn builds a plain ServerPlayer on this connection. NeoForge refuses to tick a
         // plain player whose connection never went through the configuration sync task.
         markConfigSynced(connection);
+        file.ifPresent(player::load);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        // The server ignores what a player does with their hands until their client says that the world is on screen.
+        player.connection.markClientLoaded();
         player.setGameMode(creative ? GameType.CREATIVE : GameType.SURVIVAL);
-        Vec3 feet = helper.absoluteVec(new Vec3(2.5, 1.0, 2.5));
-        player.teleportTo(feet.x, feet.y, feet.z);
         return new Joined(player, channel);
     }
 

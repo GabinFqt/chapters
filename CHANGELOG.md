@@ -1,3 +1,28 @@
+# Chapters 2.9
+
+Client and server need this same version: the lock list is sent in a new way.
+
+## Closed ways around a lock
+- **Bottles**: glass bottles and water bottles now follow a fluid lock, on sources and cauldrons. If you lock water, players can no longer fill bottles.
+- **Arrows**: `preventPickup` now covers arrows and tridents stuck in the ground.
+- **Stations**: a smithing table or stonecutter result can no longer be taken after the stage is lost.
+- **Menus**: a locked item just received can no longer be spent through the recipe book or a villager's trade list, and a locked stack no longer leaves a bundle by right click.
+
+## Performance
+- **Login**: a player who comes back no longer downloads the whole lock list. The client keeps a copy, and the server sends it again only when the locks have changed.
+- **Many players**: the server prepares the lock list once after a reload, instead of once for each player.
+- **Measured at every build**: the wiki has a new page, [Performance](https://github.com/GabinFqt/chapters/wiki/Performance), with the numbers for 20 000 locked items. The build fails when one of them gets out of hand.
+
+## Fixes
+- **Other mods**: another mod that changes the same game code no longer crashes the game because of Chapters. Only that lock is lost, and the log names it (`Lock not enforced`).
+- **Tanks**: a tank that fails in the middle of a transfer no longer leaves pipes judged against the player who used it.
+- **Changing servers**: the client forgets stages and locks when it leaves a server.
+
+## Known limit
+- **Tanks of other mods**: a tank that uses NeoForge's newer fluid helper (`transfer.fluid.FluidUtil`) does not follow fluid locks yet. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
+
+---
+
 # Chapters 2.8
 
 Client and server need this same version: the lock list sent to the client has a new part.

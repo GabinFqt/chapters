@@ -61,7 +61,11 @@ These are not checked:
 
 ## Pipes and automation
 
-A player placing or filling a vanilla bucket or a glass bottle, filling a tank, or moving a fluid or chemical through a GUI is blocked when `preventTransfer` is on (the default).
+A player placing or filling a vanilla bucket or a glass bottle, or using a bucket on a tank that relies on NeoForge's fluid helper, is blocked when `preventTransfer` is on (the default).
+
+On **26**, NeoForge has two fluid helpers, and Chapters checks only the older one (`net.neoforged.neoforge.fluids.FluidUtil`). A tank from a mod that uses the newer one (`net.neoforged.neoforge.transfer.fluid.FluidUtil`) still gives a locked fluid to a player and takes it from them. A filled bucket of that fluid is still a locked item.
+
+What a fluid container gives to a machine from a slot of its screen is not checked. A filled bucket is stopped there anyway: it counts as a locked item.
 
 A pipe, tube, or other insert that runs with no player attached still moves the fluid or chemical. So does a machine that acts as a player, and a dispenser with a bucket: it places and picks up a locked fluid in the world. The filled bucket stays locked for the player. Do not count on pipes to enforce a stage.
 
@@ -105,6 +109,8 @@ EMI: 1.21 line only for now. EMI has no build for Minecraft 26.1, so Chapters **
 Travel into a locked dimension is cancelled: portals, `/tp`, ender pearls, vehicles, and other vanilla teleports.
 
 A bed or a respawn anchor in a locked dimension does not help: the player is sent to the Overworld spawn right after the respawn.
+
+It can also close the way out of the End. The exit portal leads to the player's respawn point, so when that point is in a locked dimension, the portal should do nothing for a player who has already seen the credits. Setting another respawn point or dying gets them out. This comes from reading the game code and was not tested.
 
 A player who is already inside is sent to the **Overworld spawn** on login, on respawn, when they lose the stage, and when definitions reload.
 

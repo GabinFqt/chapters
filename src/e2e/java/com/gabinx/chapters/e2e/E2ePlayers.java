@@ -76,10 +76,20 @@ public final class E2ePlayers {
 
     /** {@code creative} is false for crafting tests, where creative click behavior would hide a blocked take. */
     public static Joined join(GameTestHelper helper, boolean creative) {
-        ServerLevel level = helper.getLevel();
         UUID uuid = UUID.randomUUID();
         String name = ("e" + uuid.toString().replace("-", "")).substring(0, 16);
-        GameProfile profile = new GameProfile(uuid, name);
+        Joined joined = connect(helper.getLevel(), new GameProfile(uuid, name), creative);
+        Vec3 feet = helper.absoluteVec(new Vec3(2.5, 1.0, 2.5));
+        joined.player().teleportTo(feet.x, feet.y, feet.z);
+        return joined;
+    }
+
+    /** Logs a player who left back in from their player file. They stay where the login puts them. */
+    public static Joined rejoin(GameTestHelper helper, ServerPlayer left) {
+        return connect(helper.getLevel(), left.getGameProfile(), left.isCreative());
+    }
+
+    private static Joined connect(ServerLevel level, GameProfile profile, boolean creative) {
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
         ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation()) {
             @Override
@@ -99,8 +109,6 @@ public final class E2ePlayers {
         acceptModPayloads(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.setGameMode(creative ? GameType.CREATIVE : GameType.SURVIVAL);
-        Vec3 feet = helper.absoluteVec(new Vec3(2.5, 1.0, 2.5));
-        player.teleportTo(feet.x, feet.y, feet.z);
         return new Joined(player, channel);
     }
 

@@ -26,14 +26,13 @@ public abstract class StonecutterMenuMixin {
 
     @Inject(
             method = "<init>(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/inventory/ContainerLevelAccess;)V",
-            at = @At("TAIL"),
-            require = 0
+            at = @At("TAIL")
     )
     private void chapters$rememberPlayer(int id, Inventory inventory, ContainerLevelAccess access, CallbackInfo ci) {
         this.chapters$player = inventory.player instanceof ServerPlayer serverPlayer ? serverPlayer : null;
     }
 
-    @Inject(method = "setupResultSlot", at = @At("RETURN"), require = 0)
+    @Inject(method = "setupResultSlot", at = @At("RETURN"))
     private void chapters$hideLockedResult(CallbackInfo ci) {
         if (this.chapters$player != null) {
             StationGate.clearLockedResult(

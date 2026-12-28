@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 /** The Deployer over a belt or a depot. Without a recipe it lets the item pass. */
 @Mixin(value = DeployerBlockEntity.class, remap = false)
 public abstract class DeployerBlockEntityMixin {
-    @ModifyReturnValue(method = "getRecipe", at = @At("RETURN"), require = 0)
+    @ModifyReturnValue(method = "getRecipe", at = @At("RETURN"))
     private RecipeHolder<?> chapters$hideLockedRecipe(RecipeHolder<?> found) {
         return found == null || CreateGate.mayUse((BlockEntity) (Object) this, found) ? found : null;
     }

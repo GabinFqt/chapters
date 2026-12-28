@@ -18,8 +18,7 @@ public abstract class FlintAndSteelItemMixin {
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/level/block/BaseFireBlock;canBePlacedAt(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z"
-            ),
-            require = 0
+            )
     )
     private boolean chapters$refuseLockedFire(boolean fits, @Local(argsOnly = true) UseOnContext context) {
         if (!fits) {

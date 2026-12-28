@@ -15,8 +15,7 @@ public abstract class BrewingStandBlockEntityMixin {
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/level/block/entity/BrewingStandBlockEntity;isBrewable(Lnet/minecraft/world/item/alchemy/PotionBrewing;Lnet/minecraft/core/NonNullList;)Z"
-            ),
-            require = 0
+            )
     )
     private static boolean chapters$refuseLockedBrew(
             boolean brewable, @Local(argsOnly = true) BrewingStandBlockEntity stand) {

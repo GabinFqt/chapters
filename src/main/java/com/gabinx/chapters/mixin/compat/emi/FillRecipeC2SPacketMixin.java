@@ -13,8 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class FillRecipeC2SPacketMixin {
     @Inject(
         method = "apply(Lnet/minecraft/world/entity/player/Player;)V",
-        at = @At("HEAD"),
-        require = 0
+        at = @At("HEAD")
     )
     private void chapters$dropLockedBeforeFill(Player player, CallbackInfo ci) {
         if (player instanceof ServerPlayer serverPlayer) {

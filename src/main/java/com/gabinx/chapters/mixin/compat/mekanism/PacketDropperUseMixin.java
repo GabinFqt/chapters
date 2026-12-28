@@ -22,8 +22,7 @@ public abstract class PacketDropperUseMixin {
     @Inject(
         method = "transferBetweenTanks(Lmekanism/api/chemical/IChemicalTank;Lmekanism/api/chemical/IChemicalTank;Lnet/minecraft/world/entity/player/Player;)V",
         at = @At("HEAD"),
-        cancellable = true,
-        require = 0
+        cancellable = true
     )
     private static void chapters$refuseChemical(IChemicalTank from, IChemicalTank to, Player player, CallbackInfo ci) {
         if (ChemicalGate.refuses(player, from.getStack())) {
@@ -34,8 +33,7 @@ public abstract class PacketDropperUseMixin {
     @Inject(
         method = "transferBetweenTanks(Lmekanism/api/fluid/IExtendedFluidTank;Lmekanism/api/fluid/IExtendedFluidTank;Lnet/minecraft/world/entity/player/Player;)V",
         at = @At("HEAD"),
-        cancellable = true,
-        require = 0
+        cancellable = true
     )
     private static void chapters$refuseFluid(IExtendedFluidTank from, IExtendedFluidTank to, Player player, CallbackInfo ci) {
         if (player instanceof ServerPlayer serverPlayer

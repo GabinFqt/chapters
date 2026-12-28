@@ -18,8 +18,7 @@ public abstract class HopperBlockEntityMixin {
     @Inject(
             method = "addItem(Lnet/minecraft/world/Container;Lnet/minecraft/world/entity/item/ItemEntity;)Z",
             at = @At("HEAD"),
-            cancellable = true,
-            require = 0
+            cancellable = true
     )
     private static void chapters$leaveKeptStack(Container hopper, ItemEntity item, CallbackInfoReturnable<Boolean> cir) {
         if (InventoryAuditor.isKeptForOwner(item)) {

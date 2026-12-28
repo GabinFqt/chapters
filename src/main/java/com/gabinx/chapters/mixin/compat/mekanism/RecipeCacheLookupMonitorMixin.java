@@ -20,8 +20,7 @@ public abstract class RecipeCacheLookupMonitorMixin {
             method = "createNewCachedRecipe",
             at = @At(
                     value = "INVOKE",
-                    target = "Lmekanism/common/recipe/lookup/IRecipeLookupHandler;createNewCachedRecipe(Lmekanism/api/recipes/MekanismRecipe;I)Lmekanism/api/recipes/cache/CachedRecipe;"),
-            require = 0
+                    target = "Lmekanism/common/recipe/lookup/IRecipeLookupHandler;createNewCachedRecipe(Lmekanism/api/recipes/MekanismRecipe;I)Lmekanism/api/recipes/cache/CachedRecipe;")
     )
     private CachedRecipe<?> chapters$attachPermit(
             IRecipeLookupHandler<?> machine, MekanismRecipe<?> recipe, int index, Operation<CachedRecipe<?>> original) {

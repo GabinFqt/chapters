@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
  */
 @Mixin(value = BasinOperatingBlockEntity.class, remap = false)
 public abstract class BasinOperatingBlockEntityMixin {
-    @ModifyReturnValue(method = "matchBasinRecipe", at = @At("RETURN"), require = 0)
+    @ModifyReturnValue(method = "matchBasinRecipe", at = @At("RETURN"))
     private boolean chapters$refuseLockedRecipe(boolean matches, @Local(argsOnly = true) Recipe<?> recipe) {
         return matches && CreateGate.mayUse((BlockEntity) (Object) this, recipe);
     }

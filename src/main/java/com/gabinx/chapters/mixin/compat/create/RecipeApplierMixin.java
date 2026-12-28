@@ -21,8 +21,7 @@ public abstract class RecipeApplierMixin {
     @Inject(
             method = "applyRecipeOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/crafting/Recipe;Z)Ljava/util/List;",
             at = @At("HEAD"),
-            cancellable = true,
-            require = 0
+            cancellable = true
     )
     private static void chapters$refuseLockedRecipe(
             Level level, ItemStack stack, Recipe<?> recipe, boolean returnRemainder, CallbackInfoReturnable<List<ItemStack>> cir) {

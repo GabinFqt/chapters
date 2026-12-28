@@ -22,8 +22,7 @@ public abstract class CrafterBlockMixin {
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/level/block/CrafterBlock;getPotentialResults(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/crafting/CraftingInput;)Ljava/util/Optional;"
-            ),
-            require = 0
+            )
     )
     private Optional<RecipeHolder<CraftingRecipe>> chapters$hideLockedRecipe(
             Optional<RecipeHolder<CraftingRecipe>> found, BlockState state, ServerLevel level, BlockPos pos) {

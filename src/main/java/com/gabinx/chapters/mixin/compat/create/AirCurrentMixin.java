@@ -27,8 +27,7 @@ public abstract class AirCurrentMixin {
             method = "tickAffectedEntities",
             at = @At(
                     value = "INVOKE",
-                    target = "Lcom/simibubi/create/content/kinetics/fan/processing/FanProcessing;applyProcessing(Lnet/minecraft/world/entity/item/ItemEntity;Lcom/simibubi/create/content/kinetics/fan/processing/FanProcessingType;)Z"),
-            require = 0
+                    target = "Lcom/simibubi/create/content/kinetics/fan/processing/FanProcessing;applyProcessing(Lnet/minecraft/world/entity/item/ItemEntity;Lcom/simibubi/create/content/kinetics/fan/processing/FanProcessingType;)Z")
     )
     private boolean chapters$holdFanForEntity(ItemEntity item, FanProcessingType type, Operation<Boolean> original) {
         return source instanceof BlockEntity fan
@@ -41,8 +40,7 @@ public abstract class AirCurrentMixin {
             method = "lambda$tickAffectedHandlers$0",
             at = @At(
                     value = "INVOKE",
-                    target = "Lcom/simibubi/create/content/kinetics/fan/processing/FanProcessing;applyProcessing(Lcom/simibubi/create/content/kinetics/belt/transport/TransportedItemStack;Lnet/minecraft/world/level/Level;Lcom/simibubi/create/content/kinetics/fan/processing/FanProcessingType;)Lcom/simibubi/create/content/kinetics/belt/behaviour/TransportedItemStackHandlerBehaviour$TransportedResult;"),
-            require = 0
+                    target = "Lcom/simibubi/create/content/kinetics/fan/processing/FanProcessing;applyProcessing(Lcom/simibubi/create/content/kinetics/belt/transport/TransportedItemStack;Lnet/minecraft/world/level/Level;Lcom/simibubi/create/content/kinetics/fan/processing/FanProcessingType;)Lcom/simibubi/create/content/kinetics/belt/behaviour/TransportedItemStackHandlerBehaviour$TransportedResult;")
     )
     private TransportedResult chapters$holdFanForBelt(
             TransportedItemStack item, Level level, FanProcessingType type, Operation<TransportedResult> original) {

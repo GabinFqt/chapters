@@ -26,8 +26,7 @@ public abstract class MillstoneBlockEntityMixin {
             method = {"tick", "process"},
             at = @At(
                     value = "INVOKE",
-                    target = "Lcom/simibubi/create/content/kinetics/millstone/MillingRecipe;matches(Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/level/Level;)Z"),
-            require = 0
+                    target = "Lcom/simibubi/create/content/kinetics/millstone/MillingRecipe;matches(Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/level/Level;)Z")
     )
     private boolean chapters$dropLastRecipe(MillingRecipe last, RecipeInput input, Level level, Operation<Boolean> original) {
         return original.call(last, input, level) && CreateGate.mayUse((BlockEntity) (Object) this, last);
@@ -37,8 +36,7 @@ public abstract class MillstoneBlockEntityMixin {
             method = {"tick", "process"},
             at = @At(
                     value = "INVOKE",
-                    target = "Lcom/simibubi/create/AllRecipeTypes;find(Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/level/Level;)Ljava/util/Optional;"),
-            require = 0
+                    target = "Lcom/simibubi/create/AllRecipeTypes;find(Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/level/Level;)Ljava/util/Optional;")
     )
     private Optional<RecipeHolder<MillingRecipe>> chapters$hideLockedRecipe(Optional<RecipeHolder<MillingRecipe>> found) {
         return CreateGate.filter((BlockEntity) (Object) this, found);

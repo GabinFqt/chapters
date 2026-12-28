@@ -20,8 +20,7 @@ public abstract class RecipeGridHandlerMixin {
             method = "tryToApplyRecipe",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/world/item/crafting/RecipeManager;getRecipeFor(Lnet/minecraft/world/item/crafting/RecipeType;Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/level/Level;)Ljava/util/Optional;"),
-            require = 0
+                    target = "Lnet/minecraft/world/item/crafting/RecipeManager;getRecipeFor(Lnet/minecraft/world/item/crafting/RecipeType;Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/level/Level;)Ljava/util/Optional;")
     )
     private static Optional<RecipeHolder<CraftingRecipe>> chapters$hideLockedCrafting(
             Optional<RecipeHolder<CraftingRecipe>> found, @Local CraftingInput input) {
@@ -32,8 +31,7 @@ public abstract class RecipeGridHandlerMixin {
             method = "tryToApplyRecipe",
             at = @At(
                     value = "INVOKE",
-                    target = "Lcom/simibubi/create/AllRecipeTypes;find(Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/level/Level;)Ljava/util/Optional;"),
-            require = 0
+                    target = "Lcom/simibubi/create/AllRecipeTypes;find(Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/level/Level;)Ljava/util/Optional;")
     )
     private static Optional<RecipeHolder<Recipe<CraftingInput>>> chapters$hideLockedMechanical(
             Optional<RecipeHolder<Recipe<CraftingInput>>> found, @Local CraftingInput input) {

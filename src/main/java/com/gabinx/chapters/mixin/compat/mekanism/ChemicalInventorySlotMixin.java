@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * involved, so a locked chemical has to be refused when the player puts the item in. Mekanism asks the tank directly
  * there, which {@link ChemicalUtilsMixin} does not see.
  * <p>
- * This class is not in Mekanism's API: with {@code require = 0} a later version can move it without stopping the game.
+ * This class is not in Mekanism's API: a later version can move it, which costs this lock and not the game.
  */
 @Mixin(targets = "mekanism.common.inventory.slot.chemical.ChemicalInventorySlot", remap = false)
 public abstract class ChemicalInventorySlotMixin {
@@ -26,8 +26,7 @@ public abstract class ChemicalInventorySlotMixin {
         at = @At(
             value = "INVOKE",
             target = "Lmekanism/api/chemical/IChemicalTank;insert(Lmekanism/api/chemical/ChemicalStack;Lmekanism/api/Action;Lmekanism/api/AutomationType;)Lmekanism/api/chemical/ChemicalStack;"
-        ),
-        require = 0
+        )
     )
     private static ChemicalStack chapters$refuseHeldChemical(
             IChemicalTank tank, ChemicalStack held, Action action, AutomationType automationType, Operation<ChemicalStack> original
@@ -36,7 +35,7 @@ public abstract class ChemicalInventorySlotMixin {
     }
 
     /** "What does this item turn into here?", such as coal into carbon: nothing, while the result is locked. */
-    @ModifyReturnValue(method = "getPotentialConversion", at = @At("RETURN"), require = 0)
+    @ModifyReturnValue(method = "getPotentialConversion", at = @At("RETURN"))
     private static ChemicalStack chapters$refuseConversion(ChemicalStack converted) {
         return ChemicalGate.refusesClicker(converted) ? ChemicalStack.EMPTY : converted;
     }

@@ -23,8 +23,7 @@ public abstract class AbstractFurnaceBlockEntityMixin {
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/item/crafting/RecipeManager$CachedCheck;getRecipeFor(Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/level/Level;)Ljava/util/Optional;"
-            ),
-            require = 0
+            )
     )
     private static Optional<RecipeHolder<?>> chapters$hideLockedRecipe(
             Optional<RecipeHolder<?>> found, Level level, BlockPos pos, BlockState state, AbstractFurnaceBlockEntity furnace) {

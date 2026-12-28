@@ -17,8 +17,7 @@ public abstract class ItemDrainBlockEntityMixin {
             method = "tick",
             at = @At(
                     value = "INVOKE",
-                    target = "Lcom/simibubi/create/content/fluids/transfer/GenericItemEmptying;canItemBeEmptied(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;)Z"),
-            require = 0
+                    target = "Lcom/simibubi/create/content/fluids/transfer/GenericItemEmptying;canItemBeEmptied(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;)Z")
     )
     private boolean chapters$refuseLockedEmptying(Level level, ItemStack stack, Operation<Boolean> original) {
         return original.call(level, stack) && CreateGate.mayDrainEmpty((BlockEntity) (Object) this, stack);

@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** A right click on a Mekanism tank with a bucket or a tank item. It does not go through NeoForge's {@link FluidUtil}. */
 @Mixin(targets = "mekanism.common.util.FluidUtils", remap = false)
 public abstract class FluidUtilsMixin {
-    @Inject(method = "handleTankInteraction", at = @At("HEAD"), cancellable = true, require = 0)
+    @Inject(method = "handleTankInteraction", at = @At("HEAD"), cancellable = true)
     private static void chapters$refuseLockedFluid(
             Player player, InteractionHand hand, ItemStack held, IExtendedFluidTank tank, CallbackInfoReturnable<Boolean> cir
     ) {

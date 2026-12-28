@@ -5,10 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
-import java.util.List;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
  * JEI's "+" button fills a grid from its own packets, without a container click. All of them end here, on the server
@@ -16,17 +13,12 @@ import java.util.List;
  */
 @Mixin(targets = "mezz.jei.common.transfer.BasicRecipeTransferHandlerServer", remap = false)
 public abstract class BasicRecipeTransferHandlerServerMixin {
-    @Inject(
-        method = "setItemsWithResult(Lnet/minecraft/world/entity/player/Player;Ljava/util/List;Ljava/util/List;Ljava/util/List;ZZ)Z",
-        at = @At("HEAD"),
-        require = 0
-    )
-    private static void chapters$dropLockedBeforeTransfer(
-        Player player, List<?> operations, List<?> craftingSlots, List<?> inventorySlots, boolean maxTransfer,
-        boolean requireCompleteSets, CallbackInfoReturnable<Boolean> cir
-    ) {
+    /** The first name is the one since JEI 19.52. A variable, because the two methods do not return the same type. */
+    @ModifyVariable(method = {"setItemsWithResult", "setItems"}, at = @At("HEAD"), argsOnly = true)
+    private static Player chapters$dropLockedBeforeTransfer(Player player) {
         if (player instanceof ServerPlayer serverPlayer) {
             InventoryAuditor.auditNow(serverPlayer);
         }
+        return player;
     }
 }

@@ -114,7 +114,13 @@ Wiki sources live in [`wiki/`](wiki/). Keep `wiki/` and [`DESCRIPTION.md`](DESCR
 
 The rule for which package may use which is in [`stage/package-info.java`](src/main/java/com/gabinx/chapters/stage/package-info.java), and `PackageRulesTest` checks it: the core (`logic`, `stage`) never uses the packages above it.
 
-No mixin may stop the game. An injector captures no local variable and is not required, so when another mod changes the same method only that lock is lost. `HookCheck` lists every injector with its lock and writes a warning at startup for each one that found no place. A new injector must be added to that list.
+No mixin may stop the game, or fail in silence. `MixinRulesTest` reads the sources and checks these rules:
+
+- An injector is never required. `chapters.mixins.json` says it once (`defaultRequire: 0`), and no injector writes `require`. When another mod changes the same method, only that lock is lost.
+- Every injector is in the list of `HookCheck` with the lock it carries. At startup, one that found no place is a warning in the log, a line for the operators and a line in `/chapters problems`.
+- No `@Overwrite` and no `@Redirect`: two mods cannot share them.
+- `@Local` finds a variable by its type, never by its position. When there is no such variable, or more than one, the injector finds no place, like above.
+- A mixin for another mod sits in `mixin/compat/<mod id>`, and is applied only when that mod is installed in a version that Chapters supports.
 
 ### Releases
 

@@ -18,8 +18,7 @@ public abstract class SpoutBlockEntityMixin {
             method = {"onItemReceived", "whenItemHeld"},
             at = @At(
                     value = "INVOKE",
-                    target = "Lcom/simibubi/create/content/fluids/spout/FillingBySpout;getRequiredAmountForItem(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/neoforged/neoforge/fluids/FluidStack;)I"),
-            require = 0
+                    target = "Lcom/simibubi/create/content/fluids/spout/FillingBySpout;getRequiredAmountForItem(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/neoforged/neoforge/fluids/FluidStack;)I")
     )
     private int chapters$refuseLockedFilling(Level level, ItemStack stack, FluidStack fluid, Operation<Integer> original) {
         int amount = original.call(level, stack, fluid);

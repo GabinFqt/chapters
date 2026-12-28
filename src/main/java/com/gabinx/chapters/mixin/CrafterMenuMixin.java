@@ -26,8 +26,7 @@ public abstract class CrafterMenuMixin {
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/level/block/CrafterBlock;getPotentialResults(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/crafting/CraftingInput;)Ljava/util/Optional;"
-            ),
-            require = 0
+            )
     )
     private Optional<RecipeHolder<CraftingRecipe>> chapters$hideLockedPreview(Optional<RecipeHolder<CraftingRecipe>> found) {
         return this.container instanceof CrafterBlockEntity crafter

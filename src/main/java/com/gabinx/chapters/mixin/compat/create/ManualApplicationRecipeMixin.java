@@ -16,8 +16,7 @@ import java.util.Optional;
 public abstract class ManualApplicationRecipeMixin {
     @ModifyExpressionValue(
             method = "manualApplicationRecipesApplyInWorld",
-            at = @At(value = "INVOKE", target = "Ljava/util/stream/Stream;findFirst()Ljava/util/Optional;"),
-            require = 0
+            at = @At(value = "INVOKE", target = "Ljava/util/stream/Stream;findFirst()Ljava/util/Optional;")
     )
     private static Optional<RecipeHolder<?>> chapters$hideLockedRecipe(
             Optional<RecipeHolder<?>> found, @Local(argsOnly = true) PlayerInteractEvent.RightClickBlock event) {

@@ -12,8 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class InputSlotCrafterMixin {
     @Inject(
         method = "fillInputSlots(Lnet/minecraft/server/level/ServerPlayer;Z)V",
-        at = @At("HEAD"),
-        require = 0
+        at = @At("HEAD")
     )
     private void chapters$dropLockedBeforeReiFill(ServerPlayer player, boolean hasShift, CallbackInfo ci) {
         InventoryAuditor.auditNow(player);

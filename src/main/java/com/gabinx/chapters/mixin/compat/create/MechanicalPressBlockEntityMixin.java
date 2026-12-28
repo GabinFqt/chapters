@@ -14,7 +14,7 @@ import java.util.Optional;
 /** The press on a belt, on a depot and on items that lie in the world. Without a recipe it lets the item pass. */
 @Mixin(value = MechanicalPressBlockEntity.class, remap = false)
 public abstract class MechanicalPressBlockEntityMixin {
-    @ModifyReturnValue(method = "getRecipe", at = @At("RETURN"), require = 0)
+    @ModifyReturnValue(method = "getRecipe", at = @At("RETURN"))
     private Optional<RecipeHolder<PressingRecipe>> chapters$hideLockedRecipe(Optional<RecipeHolder<PressingRecipe>> found) {
         return CreateGate.filter((BlockEntity) (Object) this, found);
     }

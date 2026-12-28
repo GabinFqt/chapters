@@ -18,8 +18,7 @@ public abstract class CrushingWheelControllerBlockEntityMixin {
     @Inject(
             method = "applyRecipe",
             at = @At(value = "INVOKE", target = "Ljava/util/Optional;isPresent()Z", ordinal = 0),
-            cancellable = true,
-            require = 0
+            cancellable = true
     )
     private void chapters$letLockedPass(CallbackInfo ci, @Local Optional<RecipeHolder<?>> found) {
         if (found.isPresent() && !CreateGate.mayWheelsUse((BlockEntity) (Object) this, found.get())) {

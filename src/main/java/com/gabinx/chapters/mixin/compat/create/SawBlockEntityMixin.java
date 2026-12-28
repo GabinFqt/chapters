@@ -14,7 +14,7 @@ import java.util.List;
 /** The Mechanical Saw, which also cuts what a stonecutter cuts. Without a recipe it lets the item pass. */
 @Mixin(value = SawBlockEntity.class, remap = false)
 public abstract class SawBlockEntityMixin {
-    @ModifyReturnValue(method = "getRecipes", at = @At("RETURN"), require = 0)
+    @ModifyReturnValue(method = "getRecipes", at = @At("RETURN"))
     private List<RecipeHolder<? extends Recipe<?>>> chapters$hideLockedRecipes(List<RecipeHolder<? extends Recipe<?>>> found) {
         return CreateGate.filter((BlockEntity) (Object) this, found);
     }

@@ -39,7 +39,7 @@ public abstract class TileEntityFormulaicAssemblicatorMixin {
     private final HeldRefusal chapters$refusal = new HeldRefusal();
 
     /** Each craft goes through here, by itself or from the buttons. */
-    @Inject(method = "doSingleCraft", at = @At("HEAD"), cancellable = true, require = 0)
+    @Inject(method = "doSingleCraft", at = @At("HEAD"), cancellable = true)
     private void chapters$refuseLockedCraft(CallbackInfoReturnable<Boolean> cir) {
         TileEntityFormulaicAssemblicator machine = (TileEntityFormulaicAssemblicator) (Object) this;
         StageBook book = StageManager.get().book();

@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** The only moment a campfire knows who cooks. Food that is already on it finishes. */
 @Mixin(CampfireBlockEntity.class)
 public abstract class CampfireBlockEntityMixin {
-    @Inject(method = "placeFood", at = @At("HEAD"), cancellable = true, require = 0)
+    @Inject(method = "placeFood", at = @At("HEAD"), cancellable = true)
     private void chapters$refuseLockedFood(
             @Nullable LivingEntity cook, ItemStack food, int cookTime, CallbackInfoReturnable<Boolean> cir) {
         if (cook instanceof ServerPlayer player

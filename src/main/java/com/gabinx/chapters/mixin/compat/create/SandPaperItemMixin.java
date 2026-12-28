@@ -20,8 +20,7 @@ public abstract class SandPaperItemMixin {
             method = "finishUsingItem",
             at = @At(
                     value = "INVOKE",
-                    target = "Lcom/simibubi/create/content/equipment/sandPaper/SandPaperPolishingRecipe;applyPolish(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;"),
-            require = 0
+                    target = "Lcom/simibubi/create/content/equipment/sandPaper/SandPaperPolishingRecipe;applyPolish(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;")
     )
     private ItemStack chapters$refuseLockedPolishing(
             Level level, Vec3 position, ItemStack stack, ItemStack sandPaper, Operation<ItemStack> original,

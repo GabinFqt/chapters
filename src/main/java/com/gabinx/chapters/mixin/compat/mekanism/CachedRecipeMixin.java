@@ -24,8 +24,7 @@ public abstract class CachedRecipeMixin implements RecipePermit.Holder {
     /** The first question of the method is whether the machine may run at all. The second one is about errors. */
     @ModifyExpressionValue(
             method = "process",
-            at = @At(value = "INVOKE", target = "Ljava/util/function/BooleanSupplier;getAsBoolean()Z", ordinal = 0),
-            require = 0
+            at = @At(value = "INVOKE", target = "Ljava/util/function/BooleanSupplier;getAsBoolean()Z", ordinal = 0)
     )
     private boolean chapters$waitForPermit(boolean canRun) {
         return canRun && (chapters$permit == null || !chapters$permit.isRefused());

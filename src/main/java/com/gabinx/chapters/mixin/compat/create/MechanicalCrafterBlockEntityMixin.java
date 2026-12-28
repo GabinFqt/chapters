@@ -18,8 +18,7 @@ public abstract class MechanicalCrafterBlockEntityMixin {
             method = "tick",
             at = @At(
                     value = "INVOKE",
-                    target = "Lcom/simibubi/create/content/kinetics/crafter/RecipeGridHandler;tryToApplyRecipe(Lnet/minecraft/world/level/Level;Lcom/simibubi/create/content/kinetics/crafter/RecipeGridHandler$GroupedItems;)Lnet/minecraft/world/item/ItemStack;"),
-            require = 0
+                    target = "Lcom/simibubi/create/content/kinetics/crafter/RecipeGridHandler;tryToApplyRecipe(Lnet/minecraft/world/level/Level;Lcom/simibubi/create/content/kinetics/crafter/RecipeGridHandler$GroupedItems;)Lnet/minecraft/world/item/ItemStack;")
     )
     private ItemStack chapters$holdCrafter(Level level, RecipeGridHandler.GroupedItems items, Operation<ItemStack> original) {
         return CreateMachines.workingFor((BlockEntity) (Object) this, () -> original.call(level, items));

@@ -19,7 +19,7 @@ public abstract class SmithingMenuMixin extends ItemCombinerMenu {
         super(type, id, inventory, access);
     }
 
-    @Inject(method = "createResult", at = @At("RETURN"), require = 0)
+    @Inject(method = "createResult", at = @At("RETURN"))
     private void chapters$hideLockedResult(CallbackInfo ci) {
         if (this.player instanceof ServerPlayer serverPlayer) {
             StationGate.clearLockedResult(serverPlayer, this, getResultSlot());

@@ -69,6 +69,12 @@ public final class HookCheck {
             new HookedClass("StonecutterMenuMixin", "net.minecraft.world.inventory.StonecutterMenu", null, List.of(
                     new Hook("chapters$rememberPlayer", "locked recipes in the stonecutter"),
                     new Hook("chapters$hideLockedResult", "locked recipes in the stonecutter"))),
+            new HookedClass("BasicRecipeTransferHandlerServerMixin", "mezz.jei.common.transfer.BasicRecipeTransferHandlerServer", "jei", List.of(
+                    new Hook("chapters$dropLockedBeforeTransfer",
+                            "filling a grid from JEI with a locked item (the inventory check still runs every second)"))),
+            new HookedClass("FillRecipeC2SPacketMixin", "dev.emi.emi.network.FillRecipeC2SPacket", "emi", List.of(
+                    new Hook("chapters$dropLockedBeforeFill",
+                            "filling a grid from EMI with a locked item (the inventory check still runs every second)"))),
             new HookedClass("ChemicalUtilsMixin", "mekanism.api.chemical.ChemicalUtils", "mekanism", List.of(
                     new Hook("chapters$gateInsertHandler", "inserting a locked chemical"),
                     new Hook("chapters$gateInsertTanks", "inserting a locked chemical into a tank"),

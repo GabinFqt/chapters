@@ -2,14 +2,22 @@ package com.gabinx.chapters.e2e.mek;
 
 import com.gabinx.chapters.compat.mekanism.MekanismChemicalIndex;
 import com.gabinx.chapters.compat.mekanism.MekanismJeiChemicals;
+import com.gabinx.chapters.e2e.E2eSupport;
+import dev.emi.emi.network.FillRecipeC2SPacket;
 import mekanism.api.chemical.ChemicalStack;
 import mekanism.client.recipe_viewer.emi.ChemicalEmiStack;
 import mekanism.client.recipe_viewer.jei.MekanismJEI;
 import mekanism.common.registries.MekanismChemicals;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
 
 import static com.gabinx.chapters.e2e.mek.MekFixtures.mekanism;
 
@@ -40,5 +48,31 @@ public class RecipeViewerGameTests {
         helper.assertTrue(MekanismChemicalIndex.isChemical(stack.getKey()), "the key of an EMI stack should be a chemical");
         helper.assertValueEqual(stack.getId(), mekanism("hydrogen"), "id that Mekanism gives to EMI");
         helper.succeed();
+    }
+
+    /**
+     * Attempt: spend a locked item before the inventory drop with the "+" button of EMI. Its packet moves stacks
+     * without a slot click, and only this run has EMI on the server.
+     */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void emi_fillDoesNotTakeLockedIngredients(GameTestHelper helper) {
+        ServerPlayer player = MekFixtures.join(helper);
+        E2eSupport.give(player, Items.PRISMARINE_SHARD, 4);
+        fillFromFirstHotbarSlot(player);
+        helper.assertTrue(player.inventoryMenu.getSlot(1).getItem().isEmpty(), "locked shards should not enter the grid");
+        helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 0, "they should be thrown out first");
+        E2eSupport.grant(player, MekFixtures.id("prismarine"));
+        E2eSupport.give(player, Items.PRISMARINE_SHARD, 4);
+        fillFromFirstHotbarSlot(player);
+        helper.assertTrue(player.inventoryMenu.getSlot(0).getItem().is(Items.PRISMARINE), "unlocked shards should craft");
+        helper.succeed();
+    }
+
+    /** What EMI sends to fill the 2x2 grid. */
+    private static void fillFromFirstHotbarSlot(ServerPlayer player) {
+        InventoryMenu menu = player.inventoryMenu;
+        ItemStack shard = new ItemStack(Items.PRISMARINE_SHARD);
+        new FillRecipeC2SPacket(menu, 0, List.of(menu.getSlot(InventoryMenu.USE_ROW_SLOT_START)), menu.slots.subList(1, 5),
+                menu.getSlot(0), List.of(shard.copy(), shard.copy(), shard.copy(), shard.copy())).apply(player);
     }
 }

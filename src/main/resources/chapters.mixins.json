@@ -17,6 +17,8 @@
     "ServerGamePacketListenerImplMixin",
     "SmithingMenuMixin",
     "StonecutterMenuMixin",
+    "compat.emi.FillRecipeC2SPacketMixin",
+    "compat.jei.BasicRecipeTransferHandlerServerMixin",
     "compat.mekanism.ChemicalInventorySlotMixin",
     "compat.mekanism.ChemicalUtilsMixin",
     "compat.mekanism.FluidUtilsMixin",

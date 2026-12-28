@@ -126,6 +126,11 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, RecipeType<?>, Object
     }
 
     @Override
+    public boolean mayHaveUnlistedRecipes() {
+        return JeiAddOns.mayHaveUnlistedRecipes();
+    }
+
+    @Override
     @Nullable
     public Set<Lock> completeLocks() {
         return completeLocks.step();

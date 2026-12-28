@@ -105,7 +105,12 @@ final class LargePackScript {
     private static void jeiChecks(String id, int workLimit, int totalLimit) {
         until(id + "-done", () -> !ChaptersJeiModPlugin.hasPendingChecks() && ChaptersJeiModPlugin.lastCheck() != null,
                 TIMEOUT_TICKS, "JEI should have been asked about every locked item");
-        step(() -> limits(ChaptersJeiModPlugin.lastCheck(), id, workLimit, totalLimit));
+        step(() -> {
+            ViewerWork work = ChaptersJeiModPlugin.lastCheck();
+            if (work != null) {
+                limits(work, id, workLimit, totalLimit);
+            }
+        });
     }
 
     private static void limits(ViewerWork work, String id, int workLimit, int totalLimit) {

@@ -41,11 +41,6 @@ repositories {
             includeGroup("dev.emi")
         }
     }
-    maven("https://jitpack.io") {
-        content {
-            includeGroup("com.github.rtyley")
-        }
-    }
     maven("https://modmaven.dev/") {
         content {
             includeGroup("mekanism")
@@ -419,6 +414,11 @@ spotless {
         trimTrailingWhitespace()
         endWithNewline()
     }
+}
+
+// KubeJS brings this library in its own jar. Its pom also asks for it from jitpack.io, which often refuses CI.
+configurations.configureEach {
+    exclude(group = "com.github.rtyley")
 }
 
 dependencies {

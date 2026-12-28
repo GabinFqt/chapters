@@ -28,6 +28,7 @@ public final class FakeViewer implements RecipeHider.Viewer<String, String, Fake
     public boolean canReadOutputs = true;
     /** Kept by a real viewer from one start to the next. */
     public Set<String> completeLocks = new HashSet<>();
+    public boolean mayHaveUnlistedRecipes = true;
     private int stepsBeforeCompleteLocks = 3;
     public int lookups;
     public int passes;
@@ -112,6 +113,11 @@ public final class FakeViewer implements RecipeHider.Viewer<String, String, Fake
     @Override
     public void passDone() {
         passes++;
+    }
+
+    @Override
+    public boolean mayHaveUnlistedRecipes() {
+        return mayHaveUnlistedRecipes;
     }
 
     @Override

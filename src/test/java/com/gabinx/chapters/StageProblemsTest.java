@@ -12,9 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
-import static com.gabinx.chapters.TutorialFixtures.DIAMOND;
 import static com.gabinx.chapters.TutorialFixtures.id;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -82,7 +80,6 @@ class StageProblemsTest {
         StageContentCheck.check(
                 List.of(StageDefinition.fromJson(STAGE, json)),
                 TutorialFixtures.tutorialCatalog(),
-                new StageContentCheck.KnownIds(Set.of(DIAMOND)::contains, x -> false, x -> false, x -> false),
                 problems);
         assertEquals(List.of(
                 "Stage definitions: 6 problems in 1 stage",

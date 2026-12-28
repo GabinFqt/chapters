@@ -1,5 +1,6 @@
 package com.gabinx.chapters.e2e;
 
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
@@ -62,7 +63,7 @@ public final class E2ePlayers {
 
         public boolean drainedIndicesContainItem(net.minecraft.resources.ResourceLocation itemId) {
             for (CustomPacketPayload payload : drainPayloads()) {
-                if (payload instanceof ClientboundStageIndicesPayload indices && indices.itemStages().containsKey(itemId)) {
+                if (payload instanceof ClientboundStageIndicesPayload indices && indices.index().stages(ContentKind.ITEM).containsKey(itemId)) {
                     return true;
                 }
             }

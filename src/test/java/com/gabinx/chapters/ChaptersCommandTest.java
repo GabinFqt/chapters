@@ -1,5 +1,6 @@
 package com.gabinx.chapters;
 
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.InventoryPlan;
 import com.gabinx.chapters.logic.StageBook;
@@ -50,23 +51,23 @@ class ChaptersCommandTest {
 
     @Test
     void reloadUpdatesLocks() {
-        assertTrue(book.isItemLocked(NETHERITE_INGOT, Set.of()));
+        assertTrue(book.isLocked(ContentKind.ITEM, NETHERITE_INGOT, Set.of()));
 
         JsonObject empty = new JsonObject();
         empty.add("items", new JsonArray());
         ResourceLocation other = id("tutorial:empty_reload");
         book.replaceDatapack(Map.of(other, StageDefinition.fromJson(other, empty)));
 
-        assertFalse(book.isItemLocked(NETHERITE_INGOT, Set.of()));
+        assertFalse(book.isLocked(ContentKind.ITEM, NETHERITE_INGOT, Set.of()));
         assertTrue(book.stageIds().contains(other));
         assertFalse(book.stageIds().contains(INTRO_NETHER));
     }
 
     @Test
     void craftGateMatchesCommandLockedState() {
-        assertTrue(CraftGate.shouldBlock(book.isItemLocked(NETHERITE_INGOT, stages.view()), false));
+        assertTrue(CraftGate.shouldBlock(book.isLocked(ContentKind.ITEM, NETHERITE_INGOT, stages.view()), false));
         stages.add(INTRO_NETHER);
-        assertFalse(CraftGate.shouldBlock(book.isItemLocked(NETHERITE_INGOT, stages.view()), false));
+        assertFalse(CraftGate.shouldBlock(book.isLocked(ContentKind.ITEM, NETHERITE_INGOT, stages.view()), false));
     }
 
     @Test

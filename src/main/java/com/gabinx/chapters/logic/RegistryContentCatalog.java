@@ -1,11 +1,14 @@
 package com.gabinx.chapters.logic;
 
 import com.gabinx.chapters.compat.mekanism.MekanismChemicalIndex;
+import com.gabinx.chapters.stage.StageDefinition;
 import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -18,114 +21,56 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
- * Production catalog backed by {@link BuiltInRegistries} (and Mekanism when present).
+ * Production catalog backed by {@link BuiltInRegistries}, the running server, and Mekanism when present.
  */
 public final class RegistryContentCatalog implements ContentCatalog {
     public static final RegistryContentCatalog INSTANCE = new RegistryContentCatalog();
 
+    /** Where the ids of one kind come from. */
+    private interface Lookup {
+        Set<ResourceLocation> inTag(ResourceLocation tagId);
+
+        Set<ResourceLocation> inNamespace(String namespace);
+
+        boolean exists(ResourceLocation id);
+    }
+
+    private static final Lookup ITEMS = new InRegistry<>(BuiltInRegistries.ITEM, BuiltInRegistries.ITEM::getKey);
+    private static final Lookup FLUIDS = new InRegistry<>(BuiltInRegistries.FLUID,
+            fluid -> fluid == Fluids.EMPTY ? null : StageDefinition.fluidKindRegistryKey(fluid));
+    private static final Lookup CHEMICALS = new Chemicals();
+    private static final Lookup RECIPES = new Recipes();
+    private static final Lookup DIMENSIONS = new Dimensions();
+
     private RegistryContentCatalog() {
     }
 
-    @Override
-    public Set<ResourceLocation> itemsInTag(ResourceLocation tagId) {
-        Set<ResourceLocation> out = new LinkedHashSet<>();
-        TagKey<Item> tag = TagKey.create(BuiltInRegistries.ITEM.key(), tagId);
-        for (Holder<Item> holder : BuiltInRegistries.ITEM.getTagOrEmpty(tag)) {
-            ResourceLocation key = BuiltInRegistries.ITEM.getKey(holder.value());
-            if (key != null) {
-                out.add(key);
-            }
-        }
-        return out;
+    private static Lookup lookup(ContentKind kind) {
+        return switch (kind) {
+            case ITEM -> ITEMS;
+            case FLUID -> FLUIDS;
+            case CHEMICAL -> CHEMICALS;
+            case RECIPE -> RECIPES;
+            case DIMENSION -> DIMENSIONS;
+        };
     }
 
     @Override
-    public Set<ResourceLocation> itemsInNamespace(String namespace) {
-        Set<ResourceLocation> out = new LinkedHashSet<>();
-        for (Item item : BuiltInRegistries.ITEM) {
-            ResourceLocation key = BuiltInRegistries.ITEM.getKey(item);
-            if (key != null && namespace.equals(key.getNamespace())) {
-                out.add(key);
-            }
-        }
-        return out;
+    public Set<ResourceLocation> inTag(ContentKind kind, ResourceLocation tagId) {
+        return lookup(kind).inTag(tagId);
     }
 
     @Override
-    public Set<ResourceLocation> fluidsInTag(ResourceLocation tagId) {
-        Set<ResourceLocation> out = new LinkedHashSet<>();
-        TagKey<Fluid> tag = TagKey.create(BuiltInRegistries.FLUID.key(), tagId);
-        for (Holder<Fluid> holder : BuiltInRegistries.FLUID.getTagOrEmpty(tag)) {
-            ResourceLocation kind = com.gabinx.chapters.stage.StageDefinition.fluidKindRegistryKey(holder.value());
-            if (kind != null) {
-                out.add(kind);
-            }
-        }
-        return out;
+    public Set<ResourceLocation> inNamespace(ContentKind kind, String namespace) {
+        return lookup(kind).inNamespace(namespace);
     }
 
     @Override
-    public Set<ResourceLocation> fluidsInNamespace(String namespace) {
-        Set<ResourceLocation> out = new LinkedHashSet<>();
-        for (Fluid fluid : BuiltInRegistries.FLUID) {
-            if (fluid == null || fluid == Fluids.EMPTY) {
-                continue;
-            }
-            ResourceLocation kind = com.gabinx.chapters.stage.StageDefinition.fluidKindRegistryKey(fluid);
-            if (kind != null && namespace.equals(kind.getNamespace())) {
-                out.add(kind);
-            }
-        }
-        return out;
-    }
-
-    @Override
-    public Set<ResourceLocation> chemicalsInTag(ResourceLocation tagId) {
-        if (!ModList.get().isLoaded("mekanism")) {
-            return Set.of();
-        }
-        return MekanismChemicalIndex.chemicalsInTag(tagId);
-    }
-
-    @Override
-    public Set<ResourceLocation> chemicalsInNamespace(String namespace) {
-        if (!ModList.get().isLoaded("mekanism")) {
-            return Set.of();
-        }
-        return MekanismChemicalIndex.chemicalsInNamespace(namespace);
-    }
-
-    @Override
-    public Set<ResourceLocation> dimensionsInTag(ResourceLocation tagId) {
-        var server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) {
-            return Set.of();
-        }
-        Set<ResourceLocation> out = new LinkedHashSet<>();
-        TagKey<LevelStem> tag = TagKey.create(Registries.LEVEL_STEM, tagId);
-        var registry = server.registryAccess().registryOrThrow(Registries.LEVEL_STEM);
-        for (Holder<LevelStem> holder : registry.getTagOrEmpty(tag)) {
-            holder.unwrapKey().map(ResourceKey::location).ifPresent(out::add);
-        }
-        return out;
-    }
-
-    @Override
-    public Set<ResourceLocation> dimensionsInNamespace(String namespace) {
-        var server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) {
-            return Set.of();
-        }
-        Set<ResourceLocation> out = new LinkedHashSet<>();
-        for (ResourceKey<Level> key : server.levelKeys()) {
-            ResourceLocation id = key.location();
-            if (namespace.equals(id.getNamespace())) {
-                out.add(id);
-            }
-        }
-        return out;
+    public boolean exists(ContentKind kind, ResourceLocation id) {
+        return lookup(kind).exists(id);
     }
 
     @Override
@@ -140,5 +85,117 @@ public final class RegistryContentCatalog implements ContentCatalog {
         }
         ResourceLocation bucketId = BuiltInRegistries.ITEM.getKey(bucket);
         return bucketId == null ? Set.of() : Set.of(bucketId);
+    }
+
+    /** @param idOf the id that locks use for an entry, or {@code null} for an entry no lock can name */
+    private record InRegistry<T>(Registry<T> registry, Function<T, ResourceLocation> idOf) implements Lookup {
+        @Override
+        public Set<ResourceLocation> inTag(ResourceLocation tagId) {
+            Set<ResourceLocation> out = new LinkedHashSet<>();
+            for (Holder<T> holder : registry.getTagOrEmpty(TagKey.create(registry.key(), tagId))) {
+                ResourceLocation id = idOf.apply(holder.value());
+                if (id != null) {
+                    out.add(id);
+                }
+            }
+            return out;
+        }
+
+        @Override
+        public Set<ResourceLocation> inNamespace(String namespace) {
+            Set<ResourceLocation> out = new LinkedHashSet<>();
+            for (T value : registry) {
+                ResourceLocation id = idOf.apply(value);
+                if (id != null && namespace.equals(id.getNamespace())) {
+                    out.add(id);
+                }
+            }
+            return out;
+        }
+
+        @Override
+        public boolean exists(ResourceLocation id) {
+            return registry.containsKey(id);
+        }
+    }
+
+    /** Names {@link MekanismChemicalIndex} only behind the mod check, so its classes load only with Mekanism. */
+    private static final class Chemicals implements Lookup {
+        @Override
+        public Set<ResourceLocation> inTag(ResourceLocation tagId) {
+            return isLoaded() ? MekanismChemicalIndex.chemicalsInTag(tagId) : Set.of();
+        }
+
+        @Override
+        public Set<ResourceLocation> inNamespace(String namespace) {
+            return isLoaded() ? MekanismChemicalIndex.chemicalsInNamespace(namespace) : Set.of();
+        }
+
+        /** Never asked: an entry of an optional mod is not a mistake when it matches nothing. */
+        @Override
+        public boolean exists(ResourceLocation id) {
+            return true;
+        }
+
+        private static boolean isLoaded() {
+            return ModList.get().isLoaded("mekanism");
+        }
+    }
+
+    /** Recipe entries are plain ids. */
+    private static final class Recipes implements Lookup {
+        @Override
+        public Set<ResourceLocation> inTag(ResourceLocation tagId) {
+            return Set.of();
+        }
+
+        @Override
+        public Set<ResourceLocation> inNamespace(String namespace) {
+            return Set.of();
+        }
+
+        @Override
+        public boolean exists(ResourceLocation id) {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            return server != null && server.getRecipeManager().byKey(id).isPresent();
+        }
+    }
+
+    private static final class Dimensions implements Lookup {
+        @Override
+        public Set<ResourceLocation> inTag(ResourceLocation tagId) {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            if (server == null) {
+                return Set.of();
+            }
+            Set<ResourceLocation> out = new LinkedHashSet<>();
+            TagKey<LevelStem> tag = TagKey.create(Registries.LEVEL_STEM, tagId);
+            for (Holder<LevelStem> holder
+                    : server.registryAccess().registryOrThrow(Registries.LEVEL_STEM).getTagOrEmpty(tag)) {
+                holder.unwrapKey().map(ResourceKey::location).ifPresent(out::add);
+            }
+            return out;
+        }
+
+        @Override
+        public Set<ResourceLocation> inNamespace(String namespace) {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            if (server == null) {
+                return Set.of();
+            }
+            Set<ResourceLocation> out = new LinkedHashSet<>();
+            for (ResourceKey<Level> key : server.levelKeys()) {
+                if (namespace.equals(key.location().getNamespace())) {
+                    out.add(key.location());
+                }
+            }
+            return out;
+        }
+
+        @Override
+        public boolean exists(ResourceLocation id) {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            return server != null && server.getLevel(ResourceKey.create(Registries.DIMENSION, id)) != null;
+        }
     }
 }

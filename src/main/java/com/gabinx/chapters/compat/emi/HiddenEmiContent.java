@@ -1,6 +1,7 @@
 package com.gabinx.chapters.compat.emi;
 
 import com.gabinx.chapters.logic.ClientStageView;
+import com.gabinx.chapters.logic.ContentKind;
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
@@ -19,8 +20,7 @@ import java.util.function.Predicate;
  * thread prepares the next one. Every question is a hash lookup per stack.
  */
 final class HiddenEmiContent {
-    static final HiddenEmiContent NONE =
-            new HiddenEmiContent(new ClientStageView.Hidden(Set.of(), Set.of(), Set.of(), Set.of()), key -> false);
+    static final HiddenEmiContent NONE = new HiddenEmiContent(ClientStageView.Hidden.NOTHING, key -> false);
 
     private final ClientStageView.Hidden ids;
     private final Predicate<Object> isChemical;
@@ -39,12 +39,13 @@ final class HiddenEmiContent {
         // The key tells the kind of content: an item and its fluid can share one id.
         Object key = stack.getKey();
         if (key instanceof Item) {
-            return contains(ids.items(), stack);
+            return contains(ids.of(ContentKind.ITEM), stack);
         }
         if (key instanceof Fluid) {
-            return contains(ids.fluids(), stack);
+            return contains(ids.of(ContentKind.FLUID), stack);
         }
-        return !ids.chemicals().isEmpty() && isChemical.test(key) && contains(ids.chemicals(), stack);
+        Set<ResourceLocation> chemicals = ids.of(ContentKind.CHEMICAL);
+        return !chemicals.isEmpty() && isChemical.test(key) && contains(chemicals, stack);
     }
 
     private static boolean contains(Set<ResourceLocation> hidden, EmiStack stack) {
@@ -67,17 +68,17 @@ final class HiddenEmiContent {
                 return true;
             }
         }
-        return !ids.recipes().isEmpty() && hasHiddenId(recipe);
+        return !ids.of(ContentKind.RECIPE).isEmpty() && hasHiddenId(recipe);
     }
 
     private boolean hasHiddenId(EmiRecipe recipe) {
         ResourceLocation id = recipe.getId();
-        if (id != null && ids.recipes().contains(id)) {
+        if (id != null && ids.of(ContentKind.RECIPE).contains(id)) {
             return true;
         }
         // Recipes that come from a JEI plugin, and some mod plugins, show a made-up id. The real one is on the recipe.
         RecipeHolder<?> backing = recipe.getBackingRecipe();
-        return backing != null && ids.recipes().contains(backing.id());
+        return backing != null && ids.of(ContentKind.RECIPE).contains(backing.id());
     }
 
     List<EmiStack> visibleStacks(List<EmiStack> all) {

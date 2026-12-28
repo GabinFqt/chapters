@@ -26,7 +26,7 @@ public class BareGameTests {
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void tags_lockFromFirstStart(GameTestHelper helper) {
         helper.assertFalse(ModList.get().isLoaded("kubejs"), "this run must not load KubeJS");
-        helper.assertFalse(StageManager.get().book().usesDimensionExpansion(), "a dimension tag would hide the defect");
+        helper.assertFalse(StageManager.get().book().needsRunningServer(), "a dimension tag would hide the defect");
         helper.assertTrue(
                 StageManager.get().itemStagesIndexView()
                         .getOrDefault(BuiltInRegistries.ITEM.getKey(Items.OAK_PLANKS), Set.of()).contains(TAGS),

@@ -6,38 +6,24 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import net.minecraft.resources.ResourceLocation;
 
-import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
  * Finds what the lenient stage parser would drop without a word: keys it does not know, entries that are not ids and
  * flags that are not booleans. A key that starts with {@code _} is a comment. A list key with another shape is an error for the whole file, because nothing in it can be read.
  */
 public final class StageJsonCheck {
-    /** What an entry may look like in a given list. */
-    public enum EntryKind {
-        /** Id, {@code #tag} or {@code @mod}. */
-        CONTENT,
-        /** Plain id. */
-        ID,
-        /** Mod id, with or without {@code @}. */
-        NAMESPACE
-    }
+    private static final List<String> FLAGS = Arrays.stream(Restriction.values()).map(Restriction::key).toList();
 
-    private static final Map<String, EntryKind> LISTS = lists();
-
-    /** The flag keys are the names of the record fields, so a new flag is checked without a change here. */
-    private static final List<String> FLAGS =
-            Arrays.stream(RestrictionFlags.class.getRecordComponents()).map(RecordComponent::getName).toList();
-
-    private static final Set<String> FILE_KEYS = with(LISTS.keySet(), "restrictions");
+    private static final Set<String> FILE_KEYS = with(listKeys(), "restrictions");
     private static final Set<String> FLAG_KEYS = Set.copyOf(FLAGS);
     private static final Set<String> ENTRY_KEYS = with(FLAGS, "id", "item");
 
@@ -50,17 +36,11 @@ public final class StageJsonCheck {
         return Set.copyOf(all);
     }
 
-    private static Map<String, EntryKind> lists() {
-        Map<String, EntryKind> lists = new LinkedHashMap<>();
-        lists.put("items", EntryKind.CONTENT);
-        lists.put("fluids", EntryKind.CONTENT);
-        lists.put("chemicals", EntryKind.CONTENT);
-        lists.put("recipes", EntryKind.ID);
-        lists.put("dimensions", EntryKind.CONTENT);
-        lists.put("namespaces", EntryKind.NAMESPACE);
-        lists.put("fluid_namespaces", EntryKind.NAMESPACE);
-        lists.put("chemical_namespaces", EntryKind.NAMESPACE);
-        return lists;
+    private static List<String> listKeys() {
+        return Arrays.stream(ContentKind.values())
+                .flatMap(kind -> Stream.of(kind.listKey(), kind.namespaceListKey()))
+                .filter(Objects::nonNull)
+                .toList();
     }
 
     /**
@@ -72,16 +52,14 @@ public final class StageJsonCheck {
         }
         JsonObject json = file.getAsJsonObject();
         checkKeys("", json, FILE_KEYS, problems);
-        LISTS.forEach((key, kind) -> {
-            JsonElement value = json.get(key);
-            if (value == null) {
-                return;
+        for (ContentKind kind : ContentKind.values()) {
+            checkList(kind.listKey(), json, entry -> isEntryOf(kind, entry), problems);
+        }
+        for (ContentKind kind : ContentKind.values()) {
+            if (kind.namespaceListKey() != null) {
+                checkList(kind.namespaceListKey(), json, StageJsonCheck::isNamespace, problems);
             }
-            if (!value.isJsonArray()) {
-                throw new JsonParseException("\"" + key + "\" must be a list, found " + shapeOf(value));
-            }
-            checkList(key, value.getAsJsonArray(), kind, problems);
-        });
+        }
         JsonElement restrictions = json.get("restrictions");
         if (restrictions == null) {
             return;
@@ -93,7 +71,15 @@ public final class StageJsonCheck {
         }
     }
 
-    private static void checkList(String key, JsonArray list, EntryKind kind, Consumer<String> problems) {
+    private static void checkList(String key, JsonObject file, Predicate<String> isValid, Consumer<String> problems) {
+        JsonElement value = file.get(key);
+        if (value == null) {
+            return;
+        }
+        if (!value.isJsonArray()) {
+            throw new JsonParseException("\"" + key + "\" must be a list, found " + shapeOf(value));
+        }
+        JsonArray list = value.getAsJsonArray();
         for (int i = 0; i < list.size(); i++) {
             JsonElement element = list.get(i);
             String raw = null;
@@ -106,7 +92,7 @@ public final class StageJsonCheck {
                 problems.accept(key + ": entry " + (i + 1) + " has no id");
                 continue;
             }
-            checkEntry(key, raw, kind, problems);
+            checkEntry(key, raw, isValid, problems);
             if (element.isJsonObject()) {
                 checkEntryFlags(key + " '" + raw.trim() + "'", element.getAsJsonObject(), problems);
             }
@@ -122,20 +108,31 @@ public final class StageJsonCheck {
         return null;
     }
 
-    public static void checkEntry(String where, String raw, EntryKind kind, Consumer<String> problems) {
+    /** Checks one entry written for {@code kind}, without its script prefix. */
+    public static void checkEntry(String where, String raw, ContentKind kind, Consumer<String> problems) {
+        checkEntry(where, raw, entry -> isEntryOf(kind, entry), problems);
+    }
+
+    private static void checkEntry(
+            String where, String raw, Predicate<String> isValid, Consumer<String> problems) {
         String entry = raw.trim();
-        boolean valid;
-        if (kind == EntryKind.NAMESPACE || (kind == EntryKind.CONTENT && entry.startsWith("@"))) {
-            String namespace = entry.startsWith("@") ? entry.substring(1).trim() : entry;
-            valid = !namespace.isEmpty() && ResourceLocation.isValidNamespace(namespace);
-        } else if (kind == EntryKind.CONTENT && entry.startsWith("#")) {
-            valid = isId(entry.substring(1).trim());
-        } else {
-            valid = isId(entry);
-        }
-        if (!valid) {
+        if (!isValid.test(entry)) {
             problems.accept(where + ": '" + entry + "' is not a valid id");
         }
+    }
+
+    /** Id, or {@code #tag} or {@code @mod} for the kinds that have groups. */
+    private static boolean isEntryOf(ContentKind kind, String entry) {
+        if (kind.hasGroups() && entry.startsWith("@")) {
+            return isNamespace(entry);
+        }
+        return isId(kind.hasGroups() && entry.startsWith("#") ? entry.substring(1).trim() : entry);
+    }
+
+    /** Mod id, with or without {@code @}. */
+    private static boolean isNamespace(String entry) {
+        String namespace = entry.startsWith("@") ? entry.substring(1).trim() : entry;
+        return !namespace.isEmpty() && ResourceLocation.isValidNamespace(namespace);
     }
 
     private static boolean isId(String text) {

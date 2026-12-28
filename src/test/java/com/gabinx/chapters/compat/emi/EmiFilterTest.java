@@ -1,6 +1,7 @@
 package com.gabinx.chapters.compat.emi;
 
 import com.gabinx.chapters.logic.ClientStageView;
+import com.gabinx.chapters.logic.ContentKind;
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.recipe.EmiRecipeCategory;
 import dev.emi.emi.api.recipe.EmiRecipeManager;
@@ -48,10 +49,10 @@ class EmiFilterTest {
     @Test
     void anItemLockLeavesAFluidWithTheSameIdVisible() {
         HiddenEmiContent items = new HiddenEmiContent(
-                new ClientStageView.Hidden(Set.of(id("minecraft:water")), Set.of(), Set.of(id("minecraft:water")), Set.of()),
+                new ClientStageView.Hidden(Map.of(ContentKind.ITEM, Set.of(id("minecraft:water")), ContentKind.CHEMICAL, Set.of(id("minecraft:water")))),
                 key -> false);
         HiddenEmiContent fluids = new HiddenEmiContent(
-                new ClientStageView.Hidden(Set.of(), Set.of(id("minecraft:water")), Set.of(), Set.of()), key -> false);
+                new ClientStageView.Hidden(Map.of(ContentKind.FLUID, Set.of(id("minecraft:water")))), key -> false);
 
         assertFalse(items.hides(EmiStack.of(Fluids.WATER)));
         assertTrue(fluids.hides(EmiStack.of(Fluids.WATER)));
@@ -60,7 +61,7 @@ class EmiFilterTest {
     @Test
     void aChemicalIsHiddenOnlyWhenItsKeyIsAChemical() {
         ClientStageView.Hidden ids =
-                new ClientStageView.Hidden(Set.of(), Set.of(), Set.of(id("mekanism:hydrogen")), Set.of());
+                new ClientStageView.Hidden(Map.of(ContentKind.CHEMICAL, Set.of(id("mekanism:hydrogen"))));
         EmiStack hydrogen = new OtherStack("hydrogen", id("mekanism:hydrogen"));
 
         assertTrue(new HiddenEmiContent(ids, key -> "hydrogen".equals(key)).hides(hydrogen));
@@ -149,11 +150,11 @@ class EmiFilterTest {
     }
 
     private void lockItem(String item) {
-        hidden = new HiddenEmiContent(new ClientStageView.Hidden(Set.of(id(item)), Set.of(), Set.of(), Set.of()), key -> false);
+        hidden = new HiddenEmiContent(new ClientStageView.Hidden(Map.of(ContentKind.ITEM, Set.of(id(item)))), key -> false);
     }
 
     private void lockRecipe(String recipe) {
-        hidden = new HiddenEmiContent(new ClientStageView.Hidden(Set.of(), Set.of(), Set.of(), Set.of(id(recipe))), key -> false);
+        hidden = new HiddenEmiContent(new ClientStageView.Hidden(Map.of(ContentKind.RECIPE, Set.of(id(recipe)))), key -> false);
     }
 
     /** Every query answers every recipe: only the filter is under test. */

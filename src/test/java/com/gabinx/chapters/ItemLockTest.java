@@ -1,5 +1,6 @@
 package com.gabinx.chapters;
 
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.InventoryPlan;
 import com.gabinx.chapters.logic.StageBook;
@@ -38,20 +39,20 @@ class ItemLockTest {
 
     @Test
     void netheriteLockedWithoutStage() {
-        assertTrue(book.isItemLocked(NETHERITE_INGOT, Set.of()));
-        assertFalse(book.isItemLocked(id("minecraft:stick"), Set.of()));
+        assertTrue(book.isLocked(ContentKind.ITEM, NETHERITE_INGOT, Set.of()));
+        assertFalse(book.isLocked(ContentKind.ITEM, id("minecraft:stick"), Set.of()));
     }
 
     @Test
     void givePickupCraftShareSamePredicate() {
         Set<ResourceLocation> none = Set.of();
-        assertTrue(book.isItemLocked(NETHERITE_INGOT, none));
-        assertTrue(CraftGate.shouldBlock(book.isItemLocked(NETHERITE_INGOT, none), false));
+        assertTrue(book.isLocked(ContentKind.ITEM, NETHERITE_INGOT, none));
+        assertTrue(CraftGate.shouldBlock(book.isLocked(ContentKind.ITEM, NETHERITE_INGOT, none), false));
     }
 
     @Test
     void unlockedWithStage() {
-        assertFalse(book.isItemLocked(NETHERITE_INGOT, Set.of(INTRO_NETHER)));
+        assertFalse(book.isLocked(ContentKind.ITEM, NETHERITE_INGOT, Set.of(INTRO_NETHER)));
     }
 
     @Test
@@ -67,13 +68,13 @@ class ItemLockTest {
 
     @Test
     void tierStagesLockDistinctItems() {
-        assertTrue(book.isItemLocked(DIAMOND, Set.of()));
-        assertTrue(book.isItemLocked(EMERALD, Set.of()));
-        assertTrue(book.isItemLocked(GOLDEN_APPLE, Set.of()));
+        assertTrue(book.isLocked(ContentKind.ITEM, DIAMOND, Set.of()));
+        assertTrue(book.isLocked(ContentKind.ITEM, EMERALD, Set.of()));
+        assertTrue(book.isLocked(ContentKind.ITEM, GOLDEN_APPLE, Set.of()));
 
-        assertFalse(book.isItemLocked(DIAMOND, Set.of(TIER_EARLY)));
-        assertFalse(book.isItemLocked(EMERALD, Set.of(TIER_MID)));
-        assertFalse(book.isItemLocked(GOLDEN_APPLE, Set.of(TIER_LATE)));
+        assertFalse(book.isLocked(ContentKind.ITEM, DIAMOND, Set.of(TIER_EARLY)));
+        assertFalse(book.isLocked(ContentKind.ITEM, EMERALD, Set.of(TIER_MID)));
+        assertFalse(book.isLocked(ContentKind.ITEM, GOLDEN_APPLE, Set.of(TIER_LATE)));
     }
 
     @Test
@@ -85,9 +86,9 @@ class ItemLockTest {
                 stageA, StageDefinition.fromJson(stageA, itemsJson(NETHERITE_INGOT)),
                 stageB, StageDefinition.fromJson(stageB, itemsJson(NETHERITE_INGOT))
         ));
-        assertTrue(multi.isItemLocked(NETHERITE_INGOT, Set.of()));
-        assertFalse(multi.isItemLocked(NETHERITE_INGOT, Set.of(stageA)));
-        assertFalse(multi.isItemLocked(NETHERITE_INGOT, Set.of(stageB)));
+        assertTrue(multi.isLocked(ContentKind.ITEM, NETHERITE_INGOT, Set.of()));
+        assertFalse(multi.isLocked(ContentKind.ITEM, NETHERITE_INGOT, Set.of(stageA)));
+        assertFalse(multi.isLocked(ContentKind.ITEM, NETHERITE_INGOT, Set.of(stageB)));
     }
 
     private static JsonObject itemsJson(ResourceLocation item) {

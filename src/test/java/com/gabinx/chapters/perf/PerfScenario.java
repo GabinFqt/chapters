@@ -1,6 +1,7 @@
 package com.gabinx.chapters.perf;
 
-import com.gabinx.chapters.logic.FixedContentCatalog;
+import com.gabinx.chapters.FixedContentCatalog;
+import com.gabinx.chapters.logic.ContentKind;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
@@ -51,7 +52,7 @@ final class PerfScenario {
             for (int i = 0; i < ITEMS_PER_NAMESPACE; i++) {
                 ResourceLocation id = ResourceLocation.fromNamespaceAndPath(mod(ns), "item_" + i);
                 items.add(id);
-                catalog.addItem(id);
+                catalog.add(ContentKind.ITEM, id);
             }
         }
         for (int f = 0; f < FLUIDS; f++) {
@@ -65,14 +66,14 @@ final class PerfScenario {
         for (int c = 0; c < CHEMICALS; c++) {
             ResourceLocation chemical = ResourceLocation.fromNamespaceAndPath("mekanism", "chemical_" + c);
             chemicals.add(chemical);
-            catalog.addChemical(chemical);
+            catalog.add(ContentKind.CHEMICAL, chemical);
         }
         for (int t = 0; t < ITEM_TAGS; t++) {
             ResourceLocation[] members = new ResourceLocation[TAG_SIZE];
             for (int i = 0; i < TAG_SIZE; i++) {
                 members[i] = items.get(random.nextInt(items.size()));
             }
-            catalog.addItemTag(tagId(t), members);
+            catalog.addTag(ContentKind.ITEM, tagId(t), members);
         }
         for (int r = 0; r < RECIPES; r++) {
             ResourceLocation recipe = ResourceLocation.fromNamespaceAndPath(mod(r % NAMESPACES), "recipe_" + r);

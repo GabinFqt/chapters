@@ -1,5 +1,6 @@
 package com.gabinx.chapters;
 
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.stage.StageDefinition;
@@ -32,22 +33,22 @@ class RecipeLockTest {
 
     @Test
     void diamondPickaxeRecipeLockedWhileDiamondsAreNot() {
-        assertFalse(book.isItemLocked(DIAMOND, Set.of()));
-        assertTrue(book.isRecipeLocked(DIAMOND_PICKAXE, Set.of()));
-        assertTrue(CraftGate.shouldBlock(false, book.isRecipeLocked(DIAMOND_PICKAXE, Set.of())));
+        assertFalse(book.isLocked(ContentKind.ITEM, DIAMOND, Set.of()));
+        assertTrue(book.isLocked(ContentKind.RECIPE, DIAMOND_PICKAXE, Set.of()));
+        assertTrue(CraftGate.shouldBlock(false, book.isLocked(ContentKind.RECIPE, DIAMOND_PICKAXE, Set.of())));
     }
 
     @Test
     void unlockedWithRecipeStage() {
-        assertFalse(book.isRecipeLocked(DIAMOND_PICKAXE, Set.of(RECIPE_PICKAXE)));
-        assertFalse(CraftGate.shouldBlock(false, book.isRecipeLocked(DIAMOND_PICKAXE, Set.of(RECIPE_PICKAXE))));
+        assertFalse(book.isLocked(ContentKind.RECIPE, DIAMOND_PICKAXE, Set.of(RECIPE_PICKAXE)));
+        assertFalse(CraftGate.shouldBlock(false, book.isLocked(ContentKind.RECIPE, DIAMOND_PICKAXE, Set.of(RECIPE_PICKAXE))));
     }
 
     @Test
     void recipeStaysLockedEvenWhenTierEarlyUnlocksDiamonds() throws IOException {
         StageBook full = TutorialFixtures.loadTutorialBook();
-        assertFalse(full.isItemLocked(DIAMOND, Set.of(TIER_EARLY)));
-        assertTrue(full.isRecipeLocked(DIAMOND_PICKAXE, Set.of(TIER_EARLY)));
+        assertFalse(full.isLocked(ContentKind.ITEM, DIAMOND, Set.of(TIER_EARLY)));
+        assertTrue(full.isLocked(ContentKind.RECIPE, DIAMOND_PICKAXE, Set.of(TIER_EARLY)));
     }
 
     @Test

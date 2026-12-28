@@ -6,6 +6,8 @@ import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.event.InventoryAuditor;
 import com.gabinx.chapters.event.PickupHandler;
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.stage.StageManager;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
@@ -109,7 +111,7 @@ public class PerfGameTests {
         report.append("lookup_ns\t").append(fmt(median(5, () -> {
             int hits = 0;
             for (int i = 0; i < lookups; i++) {
-                if (StageManager.get().book().isItemRestricted(ids[i & 63], owned, com.gabinx.chapters.logic.Restriction.PICKUP)) {
+                if (StageManager.get().book().isRestricted(ContentKind.ITEM, ids[i & 63], owned, Restriction.PICKUP)) {
                     hits++;
                 }
             }
@@ -224,18 +226,7 @@ public class PerfGameTests {
 
     private static ClientboundStageIndicesPayload indices() {
         StageManager mgr = StageManager.get();
-        return new ClientboundStageIndicesPayload(
-                mgr.itemStagesIndexView(),
-                mgr.fluidStagesIndexView(),
-                mgr.chemicalStagesIndexView(),
-                mgr.recipeStagesIndexView(),
-                mgr.book().itemJeiStagesIndexView(),
-                mgr.book().fluidJeiStagesIndexView(),
-                mgr.book().chemicalJeiStagesIndexView(),
-                mgr.book().recipeJeiStagesIndexView(),
-                mgr.book().fluidTransferStagesIndexView(),
-                mgr.book().chemicalTransferStagesIndexView(),
-                mgr.book().itemUseStagesIndexView());
+        return new ClientboundStageIndicesPayload(mgr.book().index());
     }
 
     private static byte[] encode(ClientboundStageIndicesPayload payload) {

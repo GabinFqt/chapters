@@ -5,6 +5,7 @@ import com.gabinx.chapters.compat.emi.ChaptersEmiView;
 import com.gabinx.chapters.compat.jei.ChaptersJeiPlugin;
 import com.gabinx.chapters.logic.ClientRefreshCoalescer;
 import com.gabinx.chapters.logic.ClientStageView;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.RegistryContentCatalog;
 import com.gabinx.chapters.stage.ClientStageIndices;
 import net.neoforged.fml.ModList;
@@ -40,17 +41,17 @@ public final class RecipeViewerCompat {
         ClientStageView.Hidden hidden = ClientStageIndices.hidden(RegistryContentCatalog.INSTANCE);
         long started = System.nanoTime();
         ChaptersJeiPlugin.onLockedIngredientsChanged(
-                new LinkedHashSet<>(hidden.items()),
-                hidden.fluids(),
-                hidden.chemicals(),
-                hidden.recipes()
+                new LinkedHashSet<>(hidden.of(ContentKind.ITEM)),
+                hidden.of(ContentKind.FLUID),
+                hidden.of(ContentKind.CHEMICAL),
+                hidden.of(ContentKind.RECIPE)
         );
         Chapters.LOGGER.debug(
                 "Recipe viewer refresh: locked items: {}, locked fluids: {}, locked chemicals: {}, locked recipes: {}, {} ms",
-                hidden.items().size(),
-                hidden.fluids().size(),
-                hidden.chemicals().size(),
-                hidden.recipes().size(),
+                hidden.of(ContentKind.ITEM).size(),
+                hidden.of(ContentKind.FLUID).size(),
+                hidden.of(ContentKind.CHEMICAL).size(),
+                hidden.of(ContentKind.RECIPE).size(),
                 (System.nanoTime() - started) / 1_000_000L
         );
     }

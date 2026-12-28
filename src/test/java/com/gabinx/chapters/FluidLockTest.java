@@ -1,6 +1,7 @@
 package com.gabinx.chapters;
 
 import com.gabinx.chapters.logic.ClientStageView;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.Restriction;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,25 +28,25 @@ class FluidLockTest {
 
     @Test
     void waterAndLavaLockedWithoutStage() {
-        assertTrue(book.isFluidLocked(WATER, Set.of()));
-        assertTrue(book.isFluidLocked(LAVA, Set.of()));
+        assertTrue(book.isLocked(ContentKind.FLUID, WATER, Set.of()));
+        assertTrue(book.isLocked(ContentKind.FLUID, LAVA, Set.of()));
     }
 
     @Test
     void transferBlockedMeansFluidLocked() {
-        assertTrue(book.isFluidLocked(WATER, Set.of()));
-        assertFalse(book.isFluidLocked(WATER, Set.of(FLUIDES_BASE)));
+        assertTrue(book.isLocked(ContentKind.FLUID, WATER, Set.of()));
+        assertFalse(book.isLocked(ContentKind.FLUID, WATER, Set.of(FLUIDES_BASE)));
     }
 
     @Test
     void bucketsCountAsLockedItemsInViewer() {
         ClientStageView view = TutorialFixtures.mirror(book);
-        Set<?> lockedItems = view.hidden(book.catalog()).items();
+        Set<?> lockedItems = view.hidden(book.catalog()).of(ContentKind.ITEM);
         assertTrue(lockedItems.contains(WATER_BUCKET));
         assertTrue(lockedItems.contains(LAVA_BUCKET));
 
         view.addStage(FLUIDES_BASE);
-        lockedItems = view.hidden(book.catalog()).items();
+        lockedItems = view.hidden(book.catalog()).of(ContentKind.ITEM);
         assertFalse(lockedItems.contains(WATER_BUCKET));
         assertFalse(lockedItems.contains(LAVA_BUCKET));
     }

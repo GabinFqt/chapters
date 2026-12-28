@@ -1,6 +1,7 @@
 package com.gabinx.chapters.perf;
 
 import com.gabinx.chapters.logic.ClientStageView;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.RecipeHideLedger;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
@@ -75,8 +76,8 @@ class PerfBenchmarkTest {
         row("Parse JSON des 120 stages", ms(medianNanos(3, 10, () -> sink = parseAll(sc))), "ms");
         StageBook book = new StageBook(sc.catalog);
         row("Reconstruction des index (StageBook)", ms(medianNanos(2, 7, () -> book.replaceDatapack(defs))), "ms");
-        row("Items verrouillés (index)", book.itemStagesIndexView().size(), "");
-        row("Recettes verrouillées (index)", book.recipeStagesIndexView().size(), "");
+        row("Items verrouillés (index)", book.index().stages(ContentKind.ITEM).size(), "");
+        row("Recettes verrouillées (index)", book.index().stages(ContentKind.RECIPE).size(), "");
 
         // ---- Server: per-event lock checks ----
         section("Serveur: vérification d'un lock (par appel)");
@@ -96,7 +97,7 @@ class PerfBenchmarkTest {
             int hits = 0;
             for (int r = 0; r < rounds; r++) {
                 for (ResourceLocation id : probes) {
-                    if (book.isItemRestricted(id, owned, Restriction.PICKUP)) {
+                    if (book.isRestricted(ContentKind.ITEM, id, owned, Restriction.PICKUP)) {
                         hits++;
                     }
                 }
@@ -109,7 +110,7 @@ class PerfBenchmarkTest {
             for (int r = 0; r < rounds; r++) {
                 for (ResourceLocation id : probes) {
                     Set<ResourceLocation> effective = PlayerStageSnapshots.solo(playerStages);
-                    if (book.isItemRestricted(id, effective, Restriction.PICKUP)) {
+                    if (book.isRestricted(ContentKind.ITEM, id, effective, Restriction.PICKUP)) {
                         hits++;
                     }
                 }
@@ -122,7 +123,7 @@ class PerfBenchmarkTest {
             for (int r = 0; r < rounds; r++) {
                 for (ResourceLocation id : probes) {
                     Set<ResourceLocation> effective = PlayerStageSnapshots.team(ftbTeamStages);
-                    if (book.isItemRestricted(id, effective, Restriction.PICKUP)) {
+                    if (book.isRestricted(ContentKind.ITEM, id, effective, Restriction.PICKUP)) {
                         hits++;
                     }
                 }
@@ -137,7 +138,7 @@ class PerfBenchmarkTest {
             int drops = 0;
             for (int a = 0; a < audits; a++) {
                 for (ResourceLocation id : slots) {
-                    if (book.isItemRestricted(id, PlayerStageSnapshots.team(ftbTeamStages), Restriction.INVENTORY)) {
+                    if (book.isRestricted(ContentKind.ITEM, id, PlayerStageSnapshots.team(ftbTeamStages), Restriction.INVENTORY)) {
                         drops++;
                     }
                 }
@@ -225,18 +226,7 @@ class PerfBenchmarkTest {
     }
 
     static ClientboundStageIndicesPayload payloadFrom(StageBook book) {
-        return new ClientboundStageIndicesPayload(
-                book.itemStagesIndexView(),
-                book.fluidStagesIndexView(),
-                book.chemicalStagesIndexView(),
-                book.recipeStagesIndexView(),
-                book.itemJeiStagesIndexView(),
-                book.fluidJeiStagesIndexView(),
-                book.chemicalJeiStagesIndexView(),
-                book.recipeJeiStagesIndexView(),
-                book.fluidTransferStagesIndexView(),
-                book.chemicalTransferStagesIndexView(),
-                book.itemUseStagesIndexView());
+        return new ClientboundStageIndicesPayload(book.index());
     }
 
     static byte[] encode(ClientboundStageIndicesPayload payload) {
@@ -268,34 +258,23 @@ class PerfBenchmarkTest {
     }
 
     private static void replaceIndices(ClientStageView view, ClientboundStageIndicesPayload p) {
-        view.replaceIndices(
-                p.itemStages(),
-                p.fluidStages(),
-                p.chemicalStages(),
-                p.recipeStages(),
-                p.itemJeiStages(),
-                p.fluidJeiStages(),
-                p.chemicalJeiStages(),
-                p.recipeJeiStages(),
-                p.fluidTransferStages(),
-                p.chemicalTransferStages(),
-                p.itemUseStages());
+        view.replaceIndex(p.index());
     }
 
     /** Same work as {@code RecipeViewerCompat.applyNow} before it hands the sets to JEI. */
     private static List<Set<ResourceLocation>> computeHidden(ClientStageView view, PerfScenario sc) {
         Set<ResourceLocation> active = view.snapshotStages();
         Set<ResourceLocation> lockedFluids =
-                ClientStageView.computeFlagRestricted(view.fluidsView(), view.fluidJeiView(), active);
+                ClientStageView.computeFlagRestricted(view.index().stages(ContentKind.FLUID), view.index().stages(ContentKind.FLUID, Restriction.JEI), active);
         Set<ResourceLocation> lockedItems =
-                ClientStageView.computeFlagRestricted(view.itemsView(), view.itemJeiView(), active);
+                ClientStageView.computeFlagRestricted(view.index().stages(ContentKind.ITEM), view.index().stages(ContentKind.ITEM, Restriction.JEI), active);
         for (ResourceLocation fluidId : lockedFluids) {
             lockedItems.addAll(sc.catalog.bucketItemsForFluid(fluidId));
         }
         Set<ResourceLocation> lockedChemicals =
-                ClientStageView.computeFlagRestricted(view.chemicalsView(), view.chemicalJeiView(), active);
+                ClientStageView.computeFlagRestricted(view.index().stages(ContentKind.CHEMICAL), view.index().stages(ContentKind.CHEMICAL, Restriction.JEI), active);
         Set<ResourceLocation> lockedRecipes =
-                ClientStageView.computeFlagRestricted(view.recipesView(), view.recipeJeiView(), active);
+                ClientStageView.computeFlagRestricted(view.index().stages(ContentKind.RECIPE), view.index().stages(ContentKind.RECIPE, Restriction.JEI), active);
         return List.of(new LinkedHashSet<>(lockedItems), lockedFluids, lockedChemicals, lockedRecipes);
     }
 

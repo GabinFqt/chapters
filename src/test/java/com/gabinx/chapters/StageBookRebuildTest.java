@@ -1,6 +1,7 @@
 package com.gabinx.chapters;
 
 import com.gabinx.chapters.logic.ContentCatalog;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.stage.StageDefinition;
 import com.google.gson.JsonArray;
@@ -32,7 +33,7 @@ class StageBookRebuildTest {
         }
         book.replaceDatapack(defs);
         assertEquals(1, catalog.namespaceScans, "five stages share one @mymod lookup");
-        assertTrue(book.isItemLocked(id("mymod:gear"), Set.of()));
+        assertTrue(book.isLocked(ContentKind.ITEM, id("mymod:gear"), Set.of()));
 
         book.replaceDatapack(defs);
         assertEquals(2, catalog.namespaceScans, "a new rebuild must see registry changes, so it scans again");
@@ -44,13 +45,13 @@ class StageBookRebuildTest {
         StageBook book = new StageBook(catalog);
         ResourceLocation stage = id("test:end_tag");
         book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json("dimensions", "#test:ends"))));
-        assertTrue(book.usesDimensionExpansion());
-        assertFalse(book.isDimensionLocked(THE_END, Set.of()), "no server yet: the tag resolves to nothing");
+        assertTrue(book.needsRunningServer());
+        assertFalse(book.isLocked(ContentKind.DIMENSION, THE_END, Set.of()), "no server yet: the tag resolves to nothing");
 
         catalog.serverStarted = true;
         book.rebuild();
-        assertTrue(book.isDimensionLocked(THE_END, Set.of()), "after the server starts the tag resolves");
-        assertFalse(book.isDimensionLocked(THE_END, Set.of(stage)));
+        assertTrue(book.isLocked(ContentKind.DIMENSION, THE_END, Set.of()), "after the server starts the tag resolves");
+        assertFalse(book.isLocked(ContentKind.DIMENSION, THE_END, Set.of(stage)));
     }
 
     @Test
@@ -58,7 +59,7 @@ class StageBookRebuildTest {
         StageBook book = new StageBook(new CountingCatalog());
         ResourceLocation stage = id("test:end_id");
         book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json("dimensions", THE_END.toString()))));
-        assertFalse(book.usesDimensionExpansion());
+        assertFalse(book.needsRunningServer());
     }
 
     private static JsonObject json(String key, String entry) {
@@ -75,44 +76,22 @@ class StageBookRebuildTest {
         boolean serverStarted;
 
         @Override
-        public Set<ResourceLocation> itemsInTag(ResourceLocation tagId) {
-            return Set.of();
+        public Set<ResourceLocation> inTag(ContentKind kind, ResourceLocation tagId) {
+            return kind == ContentKind.DIMENSION && serverStarted ? Set.of(THE_END) : Set.of();
         }
 
         @Override
-        public Set<ResourceLocation> itemsInNamespace(String namespace) {
+        public Set<ResourceLocation> inNamespace(ContentKind kind, String namespace) {
+            if (kind != ContentKind.ITEM) {
+                return Set.of();
+            }
             namespaceScans++;
             return new HashSet<>(Set.of(id(namespace + ":gear"), id(namespace + ":plate")));
         }
 
         @Override
-        public Set<ResourceLocation> fluidsInTag(ResourceLocation tagId) {
-            return Set.of();
-        }
-
-        @Override
-        public Set<ResourceLocation> fluidsInNamespace(String namespace) {
-            return Set.of();
-        }
-
-        @Override
-        public Set<ResourceLocation> chemicalsInTag(ResourceLocation tagId) {
-            return Set.of();
-        }
-
-        @Override
-        public Set<ResourceLocation> chemicalsInNamespace(String namespace) {
-            return Set.of();
-        }
-
-        @Override
-        public Set<ResourceLocation> dimensionsInTag(ResourceLocation tagId) {
-            return serverStarted ? Set.of(THE_END) : Set.of();
-        }
-
-        @Override
-        public Set<ResourceLocation> dimensionsInNamespace(String namespace) {
-            return Set.of();
+        public boolean exists(ContentKind kind, ResourceLocation id) {
+            return true;
         }
 
         @Override

@@ -1,6 +1,7 @@
 package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.compat.ftb.EffectiveStages;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.LockRules;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
@@ -56,15 +57,15 @@ public final class LockResolver {
         if (player instanceof ServerPlayer serverPlayer) {
             StageBook book = StageManager.get().book();
             // Most items are in no stage: answer those before reading the player's stages.
-            return book.itemUseStagesIndexView().containsKey(itemId)
+            return book.index().stages(ContentKind.ITEM, Restriction.USE).containsKey(itemId)
                     && !isExemptFromActionLocks(player)
-                    && book.isItemRestricted(itemId, EffectiveStages.view(serverPlayer), Restriction.USE);
+                    && book.isRestricted(ContentKind.ITEM, itemId, EffectiveStages.view(serverPlayer), Restriction.USE);
         }
         return player.level().isClientSide()
                 && player.isLocalPlayer()
-                && ClientStageIndices.itemUseView().containsKey(itemId)
+                && ClientStageIndices.stages(ContentKind.ITEM, Restriction.USE).containsKey(itemId)
                 && !isExemptFromActionLocks(player)
-                && LockRules.isLocked(ClientStageIndices.itemsView().get(itemId), ClientStageCache.snapshot());
+                && LockRules.isLocked(ClientStageIndices.stages(ContentKind.ITEM).get(itemId), ClientStageCache.snapshot());
     }
 
     /**
@@ -102,7 +103,7 @@ public final class LockResolver {
             return false;
         }
         ResourceLocation kind = StageDefinition.fluidKindRegistryKey(stack.getFluid());
-        return StageManager.get().book().isFluidRestricted(kind, EffectiveStages.view(player), restriction);
+        return StageManager.get().book().isRestricted(ContentKind.FLUID, kind, EffectiveStages.view(player), restriction);
     }
 
     /**
@@ -132,11 +133,11 @@ public final class LockResolver {
         if (kind == null) {
             return false;
         }
-        Set<ResourceLocation> defining = ClientStageIndices.fluidsView().get(kind);
+        Set<ResourceLocation> defining = ClientStageIndices.stages(ContentKind.FLUID).get(kind);
         if (!LockRules.isLocked(defining, ClientStageCache.snapshot())) {
             return false;
         }
-        return ClientStageIndices.fluidTransferView().containsKey(kind);
+        return ClientStageIndices.stages(ContentKind.FLUID, Restriction.TRANSFER).containsKey(kind);
     }
 
     public static boolean isChemicalRestricted(
@@ -146,7 +147,7 @@ public final class LockResolver {
         }
         return StageManager.get()
                 .book()
-                .isChemicalRestricted(chemicalRegistryKey, EffectiveStages.view(player), restriction);
+                .isRestricted(ContentKind.CHEMICAL, chemicalRegistryKey, EffectiveStages.view(player), restriction);
     }
 
     public static boolean isRecipeRestricted(
@@ -156,7 +157,7 @@ public final class LockResolver {
         }
         return StageManager.get()
                 .book()
-                .isRecipeRestricted(recipeHolderId, EffectiveStages.view(player), restriction);
+                .isRestricted(ContentKind.RECIPE, recipeHolderId, EffectiveStages.view(player), restriction);
     }
 
     public static boolean isDimensionRestricted(
@@ -166,7 +167,7 @@ public final class LockResolver {
         }
         return StageManager.get()
                 .book()
-                .isDimensionRestricted(dimensionId, EffectiveStages.view(player), restriction);
+                .isRestricted(ContentKind.DIMENSION, dimensionId, EffectiveStages.view(player), restriction);
     }
 
     /** Stages of which any one unlocks the item, or empty when it is not locked for the player. */
@@ -182,7 +183,10 @@ public final class LockResolver {
     /** Same as {@link #stagesUnlockingItem} for the local player of this client, from the mirrored indices. */
     public static Set<ResourceLocation> localStagesUnlockingItem(Item item) {
         return unlockingItem(
-                item, ClientStageIndices.itemsView(), ClientStageIndices.fluidsView(), ClientStageCache::isLocked);
+                item,
+                ClientStageIndices.stages(ContentKind.ITEM),
+                ClientStageIndices.stages(ContentKind.FLUID),
+                ClientStageCache::isLocked);
     }
 
     /** Same as {@link #stagesUnlockingItem} for a fluid. */
@@ -199,7 +203,7 @@ public final class LockResolver {
     /** Same as {@link #localStagesUnlockingItem} for a fluid. */
     public static Set<ResourceLocation> localStagesUnlockingFluid(Fluid fluid) {
         return unlocking(
-                ClientStageIndices.fluidsView(),
+                ClientStageIndices.stages(ContentKind.FLUID),
                 StageDefinition.fluidKindRegistryKey(fluid),
                 ClientStageCache::isLocked);
     }
@@ -210,7 +214,7 @@ public final class LockResolver {
             return unlocking(StageManager.get().recipeStagesIndexView(), recipeId, lockedFor(serverPlayer));
         }
         return player.level().isClientSide()
-                ? unlocking(ClientStageIndices.recipesView(), recipeId, ClientStageCache::isLocked)
+                ? unlocking(ClientStageIndices.stages(ContentKind.RECIPE), recipeId, ClientStageCache::isLocked)
                 : Set.of();
     }
 

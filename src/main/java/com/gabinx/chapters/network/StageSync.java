@@ -28,7 +28,7 @@ public final class StageSync {
     }
 
     /**
-     * Sends every stage-locking index (items / fluids / chemicals / recipes) so the recipe viewer on a
+     * Sends the lock index of every kind that clients need so the recipe viewer on a
      * dedicated-server client can evaluate locks for content defined only on the server (datapack JSON, KubeJS
      * {@code defineStage}, etc.).
      */
@@ -49,19 +49,6 @@ public final class StageSync {
     }
 
     private static ClientboundStageIndicesPayload currentIndicesPayload() {
-        StageManager mgr = StageManager.get();
-        return new ClientboundStageIndicesPayload(
-                mgr.itemStagesIndexView(),
-                mgr.fluidStagesIndexView(),
-                mgr.chemicalStagesIndexView(),
-                mgr.recipeStagesIndexView(),
-                mgr.book().itemJeiStagesIndexView(),
-                mgr.book().fluidJeiStagesIndexView(),
-                mgr.book().chemicalJeiStagesIndexView(),
-                mgr.book().recipeJeiStagesIndexView(),
-                mgr.book().fluidTransferStagesIndexView(),
-                mgr.book().chemicalTransferStagesIndexView(),
-                mgr.book().itemUseStagesIndexView()
-        );
+        return new ClientboundStageIndicesPayload(StageManager.get().book().index());
     }
 }

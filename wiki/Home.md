@@ -95,7 +95,11 @@ Ops, as usual.
 | --- | --- |
 | `/chapters add <players> <stage>` | Grants the stage. `@a` works |
 | `/chapters remove <players> <stage>` | Revokes it. `@a` works. Also works for a stage the player still has after you deleted it from the datapack or scripts |
+| `/chapters why` | Why the item in your hand is locked. Also `why item <id> [player]`, and `fluid`, `chemical`, `recipe`, `dimension` |
+| `/chapters problems` | What is wrong with the stages: broken files, wrong ids, locks that do not work. Click to copy |
+| `/chapters list` | Every stage, and how many online players have it |
 | `/chapters list <player>` | Stages that player has |
+| `/chapters info <stage>` | Where the stage comes from, how much it locks, and who has it online |
 | `/chapters check <player> <stage>` | `true` or `false` |
 | `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`). Does not take stages away from players |
 
@@ -110,6 +114,7 @@ Ops, as usual.
 | [[Limits]] | You need to know what is still unguarded |
 | [[Stages-datapack]] | You do not want KubeJS |
 | [[Performance]] | You want to know what Chapters costs on a large pack |
+| [[Coming-from-other-stage-mods]] | Your pack used GameStages, AStages or another stage mod |
 | [[Troubleshooting]] | A lock does not do what you expected |
 | [[For-mod-developers]] | Your mod grants stages, or reacts to them |
 

@@ -7,6 +7,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -24,7 +25,10 @@ import java.util.function.BiConsumer;
  * @param requires stages a player must have before this one can be granted
  */
 public record StageDefinition(
-        ResourceLocation id, Map<ContentKind, ContentEntries> content, Set<ResourceLocation> requires) {
+        ResourceLocation id,
+        Map<ContentKind, ContentEntries> content,
+        StageDisplay display,
+        Set<ResourceLocation> requires) {
     public static final String REQUIRES = "requires";
 
     public StageDefinition {
@@ -34,7 +38,7 @@ public record StageDefinition(
     }
 
     public StageDefinition(ResourceLocation id, Map<ContentKind, ContentEntries> content) {
-        this(id, content, Set.of());
+        this(id, content, StageDisplay.DEFAULT, Set.of());
     }
 
     /** The entries of one kind, empty when the stage has none. */
@@ -47,7 +51,7 @@ public record StageDefinition(
         if (json.has("restrictions") && json.get("restrictions").isJsonObject()) {
             stageDefaults = RestrictionFlags.fromJson(json.getAsJsonObject("restrictions"));
         }
-        Builder builder = new Builder(id).requires(json.get(REQUIRES));
+        Builder builder = new Builder(id).display(StageDisplay.fromJson(json)).requires(json.get(REQUIRES));
         for (ContentKind kind : ContentKind.values()) {
             if (kind.namespaceListKey() != null) {
                 forEachEntry(json.getAsJsonArray(kind.namespaceListKey()), stageDefaults,
@@ -66,7 +70,7 @@ public record StageDefinition(
     }
 
     /**
-     * An entry is a string or an object {@code {"id":"…", "hideInJei":false, …}}. Others are skipped here and
+     * An entry is a string or an object {@code {"id":"…", "hideInViewers":false, …}}. Others are skipped here and
      * reported by {@link StageJsonCheck}.
      */
     private static void forEachEntry(
@@ -109,6 +113,7 @@ public record StageDefinition(
         private final ResourceLocation id;
         private final Map<ContentKind, Lists> content = new LinkedHashMap<>();
         private final Set<ResourceLocation> requires = new LinkedHashSet<>();
+        private StageDisplay display = StageDisplay.DEFAULT;
 
         private record Lists(List<ContentEntry> listed, List<ContentEntry> excluded) {
         }
@@ -117,8 +122,13 @@ public record StageDefinition(
             this.id = id;
         }
 
+        public Builder display(StageDisplay next) {
+            display = next;
+            return this;
+        }
+
         /** The {@code requires} list of a stage, or {@code null}. Anything else is reported by {@link StageJsonCheck}. */
-        public Builder requires(JsonElement stages) {
+        public Builder requires(@Nullable JsonElement stages) {
             if (stages instanceof JsonArray list) {
                 for (JsonElement stage : list) {
                     ResourceLocation required =
@@ -200,7 +210,7 @@ public record StageDefinition(
                     entries.put(kind, new ContentEntries(lists.listed, lists.excluded));
                 }
             });
-            return new StageDefinition(id, entries, requires);
+            return new StageDefinition(id, entries, display, requires);
         }
     }
 }

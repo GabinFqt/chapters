@@ -1,7 +1,7 @@
 package com.gabinx.chapters.compat.kubejs;
 
-import com.gabinx.chapters.compat.kubejs.bindings.PlayerStagesBinding;
 import com.gabinx.chapters.compat.kubejs.bindings.ChaptersEventsBinding;
+import com.gabinx.chapters.compat.kubejs.bindings.PlayerStagesBinding;
 import dev.latvian.mods.kubejs.event.EventGroupRegistry;
 import dev.latvian.mods.kubejs.plugin.KubeJSPlugin;
 import dev.latvian.mods.kubejs.script.BindingRegistry;

@@ -13,10 +13,10 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
 
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.check;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.command;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.settle;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.until;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.check;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.command;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.settle;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.until;
 
 /**
  * The hidden / visible rows for Mekanism chemicals, with the stages of {@code src/e2emek}. Runs twice in CI: with JEI,

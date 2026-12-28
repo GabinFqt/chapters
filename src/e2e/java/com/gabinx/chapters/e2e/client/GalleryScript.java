@@ -30,14 +30,15 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.check;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.command;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.settle;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.step;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.until;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.check;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.command;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.settle;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.step;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.until;
 
 /**
  * Takes the pictures of the store pages with the game's own screenshot code. The rows of the report say that the game
@@ -298,7 +299,7 @@ final class GalleryScript {
         command("item replace entity @s hotbar.0 with minecraft:iron_pickaxe");
         // The name of a new item in the hand shows for two seconds, right under the message.
         pause(4);
-        messagePicture("item-locked", "chapters.item.locked", () -> {
+        messagePicture("item-locked", "chapters.refused.use", () -> {
             Minecraft minecraft = Minecraft.getInstance();
             minecraft.gameMode.useItem(minecraft.player, InteractionHand.MAIN_HAND);
         });
@@ -312,11 +313,11 @@ final class GalleryScript {
     private static void portalPictures() {
         Runnable travel = () -> Minecraft.getInstance().player.connection
                 .sendCommand("execute in minecraft:the_nether run tp @s 0.5 80 0.5");
-        messagePicture("nether-locked", "commands.chapters.dimension.blocked", travel);
+        messagePicture("nether-locked", "chapters.refused.travel", travel);
         command("tp @s 62.5 -60 -1.0 175 8");
         step(() -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_BACK));
         waitForChunks("portal.behind");
-        messagePicture("nether-locked-behind", "commands.chapters.dimension.blocked", travel);
+        messagePicture("nether-locked-behind", "chapters.refused.travel", travel);
         step(() -> Minecraft.getInstance().options.setCameraType(CameraType.FIRST_PERSON));
     }
 
@@ -361,8 +362,15 @@ final class GalleryScript {
         Gui gui = Minecraft.getInstance().gui;
         return read(Gui.class, "overlayMessageString", gui) instanceof Component message
                 && message.getContents() instanceof TranslatableContents contents
-                && contents.getKey().equals(messageKey)
+                && says(contents, messageKey)
                 && (int) read(Gui.class, "overlayMessageTime", gui) > MESSAGE_FADE;
+    }
+
+    /** The message itself, or inside the one that adds the stage to get. */
+    private static boolean says(TranslatableContents message, String key) {
+        return message.getKey().equals(key) || Arrays.stream(message.getArgs()).anyMatch(
+                arg -> arg instanceof Component part && part.getContents() instanceof TranslatableContents inner
+                        && inner.getKey().equals(key));
     }
 
     private static void picture(String name) {

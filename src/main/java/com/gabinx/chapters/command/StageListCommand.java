@@ -1,0 +1,135 @@
+package com.gabinx.chapters.command;
+
+import com.gabinx.chapters.api.ChaptersAPI;
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.StageBook;
+import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.message.StageNames;
+import com.gabinx.chapters.stage.EffectiveStages;
+import com.gabinx.chapters.stage.StageManager;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/** {@code /chapters list}, {@code list <player>} and {@code info <stage>}. */
+final class StageListCommand {
+    /** The chat keeps 100 lines. */
+    private static final int MAX_STAGES = 50;
+    private static final int MAX_PLAYERS = 20;
+
+    private StageListCommand() {
+    }
+
+    static LiteralArgumentBuilder<CommandSourceStack> list() {
+        return Commands.literal("list").requires(ChaptersCommand.OPERATOR)
+                .executes(ctx -> listStages(ctx.getSource()))
+                .then(Commands.argument("player", EntityArgument.player())
+                        .executes(ctx -> listOf(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))));
+    }
+
+    static LiteralArgumentBuilder<CommandSourceStack> info() {
+        return Commands.literal("info").requires(ChaptersCommand.OPERATOR)
+                .then(StageArgument.stage().executes(ctx -> describe(ctx.getSource(), StageArgument.get(ctx))));
+    }
+
+    private static int listOf(CommandSourceStack source, ServerPlayer player) {
+        Set<ResourceLocation> values = ChaptersAPI.getStages(player);
+        String joined = values.isEmpty()
+                ? "-"
+                : values.stream().map(ResourceLocation::toString).collect(Collectors.joining(", "));
+        source.sendSuccess(
+                () -> Component.translatable("commands.chapters.list.header", player.getGameProfile().getName(), joined),
+                false);
+        return values.size();
+    }
+
+    private static int listStages(CommandSourceStack source) {
+        List<ResourceLocation> stages = StageManager.get().stageIds().stream().sorted().toList();
+        Map<ResourceLocation, Integer> owners = new HashMap<>();
+        for (ServerPlayer player : source.getServer().getPlayerList().getPlayers()) {
+            EffectiveStages.view(player).forEach(stage -> owners.merge(stage, 1, Integer::sum));
+        }
+        source.sendSuccess(() -> Component.translatable("commands.chapters.list.stages", stages.size()), false);
+        for (ResourceLocation stage : stages.subList(0, Math.min(stages.size(), MAX_STAGES))) {
+            source.sendSuccess(() -> Component.translatable(
+                    "commands.chapters.list.stage", named(stage), owners.getOrDefault(stage, 0)), false);
+        }
+        if (stages.size() > MAX_STAGES) {
+            source.sendSuccess(
+                    () -> Component.translatable("commands.chapters.list.more", stages.size() - MAX_STAGES), false);
+        }
+        return stages.size();
+    }
+
+    /** Name and id. A click asks for more. */
+    static MutableComponent named(ResourceLocation stage) {
+        return Component.translatable("commands.chapters.stage", StageNames.of(stage), stage.toString())
+                .withStyle(style -> style
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/chapters info " + stage))
+                        .withHoverEvent(new HoverEvent(
+                                HoverEvent.Action.SHOW_TEXT, Component.translatable("commands.chapters.stage.click"))));
+    }
+
+    private static int describe(CommandSourceStack source, ResourceLocation stage) throws CommandSyntaxException {
+        StageBook book = StageManager.get().book();
+        StageDefinition definition = book.get(stage).orElse(null);
+        StageArgument.require(definition != null, stage);
+        boolean fromFile = book.getDatapack(stage).orElse(null) == definition;
+        source.sendSuccess(() -> Component.translatable(
+                definition.display().hidden() ? "commands.chapters.info.header_hidden" : "commands.chapters.info.header",
+                StageNames.of(stage), stage.toString()), false);
+        source.sendSuccess(() -> fromFile
+                ? Component.translatable("commands.chapters.info.file",
+                        "data/" + stage.getNamespace() + "/chapters/stages/" + stage.getPath() + ".json")
+                : Component.translatable("commands.chapters.info.script"), false);
+        String counts = countsByKind(book, stage);
+        source.sendSuccess(() -> counts.isEmpty()
+                ? Component.translatable("commands.chapters.info.empty")
+                : Component.translatable("commands.chapters.info.locks", counts), false);
+        List<ServerPlayer> owners = source.getServer().getPlayerList().getPlayers().stream()
+                .filter(player -> ChaptersAPI.hasStage(player, stage))
+                .toList();
+        source.sendSuccess(() -> owners.isEmpty()
+                ? Component.translatable("commands.chapters.info.nobody")
+                : Component.translatable("commands.chapters.info.owners", owners.size(), names(owners)), false);
+        return owners.size();
+    }
+
+    /** What the stage locks once its tags and mods are resolved, such as {@code items: 340, fluids: 2}. */
+    private static String countsByKind(StageBook book, ResourceLocation stage) {
+        List<String> counts = new ArrayList<>();
+        for (ContentKind kind : ContentKind.values()) {
+            long count = book.index().stages(kind).values().stream().filter(stages -> stages.contains(stage)).count();
+            if (count > 0) {
+                counts.add(kind.listKey() + ": " + count);
+            }
+        }
+        return String.join(", ", counts);
+    }
+
+    private static Component names(List<ServerPlayer> players) {
+        MutableComponent names = Component.empty();
+        for (ServerPlayer player : players.subList(0, Math.min(players.size(), MAX_PLAYERS))) {
+            String name = player.getGameProfile().getName();
+            names.append(names.getSiblings().isEmpty() ? "" : ", ").append(EffectiveStages.isSharedWithParty(player)
+                    ? Component.translatable("commands.chapters.info.through_party", name)
+                    : Component.literal(name));
+        }
+        return players.size() > MAX_PLAYERS ? names.append(", ...") : names;
+    }
+}

@@ -10,6 +10,22 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Recipes by mod or type**: `recipe:@create` and `recipe_type:create:crushing`, or `recipe_types` in a stage file.
 - All of this works in stage files and in KubeJS, and the log names the mistakes.
 
+## Easier to understand
+- **Players read which stage they need**: a refusal says `(needs Iron Age)`, and so do the tooltip of a locked item and Jade. New refusal messages for pickup and fluids.
+- **`name` and `hidden`** in a stage file or a script set that name, or keep the stage secret. Options `showStageNames` and `lockedTooltip` turn it off.
+- **`/chapters why`** explains a lock: its stages, which of them the player has, alone or through the party, and the flags that apply. For the item in the hand, or any item, fluid, chemical, recipe or dimension. `playersCanAskWhy` opens the first form to players.
+- **`/chapters problems`** shows in chat what is wrong with the stages: broken files, wrong ids, locks that another mod breaks. Click to copy.
+- **`/chapters list`** and **`/chapters info <stage>`** show every stage, what it locks and who has it.
+
+## Easier to write
+- **Unknown stage**: a quest reward, a script, a command or another mod that gives a stage nobody defined is now reported in the log, once, with the id you probably meant.
+- **JSON schema** for stage files: completion and checks in your editor. See [Stages-datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack).
+- **`hideInViewers`** is the new name of `hideInJei`, since it covers EMI too. The old name still works.
+- New wiki page for packs that [come from another stage mod](https://github.com/GabinFqt/chapters/wiki/Coming-from-other-stage-mods).
+
+## For translators
+- Messages to players moved to `chapters.refused.*`: `chapters.item.locked` is now `chapters.refused.use`, `commands.chapters.craft.*` are `chapters.refused.craft` and `chapters.refused.recipe`, and `commands.chapters.dimension.*` are `chapters.refused.travel` and `chapters.refused.ejected`.
+
 ## For mods
 - **New kinds of content**: a mod can add its own with `LockKind`, and packs lock it like items.
 - **Machines**: `MachineGate` tells a mod whether the player who placed a machine may craft a recipe or an output.

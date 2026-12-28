@@ -5,14 +5,17 @@ import com.gabinx.chapters.compat.kubejs.ChaptersKubeEvents;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
 import com.gabinx.chapters.logic.RestrictionFlags;
 import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.logic.StageDisplay;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import dev.latvian.mods.kubejs.event.EventHandler;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.function.Consumer;
 
 public final class ChaptersEventsBinding {
     private static final Gson GSON = new Gson();
@@ -33,12 +36,13 @@ public final class ChaptersEventsBinding {
      * {@code recipe:@mod_id} takes the recipes of a mod and {@code recipe_type:minecraft:smelting} those of a type.
      * A {@code !} takes content out of the tags and mods of the list: {@code !create:wrench}, {@code fluid:!#c:water}.
      * <p>
-     * Object entries are also accepted: {@code { id: 'minecraft:diamond', hideInJei: false }}, with
+     * Object entries are also accepted: {@code { id: 'minecraft:diamond', hideInViewers: false }}, with
      * {@code withStages: ['mypack:tier0']} when the stage unlocks it only next to others, and with {@code components} or
      * {@code predicates} for some stacks of an item.
      * <p>
-     * Optional third argument: stage-wide restriction defaults, and the stages that this one requires, e.g.
-     * {@code defineStage('mypack:tier1', ['minecraft:diamond'], { hideInJei: false, requires: ['mypack:tier0'] })}.
+     * Optional third argument: stage-wide restriction defaults, e.g.
+     * {@code defineStage('mypack:tier1', ['minecraft:diamond'], { hideInViewers: false })}. Like a stage file, it also
+     * takes the {@code name} that players read, {@code hidden}, and the stages that this one {@code requires}.
      */
     public void defineStage(String id, Collection<?> locks) {
         defineStage(id, locks, null);
@@ -59,20 +63,24 @@ public final class ChaptersEventsBinding {
         }
 
         RestrictionFlags defaults = RestrictionFlags.ALL;
+        StageDisplay display = StageDisplay.DEFAULT;
         JsonElement requires = null;
         if (restrictions != null) {
             JsonElement el = GSON.toJsonTree(restrictions);
             if (el.isJsonObject()) {
-                requires = el.getAsJsonObject().remove(StageDefinition.REQUIRES);
-                StageJsonCheck.checkFlags("restrictions", el.getAsJsonObject(),
-                        problem -> Chapters.LOGGER.warn("Stage {}: {}", stageId, problem));
-                defaults = RestrictionFlags.fromJson(el.getAsJsonObject());
+                JsonObject flags = el.getAsJsonObject();
+                Consumer<String> problems = problem -> Chapters.LOGGER.warn("Stage {}: {}", stageId, problem);
+                StageDisplay.check(flags, problems);
+                display = StageDisplay.takeFrom(flags);
+                requires = flags.remove(StageDefinition.REQUIRES);
+                StageJsonCheck.checkFlags("restrictions", flags, problems);
+                defaults = RestrictionFlags.fromJson(flags);
             } else {
                 Chapters.LOGGER.warn("Stage {}: the restrictions must be an object, found {}", stageId, el);
             }
         }
 
-        ChaptersKubeJSBridge.defineStage(stageId, entries, defaults, requires);
+        ChaptersKubeJSBridge.defineStage(stageId, entries, defaults, display, requires);
     }
 
     public void clearStage(String id) {

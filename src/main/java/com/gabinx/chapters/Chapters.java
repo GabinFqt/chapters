@@ -1,6 +1,5 @@
 package com.gabinx.chapters;
 
-import com.mojang.logging.LogUtils;
 import com.gabinx.chapters.command.ChaptersCommand;
 import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
@@ -20,8 +19,11 @@ import com.gabinx.chapters.event.ServerStopHandler;
 import com.gabinx.chapters.event.StageEffectsHandler;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.message.ChaptersMessages;
+import com.gabinx.chapters.message.client.LockTooltip;
 import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
+import com.mojang.logging.LogUtils;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -76,7 +78,10 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onRespawn);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             RecipeViewerClientHooks.register();
+            LockTooltip.register(NeoForge.EVENT_BUS);
         }
+
+        ChaptersMessages.register(modBus, NeoForge.EVENT_BUS);
 
         FtbCompat.bootstrap();
         MekanismCompat.bootstrap();

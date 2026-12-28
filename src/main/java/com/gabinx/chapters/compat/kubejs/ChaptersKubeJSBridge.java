@@ -4,9 +4,11 @@ import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.EntryOptions;
 import com.gabinx.chapters.logic.RestrictionFlags;
+import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.logic.StageDisplay;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
-import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.message.StageNames;
 import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import com.google.gson.Gson;
@@ -40,7 +42,8 @@ public final class ChaptersKubeJSBridge {
     }
 
     /** One stage as the script wrote it. */
-    private record Raw(List<Object> entries, RestrictionFlags defaults, @Nullable JsonElement requires) {
+    private record Raw(
+            List<Object> entries, RestrictionFlags defaults, StageDisplay display, @Nullable JsonElement requires) {
     }
 
     private ChaptersKubeJSBridge() {
@@ -51,7 +54,7 @@ public final class ChaptersKubeJSBridge {
     }
 
     public static void defineStage(ResourceLocation id, Collection<?> entries, RestrictionFlags defaults) {
-        defineStage(id, entries, defaults, null);
+        defineStage(id, entries, defaults, StageDisplay.DEFAULT, null);
     }
 
     /** @param requires a list of stage ids, or {@code null} */
@@ -59,16 +62,22 @@ public final class ChaptersKubeJSBridge {
             ResourceLocation id,
             Collection<?> entries,
             @Nullable RestrictionFlags defaults,
+            StageDisplay display,
             @Nullable JsonElement requires) {
         Scripted scripted = SCRIPTED.get();
-        scripted.stages.put(id, new Raw(
-                new ArrayList<>(entries), defaults == null ? RestrictionFlags.ALL : defaults, requires));
+        RestrictionFlags flags = defaults == null ? RestrictionFlags.ALL : defaults;
+        scripted.stages.put(id, new Raw(new ArrayList<>(entries), flags, display, requires));
         if (scripted.previousScriptBody != null) {
             scripted.fromScriptBody.add(id);
         } else {
             scripted.fromScriptBody.remove(id);
         }
         scripted.flushScheduled = true;
+    }
+
+    /** Whether a script defines this stage, also before the end of the tick, when the lock checks learn about it. */
+    public static boolean defines(ResourceLocation id) {
+        return SCRIPTED.get().stages.containsKey(id);
     }
 
     /** Called before the server scripts are loaded, at start and on every reload. */
@@ -119,6 +128,7 @@ public final class ChaptersKubeJSBridge {
         StageManager.RuntimeStages scheduled = takeScheduled();
         if (scheduled != null) {
             StageManager.get().setRuntimeDefinitions(scheduled.definitions(), scheduled.problems());
+            StageNames.sendChanges(event.getServer());
         }
     }
 
@@ -142,7 +152,7 @@ public final class ChaptersKubeJSBridge {
     private static StageDefinition buildDefinition(
             ResourceLocation id, Raw stage, Consumer<String> problems) {
         StageJsonCheck.checkStageIds("\"" + StageDefinition.REQUIRES + "\"", stage.requires(), problems);
-        var definition = new StageDefinition.Builder(id).requires(stage.requires());
+        var definition = new StageDefinition.Builder(id).display(stage.display()).requires(stage.requires());
         for (Object lock : stage.entries()) {
             if (lock == null) {
                 continue;

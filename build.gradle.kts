@@ -7,6 +7,7 @@ plugins {
     eclipse
     id("net.neoforged.moddev") version "2.0.74"
     id("me.modmuss50.mod-publish-plugin") version "2.2.0"
+    id("com.diffplug.spotless") version "8.12.0"
 }
 
 group = property("mod_group_id")!!
@@ -53,6 +54,11 @@ repositories {
     maven("https://maven.architectury.dev/") {
         content {
             includeGroup("dev.architectury")
+        }
+    }
+    maven("https://api.modrinth.com/maven") {
+        content {
+            includeGroup("maven.modrinth")
         }
     }
     maven("https://maven.ftb.dev/releases") {
@@ -332,6 +338,20 @@ configurations.named(mekEmiClientSourceSet.runtimeClasspathConfigurationName) {
     exclude(group = "mezz.jei")
     exclude(group = "net.mezzdev.config")
 }
+
+// The style the code already has. `./gradlew spotlessApply` fixes what `build` complains about. It leaves line breaks to
+// the author: a formatter that also owns those would rewrite a third of the files.
+spotless {
+    java {
+        target("src/*/java/**/*.java")
+        importOrder("", "java|javax", "\\#")
+        removeUnusedImports()
+        leadingTabsToSpaces(4)
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+}
+
 dependencies {
     // The whole mod: the api jar that main compiles against cannot be loaded.
     val mekanism = "mekanism:Mekanism:${property("mekanism_version")}"
@@ -511,6 +531,8 @@ dependencies {
 
     val mekanismVersion = property("mekanism_version").toString()
     compileOnly("mekanism:Mekanism:$mekanismVersion:api")
+
+    compileOnly("maven.modrinth:jade:${property("jade_version")}")
 
     val architecturyVersion = property("architectury_version").toString()
     val ftbLibraryVersion = property("ftb_library_version").toString()

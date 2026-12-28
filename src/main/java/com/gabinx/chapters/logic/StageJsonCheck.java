@@ -22,11 +22,14 @@ import java.util.stream.Stream;
  * for the whole file, because nothing in it can be read.
  */
 public final class StageJsonCheck {
-    private static final List<String> FLAGS = Arrays.stream(Restriction.values()).map(Restriction::key).toList();
+    private static final List<String> FLAGS =
+            Arrays.stream(Restriction.values()).flatMap(restriction -> restriction.keys().stream()).toList();
 
-    private static final Set<String> FILE_KEYS = with(listKeys(), "restrictions", StageDefinition.REQUIRES);
-    private static final Set<String> FLAG_KEYS = Set.copyOf(FLAGS);
-    private static final Set<String> ENTRY_KEYS = with(
+    /** These three are public for the test that compares them with {@code schema/chapters-stage.schema.json}. */
+    public static final Set<String> FILE_KEYS =
+            with(listKeys(), "restrictions", StageDefinition.REQUIRES, "name", "hidden", "$schema");
+    public static final Set<String> FLAG_KEYS = Set.copyOf(FLAGS);
+    public static final Set<String> ENTRY_KEYS = with(
             with(FLAGS, "id", "item", EntryOptions.WITH_STAGES), EntryOptions.COMPONENT_KEYS.toArray(String[]::new));
 
     private StageJsonCheck() {
@@ -66,6 +69,7 @@ public final class StageJsonCheck {
             }
         }
         checkStageIds("\"" + StageDefinition.REQUIRES + "\"", json.get(StageDefinition.REQUIRES), problems);
+        StageDisplay.check(json, problems);
         JsonElement restrictions = json.get("restrictions");
         if (restrictions == null) {
             return;
@@ -195,7 +199,7 @@ public final class StageJsonCheck {
         }
     }
 
-    private static String shapeOf(JsonElement element) {
+    static String shapeOf(JsonElement element) {
         if (element.isJsonObject()) {
             return "an object";
         }

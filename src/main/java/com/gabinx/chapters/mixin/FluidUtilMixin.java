@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -133,8 +134,12 @@ public abstract class FluidUtilMixin {
 
     @Unique
     private static boolean chapters$isLocked(@Nullable Player player, FluidStack fluid) {
-        return !fluid.isEmpty()
-                && player instanceof ServerPlayer serverPlayer
-                && LockResolver.isFluidRestricted(serverPlayer, fluid, Restriction.TRANSFER);
+        if (fluid.isEmpty()
+                || !(player instanceof ServerPlayer serverPlayer)
+                || !LockResolver.isFluidRestricted(serverPlayer, fluid, Restriction.TRANSFER)) {
+            return false;
+        }
+        LockMessages.fluid(serverPlayer, fluid.getFluid());
+        return true;
     }
 }

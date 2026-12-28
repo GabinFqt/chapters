@@ -1,7 +1,9 @@
 package com.gabinx.chapters.compat.kubejs.bindings;
 
 import com.gabinx.chapters.api.ChaptersAPI;
+import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
 import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.message.UnknownGrants;
 import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -21,7 +23,13 @@ public final class StagesWrapper {
 
     public boolean add(String stage) {
         ResourceLocation id = ResourceLocation.tryParse(stage);
-        return id != null && ChaptersAPI.addStage(player, id);
+        if (id == null) {
+            return false;
+        }
+        if (!ChaptersKubeJSBridge.defines(id)) {
+            UnknownGrants.check("A KubeJS script (PlayerStages.of(" + player.getGameProfile().getName() + ").add)", id);
+        }
+        return ChaptersAPI.addStage(player, id);
     }
 
     public boolean remove(String stage) {

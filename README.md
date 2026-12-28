@@ -101,6 +101,10 @@ Requirements: Java 21, NeoForge 21.1.x.
 
 Wiki sources live in [`wiki/`](wiki/). Keep `wiki/` and [`DESCRIPTION.md`](DESCRIPTION.md) identical on `main` and `26`. Publish with `./scripts/publish-wiki.sh` (needs [`gh`](https://cli.github.com/) auth). Create the wiki's first page on GitHub if `*.wiki.git` is missing.
 
+The rule for which package may use which is in [`stage/package-info.java`](src/main/java/com/gabinx/chapters/stage/package-info.java), and `PackageRulesTest` checks it: the core (`logic`, `stage`) never uses the packages above it.
+
+No mixin may stop the game. An injector captures no local variable and is not required, so when another mod changes the same method only that lock is lost. `HookCheck` lists every injector with its lock and writes a warning at startup for each one that found no place. A new injector must be added to that list.
+
 ### Releases
 
 Tag this branch `v1.0`, `v1.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v1.*` tag runs GitHub Actions: first every job of `build.yml` (unit tests, GameTests, client harness), then, only if they all pass, the GitHub Release, Modrinth and CurseForge via `publishMods`. Use `v2.*` only on branch `26`.

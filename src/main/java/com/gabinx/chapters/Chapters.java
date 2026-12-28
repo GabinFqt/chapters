@@ -6,6 +6,7 @@ import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
+import com.gabinx.chapters.compat.mekanism.MekanismCompat;
 import com.gabinx.chapters.event.CauldronHandler;
 import com.gabinx.chapters.event.CraftingHandler;
 import com.gabinx.chapters.event.DimensionHandler;
@@ -14,7 +15,9 @@ import com.gabinx.chapters.event.ItemUseHandler;
 import com.gabinx.chapters.event.MachineOwnerHandler;
 import com.gabinx.chapters.event.PickupHandler;
 import com.gabinx.chapters.event.PlayerJoinHandler;
+import com.gabinx.chapters.event.StageEffectsHandler;
 import com.gabinx.chapters.hook.HookCheck;
+import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -37,6 +40,10 @@ public final class Chapters {
     public Chapters(IEventBus modBus, ModContainer container) {
         ChaptersRegistries.register(modBus);
         container.registerConfig(ModConfig.Type.COMMON, ChaptersConfig.SPEC);
+
+        // The core knows none of the packages above it: this is where they are plugged in, and in the compat bootstraps below.
+        StageChanges.connect(new StageEffectsHandler());
+        StageManager.get().useScriptedStages(ChaptersKubeJSBridge::takeScheduled);
 
         modBus.addListener(this::onCommonSetup);
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
@@ -61,6 +68,7 @@ public final class Chapters {
         }
 
         FtbCompat.bootstrap();
+        MekanismCompat.bootstrap();
 
         RecipeViewerBootstrap.logDetectedRecipeViewers();
     }

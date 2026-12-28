@@ -31,12 +31,16 @@ public final class StageProblems {
         return byStage.isEmpty();
     }
 
+    public int count() {
+        return byStage.values().stream().mapToInt(Set::size).sum();
+    }
+
     /** One header line, then one line per stage. What the caps leave out is counted, never dropped in silence. */
     public List<String> lines() {
         if (byStage.isEmpty()) {
             return List.of();
         }
-        int total = byStage.values().stream().mapToInt(Set::size).sum();
+        int total = count();
         List<String> lines = new ArrayList<>();
         lines.add("Stage definitions: " + total + (total == 1 ? " problem in " : " problems in ")
                 + byStage.size() + (byStage.size() == 1 ? " stage" : " stages"));

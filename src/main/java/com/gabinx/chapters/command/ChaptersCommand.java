@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.logic.StageCommandActions;
 import com.gabinx.chapters.stage.StageManager;
@@ -14,11 +15,14 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 public final class ChaptersCommand {
@@ -91,14 +95,38 @@ public final class ChaptersCommand {
                                             return has ? 1 : 0;
                                         }))))
                 .then(Commands.literal("reload")
-                        .executes(ctx -> {
-                            ctx.getSource().getServer().reloadResources(ctx.getSource().getServer().getPackRepository().getSelectedIds());
-                            ctx.getSource().sendSuccess(
-                                    () -> Component.translatable("commands.chapters.reload.success"),
-                                    true
-                            );
-                            return 1;
-                        })));
+                        .executes(ctx -> reload(ctx.getSource()))));
+    }
+
+    private static int reload(CommandSourceStack source) {
+        MinecraftServer server = source.getServer();
+        source.sendSuccess(() -> Component.translatable("commands.chapters.reload.started"), true);
+        CompletableFuture<Void> reload = server.reloadResources(server.getPackRepository().getSelectedIds());
+        reload.whenCompleteAsync((done, error) -> reportReload(source, error), server);
+        // On the server thread the game waits for the reload, so the answer is known here.
+        return reload.isCompletedExceptionally() ? 0 : 1;
+    }
+
+    private static void reportReload(CommandSourceStack source, @Nullable Throwable error) {
+        if (error != null) {
+            Chapters.LOGGER.error("/chapters reload failed", error);
+            source.sendFailure(Component.translatable("commands.chapters.reload.failed"));
+            return;
+        }
+        StageManager stages = StageManager.get();
+        for (StageManager.SkippedFile skipped : stages.skippedFiles()) {
+            source.sendFailure(Component.translatable(
+                    skipped.keptStage() ? "commands.chapters.reload.kept" : "commands.chapters.reload.skipped",
+                    skipped.file()));
+        }
+        int count = stages.stageIds().size();
+        int problems = stages.problemCount() + stages.skippedFiles().size();
+        source.sendSuccess(
+                () -> problems == 0
+                        ? Component.translatable("commands.chapters.reload.success", count)
+                        : Component.translatable("commands.chapters.reload.problems", count, problems),
+                true
+        );
     }
 
     /** Adds or removes the stage for every player, and fails only when that changed nothing for any of them. */

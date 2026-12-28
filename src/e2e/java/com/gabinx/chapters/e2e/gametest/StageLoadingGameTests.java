@@ -3,21 +3,28 @@ package com.gabinx.chapters.e2e.gametest;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
+import com.gabinx.chapters.event.LoadingProblems;
 import com.gabinx.chapters.network.ClientboundIndexOfferPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.EncodedLockIndex;
 import com.gabinx.chapters.network.ServerboundIndexRequestPayload;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandSource;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.ServerOpListEntry;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -142,6 +149,104 @@ public class StageLoadingGameTests {
         }
         helper.assertTrue(stagesOfBarrier().isEmpty(), "the stages should go with the datapack");
         helper.succeed();
+    }
+
+    /** Own batch, for the same reason. A file that never loaded leaves its locks open, and nobody reads the log. */
+    @GameTest(template = "empty", batch = "chaptersbrokenreport", timeoutTicks = 1200)
+    public static void brokenFile_isReported(GameTestHelper helper) throws IOException, CommandSyntaxException {
+        E2eSupport.prepare(helper);
+        MinecraftServer server = helper.getLevel().getServer();
+        LoadingProblems.requireNone();
+        Path pack = server.getWorldPath(LevelResource.DATAPACK_DIR).resolve("chapters_e2e_broken");
+        Path stages = pack.resolve("data/chapters/chapters/stages");
+        E2ePlayers.Joined operator = E2ePlayers.join(helper);
+        E2ePlayers.Joined visitor = E2ePlayers.join(helper);
+        // Not op(): the test server gives its operators level 0.
+        server.getPlayerList().getOps().add(new ServerOpListEntry(operator.player().getGameProfile(), 2, false));
+        try {
+            Files.createDirectories(stages);
+            Files.writeString(pack.resolve("pack.mcmeta"),
+                    "{\"pack\": {\"description\": \"Chapters e2e\", \"pack_format\": 48}}");
+            Files.writeString(stages.resolve("e2e_never_loaded.json"), "{\"items\": [");
+            reload(server, true);
+
+            List<String> answers = reloadCommand(server);
+            helper.assertTrue(
+                    answers.contains("commands.chapters.reload.skipped") && answers.contains("commands.chapters.reload.problems"),
+                    "/chapters reload should report the broken file, said " + answers);
+
+            readChat(operator);
+            readChat(visitor);
+            for (E2ePlayers.Joined joined : List.of(operator, visitor, operator)) {
+                LoadingProblems.onLogin(new PlayerEvent.PlayerLoggedInEvent(joined.player()));
+            }
+            helper.assertTrue(readChat(operator).equals(List.of("chapters.problems.file")), "an operator should be told once");
+            helper.assertTrue(readChat(visitor).isEmpty(), "other players should not be told");
+            try {
+                LoadingProblems.requireNone();
+                helper.fail("strictLoading should refuse to start");
+            } catch (IllegalStateException refused) {
+                helper.assertTrue(refused.getMessage().contains("e2e_never_loaded.json"), refused.getMessage());
+            }
+        } finally {
+            server.getPlayerList().deop(operator.player().getGameProfile());
+            FileUtils.deleteDirectory(pack.toFile());
+            reload(server, false);
+        }
+        List<String> answers = reloadCommand(server);
+        helper.assertTrue(
+                answers.stream().noneMatch(key -> key.endsWith(".skipped") || key.endsWith(".kept") || key.endsWith(".failed")),
+                "a clean reload should report no file, said " + answers);
+        helper.succeed();
+    }
+
+    /** The translation keys of what the command answers. */
+    private static List<String> reloadCommand(MinecraftServer server) throws CommandSyntaxException {
+        List<String> answers = new ArrayList<>();
+        CommandSource source = new CommandSource() {
+            @Override
+            public void sendSystemMessage(Component message) {
+                answers.add(keyOf(message));
+            }
+
+            @Override
+            public boolean acceptsSuccess() {
+                return true;
+            }
+
+            @Override
+            public boolean acceptsFailure() {
+                return true;
+            }
+
+            @Override
+            public boolean shouldInformAdmins() {
+                return false;
+            }
+        };
+        server.getCommands().getDispatcher().execute("chapters reload", server.createCommandSourceStack().withSource(source));
+        return answers;
+    }
+
+    /** The keys of our own messages. */
+    private static List<String> readChat(E2ePlayers.Joined joined) {
+        joined.channel().runPendingTasks();
+        List<String> keys = new ArrayList<>();
+        Object message;
+        while ((message = joined.channel().readOutbound()) != null) {
+            if (message instanceof ClientboundSystemChatPacket chat && keyOf(chat.content()).startsWith("chapters.")) {
+                keys.add(keyOf(chat.content()));
+            }
+        }
+        return keys;
+    }
+
+    /** A failure wraps the message to colour it. */
+    private static String keyOf(Component message) {
+        if (message.getContents() instanceof TranslatableContents contents) {
+            return contents.getKey();
+        }
+        return message.getSiblings().isEmpty() ? "" : keyOf(message.getSiblings().getFirst());
     }
 
     /** Ends before it returns: on the server thread, the game waits for the reload. */

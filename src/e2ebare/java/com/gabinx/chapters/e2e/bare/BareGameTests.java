@@ -11,6 +11,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -46,6 +47,9 @@ public class BareGameTests {
         helper.assertTrue(
                 StageManager.get().itemStagesIndexView().containsKey(BuiltInRegistries.ITEM.getKey(Items.EMERALD)),
                 "the good entry of that file should still lock");
+        helper.assertTrue(
+                StageManager.get().filesWithoutStage().equals(List.of("data/chapters_bare/chapters/stages/bad_shape.json")),
+                "the start should remember which file is broken, found " + StageManager.get().filesWithoutStage());
         helper.succeed();
     }
 

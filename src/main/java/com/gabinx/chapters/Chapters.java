@@ -12,6 +12,7 @@ import com.gabinx.chapters.event.CraftingHandler;
 import com.gabinx.chapters.event.DimensionHandler;
 import com.gabinx.chapters.event.InventoryAuditor;
 import com.gabinx.chapters.event.ItemUseHandler;
+import com.gabinx.chapters.event.LoadingProblems;
 import com.gabinx.chapters.event.MachineOwnerHandler;
 import com.gabinx.chapters.event.PickupHandler;
 import com.gabinx.chapters.event.PlayerJoinHandler;
@@ -55,6 +56,9 @@ public final class Chapters {
         ItemUseHandler.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onCrafted);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onServerTick);
+        NeoForge.EVENT_BUS.addListener(LoadingProblems::onServerAboutToStart);
+        NeoForge.EVENT_BUS.addListener(LoadingProblems::onLogin);
+        NeoForge.EVENT_BUS.addListener(LoadingProblems::onServerStopped);
         NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlaced);
         NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlayerSaved);
         NeoForge.EVENT_BUS.addListener(InventoryAuditor::onTick);

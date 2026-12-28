@@ -54,6 +54,7 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(PickupHandler::onPickup);
         ItemUseHandler.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onCrafted);
+        NeoForge.EVENT_BUS.addListener(CraftingHandler::onServerTick);
         NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlaced);
         NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlayerSaved);
         NeoForge.EVENT_BUS.addListener(InventoryAuditor::onTick);

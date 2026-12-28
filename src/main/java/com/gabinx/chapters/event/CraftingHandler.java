@@ -18,10 +18,12 @@ import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
@@ -53,10 +55,33 @@ public final class CraftingHandler {
             return;
         }
 
+        boolean refundable = givesNothingBack(player, event.getInventory());
         if (removeOutput(player, crafted)) {
+            if (refundable) {
+                CraftRefund.expect(event.getInventory());
+            }
             player.containerMenu.broadcastChanges();
             tellBlocked(player, crafted, itemLocked);
         }
+    }
+
+    public static void onServerTick(ServerTickEvent.Post event) {
+        CraftRefund.settle();
+    }
+
+    /**
+     * A recipe that gives something back, like the buckets of a cake, may already have put it in the inventory: with
+     * the ingredients returned as well, the player would gain it.
+     */
+    private static boolean givesNothingBack(ServerPlayer player, Container craftMatrix) {
+        if (!(craftMatrix instanceof CraftingContainer crafting)) {
+            return false;
+        }
+        CraftingInput input = crafting.asCraftInput();
+        return player.level().getRecipeManager()
+                .getRecipeFor(RecipeType.CRAFTING, input, player.level(), lastCraftingRecipe(player))
+                .filter(recipe -> recipe.value().getRemainingItems(input).stream().allMatch(ItemStack::isEmpty))
+                .isPresent();
     }
 
     /**
@@ -66,8 +91,12 @@ public final class CraftingHandler {
      * the ingredients stay too.
      */
     public static boolean refusesTake(AbstractContainerMenu menu, int slotId, ClickType clickType, Player clicker) {
-        if (!(clicker instanceof ServerPlayer player)
-                || !TAKES.contains(clickType)
+        if (!(clicker instanceof ServerPlayer player)) {
+            return false;
+        }
+        // Before the click can take an ingredient out of the grid.
+        CraftRefund.settle();
+        if (!TAKES.contains(clickType)
                 || slotId < 0
                 || slotId >= menu.slots.size()
                 || StageManager.get().book().hasNoCraftLocks()) {

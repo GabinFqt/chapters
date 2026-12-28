@@ -1,5 +1,6 @@
 package com.gabinx.chapters.stage;
 
+import com.gabinx.chapters.logic.BlockLock;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.ItemVariant;
 import com.gabinx.chapters.logic.LockRules;
@@ -13,6 +14,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -21,6 +23,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 /**
@@ -193,6 +196,31 @@ public final class LockResolver {
                 && isBlockedLocally(kind, id, restriction);
     }
 
+    /** Whether any stage locks something of this kind, for the side of {@code player}. */
+    public static boolean hasLocks(Player player, ContentKind kind) {
+        return !(player instanceof ServerPlayer
+                ? StageManager.get().book().index().stages(kind)
+                : ClientStageIndices.stages(kind)).isEmpty();
+    }
+
+    /** Whether {@code player} may not do this to {@code block}. The client predicts it from the mirrored indices. */
+    public static boolean isBlockLocked(Player player, Block block, Restriction restriction) {
+        if (isFree(player)) {
+            return false;
+        }
+        if (player instanceof ServerPlayer serverPlayer) {
+            return BlockLock.isRestricted(
+                    StageManager.get().book(), block, () -> EffectiveStages.view(serverPlayer), restriction);
+        }
+        if (!player.level().isClientSide()) {
+            return false;
+        }
+        Block itemForm = BlockLock.itemForm(block);
+        return isBlockedLocally(ContentKind.BLOCK, BuiltInRegistries.BLOCK.getKey(block), restriction)
+                || itemForm != block
+                        && isBlockedLocally(ContentKind.BLOCK, BuiltInRegistries.BLOCK.getKey(itemForm), restriction);
+    }
+
     /** Most content is in no stage: that answer comes before the player's stages are read. */
     private static boolean isContentRestricted(
             ServerPlayer player, ContentKind kind, @Nullable ResourceLocation id, Restriction restriction) {
@@ -270,6 +298,22 @@ public final class LockResolver {
     /** Same as {@link #stagesUnlockingItem} for a dimension. The dimension index is not mirrored on the client. */
     public static Set<ResourceLocation> stagesUnlockingDimension(ServerPlayer player, ResourceLocation dimensionId) {
         return stagesUnlocking(player, ContentKind.DIMENSION, dimensionId);
+    }
+
+    /** Same as {@link #stagesUnlockingItem} for a block in the world, on both sides. */
+    public static Set<ResourceLocation> stagesUnlockingBlock(Player player, Block block) {
+        return ofBlock(block, id -> stagesUnlocking(player, ContentKind.BLOCK, id));
+    }
+
+    /** Same as {@link #localStagesUnlockingItem} for a block in the world. */
+    public static Set<ResourceLocation> localStagesUnlockingBlock(Block block) {
+        return ofBlock(block, id -> localStagesUnlocking(ContentKind.BLOCK, id));
+    }
+
+    private static Set<ResourceLocation> ofBlock(Block block, Function<ResourceLocation, Set<ResourceLocation>> stagesOf) {
+        Set<ResourceLocation> own = stagesOf.apply(BuiltInRegistries.BLOCK.getKey(block));
+        Block itemForm = BlockLock.itemForm(block);
+        return own.isEmpty() && itemForm != block ? stagesOf.apply(BuiltInRegistries.BLOCK.getKey(itemForm)) : own;
     }
 
     /** Same as {@link #stagesUnlockingItem} for content of any kind. A client knows the kinds that are sent there. */

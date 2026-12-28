@@ -25,8 +25,11 @@ public final class StageBook {
     /** Everything built from the merged definitions. Swapped whole, so lock checks never take a lock. */
     private volatile Built built;
 
-    /** @param locks by kind ordinal: content id → lock. A flat array, so a lookup costs one array read */
-    private record Built(Map<ResourceLocation, ContentLock>[] locks, LockIndex index) {
+    /**
+     * @param locks       by kind ordinal: content id → lock. A flat array, so a lookup costs one array read
+     * @param removesLoot whether some item or filled bucket has {@link Restriction#LOOT} on
+     */
+    private record Built(Map<ResourceLocation, ContentLock>[] locks, LockIndex index, boolean removesLoot) {
         Map<ResourceLocation, ContentLock> locks(ContentKind kind) {
             return locks[kind.ordinal()];
         }
@@ -88,7 +91,13 @@ public final class StageBook {
             merged.values().forEach(collected::add);
             locksByKind[kind.ordinal()] = collected.finish(index);
         }
-        built = new Built(locksByKind, index.build());
+        boolean removesLoot = canRestrict(locksByKind[ContentKind.ITEM.ordinal()], Restriction.LOOT)
+                || canRestrict(locksByKind[ContentKind.FLUID.ordinal()], Restriction.LOOT);
+        built = new Built(locksByKind, index.build(), removesLoot);
+    }
+
+    private static boolean canRestrict(Map<ResourceLocation, ContentLock> locks, Restriction restriction) {
+        return locks.values().stream().anyMatch(lock -> lock.canRestrict(restriction));
     }
 
     /** The stages of every locked id, by kind. What clients mirror. */
@@ -204,6 +213,11 @@ public final class StageBook {
     /** True when no lock can stop a craft, so the station checks can stop early. Fluids count for filled buckets. */
     public boolean hasNoCraftLocks() {
         return hasNoLocks(ContentKind.RECIPE) && hasNoItemOrFluidLocks();
+    }
+
+    /** True when no lock takes an item out of loot, as in every pack that does not ask for it. */
+    public boolean leavesLootAlone() {
+        return !built.removesLoot;
     }
 
     /** True when no stage lists anything of this kind, so that its handler can stop at once. */

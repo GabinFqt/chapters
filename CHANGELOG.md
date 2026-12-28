@@ -7,8 +7,15 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Several stages together**: `withStages` on an entry unlocks it only when the player has all of them, not any one.
 - **One potion, one enchanted book**: an entry with `components` or `predicates` locks only the stacks that match.
 - **Leave something out**: `!create:wrench` next to `@create` or a `#tag` keeps that item free.
+- **Blocks**: `block:minecraft:anvil`, or `blocks` in a stage file. A player cannot place, break or click a locked block. Flags choose which: `preventPlace`, `preventBreak`, `preventInteract`. The item stays free unless you lock it too.
+- **Screens**: `screen:mekanism:enrichment_chamber`, or `screens` in a stage file. The container screen does not open, whatever opens it. This locks a machine of any mod, for the player. New flag `preventOpen`. `/chapters why screen` completes the ids.
 - **Recipes by mod or type**: `recipe:@create` and `recipe_type:create:crushing`, or `recipe_types` in a stage file.
 - All of this works in stage files and in KubeJS. The log names the mistakes, and messages, tooltips, `/chapters why` and `/chapters info` explain the result.
+
+## Mobs and loot
+- **Entities**: `entity:minecraft:villager` in a script, or `entities` in a stage file, with `#tags`, `@mod` and `!`. Until the stage is there, the player cannot hurt the mob (`preventAttack`, projectiles and pets included) or right click it (`preventInteract`), and it does not spawn naturally while the nearest player lacks the stage (`preventSpawn`). An item `@mod` line does not cover the mobs of the mod.
+- **Loot**: `preventLoot: true` on a stage or an entry takes a locked item out of chests, mob drops, fishing and ores. It is off by default, because the item is lost: packs that do not write it keep the loot they had.
+- **Loot tables and advancements** can ask for a stage: `{"condition": "chapters:has_stage", "stage": "mypack:iron_age"}`.
 
 ## Easier to understand
 - **Players read which stage they need**: a refusal says `(needs Iron Age)`, and so do the tooltip of a locked item and Jade. New refusal messages for pickup and fluids.
@@ -53,6 +60,7 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Measured on every push**: two new client runs time JEI and EMI with 20 000 locked items, and a server benchmark times a real server. They fail when a limit is passed. The numbers are on the wiki page [Performance](https://github.com/GabinFqt/chapters/wiki/Performance).
 
 ## For mods
+- `LockKind.ENTITY`, and four new `LockFlag`s: `PREVENT_ATTACK`, `PREVENT_INTERACT`, `PREVENT_SPAWN`, `PREVENT_LOOT`.
 - **New kinds of content**: a mod can add its own with `LockKind`, and packs lock it like items.
 - **Machines**: `MachineGate` tells a mod whether the player who placed a machine may craft a recipe or an output.
 - `ChaptersAPI.getStage` describes a stage with a type of the API. `getDefinition` still works and is deprecated.

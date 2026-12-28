@@ -39,11 +39,14 @@ record LockExplanation(
     /** The table "Which flags actually run" of the wiki. A kind that is not in it, of another mod, shows all of its flags. */
     private static final Map<ContentKind, Set<Restriction>> RELEVANT = Map.of(
             ContentKind.ITEM, EnumSet.of(Restriction.PICKUP, Restriction.INVENTORY, Restriction.USE, Restriction.CRAFT,
-                    Restriction.STATION, Restriction.JEI),
-            ContentKind.FLUID, EnumSet.of(Restriction.TRANSFER, Restriction.INVENTORY, Restriction.JEI),
+                    Restriction.STATION, Restriction.JEI, Restriction.LOOT),
+            ContentKind.FLUID, EnumSet.of(Restriction.TRANSFER, Restriction.INVENTORY, Restriction.JEI, Restriction.LOOT),
             ContentKind.CHEMICAL, EnumSet.of(Restriction.TRANSFER, Restriction.JEI),
             ContentKind.RECIPE, EnumSet.of(Restriction.CRAFT, Restriction.STATION, Restriction.JEI),
-            ContentKind.DIMENSION, EnumSet.of(Restriction.TRAVEL));
+            ContentKind.DIMENSION, EnumSet.of(Restriction.TRAVEL),
+            ContentKind.ENTITY, EnumSet.of(Restriction.ATTACK, Restriction.INTERACT, Restriction.SPAWN),
+            ContentKind.BLOCK, EnumSet.of(Restriction.PLACE, Restriction.BREAK, Restriction.INTERACT),
+            ContentKind.SCREEN, EnumSet.of(Restriction.OPEN));
 
     static LockExplanation of(StageBook book, ContentKind kind, ResourceLocation id, Set<ResourceLocation> owned) {
         // Asked for a player without any stage: these are the flags of the lock itself.

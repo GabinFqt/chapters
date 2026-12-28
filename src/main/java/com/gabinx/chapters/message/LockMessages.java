@@ -7,8 +7,11 @@ import com.gabinx.chapters.stage.ServerState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import org.jetbrains.annotations.Nullable;
@@ -69,9 +72,47 @@ public final class LockMessages {
         tell(player, "fluid", fluid, fluid.getFluidType().getDescription(), LockResolver.stagesUnlockingFluid(player, fluid));
     }
 
+    /** The entity took no damage from the player. */
+    public static void attack(Player player, Entity target) {
+        entity(player, "attack", target);
+    }
+
+    /** The entity did not answer a right click. */
+    public static void interact(Player player, Entity target) {
+        entity(player, "interact", target);
+    }
+
+    private static void entity(Player player, String what, Entity target) {
+        EntityType<?> type = target.getType();
+        tell(player, what, type, type.getDescription(),
+                LockResolver.stagesUnlocking(player, ContentKind.ENTITY, EntityType.getKey(type)));
+    }
+
     public static void travel(ServerPlayer player, ResourceLocation dimension) {
         tell(player, "travel", dimension, Component.literal(dimension.toString()),
                 LockResolver.stagesUnlockingDimension(player, dimension));
+    }
+
+    /** @param what {@code place}, {@code break} or {@code interact} */
+    private static void block(Player player, String what, Block block) {
+        tell(player, what, block, block.getName(), LockResolver.stagesUnlockingBlock(player, block));
+    }
+
+    public static void place(Player player, Block block) {
+        block(player, "place", block);
+    }
+
+    public static void breaking(Player player, Block block) {
+        block(player, "break", block);
+    }
+
+    public static void interact(Player player, Block block) {
+        block(player, "interact", block);
+    }
+
+    /** @param title what the screen would have shown at its top */
+    public static void screen(ServerPlayer player, ResourceLocation menuType, Component title) {
+        tell(player, "screen", menuType, title, LockResolver.stagesUnlocking(player, ContentKind.SCREEN, menuType));
     }
 
     /** The player was sent out of a dimension. */

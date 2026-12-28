@@ -1,38 +1,29 @@
 package com.gabinx.chapters.mixin.compat.mekanism;
 
 import com.gabinx.chapters.compat.mekanism.ChemicalGate;
-import com.gabinx.chapters.stage.ChemicalInteractionActor;
-import mekanism.api.AutomationType;
 import mekanism.api.Action;
+import mekanism.api.AutomationType;
 import mekanism.api.chemical.ChemicalStack;
 import mekanism.api.chemical.ChemicalUtils;
-import mekanism.api.container.InContainerGetter;
+import mekanism.api.chemical.IChemicalTank;
 import mekanism.api.container.ContainerInteraction;
+import mekanism.api.container.InContainerGetter;
 import mekanism.api.container.LongContainerInteraction;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
-import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.List;
 import java.util.function.ToIntFunction;
 
+/**
+ * The transfers that Mekanism's own code and add-ons share. Machines use them on every tick, so each handler first asks
+ * {@link ChemicalGate} whether a player is behind the call at all.
+ */
 @Mixin(value = ChemicalUtils.class, remap = false)
 public abstract class ChemicalUtilsMixin {
-    private static final ThreadLocal<Integer> CHAPTERS_CHEMICAL_RECURSION = ThreadLocal.withInitial(() -> 0);
-
-    private static boolean bypassAutomation(@Nullable AutomationType automationType) {
-        return automationType == AutomationType.EXTERNAL;
-    }
-
-    private static boolean shouldGate(@Nullable AutomationType automationType) {
-        Player p = ChemicalInteractionActor.get();
-        return p instanceof ServerPlayer && !bypassAutomation(automationType);
-    }
-
     @Inject(
         method = "insert(Lmekanism/api/chemical/ChemicalStack;Lnet/minecraft/core/Direction;Lmekanism/api/Action;"
             + "Ljava/util/function/ToIntFunction;Lmekanism/api/container/InContainerGetter;Lmekanism/api/container/ContainerInteraction;)Lmekanism/api/chemical/ChemicalStack;",
@@ -48,13 +39,7 @@ public abstract class ChemicalUtilsMixin {
         ContainerInteraction<ChemicalStack> insertChemical,
         CallbackInfoReturnable<ChemicalStack> cir
     ) {
-        if (stack.isEmpty()) {
-            return;
-        }
-        if (!shouldGate(null)) {
-            return;
-        }
-        if (ChemicalGate.refusesClicker(stack)) {
+        if (ChemicalGate.refusesTransfer(null, stack)) {
             cir.setReturnValue(stack);
         }
     }
@@ -69,16 +54,10 @@ public abstract class ChemicalUtilsMixin {
         Action action,
         AutomationType automationType,
         int size,
-        java.util.List chemicalTanks,
+        List<IChemicalTank> chemicalTanks,
         CallbackInfoReturnable<ChemicalStack> cir
     ) {
-        if (stack.isEmpty()) {
-            return;
-        }
-        if (!shouldGate(automationType)) {
-            return;
-        }
-        if (ChemicalGate.refusesClicker(stack)) {
+        if (ChemicalGate.refusesTransfer(automationType, stack)) {
             cir.setReturnValue(stack);
         }
     }
@@ -95,27 +74,12 @@ public abstract class ChemicalUtilsMixin {
         Action action,
         ToIntFunction<Direction> tankCount,
         InContainerGetter<ChemicalStack> inTankGetter,
-        LongContainerInteraction extractChemical,
+        LongContainerInteraction<ChemicalStack> extractChemical,
         CallbackInfoReturnable<ChemicalStack> cir
     ) {
-        if (amount == 0) {
-            return;
-        }
-        if (!shouldGate(null)) {
-            return;
-        }
-        int depth = CHAPTERS_CHEMICAL_RECURSION.get();
-        if (depth > 0) {
-            return;
-        }
-        CHAPTERS_CHEMICAL_RECURSION.set(depth + 1);
-        try {
-            ChemicalStack trial = ChemicalUtils.extract(amount, side, Action.SIMULATE, tankCount, inTankGetter, extractChemical);
-            if (ChemicalGate.refusesClicker(trial)) {
-                cir.setReturnValue(ChemicalStack.EMPTY);
-            }
-        } finally {
-            CHAPTERS_CHEMICAL_RECURSION.set(depth);
+        if (ChemicalGate.mustSimulate(amount, null) && ChemicalGate.refusesSimulated(
+                () -> ChemicalUtils.extract(amount, side, Action.SIMULATE, tankCount, inTankGetter, extractChemical))) {
+            cir.setReturnValue(ChemicalStack.EMPTY);
         }
     }
 
@@ -129,28 +93,12 @@ public abstract class ChemicalUtilsMixin {
         Action action,
         AutomationType automationType,
         int size,
-        java.util.List chemicalTanks,
+        List<IChemicalTank> chemicalTanks,
         CallbackInfoReturnable<ChemicalStack> cir
     ) {
-        if (amount == 0) {
-            return;
-        }
-        if (!shouldGate(automationType)) {
-            return;
-        }
-        int depth = CHAPTERS_CHEMICAL_RECURSION.get();
-        if (depth > 0) {
-            return;
-        }
-        CHAPTERS_CHEMICAL_RECURSION.set(depth + 1);
-        try {
-            // Always a simulation: the real extraction runs after this check, and must not run when it refuses.
-            ChemicalStack trial = ChemicalUtils.extract(amount, Action.SIMULATE, automationType, size, chemicalTanks);
-            if (ChemicalGate.refusesClicker(trial)) {
-                cir.setReturnValue(ChemicalStack.EMPTY);
-            }
-        } finally {
-            CHAPTERS_CHEMICAL_RECURSION.set(depth);
+        if (ChemicalGate.mustSimulate(amount, automationType) && ChemicalGate.refusesSimulated(
+                () -> ChemicalUtils.extract(amount, Action.SIMULATE, automationType, size, chemicalTanks))) {
+            cir.setReturnValue(ChemicalStack.EMPTY);
         }
     }
 
@@ -166,16 +114,10 @@ public abstract class ChemicalUtilsMixin {
         Action action,
         ToIntFunction<Direction> tankCount,
         InContainerGetter<ChemicalStack> inTankGetter,
-        LongContainerInteraction extractChemical,
+        LongContainerInteraction<ChemicalStack> extractChemical,
         CallbackInfoReturnable<ChemicalStack> cir
     ) {
-        if (stack.isEmpty()) {
-            return;
-        }
-        if (!shouldGate(null)) {
-            return;
-        }
-        if (ChemicalGate.refusesClicker(stack)) {
+        if (ChemicalGate.refusesTransfer(null, stack)) {
             cir.setReturnValue(ChemicalStack.EMPTY);
         }
     }
@@ -190,16 +132,10 @@ public abstract class ChemicalUtilsMixin {
         Action action,
         AutomationType automationType,
         int size,
-        Iterable chemicalTanks,
+        Iterable<IChemicalTank> chemicalTanks,
         CallbackInfoReturnable<ChemicalStack> cir
     ) {
-        if (stack.isEmpty()) {
-            return;
-        }
-        if (!shouldGate(automationType)) {
-            return;
-        }
-        if (ChemicalGate.refusesClicker(stack)) {
+        if (ChemicalGate.refusesTransfer(automationType, stack)) {
             cir.setReturnValue(ChemicalStack.EMPTY);
         }
     }

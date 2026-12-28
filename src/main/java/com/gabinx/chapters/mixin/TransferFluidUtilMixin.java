@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
@@ -98,9 +99,13 @@ public abstract class TransferFluidUtilMixin {
 
     @Unique
     private static boolean chapters$isLocked(Player player, Fluid fluid) {
-        return fluid != Fluids.EMPTY
-                && player instanceof ServerPlayer serverPlayer
-                && LockResolver.isFluidRestricted(
-                        serverPlayer, new FluidStack(fluid, FluidType.BUCKET_VOLUME), Restriction.TRANSFER);
+        if (fluid == Fluids.EMPTY
+                || !(player instanceof ServerPlayer serverPlayer)
+                || !LockResolver.isFluidRestricted(
+                        serverPlayer, new FluidStack(fluid, FluidType.BUCKET_VOLUME), Restriction.TRANSFER)) {
+            return false;
+        }
+        LockMessages.fluid(serverPlayer, fluid);
+        return true;
     }
 }

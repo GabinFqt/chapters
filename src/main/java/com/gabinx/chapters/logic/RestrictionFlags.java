@@ -39,9 +39,13 @@ public record RestrictionFlags(int bits) {
     public RestrictionFlags withOverrides(JsonObject json) {
         int next = bits;
         for (Restriction restriction : Restriction.values()) {
-            JsonElement value = json.get(restriction.key());
-            if (value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()) {
-                next = value.getAsBoolean() ? next | restriction.bit() : next & ~restriction.bit();
+            for (String key : restriction.keys()) {
+                JsonElement value = json.get(key);
+                if (value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()) {
+                    next = value.getAsBoolean() ? next | restriction.bit() : next & ~restriction.bit();
+                    // With both names in one object, the current one counts.
+                    break;
+                }
             }
         }
         return new RestrictionFlags(next);

@@ -1,0 +1,71 @@
+package com.gabinx.chapters.message;
+
+import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.api.event.StageEvent;
+import com.gabinx.chapters.stage.StageManager;
+import net.minecraft.resources.Identifier;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Notices a player who is given a stage that no file and no script defines. The stage is stored, since the API allows
+ * it, but it opens nothing: nearly always a typo, or a quest reward written {@code iron_age}, which means
+ * {@code minecraft:iron_age}. One warning in the log for each stage, and {@code /chapters problems} lists them.
+ */
+public final class UnknownGrants {
+    /** A script that makes ids up must not fill the memory or the log. */
+    private static final int MAX = 50;
+
+    /** Stage → who first granted it. Server thread only. */
+    private static final Map<Identifier, String> SOURCES = new LinkedHashMap<>();
+
+    private UnknownGrants() {
+    }
+
+    /** Call it before the grant. @param source who grants the stage, as the start of a sentence */
+    public static void check(String source, Identifier stage) {
+        if (SOURCES.size() >= MAX || SOURCES.containsKey(stage) || isDefined(stage)) {
+            return;
+        }
+        SOURCES.put(stage, source);
+        Chapters.LOGGER.warn("Unknown stage granted: {}", describe(stage, source));
+    }
+
+    /** The ways in that nobody announced: a team Stage Reward writes to the team itself, and other mods use the API. */
+    static void onStageAdded(StageEvent.Added event) {
+        check((event.isFromTeam() ? "A change of the FTB team of " : "Another mod, for ")
+                + event.getEntity().getGameProfile().name(), event.getStage());
+    }
+
+    /** One line for each stage that is still not defined. */
+    public static List<String> lines() {
+        return SOURCES.entrySet().stream()
+                .filter(entry -> !isDefined(entry.getKey()))
+                .map(entry -> describe(entry.getKey(), entry.getValue()))
+                .toList();
+    }
+
+    private static boolean isDefined(Identifier stage) {
+        return StageManager.get().get(stage).isPresent();
+    }
+
+    private static String describe(Identifier stage, String source) {
+        return "'" + stage + "', which no stage file or script defines, so it opens nothing. Granted by: " + source + "."
+                + meant(stage).map(id -> " Did you mean '" + id + "'?").orElse("");
+    }
+
+    /** A defined stage with the same path: the namespace is what people forget. */
+    public static Optional<Identifier> meant(Identifier unknown) {
+        return StageManager.get().stageIds().stream()
+                .filter(stage -> stage.getPath().equals(unknown.getPath()))
+                .sorted()
+                .findFirst();
+    }
+
+    static void forgetServer() {
+        SOURCES.clear();
+    }
+}

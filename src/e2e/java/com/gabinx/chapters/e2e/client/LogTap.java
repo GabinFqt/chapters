@@ -3,10 +3,10 @@ package com.gabinx.chapters.e2e.client;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Appender;
+import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.config.Property;
-import org.apache.logging.log4j.core.LogEvent;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;

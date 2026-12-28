@@ -13,7 +13,6 @@ import net.minecraft.world.level.block.Rotation;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * 26.1 registers tests as instances. The built-in function registry is frozen before mods load,
@@ -31,9 +30,7 @@ public final class E2eGameTests {
         // The client perf run sets this flag too. Direct instances are not a synced codec, so only the
         // headless perf server registers the timing test.
         if (Boolean.getBoolean("chapters.e2e.perf") && !Boolean.getBoolean("chapters.e2e")) {
-            Holder<TestEnvironmentDefinition<?>> perf = event.registerEnvironment(
-                    Identifier.fromNamespaceAndPath("chapters", "e2e_perf"),
-                    new TestEnvironmentDefinition.AllOf(List.of()));
+            Holder<TestEnvironmentDefinition<?>> perf = alone(event, "perf");
             instance(event, perf, "perf_measure", 6000, PerfGameTests::measure);
         }
         if (!Boolean.getBoolean("chapters.e2e.gametest")) {
@@ -42,36 +39,16 @@ public final class E2eGameTests {
         Holder<TestEnvironmentDefinition<?>> normal = event.registerEnvironment(
                 Identifier.fromNamespaceAndPath("chapters", "e2e"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
-        Holder<TestEnvironmentDefinition<?>> reload = event.registerEnvironment(
-                Identifier.fromNamespaceAndPath("chapters", "e2e_reload"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        Holder<TestEnvironmentDefinition<?>> indexOffer = event.registerEnvironment(
-                Identifier.fromNamespaceAndPath("chapters", "e2e_index_offer"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        Holder<TestEnvironmentDefinition<?>> reloadSync = event.registerEnvironment(
-                Identifier.fromNamespaceAndPath("chapters", "e2e_reload_sync"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        Holder<TestEnvironmentDefinition<?>> brokenFile = event.registerEnvironment(
-                Identifier.fromNamespaceAndPath("chapters", "e2e_broken_file"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        Holder<TestEnvironmentDefinition<?>> brokenReport = event.registerEnvironment(
-                Identifier.fromNamespaceAndPath("chapters", "e2e_broken_report"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        Holder<TestEnvironmentDefinition<?>> failedReload = event.registerEnvironment(
-                Identifier.fromNamespaceAndPath("chapters", "e2e_failed_reload"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        Holder<TestEnvironmentDefinition<?>> eject = event.registerEnvironment(
-                Identifier.fromNamespaceAndPath("chapters", "e2e_eject"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        Holder<TestEnvironmentDefinition<?>> teams = event.registerEnvironment(
-                Identifier.fromNamespaceAndPath("chapters", "e2e_teams"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        Holder<TestEnvironmentDefinition<?>> command = event.registerEnvironment(
-                Identifier.fromNamespaceAndPath("chapters", "e2e_command"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        Holder<TestEnvironmentDefinition<?>> kubejs = event.registerEnvironment(
-                Identifier.fromNamespaceAndPath("chapters", "e2e_kubejs"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> reload = alone(event, "reload");
+        Holder<TestEnvironmentDefinition<?>> indexOffer = alone(event, "index_offer");
+        Holder<TestEnvironmentDefinition<?>> reloadSync = alone(event, "reload_sync");
+        Holder<TestEnvironmentDefinition<?>> brokenFile = alone(event, "broken_file");
+        Holder<TestEnvironmentDefinition<?>> brokenReport = alone(event, "broken_report");
+        Holder<TestEnvironmentDefinition<?>> failedReload = alone(event, "failed_reload");
+        Holder<TestEnvironmentDefinition<?>> eject = alone(event, "eject");
+        Holder<TestEnvironmentDefinition<?>> teams = alone(event, "teams");
+        Holder<TestEnvironmentDefinition<?>> command = alone(event, "command");
+        Holder<TestEnvironmentDefinition<?>> kubejs = alone(event, "kubejs");
         instance(event, normal, "soft_amethyst_keeps", 120, ItemFlagGameTests::softAmethyst_keepsAndBlocksPickup);
         instance(event, normal, "soft_amethyst_craft", 40, ItemFlagGameTests::softAmethyst_craftOutput);
         instance(event, normal, "tease_quartz", 120, ItemFlagGameTests::teaseQuartz_dropsAndBlocksPickup);
@@ -172,6 +149,23 @@ public final class E2eGameTests {
         instance(event, normal, "api_client", 80, ApiGameTests::clientApi_answersFromTheMirror);
         instance(event, command, "command_several_players", 80, ApiGameTests::command_acceptsSeveralPlayers);
         instance(event, kubejs, "kubejs_events_reload", 1200, ApiGameTests::kubejs_eventsQueriesAndReload);
+        instance(event, normal, "message_refusal", 40, MessageGameTests::refusal_namesTheStageOnce);
+        instance(event, normal, "message_login", 40, MessageGameTests::login_sendsStageNames);
+        instance(event, normal, "message_why", 40, MessageGameTests::why_explainsTheLock);
+        instance(event, alone(event, "whyoption"), "message_why_is_for_operators_unless_the_option_is_on", 40, MessageGameTests::why_isForOperatorsUnlessTheOptionIsOn);
+        instance(event, alone(event, "unknowngrant"), "message_unknown_stage", 40, MessageGameTests::unknownStage_isAProblem);
+        instance(event, normal, "message_list_and_info", 40, MessageGameTests::listAndInfo_describeTheStages);
+    }
+
+    /** A test that no other one may run next to. */
+    private static Holder<TestEnvironmentDefinition<?>> alone(RegisterGameTestsEvent event, String name) {
+        return event.registerEnvironment(
+                Identifier.fromNamespaceAndPath("chapters", "e2e_" + name), new TestEnvironmentDefinition.AllOf(List.of()));
+    }
+
+    @FunctionalInterface
+    private interface Test {
+        void run(GameTestHelper helper) throws Exception;
     }
 
     private static void instance(
@@ -179,7 +173,7 @@ public final class E2eGameTests {
             Holder<TestEnvironmentDefinition<?>> environment,
             String path,
             int ticks,
-            Consumer<GameTestHelper> function
+            Test function
     ) {
         event.registerTest(
                 Identifier.fromNamespaceAndPath("chapters", path),
@@ -189,9 +183,9 @@ public final class E2eGameTests {
     /** In-memory test. Nothing encodes it, so the codec is only here to satisfy the type. */
     private static final class DirectTest extends GameTestInstance {
         private final String name;
-        private final Consumer<GameTestHelper> function;
+        private final Test function;
 
-        private DirectTest(String name, Consumer<GameTestHelper> function, TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private DirectTest(String name, Test function, TestData<Holder<TestEnvironmentDefinition<?>>> info) {
             super(info);
             this.name = name;
             this.function = function;
@@ -199,7 +193,13 @@ public final class E2eGameTests {
 
         @Override
         public void run(GameTestHelper helper) {
-            function.accept(helper);
+            try {
+                function.run(helper);
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IllegalStateException(name, e);
+            }
         }
 
         @Override

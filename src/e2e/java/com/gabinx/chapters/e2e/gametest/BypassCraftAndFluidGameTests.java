@@ -3,9 +3,7 @@ package com.gabinx.chapters.e2e.gametest;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
-import mezz.jei.common.network.ServerPacketContext;
 import mezz.jei.common.network.packets.PacketRecipeTransfer;
-import mezz.jei.common.transfer.TransferOperation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -18,7 +16,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ContainerLevelAccess;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.SmithingMenu;
 import net.minecraft.world.inventory.StonecutterMenu;
 import net.minecraft.world.item.ItemStack;
@@ -36,10 +33,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.IntStream;
 
 /**
  * A player who wants a locked recipe or a locked fluid and tries every way in that does not need the stage. What stays
@@ -76,26 +73,22 @@ public class BypassCraftAndFluidGameTests {
 
     /** Attempt: the same with the "+" button of JEI, whose packets move stacks without a slot click. */
     public static void jeiTransfer_doesNotTakeLockedIngredients(GameTestHelper helper) {
+        if (!ModList.get().isLoaded("jei")) {
+            // Client runs without JEI still register this class: there is no JEI packet to send.
+            helper.succeed();
+            return;
+        }
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
         E2eSupport.give(player, Items.PRISMARINE_SHARD, 4);
-        transferFirstHotbarSlot(player);
+        JeiTransferPackets.transferFirstHotbarSlot(player);
         helper.assertTrue(player.inventoryMenu.getSlot(1).getItem().isEmpty(), "locked shards should not enter the grid");
         helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 0, "they should be thrown out first");
         E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
         E2eSupport.give(player, Items.PRISMARINE_SHARD, 4);
-        transferFirstHotbarSlot(player);
+        JeiTransferPackets.transferFirstHotbarSlot(player);
         helper.assertTrue(player.inventoryMenu.getSlot(0).getItem().is(Items.PRISMARINE), "unlocked shards should craft");
         helper.succeed();
-    }
-
-    /** What JEI sends to fill the 2x2 grid from the first hotbar slot. */
-    private static void transferFirstHotbarSlot(ServerPlayer player) {
-        int hotbar = InventoryMenu.USE_ROW_SLOT_START;
-        List<TransferOperation> operations =
-                IntStream.rangeClosed(1, 4).mapToObj(slot -> new TransferOperation(hotbar, slot)).toList();
-        new PacketRecipeTransfer(operations, List.of(1, 2, 3, 4), List.of(hotbar), false, true)
-                .process(new ServerPacketContext(player, null, null));
     }
 
     /** Attempt: keep the result of a station on screen while the stage goes away, then take it. */

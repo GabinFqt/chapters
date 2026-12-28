@@ -1,8 +1,8 @@
 package com.gabinx.chapters.event;
 
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -95,7 +95,7 @@ public final class ItemUseHandler {
         if (!LockResolver.isUseLocked(player, weapon)) {
             return false;
         }
-        tellLocked(player, weapon);
+        LockMessages.use(player, weapon);
         return true;
     }
 
@@ -113,7 +113,7 @@ public final class ItemUseHandler {
         event.setCanceled(true);
         // The client predicts the same refusal and tells the player itself: a held button would send a packet per try.
         if (player.level().isClientSide()) {
-            tellLocked(player, stack);
+            LockMessages.use(player, stack);
         }
         return true;
     }
@@ -150,10 +150,6 @@ public final class ItemUseHandler {
                 player.setItemSlot(slot, left);
             }
         }
-        tellLocked(player, worn);
-    }
-
-    private static void tellLocked(Player player, ItemStack stack) {
-        player.sendOverlayMessage(Component.translatable("chapters.item.locked", stack.getHoverName()));
+        LockMessages.use(player, worn);
     }
 }

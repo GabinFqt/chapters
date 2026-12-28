@@ -7,6 +7,7 @@ plugins {
     eclipse
     id("net.neoforged.moddev") version "2.0.141"
     id("me.modmuss50.mod-publish-plugin") version "2.2.0"
+    id("com.diffplug.spotless") version "8.12.0"
 }
 
 group = property("mod_group_id")!!
@@ -123,6 +124,11 @@ repositories {
     maven("https://modmaven.dev/") {
         content {
             includeGroup("mekanism")
+        }
+    }
+    maven("https://api.modrinth.com/maven") {
+        content {
+            includeGroup("maven.modrinth")
         }
     }
     maven("https://maven.ftb.dev/releases") {
@@ -385,6 +391,8 @@ dependencies {
         val mekanismVersion = property("mekanism_version").toString()
         compileOnly("mekanism:Mekanism:$mekanismVersion:api")
     }
+
+    compileOnly("maven.modrinth:jade:${property("jade_version")}")
 
     val ftbLibraryVersion = property("ftb_library_version").toString()
     val ftbTeamsVersion = property("ftb_teams_version").toString()

@@ -3,12 +3,12 @@ package com.gabinx.chapters.event;
 import com.gabinx.chapters.logic.InventoryPlan;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -189,7 +189,7 @@ public final class InventoryAuditor {
         if (locked == null) {
             return false;
         }
-        player.sendOverlayMessage(Component.translatable("chapters.item.locked", locked.getHoverName()));
+        LockMessages.use(player, locked);
         return true;
     }
 

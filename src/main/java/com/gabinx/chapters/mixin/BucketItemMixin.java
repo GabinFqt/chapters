@@ -1,9 +1,11 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
+import com.gabinx.chapters.message.LockMessages;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -44,6 +46,7 @@ public abstract class BucketItemMixin {
         CallbackInfoReturnable<InteractionResult> cir
     ) {
         if (content != null && content != Fluids.EMPTY && LockResolver.isFluidLocked(player, content)) {
+            LockMessages.fluid(player, content);
             cir.setReturnValue(InteractionResult.FAIL);
         }
     }
@@ -69,6 +72,7 @@ public abstract class BucketItemMixin {
         if (user instanceof Player player) {
             Fluid fluid = state.getFluidState().getType();
             if (fluid != Fluids.EMPTY && LockResolver.isFluidLocked(player, fluid)) {
+                LockMessages.fluid(player, fluid);
                 return ItemStack.EMPTY;
             }
         }
@@ -95,6 +99,7 @@ public abstract class BucketItemMixin {
             return;
         }
         if (LockResolver.isFluidLocked(player, content)) {
+            LockMessages.fluid(player, content);
             cir.setReturnValue(false);
         }
     }

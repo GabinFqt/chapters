@@ -1,0 +1,143 @@
+package com.gabinx.chapters.command;
+
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.logic.StageBook;
+import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.message.StageNames;
+import com.gabinx.chapters.stage.EffectiveStages;
+import com.gabinx.chapters.stage.LockResolver;
+import com.gabinx.chapters.stage.StageManager;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * {@code /chapters why}: which stages lock something, which of them a player has, and what the lock stops. The answer is
+ * 1 when it is locked, for {@code /execute if}. Players who may only ask about the item in their hand get no ids.
+ */
+final class WhyCommand {
+    private WhyCommand() {
+    }
+
+    static LiteralArgumentBuilder<CommandSourceStack> why() {
+        // Whoever passes the test of /chapters itself may run it without an argument.
+        LiteralArgumentBuilder<CommandSourceStack> why = Commands.literal("why")
+                .executes(ctx -> held(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                .then(Commands.literal("held").requires(ChaptersCommand.OPERATOR)
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> held(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))));
+        for (ContentKind kind : ContentKind.values()) {
+            why.then(Commands.literal(kind.noun()).requires(ChaptersCommand.OPERATOR)
+                    .then(Commands.argument("id", IdentifierArgument.id())
+                            .suggests((ctx, builder) -> SharedSuggestionProvider.suggestResource(
+                                    StageManager.get().book().index().stages(kind).keySet(), builder))
+                            .executes(ctx -> named(
+                                    ctx.getSource(), ctx.getSource().getPlayer(), kind, IdentifierArgument.getId(ctx, "id")))
+                            .then(Commands.argument("player", EntityArgument.player())
+                                    .executes(ctx -> named(
+                                            ctx.getSource(),
+                                            EntityArgument.getPlayer(ctx, "player"),
+                                            kind,
+                                            IdentifierArgument.getId(ctx, "id"))))));
+        }
+        return why;
+    }
+
+    private static int held(CommandSourceStack source, ServerPlayer player) {
+        ItemStack stack = player.getMainHandItem();
+        if (stack.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.chapters.why.empty_hand", player.getGameProfile().name()));
+            return 0;
+        }
+        return explain(source, player, ContentKind.ITEM, BuiltInRegistries.ITEM.getKey(stack.getItem()), stack.getHoverName());
+    }
+
+    private static int named(
+            CommandSourceStack source, @Nullable ServerPlayer player, ContentKind kind, Identifier id) {
+        StageBook book = StageManager.get().book();
+        if (!book.isListed(kind, id) && !book.catalog().exists(kind, id)) {
+            source.sendFailure(Component.translatable("commands.chapters.why.unknown", kind.noun(), id.toString()));
+            return 0;
+        }
+        // The flowing form follows the lock of the still one.
+        Identifier asked = kind == ContentKind.FLUID && BuiltInRegistries.FLUID.containsKey(id)
+                ? StageDefinition.fluidKindRegistryKey(BuiltInRegistries.FLUID.getValue(id))
+                : id;
+        return explain(source, player, kind, asked, Component.literal(asked.toString()));
+    }
+
+    private static int explain(
+            CommandSourceStack source, @Nullable ServerPlayer player, ContentKind kind, Identifier id, Component name) {
+        StageBook book = StageManager.get().book();
+        Set<Identifier> owned = player == null ? Set.of() : EffectiveStages.view(player);
+        List<LockExplanation> locks = new ArrayList<>();
+        locks.add(LockExplanation.of(book, kind, id, owned));
+        Identifier inBucket = kind == ContentKind.ITEM
+                ? LockResolver.bucketFluidId(BuiltInRegistries.ITEM.getValue(id))
+                : null;
+        if (inBucket != null) {
+            locks.add(LockExplanation.of(book, ContentKind.FLUID, inBucket, owned));
+        }
+        locks.removeIf(lock -> !lock.isListed());
+        if (locks.isEmpty()) {
+            source.sendSuccess(() -> Component.translatable("commands.chapters.why.free", name), false);
+            return 0;
+        }
+        boolean operator = ChaptersCommand.OPERATOR.test(source);
+        for (LockExplanation lock : locks) {
+            tell(source, player, lock, lock.id().equals(id) ? name : Component.literal(lock.id().toString()), operator);
+        }
+        boolean locked = locks.stream().anyMatch(LockExplanation::isLocked);
+        if (locked && player != null && LockResolver.isExemptFromActionLocks(player)
+                && locks.stream().anyMatch(lock -> lock.stops().contains(Restriction.USE))) {
+            source.sendSuccess(() -> Component.translatable(
+                    "commands.chapters.why.exempt", player.getGameProfile().name(), Restriction.USE.key()), false);
+        }
+        return locked ? 1 : 0;
+    }
+
+    private static void tell(
+            CommandSourceStack source, @Nullable ServerPlayer player, LockExplanation lock, Component name, boolean operator) {
+        String noun = lock.kind().noun();
+        source.sendSuccess(() -> player == null
+                ? Component.translatable("commands.chapters.why.lock", noun, name)
+                : Component.translatable(
+                        lock.isLocked() ? "commands.chapters.why.locked" : "commands.chapters.why.open",
+                        noun, name, player.getGameProfile().name()), false);
+        for (Map.Entry<Identifier, Boolean> stage : lock.stages().entrySet()) {
+            Component stageName = operator ? StageListCommand.named(stage.getKey()) : forPlayer(stage.getKey());
+            String state = player == null ? "" : !stage.getValue() ? ".missing"
+                    : EffectiveStages.isSharedWithParty(player) ? ".party" : ".own";
+            source.sendSuccess(() -> Component.translatable("commands.chapters.why.stage" + state, stageName)
+                    .withStyle(stage.getValue() ? ChatFormatting.GREEN : ChatFormatting.GRAY), false);
+        }
+        if (operator) {
+            String flags = lock.stops().stream().map(Restriction::key).collect(Collectors.joining(", "));
+            source.sendSuccess(() -> flags.isEmpty()
+                    ? Component.translatable("commands.chapters.why.no_flags")
+                    : Component.translatable("commands.chapters.why.flags", flags), false);
+        }
+    }
+
+    private static Component forPlayer(Identifier stage) {
+        Component name = StageNames.anyOf(Set.of(stage), false);
+        return name == null ? Component.translatable("commands.chapters.why.hidden_stage") : name;
+    }
+}

@@ -1,6 +1,5 @@
 package com.gabinx.chapters;
 
-import com.mojang.logging.LogUtils;
 import com.gabinx.chapters.command.ChaptersCommand;
 import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
@@ -17,8 +16,12 @@ import com.gabinx.chapters.event.PlayerJoinHandler;
 import com.gabinx.chapters.event.ServerStopHandler;
 import com.gabinx.chapters.event.StageEffectsHandler;
 import com.gabinx.chapters.hook.HookCheck;
+import com.gabinx.chapters.message.ChaptersMessages;
+import com.gabinx.chapters.message.client.LockTooltip;
 import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
+import com.mojang.logging.LogUtils;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -28,7 +31,6 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
-import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.slf4j.Logger;
@@ -70,7 +72,10 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onRespawn);
         if (FMLEnvironment.getDist() == Dist.CLIENT) {
             RecipeViewerClientHooks.register();
+            LockTooltip.register(NeoForge.EVENT_BUS);
         }
+
+        ChaptersMessages.register(modBus, NeoForge.EVENT_BUS);
 
         FtbCompat.bootstrap();
 

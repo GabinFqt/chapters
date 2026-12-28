@@ -1,0 +1,34 @@
+package com.gabinx.chapters.message;
+
+import com.gabinx.chapters.ChaptersConfig;
+import com.gabinx.chapters.stage.LockResolver;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Set;
+
+/** The line of a locked item in a tooltip, for the local player of this client. */
+public final class LockLine {
+    private LockLine() {
+    }
+
+    /**
+     * Runs on every frame that shows a tooltip. An item in no stage costs one hash lookup, a filled bucket two.
+     *
+     * @return {@code null} when the item is not locked, or the option is off
+     */
+    @Nullable
+    public static Component of(Item item) {
+        Set<Identifier> stages = LockResolver.localStagesUnlockingItem(item);
+        if (stages.isEmpty() || !ChaptersConfig.lockedTooltip()) {
+            return null;
+        }
+        Component names = StageNames.anyOf(stages, true);
+        return (names == null
+                ? Component.translatable("chapters.tooltip.locked")
+                : Component.translatable("chapters.tooltip.locked_by", names)).withStyle(ChatFormatting.RED);
+    }
+}

@@ -1,4 +1,5 @@
 {
+  "name": "Tool Age",
   "restrictions": {
     "dropFromInventory": false,
     "hideInJei": false

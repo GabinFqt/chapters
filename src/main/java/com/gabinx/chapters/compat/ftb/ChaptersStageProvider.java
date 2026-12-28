@@ -2,6 +2,7 @@ package com.gabinx.chapters.compat.ftb;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.api.ChaptersAPI;
+import com.gabinx.chapters.message.UnknownGrants;
 import com.gabinx.chapters.network.StageSync;
 import dev.ftb.mods.ftblibrary.integration.stages.StageProvider;
 import net.minecraft.resources.Identifier;
@@ -36,6 +37,8 @@ public final class ChaptersStageProvider implements StageProvider {
             Chapters.LOGGER.warn("FTB stage add: invalid id '{}'", stage);
             return;
         }
+        UnknownGrants.check("An FTB Quests Stage Reward, or another mod through FTB Library, for "
+                + player.getGameProfile().name(), id);
         ChaptersAPI.addStage(player, id);
     }
 

@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -58,6 +59,7 @@ public abstract class CauldronInteractionsMixin {
         }
         Fluid fluid = bucket.content;
         if (fluid != null && fluid != Fluids.EMPTY && LockResolver.isFluidLocked(player, fluid)) {
+            LockMessages.fluid(player, fluid);
             cir.setReturnValue(InteractionResult.FAIL);
         }
     }
@@ -78,6 +80,7 @@ public abstract class CauldronInteractionsMixin {
         }
         Fluid fluid = bucket.content;
         if (fluid != null && fluid != Fluids.EMPTY && LockResolver.isFluidLocked(player, fluid)) {
+            LockMessages.fluid(player, fluid);
             cir.setReturnValue(InteractionResult.FAIL);
         }
     }
@@ -103,10 +106,13 @@ public abstract class CauldronInteractionsMixin {
             original.call(dispatcher, item, interaction);
             return;
         }
-        CauldronInteraction gated = (state, level, pos, player, hand, itemInHand) ->
-                chapters$movesWater(state, itemInHand) && LockResolver.isFluidLocked(player, Fluids.WATER)
-                        ? InteractionResult.FAIL
-                        : interaction.interact(state, level, pos, player, hand, itemInHand);
+        CauldronInteraction gated = (state, level, pos, player, hand, itemInHand) -> {
+            if (chapters$movesWater(state, itemInHand) && LockResolver.isFluidLocked(player, Fluids.WATER)) {
+                LockMessages.fluid(player, Fluids.WATER);
+                return InteractionResult.FAIL;
+            }
+            return interaction.interact(state, level, pos, player, hand, itemInHand);
+        };
         original.call(dispatcher, item, gated);
     }
 

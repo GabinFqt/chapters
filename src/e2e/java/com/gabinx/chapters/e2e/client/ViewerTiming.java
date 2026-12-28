@@ -20,10 +20,10 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.check;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.row;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.step;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.until;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.check;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.row;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.step;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.until;
 
 /**
  * How long the recipe viewer takes to hide and show every vanilla item, which one client-side stage locks for the
@@ -31,7 +31,7 @@ import static com.gabinx.chapters.e2e.client.E2eClientHarness.until;
  * machine. The rows about what is visible can.
  */
 final class ViewerTiming {
-    private static final Identifier STAGE = E2eClientHarness.id("chapters_e2e", "timing");
+    private static final Identifier STAGE = HarnessSteps.id("chapters_e2e", "timing");
 
     private static Set<Identifier> stagesBefore = Set.of();
     private static long hideStarted;

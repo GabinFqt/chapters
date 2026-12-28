@@ -31,7 +31,6 @@ import net.minecraft.world.level.storage.LevelData;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
-
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**

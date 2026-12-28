@@ -1,13 +1,18 @@
 package com.gabinx.chapters.e2e.bare;
 
 import com.gabinx.chapters.stage.StageManager;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandSource;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.fml.ModList;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -43,6 +48,41 @@ public class BareGameTests {
         helper.assertTrue(
                 StageManager.get().filesWithoutStage().equals(List.of("data/chapters_bare/chapters/stages/bad_shape.json")),
                 "the start should remember which file is broken, found " + StageManager.get().filesWithoutStage());
+        helper.succeed();
+    }
+
+    /** The two bad files again, as an operator reads them: the reason, and every mistake that the load counted. */
+    public static void problemsCommand_tellsWhatTheLoadFound(GameTestHelper helper) throws CommandSyntaxException {
+        List<String> lines = new ArrayList<>();
+        MinecraftServer server = helper.getLevel().getServer();
+        int count = server.getCommands().getDispatcher().execute("chapters problems",
+                server.createCommandSourceStack().withSource(new CommandSource() {
+                    @Override
+                    public void sendSystemMessage(Component message) {
+                        lines.add(message.getString());
+                    }
+
+                    @Override
+                    public boolean acceptsSuccess() {
+                        return true;
+                    }
+
+                    @Override
+                    public boolean acceptsFailure() {
+                        return true;
+                    }
+
+                    @Override
+                    public boolean shouldInformAdmins() {
+                        return false;
+                    }
+                }));
+        helper.assertTrue(count == StageManager.get().problemCount() + 1, "every problem should count, said " + lines);
+        helper.assertTrue(lines.stream().anyMatch(line -> line.contains("bad_shape.json") && line.contains("must be a list")),
+                "the broken file should come with its reason, said " + lines);
+        helper.assertTrue(lines.stream().anyMatch(line -> line.contains("unknown item 'minecraft:emerlad'")
+                && line.contains("hideInJei")), "the mistakes should be listed, said " + lines);
+        helper.assertTrue(lines.stream().noneMatch(line -> line.contains("server log")), "nothing is left out, said " + lines);
         helper.succeed();
     }
 

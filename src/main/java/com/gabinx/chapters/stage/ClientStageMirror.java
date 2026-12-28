@@ -2,6 +2,7 @@ package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.logic.ClientStageView;
 
+
 /**
  * Shared client-side stage + index mirror used by {@link ClientStageCache} and {@link ClientStageIndices}.
  */

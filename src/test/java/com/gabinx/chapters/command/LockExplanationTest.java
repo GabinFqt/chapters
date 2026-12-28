@@ -1,0 +1,70 @@
+package com.gabinx.chapters.command;
+
+import com.gabinx.chapters.TutorialFixtures;
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.logic.StageBook;
+import com.gabinx.chapters.logic.StageDefinition;
+import com.google.gson.JsonParser;
+import net.minecraft.resources.Identifier;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static com.gabinx.chapters.TutorialFixtures.DIAMOND;
+import static com.gabinx.chapters.TutorialFixtures.id;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class LockExplanationTest {
+    private static final Identifier SOFT = id("test:soft");
+    private static final Identifier HARD = id("test:hard");
+
+    private final StageBook book = new StageBook(TutorialFixtures.tutorialCatalog());
+
+    LockExplanationTest() {
+        book.replaceDatapack(Map.of(
+                SOFT, stage(SOFT, """
+                        {'items': ['minecraft:diamond'], 'restrictions': {'preventPickup': false, 'dropFromInventory': false,
+                         'preventCraft': false, 'preventUse': false}}"""),
+                HARD, stage(HARD, """
+                        {'items': [{'id': 'minecraft:diamond', 'hideInViewers': false, 'preventCraft': false,
+                         'dropFromInventory': false}]}""")));
+    }
+
+    private static StageDefinition stage(Identifier id, String json) {
+        return StageDefinition.fromJson(id, JsonParser.parseString(json).getAsJsonObject());
+    }
+
+    private LockExplanation diamond(Set<Identifier> owned) {
+        return LockExplanation.of(book, ContentKind.ITEM, DIAMOND, owned);
+    }
+
+    /** The flags of all the stages count together, as they do for the player, and those of other kinds stay out. */
+    @Test
+    void theFlagsAreThoseThatStopThePlayer() {
+        LockExplanation lock = diamond(Set.of());
+        assertTrue(lock.isLocked());
+        assertEquals(Map.of(SOFT, false, HARD, false), lock.stages());
+        assertEquals(List.of(Restriction.PICKUP, Restriction.JEI, Restriction.USE), lock.stops());
+    }
+
+    @Test
+    void oneStageOpensItAndTheOtherStaysMissing() {
+        LockExplanation lock = diamond(Set.of(SOFT));
+        assertTrue(lock.isListed());
+        assertFalse(lock.isLocked());
+        assertEquals(Map.of(SOFT, true, HARD, false), lock.stages());
+        assertEquals(diamond(Set.of()).stops(), lock.stops());
+    }
+
+    @Test
+    void whatNoStageListsIsFree() {
+        LockExplanation lock = LockExplanation.of(book, ContentKind.ITEM, TutorialFixtures.APPLE, Set.of());
+        assertFalse(lock.isListed());
+        assertFalse(lock.isLocked());
+    }
+}

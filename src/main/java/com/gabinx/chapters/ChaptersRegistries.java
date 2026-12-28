@@ -37,7 +37,7 @@ public final class ChaptersRegistries {
                     .build()
     );
 
-    /** Player who placed a furnace or a Crafter. Absent on machines placed by anything else, which are never gated. */
+    /** Player who placed a machine: see {@code MachineOwners}. Absent when nobody knows, and then no lock stops it. */
     public static final Supplier<AttachmentType<UUID>> MACHINE_OWNER = ATTACHMENTS.register(
             "machine_owner",
             () -> AttachmentType.builder(() -> Util.NIL_UUID)

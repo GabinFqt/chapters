@@ -23,11 +23,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.function.UnaryOperator;
 
 /**
- * Server-side lock checks for a player, reading {@link EffectiveStages} and the live {@link StageManager} book.
+ * Lock checks for a player. On the server they read {@link EffectiveStages} and the live {@link StageManager} book, on a
+ * client what the server sent about its own player.
  * <p>
  * Every check here answers "not locked" for a machine: see {@link #isMachine}.
  */
@@ -138,28 +137,10 @@ public final class LockResolver {
      * {@link ClientStageCache} so a blocked bucket use does not visually succeed.
      */
     public static boolean isFluidLocked(Player player, Fluid fluid) {
-        if (player == null || fluid == null || fluid == Fluids.EMPTY || isFree(player)) {
+        if (player == null || fluid == null || fluid == Fluids.EMPTY) {
             return false;
         }
-        FluidStack stack = new FluidStack(fluid, 1000);
-        if (stack.isEmpty()) {
-            return false;
-        }
-        if (player instanceof ServerPlayer serverPlayer && !player.level().isClientSide()) {
-            return isFluidRestricted(serverPlayer, stack, Restriction.TRANSFER);
-        }
-        if (player.level().isClientSide()) {
-            return isFluidLockedClient(stack);
-        }
-        return false;
-    }
-
-    private static boolean isFluidLockedClient(FluidStack stack) {
-        ResourceLocation kind = StageDefinition.fluidKindRegistryKey(stack.getFluid());
-        if (kind == null) {
-            return false;
-        }
-        return isBlockedLocally(ContentKind.FLUID, kind, Restriction.TRANSFER);
+        return isBlocked(player, ContentKind.FLUID, StageDefinition.fluidKindRegistryKey(fluid), Restriction.TRANSFER);
     }
 
     /** The same answer as on the server, for a flag that the kind sends to clients. */
@@ -231,48 +212,127 @@ public final class LockResolver {
                 && book.isRestricted(kind, id, EffectiveStages.view(player), restriction);
     }
 
+    /**
+     * The locks of one side, and what one player still has to gain there. Each question about stages has one body for the
+     * server and for the client, and takes this.
+     */
+    private interface Side {
+        /** This client, for its own player. */
+        Side LOCAL = new Side() {
+            @Override
+            public Map<ResourceLocation, Set<ResourceLocation>> stages(ContentKind kind) {
+                return ClientStageIndices.stages(kind);
+            }
+
+            @Override
+            public List<ItemVariant> variants(ResourceLocation itemId) {
+                return ClientStageIndices.variants(itemId);
+            }
+
+            @Override
+            public Set<ResourceLocation> toGain(Set<ResourceLocation> defining) {
+                return ClientStageCache.stagesToGain(defining);
+            }
+        };
+
+        /** The stages of which one unlocks the content, for each locked id. */
+        Map<ResourceLocation, Set<ResourceLocation>> stages(ContentKind kind);
+
+        List<ItemVariant> variants(ResourceLocation itemId);
+
+        /** Mostly {@code defining} itself: the indices hold immutable sets, safe to hand out. */
+        Set<ResourceLocation> toGain(Set<ResourceLocation> defining);
+
+        /** On a client this is its own player, whoever {@code player} is. */
+        static Side of(Player player) {
+            return player instanceof ServerPlayer serverPlayer ? new Server(serverPlayer) : LOCAL;
+        }
+    }
+
+    /** Reads the player's stages only when something is locked, so never for content that no stage lists. */
+    private record Server(ServerPlayer player) implements Side {
+        @Override
+        public Map<ResourceLocation, Set<ResourceLocation>> stages(ContentKind kind) {
+            return StageManager.get().book().index().stages(kind);
+        }
+
+        @Override
+        public List<ItemVariant> variants(ResourceLocation itemId) {
+            return StageManager.get().book().variants(itemId);
+        }
+
+        @Override
+        public Set<ResourceLocation> toGain(Set<ResourceLocation> defining) {
+            return isMachine(player) ? Set.of() : LockRules.stagesToGain(defining, EffectiveStages.view(player));
+        }
+    }
+
     /** Stages of which any one unlocks the item, or empty when it is not locked for the player. */
     public static Set<ResourceLocation> stagesUnlockingItem(Player player, Item item) {
-        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
-        Set<ResourceLocation> forItem = stagesUnlocking(player, ContentKind.ITEM, itemId);
-        ResourceLocation fluidId = forItem.isEmpty() ? bucketFluidId(item) : null;
-        return fluidId == null ? forItem : stagesUnlocking(player, ContentKind.FLUID, fluidId);
+        return ofItem(Side.of(player), item);
     }
 
     /** Same for a stack: when its item is free, the first lock on such stacks counts. */
     public static Set<ResourceLocation> stagesUnlockingItem(Player player, ItemStack stack) {
-        Set<ResourceLocation> forItem = stagesUnlockingItem(player, stack.getItem());
-        if (!forItem.isEmpty()) {
-            return forItem;
-        }
-        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        if (player instanceof ServerPlayer serverPlayer) {
-            return ofVariants(StageManager.get().book().variants(itemId), stack, toGain(serverPlayer));
-        }
-        return player.level().isClientSide() ? localStagesOfVariants(itemId, stack) : Set.of();
+        return ofStack(Side.of(player), stack);
+    }
+
+    /** Same as {@link #stagesUnlockingItem} for a fluid. */
+    public static Set<ResourceLocation> stagesUnlockingFluid(Player player, Fluid fluid) {
+        return of(Side.of(player), ContentKind.FLUID, StageDefinition.fluidKindRegistryKey(fluid));
+    }
+
+    /** Same as {@link #stagesUnlockingItem} for a recipe id, whatever its output is. */
+    public static Set<ResourceLocation> stagesUnlockingRecipe(Player player, ResourceLocation recipeId) {
+        return of(Side.of(player), ContentKind.RECIPE, recipeId);
+    }
+
+    /** Same as {@link #stagesUnlockingItem} for a dimension. The dimension index is not mirrored on the client. */
+    public static Set<ResourceLocation> stagesUnlockingDimension(ServerPlayer player, ResourceLocation dimensionId) {
+        return of(Side.of(player), ContentKind.DIMENSION, dimensionId);
+    }
+
+    /** Same as {@link #stagesUnlockingItem} for a block in the world, on both sides. */
+    public static Set<ResourceLocation> stagesUnlockingBlock(Player player, Block block) {
+        return ofBlock(Side.of(player), block);
+    }
+
+    /** Same as {@link #stagesUnlockingItem} for content of any kind. A client knows the kinds that are sent there. */
+    public static Set<ResourceLocation> stagesUnlocking(Player player, ContentKind kind, ResourceLocation id) {
+        return of(Side.of(player), kind, id);
     }
 
     /** Same as {@link #stagesUnlockingItem} for the local player of this client, from the mirrored indices. */
     public static Set<ResourceLocation> localStagesUnlockingItem(Item item) {
-        Set<ResourceLocation> forItem = localStagesUnlocking(ContentKind.ITEM, BuiltInRegistries.ITEM.getKey(item));
-        return forItem.isEmpty() ? localStagesUnlocking(ContentKind.FLUID, bucketFluidId(item)) : forItem;
+        return ofItem(Side.LOCAL, item);
     }
 
     public static Set<ResourceLocation> localStagesUnlockingItem(ItemStack stack) {
-        Set<ResourceLocation> forItem = localStagesUnlockingItem(stack.getItem());
-        return forItem.isEmpty()
-                ? localStagesOfVariants(BuiltInRegistries.ITEM.getKey(stack.getItem()), stack)
-                : forItem;
+        return ofStack(Side.LOCAL, stack);
     }
 
-    private static Set<ResourceLocation> localStagesOfVariants(ResourceLocation itemId, ItemStack stack) {
-        return ofVariants(ClientStageIndices.variants(itemId), stack, ClientStageCache::stagesToGain);
+    /** Same as {@link #localStagesUnlockingItem} for a fluid. */
+    public static Set<ResourceLocation> localStagesUnlockingFluid(Fluid fluid) {
+        return of(Side.LOCAL, ContentKind.FLUID, StageDefinition.fluidKindRegistryKey(fluid));
     }
 
-    private static Set<ResourceLocation> ofVariants(
-            List<ItemVariant> variants, ItemStack stack, UnaryOperator<Set<ResourceLocation>> toGain) {
-        for (ItemVariant variant : variants) {
-            Set<ResourceLocation> stages = toGain.apply(variant.lock().stages());
+    /** Same as {@link #localStagesUnlockingItem} for a block in the world. */
+    public static Set<ResourceLocation> localStagesUnlockingBlock(Block block) {
+        return ofBlock(Side.LOCAL, block);
+    }
+
+    private static Set<ResourceLocation> ofItem(Side side, Item item) {
+        Set<ResourceLocation> forItem = of(side, ContentKind.ITEM, BuiltInRegistries.ITEM.getKey(item));
+        return forItem.isEmpty() ? of(side, ContentKind.FLUID, bucketFluidId(item)) : forItem;
+    }
+
+    private static Set<ResourceLocation> ofStack(Side side, ItemStack stack) {
+        Set<ResourceLocation> forItem = ofItem(side, stack.getItem());
+        if (!forItem.isEmpty()) {
+            return forItem;
+        }
+        for (ItemVariant variant : side.variants(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
+            Set<ResourceLocation> stages = side.toGain(variant.lock().stages());
             if (!stages.isEmpty() && variant.matches().test(stack)) {
                 return stages;
             }
@@ -280,67 +340,16 @@ public final class LockResolver {
         return Set.of();
     }
 
-    /** Same as {@link #stagesUnlockingItem} for a fluid. */
-    public static Set<ResourceLocation> stagesUnlockingFluid(Player player, Fluid fluid) {
-        return stagesUnlocking(player, ContentKind.FLUID, StageDefinition.fluidKindRegistryKey(fluid));
-    }
-
-    /** Same as {@link #localStagesUnlockingItem} for a fluid. */
-    public static Set<ResourceLocation> localStagesUnlockingFluid(Fluid fluid) {
-        return localStagesUnlocking(ContentKind.FLUID, StageDefinition.fluidKindRegistryKey(fluid));
-    }
-
-    /** Same as {@link #stagesUnlockingItem} for a recipe id, whatever its output is. */
-    public static Set<ResourceLocation> stagesUnlockingRecipe(Player player, ResourceLocation recipeId) {
-        return stagesUnlocking(player, ContentKind.RECIPE, recipeId);
-    }
-
-    /** Same as {@link #stagesUnlockingItem} for a dimension. The dimension index is not mirrored on the client. */
-    public static Set<ResourceLocation> stagesUnlockingDimension(ServerPlayer player, ResourceLocation dimensionId) {
-        return stagesUnlocking(player, ContentKind.DIMENSION, dimensionId);
-    }
-
-    /** Same as {@link #stagesUnlockingItem} for a block in the world, on both sides. */
-    public static Set<ResourceLocation> stagesUnlockingBlock(Player player, Block block) {
-        return ofBlock(block, id -> stagesUnlocking(player, ContentKind.BLOCK, id));
-    }
-
-    /** Same as {@link #localStagesUnlockingItem} for a block in the world. */
-    public static Set<ResourceLocation> localStagesUnlockingBlock(Block block) {
-        return ofBlock(block, id -> localStagesUnlocking(ContentKind.BLOCK, id));
-    }
-
-    private static Set<ResourceLocation> ofBlock(Block block, Function<ResourceLocation, Set<ResourceLocation>> stagesOf) {
-        Set<ResourceLocation> own = stagesOf.apply(BuiltInRegistries.BLOCK.getKey(block));
+    private static Set<ResourceLocation> ofBlock(Side side, Block block) {
+        Set<ResourceLocation> own = of(side, ContentKind.BLOCK, BuiltInRegistries.BLOCK.getKey(block));
         Block itemForm = BlockLock.itemForm(block);
-        return own.isEmpty() && itemForm != block ? stagesOf.apply(BuiltInRegistries.BLOCK.getKey(itemForm)) : own;
+        return own.isEmpty() && itemForm != block
+                ? of(side, ContentKind.BLOCK, BuiltInRegistries.BLOCK.getKey(itemForm))
+                : own;
     }
 
-    /** Same as {@link #stagesUnlockingItem} for content of any kind. A client knows the kinds that are sent there. */
-    public static Set<ResourceLocation> stagesUnlocking(Player player, ContentKind kind, ResourceLocation id) {
-        if (player instanceof ServerPlayer serverPlayer) {
-            return unlocking(StageManager.get().book().index().stages(kind), id, toGain(serverPlayer));
-        }
-        return player.level().isClientSide() ? localStagesUnlocking(kind, id) : Set.of();
-    }
-
-    private static Set<ResourceLocation> localStagesUnlocking(ContentKind kind, @Nullable ResourceLocation id) {
-        return unlocking(ClientStageIndices.stages(kind), id, ClientStageCache::stagesToGain);
-    }
-
-    /** Reads the player's stages only when asked, which is never for content that no stage lists. */
-    private static UnaryOperator<Set<ResourceLocation>> toGain(ServerPlayer player) {
-        return defining -> isMachine(player)
-                ? Set.of()
-                : LockRules.stagesToGain(defining, EffectiveStages.view(player));
-    }
-
-    /** Mostly the indexed set itself: the indices hold immutable sets, safe to hand out. */
-    private static Set<ResourceLocation> unlocking(
-            Map<ResourceLocation, Set<ResourceLocation>> index,
-            @Nullable ResourceLocation id,
-            UnaryOperator<Set<ResourceLocation>> toGain) {
-        Set<ResourceLocation> defining = id == null ? null : index.get(id);
-        return defining == null ? Set.of() : toGain.apply(defining);
+    private static Set<ResourceLocation> of(Side side, ContentKind kind, @Nullable ResourceLocation id) {
+        Set<ResourceLocation> defining = id == null ? null : side.stages(kind).get(id);
+        return defining == null ? Set.of() : side.toGain(defining);
     }
 }

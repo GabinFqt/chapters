@@ -43,6 +43,11 @@ public final class ClientStageView {
         return Collections.unmodifiableSet(new LinkedHashSet<>(stages));
     }
 
+    /** {@link LockRules#isLocked} for the mirrored stages. */
+    public synchronized boolean isLocked(Set<ResourceLocation> definingStages) {
+        return LockRules.isLocked(definingStages, stages);
+    }
+
     public synchronized void replaceIndices(
             Map<ResourceLocation, Set<ResourceLocation>> nextItems,
             Map<ResourceLocation, Set<ResourceLocation>> nextFluids,

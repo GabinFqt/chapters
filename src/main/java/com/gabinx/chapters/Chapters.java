@@ -43,6 +43,7 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(DimensionHandler::onTravel);
         NeoForge.EVENT_BUS.addListener(ChaptersKubeJSBridge::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogin);
+        NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogout);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onRespawn);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             RecipeViewerClientHooks.register();

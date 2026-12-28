@@ -1,0 +1,128 @@
+package com.gabinx.chapters.stage;
+
+import com.gabinx.chapters.api.event.StageEvent;
+import com.gabinx.chapters.compat.ftb.EffectiveStages;
+import com.gabinx.chapters.event.DimensionHandler;
+import com.gabinx.chapters.event.InventoryAuditor;
+import com.gabinx.chapters.logic.StageDiff;
+import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
+import com.gabinx.chapters.network.StageSync;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * The one place where a stage change reaches a player: client sync, lock audits, then {@link StageEvent}.
+ * <p>
+ * A player's own stages change one at a time through {@link #add} and {@link #remove}. Team stages can change for
+ * several members at once and in ways that name no stage (party join and leave, another mod writing the team
+ * property), so {@link #publish} compares them with the set each online player was last known to have.
+ * Server thread only; nothing here runs on a tick.
+ */
+public final class StageChanges {
+    /** Stages each online player had when they were last told about them. */
+    private static final Map<UUID, Set<ResourceLocation>> KNOWN = new HashMap<>();
+
+    private StageChanges() {
+    }
+
+    /** @return {@code true} if the stage was added; {@code false} if it was already there or a listener refused it */
+    public static boolean add(ServerPlayer player, ResourceLocation stage) {
+        if (EffectiveStages.has(player, stage)) {
+            return false;
+        }
+        boolean fromTeam = EffectiveStages.isSharedWithParty(player);
+        if (NeoForge.EVENT_BUS.post(new StageEvent.Adding(player, stage, fromTeam)).isCanceled()) {
+            return false;
+        }
+        rememberIfUnknown(player);
+        if (!EffectiveStages.add(player, stage)) {
+            return false;
+        }
+        // On a team, the write above already went through publish() for every member.
+        if (EffectiveStages.shouldEmitPerPlayerDelta(player)) {
+            remember(player);
+            PacketDistributor.sendToPlayer(player, new ClientboundStageDeltaPayload(stage, true));
+            NeoForge.EVENT_BUS.post(new StageEvent.Added(player, stage, false));
+        }
+        return true;
+    }
+
+    /** @return {@code true} if the stage was removed; {@code false} if it was not there or a listener refused it */
+    public static boolean remove(ServerPlayer player, ResourceLocation stage) {
+        if (!EffectiveStages.has(player, stage)) {
+            // Still drops a copy left in the player file, which the player does not have as long as a team decides.
+            return EffectiveStages.remove(player, stage);
+        }
+        boolean fromTeam = EffectiveStages.isSharedWithParty(player);
+        if (NeoForge.EVENT_BUS.post(new StageEvent.Removing(player, stage, fromTeam)).isCanceled()) {
+            return false;
+        }
+        rememberIfUnknown(player);
+        if (!EffectiveStages.remove(player, stage)) {
+            return false;
+        }
+        if (EffectiveStages.shouldEmitPerPlayerDelta(player)) {
+            remember(player);
+            PacketDistributor.sendToPlayer(player, new ClientboundStageDeltaPayload(stage, false));
+            InventoryAuditor.auditNow(player);
+            DimensionHandler.auditNow(player);
+            NeoForge.EVENT_BUS.post(new StageEvent.Removed(player, stage, false));
+        }
+        return true;
+    }
+
+    /**
+     * Syncs, audits and tells listeners about every player whose stages are no longer the known ones. A player who is
+     * not known yet is still logging in: login syncs them, and what they already had is not news.
+     */
+    public static void publish(Collection<ServerPlayer> players) {
+        Map<ServerPlayer, StageDiff> changed = new LinkedHashMap<>();
+        for (ServerPlayer player : players) {
+            Set<ResourceLocation> before = KNOWN.get(player.getUUID());
+            Set<ResourceLocation> now = EffectiveStages.view(player);
+            if (before != null && !before.equals(now)) {
+                changed.put(player, StageDiff.between(before, now));
+                remember(player);
+                StageSync.sendStages(player);
+            }
+        }
+        for (ServerPlayer player : changed.keySet()) {
+            InventoryAuditor.auditNow(player);
+            DimensionHandler.auditNow(player);
+        }
+        // Last, once every member is up to date: a listener may change stages again and come back here.
+        changed.forEach((player, diff) -> {
+            boolean fromTeam = EffectiveStages.isSharedWithParty(player);
+            diff.added().forEach(stage -> NeoForge.EVENT_BUS.post(new StageEvent.Added(player, stage, fromTeam)));
+            diff.removed().forEach(stage -> NeoForge.EVENT_BUS.post(new StageEvent.Removed(player, stage, fromTeam)));
+        });
+    }
+
+    /** Takes the current stages as known, without telling anyone. */
+    public static void remember(ServerPlayer player) {
+        // A fake player can carry the id of a real one, whose entry must not be replaced.
+        if (player.server.getPlayerList().getPlayer(player.getUUID()) == player) {
+            KNOWN.put(player.getUUID(), Set.copyOf(EffectiveStages.view(player)));
+        }
+    }
+
+    /** For a script or mod that grants a stage from its own login listener, before ours has run. */
+    private static void rememberIfUnknown(ServerPlayer player) {
+        if (!KNOWN.containsKey(player.getUUID())) {
+            remember(player);
+        }
+    }
+
+    public static void forget(ServerPlayer player) {
+        KNOWN.remove(player.getUUID());
+    }
+}

@@ -24,4 +24,9 @@ public final class ClientStageCache {
     public static synchronized Set<ResourceLocation> snapshot() {
         return ClientStageMirror.VIEW.snapshotStages();
     }
+
+    /** Lock rule for the local player, without the copy {@link #snapshot} makes. */
+    public static boolean isLocked(Set<ResourceLocation> definingStages) {
+        return ClientStageMirror.VIEW.isLocked(definingStages);
+    }
 }

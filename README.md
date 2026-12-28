@@ -16,9 +16,9 @@ This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 
 
 ## What you can lock
 
-- **Items.** Hidden in JEI, EMI and REI, no ground pickup, dropped from the inventory (about once a second), no use, no wearing, no crafting on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter.
+- **Items.** Hidden in JEI, EMI and REI, no ground pickup, dropped from the inventory (about once a second), no use, no wearing, no crafting: on the vanilla grid and stations, in the terminals of Applied Energistics 2, or in the machines of Mekanism and Create.
 - **Fluids.** The player cannot place them or move them with buckets and tanks. JEI, EMI and REI hide them.
-- **One recipe.** That recipe id will not craft on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter, and JEI, EMI and REI hide it. The output item stays free unless you also lock the item.
+- **One recipe.** That recipe id will not craft in any of these places, and JEI, EMI and REI hide it. `recipe:@create` and `recipe_type:` lock a whole mod or type. The output item stays free unless you also lock the item.
 - **Dimensions.** Travel is cancelled (portals, `/tp`). Players already inside are sent back to the Overworld.
 - **Entities.** The player cannot hurt them or right click them, and they do not spawn naturally next to a player without the stage.
 - **Blocks.** The player cannot place, break, or use them. Their items are a separate line.
@@ -31,7 +31,7 @@ You can soften a lock (keep it visible in JEI, EMI and REI, or let the player ho
 
 The server and every client need the same version of Chapters, on NeoForge 21.1.264 or later.
 
-Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) works if you do not want scripts. JEI, EMI, REI, FTB Quests, FTB Teams, and Mekanism are optional.
+Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) works if you do not want scripts, and you can [build it with commands](https://github.com/GabinFqt/chapters/wiki/Stages-in-game) from the items in your hand. JEI, EMI, REI, FTB Quests, FTB Teams, and Mekanism are optional.
 
 ## Example
 
@@ -77,6 +77,8 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 | `/chapters list <player>` | Stages that player has |
 | `/chapters info <stage>` | Where the stage comes from, what it requires, how much it locks, and who has it online |
 | `/chapters check <player> <stage>` | `true` or `false` |
+| `/chapters stage …` | Builds a stage in the game and writes its file. See [Build a stage in the game](https://github.com/GabinFqt/chapters/wiki/Stages-in-game) |
+| `/chapters import <mod>` | Writes the stages of Stagelock, History Stages or ProgressiveStages as stage files. See [Coming from another stage mod](https://github.com/GabinFqt/chapters/wiki/Coming-from-other-stage-mods) |
 | `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`), then reports broken files and problems |
 
 ## Wiki
@@ -90,13 +92,16 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 | [FTB](https://github.com/GabinFqt/chapters/wiki/FTB-integration) | You use Quests or Teams |
 | [Limits](https://github.com/GabinFqt/chapters/wiki/Limits) | You need to know what is still unguarded |
 | [Datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) | You do not want KubeJS |
+| [Build a stage in the game](https://github.com/GabinFqt/chapters/wiki/Stages-in-game) | You want to build a stage from what you hold or look at |
+| [Coming from another stage mod](https://github.com/GabinFqt/chapters/wiki/Coming-from-other-stage-mods) | Your pack used one |
 | [Performance](https://github.com/GabinFqt/chapters/wiki/Performance) | You want to know what Chapters costs on a large pack |
 | [Troubleshooting](https://github.com/GabinFqt/chapters/wiki/Troubleshooting) | A lock does not do what you expected |
 | [For mod developers](https://github.com/GabinFqt/chapters/wiki/For-mod-developers) | Your mod grants stages, or reacts to them |
+| [Minecraft 1.21 and 26](https://github.com/GabinFqt/chapters/wiki/Minecraft-versions) | You want to know what is different on Minecraft 26 |
 
 ## For mod developers
 
-Depend on the jar from Modrinth Maven (`https://api.modrinth.com/maven`): `maven.modrinth:chapters:<version>`.
+Depend on the jar from Modrinth Maven (`https://api.modrinth.com/maven`): `maven.modrinth:chapters:<version>`. From 1.10, GitHub Packages has it with its sources and Javadoc: `com.gabinx.chapters:chapters:<version>`.
 
 `ChaptersAPI` grants stages and tells what is locked for a player. `StageEvent` on the NeoForge event bus tells when a player gains or loses a stage. Only the `com.gabinx.chapters.api` packages are stable. Details: [For mod developers](https://github.com/GabinFqt/chapters/wiki/For-mod-developers).
 
@@ -111,6 +116,8 @@ Requirements: Java 21, NeoForge 21.1.264 or later.
 ```
 
 Wiki sources live in [`wiki/`](wiki/). Keep `wiki/` and [`DESCRIPTION.md`](DESCRIPTION.md) identical on `main` and `26`. Publish with `./scripts/publish-wiki.sh` (needs [`gh`](https://cli.github.com/) auth). Create the wiki's first page on GitHub if `*.wiki.git` is missing.
+
+The same pages make a documentation site, with a search, the JSON schema and the Javadoc of the API: `./gradlew apiJavadoc && python3 docs-site/prepare.py && mkdocs serve` (`pip install -r docs-site/requirements.txt` first). The **Docs** workflow builds it on every push and keeps it as an artifact. It is not published. A new page of `wiki/` goes in the `nav` of [`mkdocs.yml`](mkdocs.yml) too, or the build fails.
 
 The rule for which package may use which is in [`stage/package-info.java`](src/main/java/com/gabinx/chapters/stage/package-info.java), and `PackageRulesTest` checks it: the core (`logic`, `stage`) never uses the packages above it.
 
@@ -133,6 +140,8 @@ set -a && source .env && set +a && ./gradlew publishMods
 ```
 
 Platforms with an empty project id are skipped.
+
+The release workflow then publishes the jar, its sources and the Javadoc of the API to GitHub Packages, with the token that GitHub gives to the run. Nothing publishes there from another machine.
 
 ### Testing
 

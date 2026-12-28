@@ -2,7 +2,7 @@
 
 Use this when the pack should not depend on KubeJS. The stage ids, the prefixes, and the flags are the same as [[KubeJS]]. A KubeJS `defineStage` with the **same id** replaces the JSON. It does not merge.
 
-Most packs should use KubeJS. Start on [[Home]] if you can ship scripts.
+Most packs should use KubeJS. Start on [[Home]] if you can ship scripts. To write these files from inside the game, see [[Stages-in-game]].
 
 ## Where the file goes
 
@@ -29,7 +29,7 @@ This is the datapack form of the KubeJS iron-age stage: all of Create, and the N
 }
 ```
 
-`@create` inside `items` also locks that mod's fluids and, on 1.21, its Mekanism chemicals. Dimensions, entities, blocks and screens are only locked by their own lists. Check and grant:
+`@create` inside `items` also locks that mod's fluids and its Mekanism chemicals. Dimensions, entities, blocks and screens are only locked by their own lists. Check and grant:
 
 ```
 /chapters check Steve mypack:iron_age
@@ -48,8 +48,8 @@ Omit any key you do not use.
 | `hidden` | `true`: players are never told which stage they need |
 | `items` | Item ids (`minecraft:diamond`), item tags (`#minecraft:swords`), or a mod (`@create`). `@` also locks that mod's fluids and Mekanism chemicals |
 | `fluids` | Fluid ids, `#` fluid tags, or `@` for every fluid from a mod |
-| `chemicals` | Mekanism chemical ids, tags, or `@mod`. On **1.21**, indexed when Mekanism is installed. On **26**, accepted and ignored |
-| `recipes` | Recipe ids (`minecraft:diamond_pickaxe`), or `@` for every recipe id of a mod. Vanilla grid, vanilla stations, JEI, EMI and REI. See [[Limits]] |
+| `chemicals` | Mekanism chemical ids, tags, or `@mod`. Accepted and ignored when Mekanism is not installed |
+| `recipes` | Recipe ids (`minecraft:diamond_pickaxe`), or `@` for every recipe id of a mod: the crafting grid, the vanilla stations, the terminals of AE2, the machines of Mekanism and Create, and the recipe viewers. See [[Limits]] |
 | `recipe_types` | Recipe types (`minecraft:smelting`, `create:crushing`): every recipe of that type, whatever mod adds it |
 | `dimensions` | Dimension ids (`minecraft:the_nether`), `#` dimension tags, or `@` for every loaded dimension from a mod |
 | `entities` | Entity types (`minecraft:villager`), `#` entity tags (`#minecraft:raiders`), or `@` for every entity of a mod. From 1.10. See [[Restriction-flags]] |
@@ -98,7 +98,7 @@ Omit any key you do not use.
 }
 ```
 
-Both stay visible in JEI. Diamond is fully locked otherwise. Emerald is visible, stays in the inventory, and still cannot be picked up or crafted on the vanilla grid. Flag rules: [[Restriction-flags]].
+Both stay visible in JEI, EMI and REI. Diamond is fully locked otherwise. Emerald is visible, stays in the inventory, and still cannot be picked up or crafted on the vanilla grid. Flag rules: [[Restriction-flags]].
 
 ### Some stacks of an item
 
@@ -121,7 +121,7 @@ From 1.10. Add `components` or `predicates` to an entry, and it locks only the s
 
 Both are written as in the item predicate of a vanilla advancement or loot table. `components` asks for exactly that value. `predicates` asks for a part of it, such as one enchantment at any level. With both, a stack must match both. The `id` can be a `#tag` or an `@mod`.
 
-An entry without them, in any stage, still locks the whole item. JEI does not hide such stacks: see [[Limits]].
+An entry without them, in any stage, still locks the whole item. JEI does not hide such stacks, EMI and REI do: see [[Limits]].
 
 ### Several stages together
 
@@ -211,7 +211,7 @@ VS Code, in `.vscode/settings.json` of the pack:
 
 IntelliJ: Settings, Languages & Frameworks, Schemas and DTDs, JSON Schema Mappings, with the same address and the folder `chapters/stages`.
 
-You can also name it in one file, with `"$schema"` and that address. Chapters ignores this key.
+You can also name it in one file, with `"$schema"` and that address. Chapters ignores this key. The files that `/chapters stage` and `/chapters import` write have it.
 
 ## Mistakes in the log
 
@@ -249,7 +249,7 @@ Inside a **single** file, an explicit id overrides the flags and the `withStages
 }
 ```
 
-Add `"chemicals": ["mekanism:hydrogen"]` on 1.21 when you want it. Safe to leave in on 26: it indexes nothing there.
+Add `"chemicals": ["mekanism:hydrogen"]` when you want it. It is safe in a pack without Mekanism: it locks nothing there.
 
 ## Copy-paste pack
 

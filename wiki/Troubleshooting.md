@@ -63,7 +63,7 @@ Owning `mypack:tier_early` opens only what that stage lists. Emerald stays locke
 
 If the item is listed on **several** stages, **any one** of those stages unlocks it, unless an entry says `withStages`: `/chapters why` then puts the other stages under it, after `and`. `/chapters why item <id> <player>` lists them all and marks those the player has. `/chapters info <stage>` says what a stage locks.
 
-If a quest or a script gave the stage, check its id. `iron_age` means `minecraft:iron_age`, not `mypack:iron_age`. The log says `Unknown stage granted`, and `/chapters problems` lists it.
+If a quest or a script gave the stage, check its id. `iron_age` means `minecraft:iron_age`, not `mypack:iron_age`. The log says `Unknown stage:` with the id, and `/chapters problems` lists it.
 
 A KubeJS `defineStage` with the same id as a datapack file **replaces** the JSON. The item may no longer be on the stage.
 
@@ -79,7 +79,7 @@ Write `"hidden": true` in the stage to keep that one secret, or turn the option 
 
 `showStageNames` is about names, in messages and tooltips. `lockedTooltip` removes the "Locked" line from tooltips, and from Jade. A client reads its own file for the tooltip.
 
-## JEI and the game disagree
+## JEI, EMI or REI and the game disagree
 
 - `hideInViewers: false` leaves it visible. Pickup, crafting, or the inventory drop can still be on.
 - Gaining a stage that lists the content shows it in JEI and opens the gameplay together.
@@ -126,7 +126,7 @@ If the player is already inside and also locked out of the Overworld, Chapters d
 ## Mekanism chemicals do nothing
 
 - Mekanism is not installed: the lines are kept, and nothing is indexed.
-- Minecraft **26** (Chapters **2.x**): chemical gating is not in the jar. Items, fluids, recipes, and dimensions still lock.
+- On Minecraft 26 there is no lock on chemicals: see [[Minecraft-versions]].
 - A tube can move a chemical that the player cannot, and a machine can use it. `preventTransfer: false` also turns the player gate off. [[Limits]] lists what is stopped and what is not.
 - The entry is a tag that Mekanism does not have. Unknown chemicals and chemical tags are not listed in the log.
 
@@ -134,6 +134,6 @@ If the player is already inside and also locked out of the Overworld, Chapters d
 
 Reconnect. Keep the same Chapters version on client and server. Toggle `/chapters add` and `remove` once after a big edit. `hideInViewers: false` is a visibility choice, not a full unlock.
 
-## Client crash with KubeJS (Better Advanced Tooltips)
+## The client crashes on Minecraft 26 with KubeJS
 
-On Minecraft **26.1.2**, an older KubeJS copy of Better Advanced Tooltips can crash the client. Use a Chapters **2.x** build that bundles a fixed copy, or a standalone fixed build. This does not apply to the 1.21 line.
+See [[Minecraft-versions]].

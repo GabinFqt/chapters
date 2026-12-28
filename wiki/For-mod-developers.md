@@ -8,7 +8,7 @@ The events, the lock queries, `addTeamStage`, and `ChaptersClientAPI` need versi
 
 ## Dependency
 
-Chapters has no Maven of its own. Use the jar from Modrinth:
+From Modrinth, without an account. This is the jar alone:
 
 ```kotlin
 repositories {
@@ -22,7 +22,29 @@ dependencies {
 }
 ```
 
-Use a **1.x** version for Minecraft 1.21. If Chapters is optional for your mod, only touch its classes after `ModList.get().isLoaded("chapters")`.
+From GitHub Packages, from version 1.10. This one also has the sources and the Javadoc, which your IDE then shows. GitHub asks for an account even for public packages, so give it a [personal access token](https://github.com/settings/tokens) (classic) with the scope `read:packages`:
+
+```kotlin
+repositories {
+    maven("https://maven.pkg.github.com/GabinFqt/chapters") {
+        credentials {
+            username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
+            password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
+        }
+        content { includeGroup("com.gabinx.chapters") }
+    }
+}
+
+dependencies {
+    compileOnly("com.gabinx.chapters:chapters:<version>")
+}
+```
+
+Write `gpr.user` and `gpr.key` in the `gradle.properties` of your home folder (`~/.gradle/`), never in your repository.
+
+Neither one brings other mods with it. To have Chapters in your dev runs too, add the same line with `runtimeOnly`.
+
+Use a **1.x** version for Minecraft 1.21 and a **2.x** version for Minecraft 26. If Chapters is optional for your mod, only touch its classes after `ModList.get().isLoaded("chapters")`.
 
 ## Stages
 

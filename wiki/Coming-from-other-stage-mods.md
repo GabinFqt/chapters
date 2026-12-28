@@ -2,7 +2,7 @@
 
 The idea is the same: a player has a set of stages, and content stays closed until the right one is there. What changes is where you write the locks, and a few things that Chapters does not do. Read [the second half](#what-chapters-does-not-do) first if your pack is large.
 
-There is no importer. You write the stages again, and players do not keep the stages that another mod stored.
+For three of these mods, [`/chapters import`](#import-your-stages) writes the stages for you. For the others you write them again. In both cases, players do not keep the stages that the other mod stored.
 
 What this page says about another mod was read in its source code, not tried in game, for Minecraft 1.21.1 and in this version only:
 
@@ -33,7 +33,31 @@ In Chapters, one stage holds everything it opens: `ChaptersEvents.defineStage('m
 | Another Stages | Datapack JSON in `data/<namespace>/load/`, KubeJS, or its generator in the game |
 | Stagelock | Datapack JSON in `data/<namespace>/stagelock/restrictions/`, or KubeJS |
 
-Chapters has no editor in the game.
+Chapters has no editor screen. An operator can build a stage with commands, from what they hold, look at or open: [[Stages-in-game]].
+
+## Import your stages
+
+From 1.10. The other mod does not have to be installed, only its files.
+
+| Command | Reads | Format checked against |
+| --- | --- | --- |
+| `/chapters import stagelock` | `data/<namespace>/stagelock/stages/` and `restrictions/`, in every enabled datapack | The README and the source code of 0.1.4, commit `68de41b` |
+| `/chapters import historystages` | `config/historystages/global/` and `individual/` | Its [documentation](https://historystages.github.io) and the source code of 6.4, commit `02f8963` |
+| `/chapters import progressivestages` | `config/progressivestages/stages/`, and `data/<namespace>/progressivestages/stages/` in every enabled datapack | Its `DOCUMENTATION.md` and the source code of 3.1.0, commit `afcc006` |
+
+1. Copy the config folder or the datapack of the other mod into your instance, and take the mod itself out.
+2. Run the command. It writes one [stage file](Stages-datapack) for each stage in `<world>/datapacks/chapters_generated`, and the locks are in place at once.
+3. Read the report next to them, `import-<mod>.md`. It lists every line that was not translated, or not exactly, with the name of its file.
+4. Run `/chapters problems`, and test in survival.
+
+A file that you made or edited yourself is not replaced. Add `force` at the end of the command to replace it.
+
+What the import does with the differences:
+
+- **Every lock counts there, any one stage opens here.** When two stages lock the same line, those mods ask for both. The import writes that with `withStages`. It only compares lines with the same text: an item that one stage locks by its id and another one by its tag opens with either stage.
+- **How a stage is earned is not imported**: triggers, research, costs, rewards. Give the stages with a quest, an advancement or a script.
+- **Flags** are set so that each entry stops what it stopped before. Where one flag of Chapters covers several of theirs, it is on when one of them was, and the report says so.
+- **Ids without a namespace** get the name of the mod: `iron_age` becomes `stagelock:iron_age`. Change the rewards of your quests to the full ids.
 
 ## The same thing, by another name
 
@@ -46,11 +70,11 @@ Chapters has no editor in the game.
 | A whole mod except one item | `'@create'` and `'!create:wrench'`, from 1.10 |
 | One potion or one enchanted book | An entry with `components` or `predicates`, from 1.10: [[Stages-datapack]] |
 | A stage that comes after another | `requires`, from 1.10: [[Stages-datapack]] |
-| A recipe | `'recipe:minecraft:diamond_pickaxe'`, by recipe id. The recipe stays in the game for the others |
+| A recipe | `'recipe:minecraft:diamond_pickaxe'`, by recipe id, `'recipe:@create'` or `'recipe_type:create:crushing'`. The recipe stays in the game for the others |
 | A dimension | `'dimension:minecraft:the_nether'` |
 | A mob | `'entity:minecraft:villager'` |
-| A block | `'block:minecraft:anvil'` |
-| A machine or container screen | `'screen:minecraft:anvil'` |
+| A block: placing, breaking, clicking | `'block:minecraft:anvil'`, from 1.10 |
+| A menu: a machine or container screen | `'screen:minecraft:anvil'`, from 1.10 |
 | A fluid | `'fluid:minecraft:lava'`, and included in `'@create'` |
 | Hidden in the recipe viewer | On by default, in JEI, EMI and, from 1.10, REI. `hideInViewers: false` shows it |
 | Stages from FTB Quests | The Stage fields of FTB Quests, with the full id. See [[FTB-integration]] |
@@ -74,9 +98,7 @@ The last column says which of the mods above have something for it. How far each
 | Not in Chapters | Found in |
 | --- | --- |
 | Ores and blocks that look like another block | AStages, History Stages, ProgressiveStages, Decursio Stages, Another Stages, Stagelock |
-| Using or breaking a block that already stands in the world | All of them in part, except Game Stages Reborn |
 | Structures | AStages, History Stages, ProgressiveStages, Decursio Stages |
-| Opening a menu | AStages, History Stages, ProgressiveStages, Another Stages |
 | Enchantments | AStages, History Stages, ProgressiveStages, Stagelock |
 | Stages for the whole server | AStages, History Stages, Another Stages, Stagelock |
 | Stages that end after a time | AStages, History Stages |
@@ -84,11 +106,13 @@ The last column says which of the mods above have something for it. How far each
 Two more things:
 
 - **Chapters does not decide when a stage is earned.** A quest, an advancement function, a script or a command does.
-- **Pipes, machines and fake players are not stopped.** See [[Limits]].
+- **Pipes, fake players and most machines of other mods are not stopped.** Those of Mekanism and Create are. See [[Limits]].
 
 If the pack depends on one of these, keep the mod that does it, for that part only. Do not lock the same item in two mods: the player would need a stage in each.
 
 ## Move a pack
+
+By hand, when there is no import for your mod:
 
 1. List your stages, and choose one namespace for all of them.
 2. Write one `defineStage` for each stage. Start with the `@mod` lines, then the exceptions.

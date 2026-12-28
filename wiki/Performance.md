@@ -7,10 +7,11 @@ The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and
 | What | When it runs | Measured | The build fails above |
 | --- | --- | --- | --- |
 | One lock check | Each pickup, craft, click, or use | 0.00003 ms (30 ns) | 0.001 ms |
-| Memory taken by one lock check | Same | 36 bytes | 100 bytes |
+| The same for an item that needs five stages together (`withStages`) | Same | 0.0004 ms (360 ns) | 0.002 ms |
+| Memory taken by one lock check | Same | 0 bytes | 100 bytes |
 | Reading the stages of an FTB team that owns 10 000 | Before a check on content that some stage lists | 0.00003 ms (34 ns) | 0.001 ms |
 | One lit furnace, output in no stage | Every tick | 0.00006 ms (61 ns) | 0.001 ms |
-| One lit furnace, output locked by a stage its owner has | Every tick | 0.0001 ms (107 ns) | 0.001 ms |
+| One lit furnace, output locked by a stage its owner has | Every tick | 0.00026 ms (260 ns) | 0.001 ms |
 | Inventory check, all 42 slots | Once per second for each player | 0.0012 ms | 0.1 ms |
 | Rebuild of all the locks | Server start, `/reload`, new script stages | 11 ms | 250 ms |
 | Preparing the lock list for clients | Once after each rebuild, on a server | 13 ms | 150 ms |
@@ -21,7 +22,15 @@ The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and
 
 A server tick lasts 50 ms. A lock check, a team read and a furnace tick are a few lookups in tables, so they do not get slower with more locks or more stages.
 
-On every tick, Chapters runs that check for each furnace, blast furnace and smoker that is **lit** and has a recipe, and nothing for the others. 1 000 lit furnaces take about 0.1 ms per tick, plus what reading the owner from the block costs. When no stage locks a craft, the furnace check stops at once. Apart from that, a tick only looks at two empty variables and, for one player tick in 20, does the inventory check.
+On every tick, Chapters runs that check for each furnace, blast furnace and smoker that is **lit** and has a recipe, and nothing for the others. 1 000 lit furnaces take about 0.3 ms per tick, plus what reading the owner from the block costs. When no stage locks a craft, the furnace check stops at once. Apart from that, a tick only looks at two empty variables and, for one player tick in 20, does the inventory check.
+
+What a pack can add in 1.10 costs this:
+
+- `withStages`: the check of that item looks at the stages of the entry, one lookup each. Other items cost the same as before.
+- `components` and `predicates`: the check of that item compares the stack with each such entry of the item, only while the player lacks the stage. Items without such an entry cost nothing more. This is the game's own item predicate, and is not in the table.
+- `!`, `recipe:@mod` and `recipe_type:`: nothing in a check. They are resolved in the rebuild. `recipe:@mod` and `recipe_type:` read every recipe once for each mod or type named.
+- `requires`: only read when a stage is given.
+- A kind of content or a machine that another mod adds: the same lookup as an item or a furnace, each time that mod asks.
 
 The rebuild and the lines about the lock list grow with the number of locks. They run when the table says, never on a tick.
 

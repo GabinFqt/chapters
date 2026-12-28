@@ -178,6 +178,11 @@ public final class StageBook {
                 && isRestricted(current.locks(ContentKind.FLUID).get(bucketFluidId), ownedStages, restriction);
     }
 
+    /** Whether any item has locks on some of its stacks. One question for a whole inventory, and nearly always no. */
+    public boolean hasAnyVariants() {
+        return !built.index().variants().isEmpty();
+    }
+
     /** Whether some stacks of the item have a lock of their own, so that its id alone does not tell. */
     public boolean hasVariants(ResourceLocation itemId) {
         ContentLock lock = built.locks(ContentKind.ITEM).get(itemId);

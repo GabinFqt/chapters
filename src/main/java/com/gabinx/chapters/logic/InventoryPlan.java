@@ -48,13 +48,14 @@ public final class InventoryPlan {
         }
         // A full inventory repeats the same few items; check each distinct id once.
         Map<ResourceLocation, Boolean> verdicts = new HashMap<>();
+        boolean anyVariants = book.hasAnyVariants();
         for (int i = 0; i < slotItemIds.size(); i++) {
             ResourceLocation itemId = slotItemIds.get(i);
             if (itemId == null) {
                 continue;
             }
             // The verdict on an id does not cover stacks that are locked by their components.
-            boolean hasVariants = book.hasVariants(itemId);
+            boolean hasVariants = anyVariants && book.hasVariants(itemId);
             Boolean drop = verdicts.get(itemId);
             if (drop == null) {
                 drop = book.isItemOrFluidBucketRestricted(

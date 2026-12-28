@@ -1,4 +1,5 @@
 {
+  "hidden": true,
   "restrictions": {
     "dropFromInventory": false,
     "hideInJei": false

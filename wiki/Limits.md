@@ -72,11 +72,13 @@ A recipe is refused when its id is locked, or when **one** of its outputs is: an
 
 These still work without the stage:
 
-- A Create machine that no player placed by hand: from a schematic, a Symmetry Wand, a Deployer or a command. The same is true for Mekanism when it knows no owner either.
+- A Create machine that no player placed by hand: from a schematic, a Symmetry Wand, a Deployer or a command. The same is true for Mekanism when it knows no owner either. See below for what a screen lock adds.
 - Filling and emptying buckets, bottles and tanks in a Spout or an Item Drain, and by hand on a block of Create. Only their recipes are checked.
 - What a machine of Mekanism turns into a chemical or into energy in its slot, such as redstone in a Metallurgic Infuser (`mekanism:chemical_conversion` and `mekanism:energy_conversion`).
 - What Mekanism makes without a recipe: the SPS, the reactors, the Digital Miner, the flamethrower.
 - Machines that add-ons bring with their own code. An add-on machine built on Mekanism's recipe system or on one of the Create blocks above is covered.
+
+For machines without a known placer, add a lock on the **screen** of the machine, such as `screen:mekanism:enrichment_chamber`: a player without the stage cannot open it, whoever placed it. That does not stop hoppers, pipes and belts from feeding it. Most machines of Create have no screen: lock their block, with `block:`, or the item that they make.
 
 If an update of one of these mods moves what Chapters hooks, the log and `/chapters problems` say which lock is off, and the recipe types are listed as open again.
 

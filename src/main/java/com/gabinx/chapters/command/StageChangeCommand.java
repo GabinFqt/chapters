@@ -28,39 +28,35 @@ final class StageChangeCommand {
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> add() {
-        return Commands.literal("add").requires(ChaptersCommand.OPERATOR)
-                .then(PlayerTargets.players()
-                        .then(StageArgument.stage().executes(ctx -> {
-                            PlayerTargets players = PlayerTargets.get(ctx);
-                            ResourceLocation stage = StageArgument.get(ctx);
-                            boolean accepted = StageCommandActions.canAdd(StageManager.get().stageIds(), stage);
-                            if (!accepted) {
-                                // A function or a command block tells nobody that its command failed.
-                                UnknownGrants.check("/chapters add, run by " + ctx.getSource().getTextName(), stage);
-                            }
-                            StageArgument.require(accepted, stage);
-                            return change(ctx.getSource(), players, stage, true);
-                        })));
+        return PlayerTargets.withStage(Commands.literal("add").requires(ChaptersCommand.OPERATOR), ctx -> {
+            PlayerTargets players = PlayerTargets.get(ctx);
+            ResourceLocation stage = StageArgument.get(ctx);
+            boolean accepted = StageCommandActions.canAdd(StageManager.get().stageIds(), stage);
+            if (!accepted) {
+                // A function or a command block tells nobody that its command failed.
+                UnknownGrants.check("/chapters add, run by " + ctx.getSource().getTextName(), stage);
+            }
+            StageArgument.require(accepted, stage);
+            return change(ctx.getSource(), players, stage, true);
+        });
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> remove() {
-        return Commands.literal("remove").requires(ChaptersCommand.OPERATOR)
-                .then(PlayerTargets.players()
-                        .then(StageArgument.stage().executes(ctx -> {
-                            PlayerTargets players = PlayerTargets.get(ctx);
-                            ResourceLocation stage = StageArgument.get(ctx);
-                            // Checked for all before the first change. One of them still having the stage is enough.
-                            boolean accepted = false;
-                            for (ServerPlayer player : players.online()) {
-                                accepted |= canRemove(ChaptersAPI.getStages(player), stage);
-                            }
-                            for (GameProfile player : players.away()) {
-                                Set<ResourceLocation> stored = EffectiveStages.storedAway(player.getId());
-                                accepted |= canRemove(stored == null ? Set.of() : stored, stage);
-                            }
-                            StageArgument.require(accepted, stage);
-                            return change(ctx.getSource(), players, stage, false);
-                        })));
+        return PlayerTargets.withStage(Commands.literal("remove").requires(ChaptersCommand.OPERATOR), ctx -> {
+            PlayerTargets players = PlayerTargets.get(ctx);
+            ResourceLocation stage = StageArgument.get(ctx);
+            // Checked for all before the first change. One of them still having the stage is enough.
+            boolean accepted = false;
+            for (ServerPlayer player : players.online()) {
+                accepted |= canRemove(ChaptersAPI.getStages(player), stage);
+            }
+            for (GameProfile player : players.away()) {
+                Set<ResourceLocation> stored = EffectiveStages.storedAway(player.getId());
+                accepted |= canRemove(stored == null ? Set.of() : stored, stage);
+            }
+            StageArgument.require(accepted, stage);
+            return change(ctx.getSource(), players, stage, false);
+        });
     }
 
     private static boolean canRemove(Set<ResourceLocation> owned, ResourceLocation stage) {

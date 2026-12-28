@@ -43,6 +43,11 @@ public class OfflinePlayerGameTests {
         helper.assertTrue(run(helper, "add " + UUID.randomUUID() + " " + E2eStages.PLANKS) == 0, "nobody with this id was ever here");
         helper.assertTrue(run(helper, "add " + again.getGameProfile().getName() + " " + E2eStages.PLANKS) == 1
                 && ChaptersAPI.hasStage(again, E2eStages.PLANKS), "a name should still find a player who is online");
+        E2eSupport.revoke(again, E2eStages.PLANKS);
+        // What functions and quests use.
+        again.server.getCommands().performPrefixedCommand(again.createCommandSourceStack().withPermission(2).withSuppressedOutput(),
+                "chapters add @s " + E2eStages.PLANKS);
+        helper.assertTrue(ChaptersAPI.hasStage(again, E2eStages.PLANKS), "@s should still be the player who runs the command");
         helper.succeed();
     }
 

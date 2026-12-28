@@ -47,7 +47,7 @@ Omit any key you do not use.
 | `items` | Item ids (`minecraft:diamond`), item tags (`#minecraft:swords`), or a mod (`@create`). `@` also locks that mod's fluids and Mekanism chemicals |
 | `fluids` | Fluid ids, `#` fluid tags, or `@` for every fluid from a mod |
 | `chemicals` | Mekanism chemical ids, tags, or `@mod`. On **1.21**, indexed when Mekanism is installed. On **26**, accepted and ignored |
-| `recipes` | Recipe ids (`minecraft:diamond_pickaxe`). No `#` and no `@`. Vanilla grid and JEI. See [[Limits]] |
+| `recipes` | Recipe ids (`minecraft:diamond_pickaxe`). No `#` and no `@`. Vanilla grid, vanilla stations and JEI. See [[Limits]] |
 | `dimensions` | Dimension ids (`minecraft:the_nether`), `#` dimension tags, or `@` for every loaded dimension from a mod |
 | `namespaces` | Mod ids. Same as writing `@mod` under items: items, fluids, and chemicals |
 | `fluid_namespaces` | Extra mod ids, fluids only |

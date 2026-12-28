@@ -16,9 +16,9 @@ This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 
 
 ## What you can lock
 
-- **Items.** Hidden in JEI, no ground pickup, dropped from the inventory (about once a second), no use, no wearing, no crafting on the vanilla grid.
+- **Items.** Hidden in JEI, no ground pickup, dropped from the inventory (about once a second), no use, no wearing, no crafting on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter.
 - **Fluids.** The player cannot place them or move them with buckets and tanks. JEI hides them.
-- **One recipe.** That recipe id will not craft on the vanilla grid, and JEI hides it. The output item stays free unless you also lock the item.
+- **One recipe.** That recipe id will not craft on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter, and JEI hides it. The output item stays free unless you also lock the item.
 - **Dimensions.** Travel is cancelled (portals, `/tp`). Players already inside are sent back to the Overworld.
 - **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions. Add a `dimension:` line for those.
 - **Mekanism chemicals**, when Mekanism is installed. The player cannot move them by hand. JEI hides them. This exists on the 1.21 line only.
@@ -55,7 +55,7 @@ Copy-paste recipes: [Examples](https://github.com/GabinFqt/chapters/wiki/Example
 
 ## What stays possible
 
-- Smithing tables, mechanical crafters, and other machines can still craft. Lock the item as well when those must stay closed.
+- Campfires, mechanical crafters, and machines from other mods can still craft. Lock the item as well when those must stay closed.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
 - Mekanism chemicals need Mekanism, and they exist on this 1.21 line only. Chapters **2.x** (Minecraft 26) ignores them.
 

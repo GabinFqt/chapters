@@ -10,12 +10,14 @@ import java.io.IOException;
 import java.util.Map;
 import java.util.Set;
 
+import static com.gabinx.chapters.TutorialFixtures.APPLE;
 import static com.gabinx.chapters.TutorialFixtures.DIAMOND;
 import static com.gabinx.chapters.TutorialFixtures.DIAMOND_PICKAXE;
 import static com.gabinx.chapters.TutorialFixtures.RECIPE_PICKAXE;
 import static com.gabinx.chapters.TutorialFixtures.TIER_EARLY;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 class RecipeLockTest {
     private StageBook book;
@@ -46,5 +48,24 @@ class RecipeLockTest {
         StageBook full = TutorialFixtures.loadTutorialBook();
         assertFalse(full.isItemLocked(DIAMOND, Set.of(TIER_EARLY)));
         assertTrue(full.isRecipeLocked(DIAMOND_PICKAXE, Set.of(TIER_EARLY)));
+    }
+
+    @Test
+    void stationAsksForTheCrafterOnlyWhenTheCraftIsLocked() {
+        assertFalse(CraftGate.blocksStation(book, DIAMOND, DIAMOND, null, () -> fail("no stage locks this craft")));
+        assertTrue(CraftGate.blocksStation(book, DIAMOND_PICKAXE, null, null, Set::of));
+        assertFalse(CraftGate.blocksStation(book, DIAMOND_PICKAXE, null, null, () -> Set.of(RECIPE_PICKAXE)));
+    }
+
+    @Test
+    void stationWithUnknownCrafterStaysOpen() {
+        assertFalse(CraftGate.blocksStation(book, DIAMOND_PICKAXE, null, null, () -> null));
+    }
+
+    @Test
+    void stationRefusesALockedOutputItem() throws IOException {
+        StageBook full = TutorialFixtures.loadTutorialBook();
+        assertTrue(CraftGate.blocksStation(full, APPLE, DIAMOND, null, Set::of));
+        assertFalse(CraftGate.blocksStation(full, APPLE, DIAMOND, null, () -> Set.of(TIER_EARLY)));
     }
 }

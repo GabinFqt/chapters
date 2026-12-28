@@ -1,0 +1,67 @@
+package com.gabinx.chapters.stage;
+
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.saveddata.SavedData;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Last saved stages of the players who placed a machine. Their attachment is only loaded while they are online, and
+ * their furnaces keep running after they leave. Not used while stages live on FTB teams, which stay loaded.
+ */
+public final class OwnerStages extends SavedData {
+    private static final String FILE = "chapters_owner_stages";
+    private static final Factory<OwnerStages> FACTORY = new Factory<>(OwnerStages::new, OwnerStages::load);
+
+    private final Map<UUID, PlayerStages> byOwner = new HashMap<>();
+
+    public static OwnerStages get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE);
+    }
+
+    /** {@code null} when this player never placed a machine. */
+    @Nullable
+    public Set<ResourceLocation> stagesOf(UUID owner) {
+        PlayerStages stages = byOwner.get(owner);
+        return stages == null ? null : stages.view();
+    }
+
+    public void remember(UUID owner, Set<ResourceLocation> stages) {
+        PlayerStages known = byOwner.get(owner);
+        if (known == null || !known.view().equals(stages)) {
+            byOwner.put(owner, new PlayerStages(stages));
+            setDirty();
+        }
+    }
+
+    /** Refreshes a player who already placed a machine; others are not worth storing. */
+    public void refresh(UUID owner, Set<ResourceLocation> stages) {
+        if (byOwner.containsKey(owner)) {
+            remember(owner, stages);
+        }
+    }
+
+    public static OwnerStages load(CompoundTag tag, HolderLookup.Provider registries) {
+        OwnerStages loaded = new OwnerStages();
+        for (String key : tag.getAllKeys()) {
+            PlayerStages.CODEC.parse(NbtOps.INSTANCE, tag.get(key))
+                    .ifSuccess(stages -> loaded.byOwner.put(UUID.fromString(key), stages));
+        }
+        return loaded;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        byOwner.forEach((owner, stages) ->
+                tag.put(owner.toString(), PlayerStages.CODEC.encodeStart(NbtOps.INSTANCE, stages).getOrThrow()));
+        return tag;
+    }
+}

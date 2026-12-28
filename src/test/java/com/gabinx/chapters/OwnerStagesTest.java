@@ -1,0 +1,31 @@
+package com.gabinx.chapters;
+
+import com.gabinx.chapters.stage.OwnerStages;
+import net.minecraft.nbt.CompoundTag;
+import org.junit.jupiter.api.Test;
+
+import java.util.Set;
+import java.util.UUID;
+
+import static com.gabinx.chapters.TutorialFixtures.TIER_EARLY;
+import static com.gabinx.chapters.TutorialFixtures.TIER_MID;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+class OwnerStagesTest {
+    private static final UUID OWNER = UUID.fromString("4f0c1f5e-7f3b-4a57-9d0e-2a4f9d1c7b11");
+    private static final UUID VISITOR = UUID.fromString("9a2b6c1d-0e4f-4c3a-8b5d-6e7f8091a2b3");
+
+    @Test
+    void survivesARestartAndSkipsPlayersWithoutMachines() {
+        OwnerStages stages = new OwnerStages();
+        stages.remember(OWNER, Set.of(TIER_EARLY));
+        stages.refresh(OWNER, Set.of(TIER_EARLY, TIER_MID));
+        stages.refresh(VISITOR, Set.of(TIER_EARLY));
+
+        OwnerStages loaded = OwnerStages.load(stages.save(new CompoundTag(), null), null);
+        assertEquals(Set.of(TIER_EARLY, TIER_MID), loaded.stagesOf(OWNER));
+        // Unknown is not "no stage": it must never lock a machine.
+        assertNull(loaded.stagesOf(VISITOR));
+    }
+}

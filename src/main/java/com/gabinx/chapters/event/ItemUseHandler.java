@@ -129,8 +129,10 @@ public final class ItemUseHandler {
         }
         if (!moved.isEmpty()) {
             ItemStack left = InventoryAuditor.dropLocked(player, moved);
-            if (!left.isEmpty()) {
+            if (player.getItemBySlot(slot).isEmpty()) {
                 player.setItemSlot(slot, left);
+            } else {
+                InventoryAuditor.returnLeftover(player, left);
             }
         }
         LockMessages.use(player, worn);

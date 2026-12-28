@@ -25,6 +25,7 @@ import com.gabinx.chapters.event.ScreenLockHandler;
 import com.gabinx.chapters.event.ServerStopHandler;
 import com.gabinx.chapters.event.StageEffectsHandler;
 import com.gabinx.chapters.event.UnenforcedRecipes;
+import com.gabinx.chapters.event.WaitingStacks;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.message.ChaptersMessages;
@@ -88,6 +89,7 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(CarriedContainers::onMenuClosed);
         NeoForge.EVENT_BUS.addListener(CarriedContainers::onPickedUp);
         NeoForge.EVENT_BUS.addListener(ReturnedItems::onLeaveLevel);
+        NeoForge.EVENT_BUS.addListener(WaitingStacks::onLeaveLevel);
         NeoForge.EVENT_BUS.addListener(DimensionHandler::onTravel);
         NeoForge.EVENT_BUS.addListener(ChaptersKubeJSBridge::onServerTickPost);
         // After the line above, which adds the stages of scripts.

@@ -45,8 +45,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Drives a fresh creative world through the JEI rows of the flags protocol and writes
- * {@code e2e-report.md}. The process exits 0 only when every row passes.
+ * Drives a fresh creative world through the JEI rows of the flags protocol. With a server to join it runs
+ * {@link DedicatedScript} instead, without a world of its own. Writes {@code e2e-report.md}. The process exits 0 only
+ * when every row passes.
  */
 public final class E2eClientHarness {
     private static final String WORLD_NAME = "flags-e2e";
@@ -123,6 +124,16 @@ public final class E2eClientHarness {
 
     private static void boot(Minecraft minecraft) {
         bootTicks++;
+        if (DedicatedScript.wanted()) {
+            if (minecraft.isGameLoadFinished() && minecraft.getOverlay() == null) {
+                inWorld = true;
+                DedicatedScript.build();
+            } else if (bootTicks > 3600) {
+                row("0.boot", false, "timed out waiting for the title screen");
+                finish();
+            }
+            return;
+        }
         if (!createOpened) {
             createOpened = true;
             deleteWorld(minecraft);
@@ -649,11 +660,7 @@ public final class E2eClientHarness {
             Minecraft minecraft = Minecraft.getInstance();
             return minecraft.player == null && minecraft.screen instanceof TitleScreen;
         }, 600, "should reach the title screen"));
-        check(id + "-forgot", () -> ClientStageCache.snapshot().isEmpty()
-                        && ClientStageIndices.stages(ContentKind.ITEM).isEmpty()
-                        && ClientStageIndices.stages(ContentKind.ITEM, Restriction.USE).isEmpty()
-                        && ClientStageIndices.stages(ContentKind.FLUID).isEmpty(),
-                "the client should forget the stages and locks of the world it left");
+        checkForgot(id);
         STEPS.add(minecraft -> {
             minecraft.execute(() -> minecraft.createWorldOpenFlows().openWorld(worldFolder, () -> {
                 row(id, false, "could not reopen " + worldFolder);
@@ -668,7 +675,15 @@ public final class E2eClientHarness {
                 "a single-player world hands the index over and should write no copy of it");
     }
 
-    private static void quitToTitle(Minecraft minecraft) {
+    static void checkForgot(String id) {
+        check(id + "-forgot", () -> ClientStageCache.snapshot().isEmpty()
+                        && ClientStageIndices.stages(ContentKind.ITEM).isEmpty()
+                        && ClientStageIndices.stages(ContentKind.ITEM, Restriction.USE).isEmpty()
+                        && ClientStageIndices.stages(ContentKind.FLUID).isEmpty(),
+                "the client should forget the stages and locks of the world it left");
+    }
+
+    static void quitToTitle(Minecraft minecraft) {
         if (minecraft.level != null) {
             minecraft.level.disconnect(Component.translatable("menu.savingLevel"));
         }
@@ -689,7 +704,7 @@ public final class E2eClientHarness {
                 && !(minecraft.screen instanceof DeathScreen);
     }
 
-    private static boolean settledInWorld() {
+    static boolean settledInWorld() {
         Minecraft minecraft = Minecraft.getInstance();
         return minecraft.player != null && minecraft.player.isAlive() && minecraft.level != null && minecraft.screen == null && JeiProbes.ready();
     }
@@ -751,18 +766,33 @@ public final class E2eClientHarness {
         });
     }
 
-    private static void settle() {
+    static void step(Runnable action) {
+        STEPS.add(minecraft -> {
+            action.run();
+            return true;
+        });
+    }
+
+    static void until(String id, BooleanSupplier condition, String why) {
+        until(id, condition, 3600, why);
+    }
+
+    static void until(String id, BooleanSupplier condition, int ticks, String why) {
+        STEPS.add(new Until(id, condition, ticks, why));
+    }
+
+    static void settle() {
         STEPS.add(new Wait(20));
     }
 
-    private static void mark() {
+    static void mark() {
         STEPS.add(minecraft -> {
             LogTap.mark();
             return true;
         });
     }
 
-    private static void check(String id, BooleanSupplier ok, String why) {
+    static void check(String id, BooleanSupplier ok, String why) {
         STEPS.add(minecraft -> {
             boolean pass;
             try {

@@ -105,3 +105,43 @@ jobs:
             run-e2e/e2e-report.md
             run-e2e/logs/
           if-no-files-found: ignore
+
+  # A client that joins a dedicated server over the network, which no client job above does.
+  client-e2e-dedicated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Server and client harness
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libxcursor1 libxi6 libgl1 libopenal1 mesa-vulkan-drivers
+          chmod +x ./gradlew
+          xvfb-run -a --server-args="-screen 0 1280x720x24" ./scripts/dedicated-e2e.sh
+
+      - name: Require a passing client report
+        if: always()
+        run: |
+          report=run-e2e-dedicated/e2e-report.md
+          if [ ! -f "$report" ] || ! grep -q "Result: PASS" "$report"; then
+            echo "Client harness did not report PASS"
+            cat "$report" 2>/dev/null || true
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: client-e2e-dedicated
+          path: |
+            run-e2e-dedicated/e2e-report.md
+            run-e2e-dedicated/logs/
+            run-e2e-dedicated-server/first.log
+            run-e2e-dedicated-server/second.log
+          if-no-files-found: ignore

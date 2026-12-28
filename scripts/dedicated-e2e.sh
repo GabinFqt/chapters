@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# A dedicated server and a real client that joins it over the network. See DedicatedScript for what the client checks.
+# When the server stops, a second one with the locks of src/e2e/dedicated/second takes the same address.
+#
+# ./scripts/dedicated-e2e.sh                needs a display: CI runs it under xvfb
+# ./scripts/dedicated-e2e.sh --server-only  no client and no window: both servers start, load their datapack and listen
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+root=$PWD
+server_dir=$root/run-e2e-dedicated-server
+port=25599 # dedicatedPort in build.gradle.kts
+mode=${1:-}
+
+./gradlew classes createDedicatedE2eServerLaunchScript --no-daemon
+launch=$root/build/moddev/runDedicatedE2eServer.sh
+
+rm -rf "$server_dir" "$root/run-e2e-dedicated"
+mkdir -p "$server_dir"
+echo "eula=true" > "$server_dir/eula.txt"
+for pack in first second; do
+  mkdir -p "$server_dir/world-$pack/datapacks"
+  cp -R "src/e2e/dedicated/$pack" "$server_dir/world-$pack/datapacks/"
+done
+
+# The console of the server. Open for reading and writing here, so that it never ends between two commands.
+mkfifo "$server_dir/console"
+exec 3<>"$server_dir/console"
+
+serve() {
+  local pack
+  for pack in first second; do
+    { cat src/e2e/dedicated/server.properties; echo "level-name=world-$pack"; } > "$server_dir/server.properties"
+    bash "$launch" <&3 > "$server_dir/$pack.log" 2>&1 &
+    echo $! > "$server_dir/server.pid"
+    wait $! || true
+  done
+}
+
+serve &
+serve_pid=$!
+
+stop_servers() {
+  local pid tries
+  # The loop first, or it would start the second server.
+  kill "$serve_pid" 2>/dev/null || return 0
+  pid=$(cat "$server_dir/server.pid")
+  echo "stop" >&3
+  for tries in $(seq 1 30); do
+    kill -0 "$pid" 2>/dev/null || return 0
+    sleep 1
+  done
+  # The launch script runs Java as its child.
+  pkill -P "$pid" || true
+}
+trap stop_servers EXIT
+
+# wait_for <server> <text in its log>
+wait_for() {
+  local tries
+  for tries in $(seq 1 300); do
+    if grep -qF "$2" "$server_dir/$1.log" 2>/dev/null; then
+      return 0
+    fi
+    if ! kill -0 "$serve_pid" 2>/dev/null; then
+      break
+    fi
+    sleep 1
+  done
+  echo "The $1 server never logged: $2" >&2
+  tail -n 60 "$server_dir/$1.log" >&2 || true
+  return 1
+}
+
+wait_for first 'For help, type "help"'
+
+if [ "$mode" = "--server-only" ]; then
+  for pack in first second; do
+    wait_for "$pack" 'For help, type "help"'
+    (exec 4<>"/dev/tcp/127.0.0.1/$port")
+    echo "datapack list enabled" >&3
+    wait_for "$pack" "[file/$pack (world)]"
+    echo "stop" >&3
+    wait_for "$pack" "All dimensions are saved"
+    echo "The $pack server started, loaded its datapack and listened on port $port."
+  done
+  wait "$serve_pid"
+  exit 0
+fi
+
+./gradlew runClientE2eDedicated --no-daemon

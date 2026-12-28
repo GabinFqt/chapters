@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "Chapters e2e: locks of the second server",
+    "min_format": [101, 1],
+    "max_format": [101, 1]
+  }
+}

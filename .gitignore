@@ -17,6 +17,8 @@ out/
 run/
 run-bob/
 run-e2e/
+run-e2e-dedicated/
+run-e2e-dedicated-server/
 run-gametest/
 run-bare/
 run-perf/

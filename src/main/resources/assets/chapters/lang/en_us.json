@@ -2,6 +2,7 @@
   "commands.chapters.craft.blocked": "You cannot craft locked items: %s",
   "commands.chapters.craft.blocked_recipe": "You cannot use this recipe yet: %s",
   "chapters.item.locked": "You cannot use this item yet: %s",
+  "chapters.item.returned": "You may hold these now, so here they are back: %s",
   "commands.chapters.dimension.blocked": "You cannot enter this dimension yet: %s",
   "commands.chapters.dimension.ejected": "You were returned to the Overworld; this dimension is locked: %s",
   "commands.chapters.add.success": "Added stage '%s' to %s.",
@@ -18,6 +19,8 @@
   "commands.chapters.reload.failed": "The reload failed, and the datapack stages are the same as before. The reason is in the server log.",
   "chapters.problems.file": "[Chapters] The stage file %s is broken, so what it locks is open. The server log says why. Fix it, then run /chapters reload.",
   "chapters.problems.lock": "[Chapters] A lock is not enforced, probably because of another mod: %s",
+  "chapters.problems.integration": "[Chapters] Could not connect to %s. The server log says why.",
+  "chapters.problems.unenforced": "[Chapters] Machines of other mods still make locked recipes of these types: %s. The server log says what to do.",
   "chapters.problems.more": "[Chapters] Problems not shown here: %s. Search the server log for 'Skipped stage file' and 'Lock not enforced'.",
   "commands.chapters.error.refused": "Another mod or script refused the change for %s: stage '%s'.",
   "commands.chapters.error.unknown_stage": "Unknown stage: %s"

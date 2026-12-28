@@ -1,6 +1,7 @@
 package com.gabinx.chapters.compat.ftb;
 
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.event.LoadingProblems;
 import com.gabinx.chapters.stage.EffectiveStages;
 import net.neoforged.fml.ModList;
 
@@ -27,24 +28,18 @@ public final class FtbCompat {
 
     public static void bootstrap() {
         ModList mods = ModList.get();
-        if (mods.isLoaded(FTB_LIBRARY)) {
-            try {
-                FtbLibraryHook.installStageProvider();
-                Chapters.LOGGER.info("Chapters: registered as FTB Library stage provider");
-            } catch (Throwable t) {
-                Chapters.LOGGER.error("Chapters: failed to register FTB Library stage provider", t);
-            }
+        if (mods.isLoaded(FTB_LIBRARY)
+                && LoadingProblems.connect("FTB Library (stage rewards, tasks and barriers of FTB Quests)",
+                        () -> FtbLibraryHook.installStageProvider())) {
+            Chapters.LOGGER.info("Chapters: registered as FTB Library stage provider");
         }
-        if (mods.isLoaded(FTB_TEAMS)) {
-            try {
-                FtbTeamsListeners.register();
-                EffectiveStages.use(new TeamStageOwnership());
-                teamsActive = true;
-                Chapters.LOGGER.info(
-                        "Chapters: FTB Teams detected (team sync follows config syncWithFtbTeams)");
-            } catch (Throwable t) {
-                Chapters.LOGGER.error("Chapters: failed to wire FTB Teams listeners", t);
-            }
+        if (mods.isLoaded(FTB_TEAMS)
+                && LoadingProblems.connect("FTB Teams (stages shared in a party)", () -> {
+                    FtbTeamsListeners.register();
+                    EffectiveStages.use(new TeamStageOwnership());
+                    teamsActive = true;
+                })) {
+            Chapters.LOGGER.info("Chapters: FTB Teams detected (team sync follows config syncWithFtbTeams)");
         }
     }
 

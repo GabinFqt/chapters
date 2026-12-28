@@ -20,6 +20,7 @@ public final class StageEffectsHandler implements StageEffects {
     @Override
     public void broadcastLocks() {
         StageSync.broadcastChangedIndices();
+        UnenforcedRecipes.recount();
     }
 
     @Override

@@ -23,6 +23,18 @@ jobs:
               ;;
           esac
 
+      - uses: actions/checkout@v5
+
+      # The jar and the store pages take their version from gradle.properties, not from the tag.
+      - name: Guard tag against mod_version
+        run: |
+          VERSION=$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '[:space:]')
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "Refusing tag $GITHUB_REF_NAME: gradle.properties says mod_version=$VERSION, so the tag must be v$VERSION."
+            exit 1
+          fi
+          echo "Tag $GITHUB_REF_NAME matches mod_version."
+
   # Unit tests, both GameTest runs and the client harness. Nothing is published unless all of them pass.
   checks:
     needs: guard

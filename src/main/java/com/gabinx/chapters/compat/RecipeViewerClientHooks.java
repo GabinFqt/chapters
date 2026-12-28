@@ -1,6 +1,8 @@
 package com.gabinx.chapters.compat;
 
+import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
 import com.gabinx.chapters.stage.ClientStageCache;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -15,6 +17,9 @@ public final class RecipeViewerClientHooks {
     public static void register() {
         NeoForge.EVENT_BUS.addListener(RecipeViewerClientHooks::onClientTick);
         NeoForge.EVENT_BUS.addListener(RecipeViewerClientHooks::onLoggingOut);
+        if (ModList.get().isLoaded("jei")) {
+            NeoForge.EVENT_BUS.addListener(ChaptersJeiModPlugin::onClientTick);
+        }
     }
 
     /** JEI needs no refresh here: it stops with the world, and its plugin forgets everything. */

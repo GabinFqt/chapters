@@ -1,7 +1,7 @@
 /**
  * The core: who has which stage, and what is locked for them.
  * <p>
- * <b>Dependency rule.</b> {@code logic} uses only itself and {@link com.gabinx.chapters.stage.StageDefinition}.
+ * <b>Dependency rule.</b> {@code logic} uses only itself, and does not ask the running server.
  * {@code stage} uses {@code logic}, and the plain types of the public API that it answers with ({@code api.event} and
  * {@code api.TeamStageResult}). {@code api} uses both, and {@code network} for its deprecated sync methods. {@code hook}
  * uses nothing of the mod. {@code event}, {@code mixin}, {@code network}, {@code command} and {@code compat} sit above
@@ -17,5 +17,9 @@
  *   <li>{@link com.gabinx.chapters.logic.ChemicalCatalog}: the chemicals that exist. Nothing plugs it in on
  *   Minecraft 26, which has no Mekanism yet.</li>
  * </ul>
+ * These are set once and stay for the whole run of the game.
+ * <p>
+ * <b>What belongs to one server</b> is emptied when it stops, by {@code event.ServerStopHandler}, and what belongs to one
+ * player when they leave, by {@code event.PlayerJoinHandler}. A new static field that holds either goes there too.
  */
 package com.gabinx.chapters.stage;

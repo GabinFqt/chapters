@@ -1,6 +1,9 @@
-package com.gabinx.chapters.logic;
+package com.gabinx.chapters.stage;
 
-import com.gabinx.chapters.stage.StageDefinition;
+import com.gabinx.chapters.logic.ChemicalCatalog;
+import com.gabinx.chapters.logic.ContentCatalog;
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.StageDefinition;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;

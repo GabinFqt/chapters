@@ -4,6 +4,7 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.LockRules;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
+import com.gabinx.chapters.logic.StageDefinition;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;

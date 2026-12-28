@@ -1,8 +1,5 @@
-package com.gabinx.chapters.stage;
+package com.gabinx.chapters.logic;
 
-import com.gabinx.chapters.logic.ContentEntries;
-import com.gabinx.chapters.logic.ContentKind;
-import com.gabinx.chapters.logic.RestrictionFlags;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -52,7 +49,7 @@ public record StageDefinition(Identifier id, Map<ContentKind, ContentEntries> co
 
     /**
      * An entry is a string or an object {@code {"id":"…", "hideInJei":false, …}}. Others are skipped here and
-     * reported by {@link com.gabinx.chapters.logic.StageJsonCheck}.
+     * reported by {@link StageJsonCheck}.
      */
     private static void forEachEntry(
             JsonArray list, RestrictionFlags stageDefaults, BiConsumer<String, RestrictionFlags> out) {

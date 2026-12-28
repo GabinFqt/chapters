@@ -2,7 +2,7 @@ package com.gabinx.chapters;
 
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageBook;
-import com.gabinx.chapters.stage.StageDefinition;
+import com.gabinx.chapters.logic.StageDefinition;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;

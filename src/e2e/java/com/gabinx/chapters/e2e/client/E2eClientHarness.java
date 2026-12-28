@@ -496,6 +496,7 @@ public final class E2eClientHarness {
         settle();
         check("11I.9", () -> JeiProbes.itemVisible(Items.BIRCH_PLANKS) && !JeiProbes.itemVisible(Items.WHITE_WOOL),
                 "planks stay visible when only the big stage is removed");
+        ViewerTiming.build("jei", JeiProbes::itemVisible, () -> !ChaptersJeiModPlugin.hasPendingOutputs(), Items.WHITE_WOOL);
     }
 
     private static void buildPerfScript() {
@@ -562,7 +563,7 @@ public final class E2eClientHarness {
         return ms == null ? -1 : Double.parseDouble(ms);
     }
 
-    private static net.minecraft.resources.Identifier id(String namespace, String path) {
+    static net.minecraft.resources.Identifier id(String namespace, String path) {
         return net.minecraft.resources.Identifier.fromNamespaceAndPath(namespace, path);
     }
 
@@ -865,7 +866,7 @@ public final class E2eClientHarness {
         return null;
     }
 
-    private static void row(String id, boolean pass, String detail) {
+    static void row(String id, boolean pass, String detail) {
         if (!pass) {
             failed = true;
         }

@@ -3,7 +3,7 @@ package com.gabinx.chapters;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.DimensionGate;
 import com.gabinx.chapters.logic.StageBook;
-import com.gabinx.chapters.stage.StageDefinition;
+import com.gabinx.chapters.logic.StageDefinition;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;

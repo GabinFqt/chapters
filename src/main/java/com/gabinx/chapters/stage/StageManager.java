@@ -5,9 +5,9 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.logic.ContentKind;
-import com.gabinx.chapters.logic.RegistryContentCatalog;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageContentCheck;
+import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
 import net.minecraft.resources.FileToIdConverter;
@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.io.Reader;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -112,7 +113,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
 
     /**
      * On a running server the stage keeps the definition it had, so that a typo followed by {@code /reload} does not
-     * open its locks. At the first load there is no server yet: the book is empty, or still holds the last world.
+     * open its locks. At the first load there is no server yet, and the book is empty.
      */
     private void skipFile(Identifier id, String reason, Map<Identifier, StageDefinition> next) {
         Optional<StageDefinition> previous =
@@ -197,6 +198,13 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
             Chapters.LOGGER.info("Rebuilt stage indices now that dimensions are loaded");
         }
         reportDatapackProblems();
+    }
+
+    /** The next world reads its own stages. Tells nobody: the players of this one have left. */
+    public void forgetServer() {
+        pending = null;
+        unchecked = null;
+        book.replaceAll(Map.of(), List.of());
     }
 
     private static void auditLoadedPlayersAfterReload() {

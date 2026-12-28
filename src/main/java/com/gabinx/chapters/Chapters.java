@@ -13,6 +13,7 @@ import com.gabinx.chapters.event.ItemUseHandler;
 import com.gabinx.chapters.event.MachineOwnerHandler;
 import com.gabinx.chapters.event.PickupHandler;
 import com.gabinx.chapters.event.PlayerJoinHandler;
+import com.gabinx.chapters.event.ServerStopHandler;
 import com.gabinx.chapters.event.StageEffectsHandler;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.stage.StageChanges;
@@ -59,7 +60,7 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(InventoryAuditor::onTick);
         NeoForge.EVENT_BUS.addListener(DimensionHandler::onTravel);
         NeoForge.EVENT_BUS.addListener(ChaptersKubeJSBridge::onServerTickPost);
-        NeoForge.EVENT_BUS.addListener(ChaptersKubeJSBridge::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(ServerStopHandler::onServerStopped);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogin);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogout);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onRespawn);

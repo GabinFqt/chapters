@@ -3,7 +3,7 @@ package com.gabinx.chapters.perf;
 import com.gabinx.chapters.TutorialFixtures;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageBook;
-import com.gabinx.chapters.stage.StageDefinition;
+import com.gabinx.chapters.logic.StageDefinition;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 

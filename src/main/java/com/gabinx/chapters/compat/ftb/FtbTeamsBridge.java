@@ -37,6 +37,11 @@ final class FtbTeamsBridge {
     private FtbTeamsBridge() {
     }
 
+    /** The world is closing: its teams and their sets go with it. */
+    static void forgetAllParsed() {
+        PARSED_STAGES.clear();
+    }
+
     static boolean hasTeam(ServerPlayer player) {
         return FTBTeamsAPI.api().isManagerLoaded()
                 && FTBTeamsAPI.api().getManager().getTeamForPlayer(player).isPresent();

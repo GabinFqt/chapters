@@ -5,13 +5,12 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.RestrictionFlags;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
-import com.gabinx.chapters.stage.StageDefinition;
+import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.stage.StageManager;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -88,14 +87,12 @@ public final class ChaptersKubeJSBridge {
     }
 
     /** The next world, or the same one opened again, loads the scripts and fires {@code ServerEvents.loaded} anew. */
-    public static void onServerStopped(ServerStoppedEvent event) {
-        if (RAW.isEmpty()) {
-            return;
-        }
+    public static void forgetServer() {
         RAW.clear();
         STAGE_DEFAULTS.clear();
         FROM_SCRIPT_BODY.clear();
-        flushScheduled = true;
+        previousScriptBody = null;
+        flushScheduled = false;
     }
 
     public static void clearStage(Identifier id) {

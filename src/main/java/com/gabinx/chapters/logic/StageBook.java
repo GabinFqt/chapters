@@ -1,6 +1,5 @@
 package com.gabinx.chapters.logic;
 
-import com.gabinx.chapters.stage.StageDefinition;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 

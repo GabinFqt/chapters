@@ -464,6 +464,7 @@ publishMods {
             minecraftVersions.add(property("minecraft_version").toString())
             // FTB mods are CurseForge-only (no Modrinth projects).
             optional { slug = "jei" }
+            optional { slug = "emi" }
             optional { slug = "kubejs" }
             optional { slug = "mekanism" }
         }
@@ -479,6 +480,7 @@ publishMods {
             client = true
             server = true
             optional { slug = "jei" }
+            optional { slug = "emi" }
             optional { slug = "kubejs" }
             optional { slug = "mekanism" }
             optional { slug = "ftb-library-forge" }

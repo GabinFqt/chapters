@@ -1,96 +1,33 @@
-# Chapters 1.7
+# Chapters 1.8
 
-## Changes
-- **Dimension tags and namespaces**: a stage that locks a dimension tag or a whole namespace now applies from the first server start. Before, it only applied after the first `/reload`.
-- **Cauldrons**: filling or emptying a cauldron with a bucket is cancelled when that fluid has `preventTransfer` on.
-- **FTB Teams traffic**: a team stage change, a party join or leave, and the FTB login send only the stage set, not the whole index. The migration of old player files writes the team once.
-- **Large packs**: lock checks read a snapshot of the index, rebuilds remember tag and namespace lookups, and the inventory audit checks each item once.
-- **`/chapters remove`**: accepts a stage the player kept after it left the datapack.
+Client and server need this same version: the lock list sent to the client has a new part.
 
----
+## New locks
+- **Use and wearing**: a locked item can no longer be used, placed, worn, kept in the offhand, or used to hit or break. Before, it only fell out of the inventory up to a second later. New flag `preventUse`, on by default. If a stage lets players hold an item (`dropFromInventory: false`) and they should also use it, add `preventUse: false`.
+- **Menus**: a locked stack can no longer be taken out of a chest or a machine, and the stack on the cursor is checked like the inventory.
+- **Smithing table, stonecutter, furnaces, Crafter**: craft locks now cover them. A furnace or a Crafter follows the stages of the player who placed it, or of that player's FTB team, also while they are offline. Blocks placed before this version are not locked. New flag `preventStationCraft`, new option `lockMachinesByOwner`, both on by default.
+- Creative players, spectators, and machines that act as a player skip the use, wearing, and menu locks.
 
-# Chapters 1.6
+## Recipe viewers
+- **EMI** (1.1.13 or later): locked items, fluids, buckets, chemicals, and recipes are hidden, following `hideInJei`. A stage change shows at once, without an EMI reload. JEI and EMI can be installed together.
+- **JEI** hides every recipe that outputs locked content, machine recipes and by-products included. Before, only recipes with one fixed result were hidden.
+- **JEI**: unlocking no longer reveals recipes that KubeJS or another mod had hidden.
+- **JEI**: recipe hiding is spread over several ticks instead of one freeze on large packs.
 
-## Changes
-- **FTB Teams, removed stages**: a stage removed with `/chapters remove`, FTB Quests, or KubeJS no longer comes back after leaving and rejoining the world. Stages left in the player file from before team sync handled them were copied back onto the team at every login. That copy is now cleared once it is on the team (at login or on party join), and a remove also drops it. In a world that already hit this, the old stages come back one last time on the first login with this version: remove them once more and they stay gone.
-- **KubeJS `stages.remove`**: with team sync on, it returns `true` only when the team actually had the stage.
+## For scripts and mods
+- **Events**: KubeJS scripts (`ChaptersEvents.stageAdded`, `stageRemoved`) and mods (`StageEvent`) can react when a player gains or loses a stage, and mods can refuse a change.
+- **Lock queries**: ask whether an item, fluid, recipe, or dimension is locked for a player, and which stages unlock it.
+- `/chapters add` and `remove` accept several players, such as `@a`, and fail when nothing changed.
+- Stages defined at the top of a server script follow `/reload`, deletions included. Do not wrap `defineStage` in `ServerEvents.loaded`: KubeJS runs it only when the server starts.
 
----
-
-# Chapters 1.5
-
-## Changes
-- **Large packs**: lock checks, JEI hides and reveals, crafting, and stage sync are faster. The stage index sent to the client is a smaller namespace-grouped payload, so the client and server need this same version.
-- **Vanilla buckets**: filling or emptying a bucket is now cancelled when that fluid has `preventTransfer` on. Previously only tank and `FluidUtil` transfers were gated, so a normal bucket click could still move a locked fluid until the inventory audit dropped the bucket.
-
----
-
-# Chapters 1.4
-
-## Changes
-- **JEI after respawn**: unlocked items and recipes stay visible after death, including when leaving the End. Stage sync now runs once the new player exists, instead of racing the death copy and sending an empty stage set (which re-hid everything and stalled the client).
-- **JEI runtime updates**: hides and reveals in the same tick are applied once. Items, fluids, and chemicals are added or removed in a single JEI call per type, and unlocking a large stage reveals its recipes in one pass. `/reload` and rejoining log one line per type instead of one line per item.
+## Fixes
+- **Tags without KubeJS**: item and fluid `#tags` in datapack stages now lock from the first server start. Before, they locked nothing until the first `/reload` when KubeJS was absent.
+- **Bad stage files**: one wrongly shaped file no longer fails the whole reload. It is skipped, and the log names the file and the key.
+- **Mistakes are reported**: the log lists ids that do not parse or match nothing, empty tags, and flags of the wrong type, grouped by stage.
+- **FTB Teams**: joining or leaving a party no longer drops items the player had unlocked, and Stage Rewards set as team rewards now work.
+- Items with `preventPickup: false` no longer drop and come back forever.
+- The lock list is no longer sent again at each respawn.
+- The jar is 190 KB lighter.
 
 ---
 
-# Chapters 1.3
-
-## Changes
-- **Restriction flags**: optional `restrictions` object and per-entry overrides (`hideInJei`, `preventPickup`, `dropFromInventory`, `preventCraft`, `preventTransfer`, `preventTravel`) on datapack / KubeJS stages. Defaults stay fully enforced for legacy JSON.
-- **FTB Teams config**: `config/chapters-common.toml` → `syncWithFtbTeams` (default `true`); set `false` for standalone per-player stages while FTB Teams is installed.
-
----
-
-# Chapters 1.2
-
-## Changes
-- **Dimension locks**: datapack `dimensions` / KubeJS `dimension:…` gate travel into named dimensions; players already inside are returned to the Overworld when a stage is lost or definitions reload.
-
-## Requirements
-- Minecraft 1.21.1
-- NeoForge 21.1.x
-- Java 21
-- Mekanism (optional, for chemical gating)
-- JEI (optional, to hide locked recipes/items client-side)
-- FTB Library / FTB Teams / FTB Quests (all optional; auto-detected at runtime)
-
----
-
-# Chapters 1.1
-
-FTB Library / FTB Teams / FTB Quests integration.
-
-## Changes
-- Chapters now registers itself as FTB Library's active stage provider when `ftblibrary` is installed; FTB Quests' built-in **Stage Reward**, **Stage Task**, and "Stage Required" field all use chapter ids out of the box — no extra setup required.
-- When `ftbteams` is also installed, chapter unlocks are **team-scoped** through FTB Teams' `TEAM_STAGES` property: every party member instantly shares unlocks, the inventory auditor and JEI hide/reveal run for all online members, and `/chapters add/remove`, KubeJS `PlayerStages.of(player)`, and FTB Quests Stage Reward all converge on the same team-wide store.
-- One-time migration on first login: pre-existing per-player attachment unlocks on a player's personal team are copied into `TEAM_STAGES` (party teams are skipped to avoid leaking personal unlocks).
-- New `examples/kubejs/server_scripts/ftbquests_chapter_reward.js` sample showing the FTB Quests **Custom Reward** path for conditional chapter grants.
-- New optional dependencies declared in `neoforge.mods.toml` and advertised on Modrinth/CurseForge: `ftb-library`, `ftb-teams`, `ftb-quests`.
-- Workaround for an upstream FTB Teams `TEAM_STAGES` aliasing bug: `TeamProperties.TEAM_STAGES` ships with a single shared `HashSet` as its default value, and `TeamStagesHelper.updateStages` mutates that instance in place — meaning a stage write on team A leaks into every other team's first read of the property. Chapters now bypasses `TeamStagesHelper`, copies the current value into a fresh `HashSet` before mutating, and treats the shared default as empty on read, so each FTB team keeps its own isolated stage set.
-
-## Requirements
-- Minecraft 1.21.1
-- NeoForge 21.1.x
-- Java 21
-- Mekanism (optional, for chemical gating)
-- JEI (optional, to hide locked recipes/items client-side)
-- FTB Library / FTB Teams / FTB Quests (all optional; auto-detected at runtime)
-
----
-
-# Chapters 1.0
-
-First release under the new name **Chapters** (formerly Stagecraft).
-
-## Changes
-- Full mod rename: `stagecraft` → `chapters` (mod id, Java package, asset namespace, mixins, KubeJS bindings)
-- Bumped `mod_version` to `1.0`
-- KubeJS API: `ChaptersEvents` (formerly `StagecraftEvents`)
-- New `chapters_logo.png`
-
-## Requirements
-- Minecraft 1.21.1
-- NeoForge 21.1.x
-- Java 21
-- Mekanism (optional, for chemical gating)
-- JEI (optional, to hide locked recipes/items client-side)

@@ -15,12 +15,16 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 
 /** What one stage locks, kind by kind, as written: tags and namespaces are not resolved here. */
-public record StageDefinition(ResourceLocation id, Map<ContentKind, ContentEntries> content) {
+public record StageDefinition(ResourceLocation id, Map<ContentKind, ContentEntries> content, StageDisplay display) {
     public StageDefinition {
         Objects.requireNonNull(id, "id");
         Map<ContentKind, ContentEntries> copy = new EnumMap<>(ContentKind.class);
         content.forEach((kind, entries) -> copy.put(kind, entries.frozen()));
         content = Collections.unmodifiableMap(copy);
+    }
+
+    public StageDefinition(ResourceLocation id, Map<ContentKind, ContentEntries> content) {
+        this(id, content, StageDisplay.DEFAULT);
     }
 
     /** The entries of one kind, empty when the stage has none. */
@@ -33,7 +37,7 @@ public record StageDefinition(ResourceLocation id, Map<ContentKind, ContentEntri
         if (json.has("restrictions") && json.get("restrictions").isJsonObject()) {
             stageDefaults = RestrictionFlags.fromJson(json.getAsJsonObject("restrictions"));
         }
-        Builder builder = new Builder(id);
+        Builder builder = new Builder(id).display(StageDisplay.fromJson(json));
         for (ContentKind kind : ContentKind.values()) {
             if (kind.namespaceListKey() != null) {
                 forEachEntry(json.getAsJsonArray(kind.namespaceListKey()), stageDefaults,
@@ -48,7 +52,7 @@ public record StageDefinition(ResourceLocation id, Map<ContentKind, ContentEntri
     }
 
     /**
-     * An entry is a string or an object {@code {"id":"…", "hideInJei":false, …}}. Others are skipped here and
+     * An entry is a string or an object {@code {"id":"…", "hideInViewers":false, …}}. Others are skipped here and
      * reported by {@link StageJsonCheck}.
      */
     private static void forEachEntry(
@@ -89,9 +93,15 @@ public record StageDefinition(ResourceLocation id, Map<ContentKind, ContentEntri
     public static final class Builder {
         private final ResourceLocation id;
         private final Map<ContentKind, ContentEntries> content = new EnumMap<>(ContentKind.class);
+        private StageDisplay display = StageDisplay.DEFAULT;
 
         public Builder(ResourceLocation id) {
             this.id = id;
+        }
+
+        public Builder display(StageDisplay next) {
+            display = next;
+            return this;
         }
 
         /** Adds an id, or for the kinds that have groups a {@code #tag} or a whole {@code @mod}. */
@@ -134,7 +144,7 @@ public record StageDefinition(ResourceLocation id, Map<ContentKind, ContentEntri
         }
 
         public StageDefinition build() {
-            return new StageDefinition(id, content);
+            return new StageDefinition(id, content, display);
         }
     }
 }

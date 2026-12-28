@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -26,6 +27,13 @@ public abstract class BottleItemMixin {
     )
     private boolean chapters$blockFill(
             FluidState state, TagKey<Fluid> water, Operation<Boolean> original, Level level, Player player, InteractionHand hand) {
-        return original.call(state, water) && !LockResolver.isFluidLocked(player, state.getType());
+        if (!original.call(state, water)) {
+            return false;
+        }
+        if (LockResolver.isFluidLocked(player, state.getType())) {
+            LockMessages.fluid(player, state.getType());
+            return false;
+        }
+        return true;
     }
 }

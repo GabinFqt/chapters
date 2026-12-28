@@ -19,6 +19,8 @@ import com.gabinx.chapters.event.PlayerJoinHandler;
 import com.gabinx.chapters.event.ServerStopHandler;
 import com.gabinx.chapters.event.StageEffectsHandler;
 import com.gabinx.chapters.hook.HookCheck;
+import com.gabinx.chapters.message.ChaptersMessages;
+import com.gabinx.chapters.message.client.LockTooltip;
 import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
 import net.neoforged.api.distmarker.Dist;
@@ -70,7 +72,10 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onRespawn);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             RecipeViewerClientHooks.register();
+            LockTooltip.register(NeoForge.EVENT_BUS);
         }
+
+        ChaptersMessages.register(modBus, NeoForge.EVENT_BUS);
 
         FtbCompat.bootstrap();
         MekanismCompat.bootstrap();

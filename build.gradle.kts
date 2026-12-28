@@ -55,6 +55,11 @@ repositories {
             includeGroup("dev.architectury")
         }
     }
+    maven("https://api.modrinth.com/maven") {
+        content {
+            includeGroup("maven.modrinth")
+        }
+    }
     maven("https://maven.ftb.dev/releases") {
         content {
             includeGroup("dev.ftb.mods")
@@ -511,6 +516,8 @@ dependencies {
 
     val mekanismVersion = property("mekanism_version").toString()
     compileOnly("mekanism:Mekanism:$mekanismVersion:api")
+
+    compileOnly("maven.modrinth:jade:${property("jade_version")}")
 
     val architecturyVersion = property("architectury_version").toString()
     val ftbLibraryVersion = property("ftb_library_version").toString()

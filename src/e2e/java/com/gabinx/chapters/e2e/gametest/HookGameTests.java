@@ -1,0 +1,125 @@
+package com.gabinx.chapters.e2e.gametest;
+
+import com.gabinx.chapters.e2e.E2ePlayers;
+import com.gabinx.chapters.e2e.E2eStages;
+import com.gabinx.chapters.e2e.E2eSupport;
+import com.gabinx.chapters.event.CraftingHandler;
+import com.gabinx.chapters.hook.HookCheck;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.ResultContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidUtil;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
+
+/** The hooks in game code: that they are all in place here, and what happens when one is not, or when it is left by a throw. */
+@GameTestHolder("chapters")
+@PrefixGameTestTemplate(false)
+public class HookGameTests {
+    /** No injector is required any more, so this is what tells a wrong target after a NeoForge or Mekanism update. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void everyHookFoundItsPlace(GameTestHelper helper) {
+        helper.assertTrue(HookCheck.missingAtStartup().isEmpty(), "missing hooks: " + HookCheck.missingAtStartup());
+        helper.succeed();
+    }
+
+    /** A grid that shows a locked result, as if {@code CraftingMenuMixin} had found no place. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void shownLockedResult_isStillRefused(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        ItemStack[] grid = new ItemStack[9];
+        grid[0] = new ItemStack(Items.AMETHYST_SHARD);
+        grid[3] = new ItemStack(Items.COPPER_INGOT);
+        grid[6] = new ItemStack(Items.COPPER_INGOT);
+        CraftingMenu menu = E2eSupport.openCraftingTable(player, grid);
+        helper.assertTrue(menu.getSlot(0).getItem().isEmpty(), "the mixin should hide the spyglass in this run");
+        ResultContainer result = (ResultContainer) menu.getSlot(0).container;
+        result.setRecipeUsed(player.server.getRecipeManager()
+                .byKey(ResourceLocation.withDefaultNamespace("spyglass")).orElseThrow());
+        result.setItem(0, new ItemStack(Items.SPYGLASS));
+
+        for (ClickType click : List.of(ClickType.PICKUP, ClickType.QUICK_MOVE, ClickType.THROW, ClickType.SWAP)) {
+            helper.assertTrue(CraftingHandler.refusesTake(menu, 0, click, player), click + " should be refused");
+        }
+
+        // Last resort, for a grid that asks nobody before it hands the output over.
+        ItemStack crafted = result.removeItemNoUpdate(0);
+        menu.setCarried(crafted);
+        CraftingHandler.onCrafted(new PlayerEvent.ItemCraftedEvent(player, crafted, menu.getSlot(1).container));
+        helper.assertTrue(menu.getCarried().isEmpty(), "the crafted event should take the output back");
+
+        E2eSupport.grant(player, E2eStages.RECIPE_SPYGLASS);
+        ItemStack allowed = new ItemStack(Items.SPYGLASS);
+        menu.setCarried(allowed);
+        NeoForge.EVENT_BUS.post(new PlayerEvent.ItemCraftedEvent(player, allowed, menu.getSlot(1).container));
+        helper.assertTrue(menu.getCarried() == allowed, "an unlocked output should stay");
+        helper.succeed();
+    }
+
+    /** A tank of another mod can throw in the middle of a transfer. Pipes must not be judged against that player after. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void throwingTank_leavesNoActorBehind(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        FluidTank broken = new FluidTank(1000) {
+            @Override
+            public FluidStack drain(int maxDrain, FluidAction action) {
+                throw new IllegalStateException("broken tank");
+            }
+
+            @Override
+            public int fill(FluidStack resource, FluidAction action) {
+                throw new IllegalStateException("broken tank");
+            }
+
+            @Override
+            public FluidStack drain(FluidStack resource, FluidAction action) {
+                throw new IllegalStateException("broken tank");
+            }
+        };
+        expectThrow(helper, () -> FluidUtil.tryFillContainer(new ItemStack(Items.BUCKET), broken, 1000, player, true));
+        expectPipeWorks(helper, "filling");
+        expectThrow(helper, () -> FluidUtil.tryEmptyContainer(new ItemStack(Items.LAVA_BUCKET), broken, 1000, player, true));
+        expectPipeWorks(helper, "emptying");
+        expectThrow(helper, () -> FluidUtil.tryPlaceFluid(
+                player, helper.getLevel(), InteractionHand.MAIN_HAND,
+                helper.absolutePos(new BlockPos(4, 1, 4)), broken, new FluidStack(Fluids.LAVA, 1000)));
+        expectPipeWorks(helper, "placing");
+        helper.succeed();
+    }
+
+    private static void expectThrow(GameTestHelper helper, Runnable transfer) {
+        try {
+            transfer.run();
+        } catch (IllegalStateException expected) {
+            return;
+        }
+        helper.fail("the broken tank was not reached");
+    }
+
+    /** Moves water, which is locked for the player, with nobody attached. */
+    private static void expectPipeWorks(GameTestHelper helper, String after) {
+        FluidTank from = new FluidTank(1000);
+        from.setFluid(new FluidStack(Fluids.WATER, 1000));
+        FluidTank to = new FluidTank(1000);
+        helper.assertTrue(
+                FluidUtil.tryFluidTransfer(to, from, 1000, true).getAmount() == 1000,
+                "a pipe should move water after " + after + " threw");
+    }
+}

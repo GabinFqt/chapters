@@ -9,6 +9,10 @@
 - Datapack: the pack is enabled, `/reload` succeeded, and the file is `data/<namespace>/chapters/stages/<name>.json`. The stage id is `<namespace>:<name>`.
 - The behaviour you expected is a flag you set to `false`. Defaults are all on. See [[Restriction-flags]].
 
+## One kind of lock does nothing
+
+Search `logs/latest.log` for `Lock not enforced`. Another mod can change the same part of the game as Chapters. The game then starts without that lock, and the line says which one it is, such as `locked recipes in the smithing table`. Every other lock still works. Report it with the line and your mod list.
+
 ## It worked, then an edit did nothing
 
 KubeJS fires `ServerEvents.loaded` only when the server starts. No reload command runs it again.

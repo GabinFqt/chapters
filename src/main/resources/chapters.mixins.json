@@ -17,6 +17,6 @@
     "compat.mekanism.ChemicalUtilsMixin"
   ],
   "injectors": {
-    "defaultRequire": 1
+    "defaultRequire": 0
   }
 }

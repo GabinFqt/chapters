@@ -1,0 +1,141 @@
+package com.gabinx.chapters.hook;
+
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
+
+/**
+ * Tells at startup which locks have no hook in the game. Every injector of the mod is optional, so another mod that
+ * rewrites the same method costs one lock instead of the whole game; without this, nobody would know which.
+ * <p>
+ * The mixin plugin hands over each class it has changed, and {@link #reportMissing} looks for the calls to our
+ * handlers in them once mod loading has gone far enough. Nothing runs after that.
+ * <p>
+ * Not in the mixin package, whose classes the game may not load, and free of any game class.
+ */
+public final class HookCheck {
+    private static final Logger LOGGER = LoggerFactory.getLogger("chapters");
+
+    /** One injector: the method of the mixin, and the lock that does not work without it. */
+    public record Hook(String handler, String lock) {
+    }
+
+    /** One mixin, the class it changes, and the mod that class comes from ({@code null} when it is always there). */
+    public record HookedClass(String mixin, String target, String mod, List<Hook> hooks) {
+    }
+
+    public static final List<HookedClass> ALL = List.of(
+            new HookedClass("AbstractContainerMenuMixin", "net.minecraft.world.inventory.AbstractContainerMenu", null, List.of(
+                    new Hook("chapters$refuseLockedClick",
+                            "moving a locked item in a menu, or taking a locked result that still shows (the inventory check still runs every second)"),
+                    new Hook("chapters$holdChemicalActor", "moving a locked Mekanism chemical through a menu"))),
+            new HookedClass("AbstractFurnaceBlockEntityMixin", "net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity", null, List.of(
+                    new Hook("chapters$hideLockedRecipe", "locked recipes in furnaces, blast furnaces and smokers"))),
+            new HookedClass("BucketItemMixin", "net.minecraft.world.item.BucketItem", null, List.of(
+                    new Hook("chapters$blockFill", "filling a bucket with a locked fluid"),
+                    new Hook("chapters$blockEmpty", "emptying a bucket of a locked fluid"))),
+            new HookedClass("CrafterBlockMixin", "net.minecraft.world.level.block.CrafterBlock", null, List.of(
+                    new Hook("chapters$hideLockedRecipe", "locked recipes in Crafters"))),
+            new HookedClass("CrafterMenuMixin", "net.minecraft.world.inventory.CrafterMenu", null, List.of(
+                    new Hook("chapters$hideLockedPreview", "hiding a locked result in the Crafter screen (the block itself has its own check)"))),
+            new HookedClass("CraftingMenuMixin", "net.minecraft.world.inventory.CraftingMenu", null, List.of(
+                    new Hook("chapters$hideLockedResult", "hiding a locked result in the crafting grids (taking it has its own check)"))),
+            new HookedClass("FluidUtilMixin", "net.neoforged.neoforge.fluids.FluidUtil", null, List.of(
+                    new Hook("chapters$holdFillActor", "filling a container with a locked fluid from a tank"),
+                    new Hook("chapters$holdEmptyActor", "emptying a container of a locked fluid into a tank"),
+                    new Hook("chapters$gatePlaceFluid", "placing a locked fluid from a container of another mod"),
+                    new Hook("chapters$blockTransferByAmount", "moving a locked fluid between a container and a tank"),
+                    new Hook("chapters$blockTransferByStack", "moving an exact amount of a locked fluid between a container and a tank"))),
+            new HookedClass("SmithingMenuMixin", "net.minecraft.world.inventory.SmithingMenu", null, List.of(
+                    new Hook("chapters$hideLockedResult", "locked recipes in the smithing table"))),
+            new HookedClass("StonecutterMenuMixin", "net.minecraft.world.inventory.StonecutterMenu", null, List.of(
+                    new Hook("chapters$rememberPlayer", "locked recipes in the stonecutter"),
+                    new Hook("chapters$hideLockedResult", "locked recipes in the stonecutter"))),
+            new HookedClass("ChemicalUtilsMixin", "mekanism.api.chemical.ChemicalUtils", "mekanism", List.of(
+                    new Hook("chapters$gateInsertHandler", "inserting a locked chemical"),
+                    new Hook("chapters$gateInsertTanks", "inserting a locked chemical into a tank"),
+                    new Hook("chapters$gateExtractLongHandler", "extracting an amount of a locked chemical"),
+                    new Hook("chapters$gateExtractLongTanks", "extracting an amount of a locked chemical from a tank"),
+                    new Hook("chapters$gateExtractStackHandler", "extracting a locked chemical"),
+                    new Hook("chapters$gateExtractStackTanks", "extracting a locked chemical from a tank"))));
+
+    /** Changed classes by the simple name of the mixin. MixinExtras may still work on them after the plugin is told. */
+    private static final Map<String, ClassNode> APPLIED = new ConcurrentHashMap<>();
+
+    private static volatile List<Hook> missingAtStartup = List.of();
+
+    private HookCheck() {
+    }
+
+    /** From the mixin plugin, each time a mixin of the mod has been applied. */
+    public static void applied(String mixinClassName, ClassNode target) {
+        APPLIED.put(mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1), target);
+    }
+
+    /** Loads the hooked classes, which applies their mixins, then writes one warning for each hook that is missing. */
+    public static void reportMissing(Predicate<String> isModLoaded) {
+        List<Hook> found = new ArrayList<>();
+        for (HookedClass hooked : ALL) {
+            if (hooked.mod() != null && !isModLoaded.test(hooked.mod())) {
+                continue;
+            }
+            load(hooked.target());
+            for (Hook hook : missing(hooked, APPLIED.remove(hooked.mixin()))) {
+                LOGGER.warn(
+                        "Lock not enforced: {}. {}.{} found no place in {}, which another mod probably changes",
+                        hook.lock(), hooked.mixin(), hook.handler(), hooked.target());
+                found.add(hook);
+            }
+        }
+        missingAtStartup = List.copyOf(found);
+    }
+
+    /** What {@link #reportMissing} warned about. */
+    public static List<Hook> missingAtStartup() {
+        return missingAtStartup;
+    }
+
+    private static void load(String className) {
+        try {
+            Class.forName(className, false, HookCheck.class.getClassLoader());
+        } catch (ClassNotFoundException e) {
+            LOGGER.debug("{} does not exist", className);
+        }
+    }
+
+    /** @param target the class after its mixins, {@code null} when ours was not applied at all */
+    public static List<Hook> missing(HookedClass hooked, ClassNode target) {
+        List<Hook> missing = new ArrayList<>();
+        for (Hook hook : hooked.hooks()) {
+            if (target == null || !isCalled(target, hook.handler())) {
+                missing.add(hook);
+            }
+        }
+        return missing;
+    }
+
+    /** Mixin merges a handler into the class whether it found a place for it or not: only a call to it counts. */
+    private static boolean isCalled(ClassNode target, String handler) {
+        for (MethodNode method : target.methods) {
+            // Mixin adds a prefix to the name, and MixinExtras bridges that carry it too.
+            if (method.name.contains(handler)) {
+                continue;
+            }
+            for (AbstractInsnNode instruction : method.instructions) {
+                if (instruction instanceof MethodInsnNode call && call.name.contains(handler)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}

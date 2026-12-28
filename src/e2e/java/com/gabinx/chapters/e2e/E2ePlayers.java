@@ -83,11 +83,11 @@ public final class E2ePlayers {
         }
     }
 
+    /** In survival: no lock stops a creative player. */
     public static Joined join(GameTestHelper helper) {
-        return join(helper, true);
+        return join(helper, false);
     }
 
-    /** {@code creative} is false for crafting tests, where creative click behavior would hide a blocked take. */
     public static Joined join(GameTestHelper helper, boolean creative) {
         UUID uuid = UUID.randomUUID();
         String name = ("e" + uuid.toString().replace("-", "")).substring(0, 16);
@@ -100,6 +100,12 @@ public final class E2ePlayers {
     /** Logs a player who left back in from their player file. They stay where the login puts them. */
     public static Joined rejoin(GameTestHelper helper, ServerPlayer left) {
         return connect(helper.getLevel(), left.getGameProfile(), left.isCreative());
+    }
+
+    /** Logs a player out and in again as a builder. */
+    public static ServerPlayer rejoinInCreative(GameTestHelper helper, ServerPlayer player) {
+        player.server.getPlayerList().remove(player);
+        return connect(helper.getLevel(), player.getGameProfile(), true).player();
     }
 
     private static Joined connect(ServerLevel level, GameProfile profile, boolean creative) {

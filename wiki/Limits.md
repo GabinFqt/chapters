@@ -6,6 +6,8 @@ What Chapters actually stops, and what it leaves alone. Flag names are documente
 
 Chapters blocks locked recipe ids and craft-locked items on the **vanilla crafting grid** (the 2x2 inventory grid and the 3x3 table).
 
+The crafting terminals of **Applied Energistics 2** (1.21), wireless ones too, still show a locked result. Clicking it gives nothing and costs nothing.
+
 The crafting grid of another mod can show a locked result and let the player take it. Chapters then removes the output and puts the ingredients back into the grid. They are lost in two cases: the recipe gives something back, like the buckets of a cake, or that mod fills its grid from a network.
 
 ## Vanilla stations
@@ -15,15 +17,18 @@ The same locks also apply to these blocks, on **1.21** and on **26** (from 1.8 a
 | Block | Whose stages count |
 | --- | --- |
 | Smithing table, stonecutter | The player using it |
-| Furnace, blast furnace, smoker, Crafter | The player who **placed** it, or that player's FTB team |
+| Campfire | The player who puts the food on it |
+| Furnace, blast furnace, smoker, Crafter, brewing stand | The player who **placed** it, or that player's FTB team |
 
 The stonecutter still lists a locked recipe. Choosing it gives nothing. A result that was already on screen when the player lost the stage cannot be taken either.
 
 A locked furnace does not burn fuel and does not consume its input. A locked Crafter clicks and keeps its ingredients. Both start again as soon as the owner gains the stage. They keep following the owner's stages while the owner is offline.
 
-A furnace or a Crafter with **no known owner** is never locked:
+A potion has no recipe id, so a brewing stand only looks at what comes out: the item (a potion, a splash potion or a lingering potion), or one effect when the entry has `components`. A locked brew does not start, and one that was running stops. Food that is already on a campfire finishes, and a machine that puts food on one is free.
 
-- It was placed before you updated Chapters. Existing bases keep working. Break it and place it again to give it an owner.
+A furnace, a brewing stand or a Crafter with **no known owner** is never locked:
+
+- It was placed before you updated Chapters (1.10 for brewing stands). Existing bases keep working. Break it and place it again to give it an owner.
 - It came with a structure, a command, or a block placer from another mod.
 
 The result slot is not guarded. Another player can take what the owner's furnace smelted, and a player without the stage can use the furnace of a player who has it.
@@ -33,15 +38,16 @@ Without FTB Teams, two players who share a base do not share stages. A furnace p
 To leave the stations open:
 
 - For one entry or one stage: `preventStationCraft: false`. See [[Restriction-flags]].
-- For every furnace and Crafter: `lockMachinesByOwner = false` in `config/chapters-common.toml`. Smithing tables and stonecutters stay locked.
+- For every furnace, brewing stand and Crafter: `lockMachinesByOwner = false` in `config/chapters-common.toml`. Smithing tables, stonecutters and campfires stay locked.
 
 ## Machines that still craft
 
-- Campfires and brewing stands
 - Create mechanical crafters and other mod crafters
 - Machines from other mods. A modded furnace is covered only if it is built on the vanilla one and keeps its tick
 
 These machines find their recipes in their own way, and many keep the answer in a cache shared by every machine of the server. Hiding a recipe from one player there could hide it from everybody.
+
+When the stages load, Chapters looks for locked recipes of these machines. It writes one warning in the log for each recipe type, such as `ae2:inscriber`, with the number of recipes that stay open, and tells the operators in chat at login. `/chapters problems` lists them too. Set `preventStationCraft: false` on an entry to say that this is meant. A machine of another mod that uses the recipes of a vanilla block, such as an electric furnace, is not counted. One that asks `MachineGate` before it crafts is counted, because Chapters only sees its recipes.
 
 JEI and EMI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or keep the player out of the machine with a quest.
 
@@ -55,17 +61,33 @@ An item that reaches the inventory without a pickup or a click (`/give`, a quest
 
 These are not checked:
 
-- Slots added by other mods, such as Curios or backpacks
+- Slots added by other mods, except those of Curios: see below
 - Items already inside a machine or a crafting grid
-- Items inside a shulker box, a bundle, or another container the player carries. The container is free, and its content is locked when it comes out
 - Blocks of a locked item that already stand in the world. Chapters locks the item, not the block
 - Machines that act as a player (fake players). No lock applies to them, for items, fluids, pickup, or crafting. See [[Restriction-flags]]
+
+### Curios slots
+
+On 1.21, with Curios, a locked item does not go into a Curios slot. One that is already there is taken off when the player loses the stage. An item that they may hold but not use goes back to the inventory.
+
+### Containers the player carries
+
+A locked item inside a shulker box, a bundle or a backpack counts as carried: it is thrown out like one in the inventory, and the container stays. This also covers containers inside containers, up to four deep, and a backpack worn in a Curios slot.
+
+- **Shulker boxes and bundles** are opened when their content has changed, within a second.
+- **Backpacks and other containers** do not say when they change. They are opened when the player closes a screen, picks one up, logs in or loses a stage, and when definitions reload. An upgrade that fills a backpack on its own, such as a magnet, is seen at the next of these moments. The pickup upgrade of Sophisticated Backpacks leaves a locked item on the ground.
+- Nothing is thrown out while a screen is open.
+- A container that gives nothing to other mods, a stack of several filled containers, and an ender chest are not checked.
+
+To leave one container alone, such as a bag that opens a storage shared between players, add it to the item tag `chapters:unchecked_containers`. To turn all of this off, set `checkCarriedContainers = false` in `config/chapters-common.toml`.
 
 ### Items the lock throws out
 
 They wait on the ground for their owner. This includes items a player already had when they lose a stage, or when a `/reload` locks something new. They do not despawn, and fire, lava and explosions do not destroy them. The owner can take them back once the item is unlocked. With FTB Teams and shared stages, the other members of the owner's team can take them too. Nobody else can, not even a player who has the stage.
 
-They can still be lost: a hopper or a machine can collect them, and the void destroys them. When 128 such stacks already lie around one place, the next ones are ordinary drops that despawn after 5 minutes. This is for a machine or a script that gives a locked item again and again.
+Hoppers leave them, and so do the magnets and collectors that respect the pickup delay or the `PreventRemoteMovement` mark of an item. When they fall into the void, or when 128 such stacks already lie around one place, the world keeps up to 128 stacks for the player. They get them back as soon as they may hold them.
+
+They can still be lost: a machine that ignores both marks can collect them, and `/kill` or a mod that clears items on the ground deletes them. When the world already keeps 128 stacks for the player, the next ones are ordinary drops that despawn after 5 minutes. This is for a machine or a script that gives a locked item again and again.
 
 ## Pipes and automation
 
@@ -132,7 +154,7 @@ Travel into a locked dimension is cancelled: portals, `/tp`, ender pearls, vehic
 
 A bed or a respawn anchor in a locked dimension does not help: the player is sent to the Overworld spawn right after the respawn.
 
-It can also close the way out of the End. The exit portal leads to the player's respawn point, so when that point is in a locked dimension, the portal should do nothing for a player who has already seen the credits. Setting another respawn point or dying gets them out. This comes from reading the game code and was not tested.
+The exit portal of the End leads to the player's respawn point. When that point is in a locked dimension, the portal leads to the Overworld spawn instead.
 
 A player who is already inside is sent to the **Overworld spawn** on login, on respawn, when they lose the stage, and when definitions reload.
 

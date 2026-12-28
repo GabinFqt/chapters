@@ -8,6 +8,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class ChaptersConfig {
     public static final ModConfigSpec.BooleanValue SYNC_WITH_FTB_TEAMS;
     public static final ModConfigSpec.BooleanValue KEEP_PARTY_STAGES_ON_LEAVE;
+    public static final ModConfigSpec.BooleanValue CHECK_CARRIED_CONTAINERS;
     public static final ModConfigSpec.BooleanValue LOCK_MACHINES_BY_OWNER;
     public static final ModConfigSpec.BooleanValue STRICT_LOADING;
     public static final ModConfigSpec.BooleanValue SHOW_STAGE_NAMES;
@@ -28,16 +29,26 @@ public final class ChaptersConfig {
                 .define("syncWithFtbTeams", true);
         KEEP_PARTY_STAGES_ON_LEAVE = builder
                 .comment(
-                        "When true (default), a player who leaves a party keeps a copy of all its stages. When false, they",
-                        "keep only the stages they had when they joined and those they were given themselves in the party",
-                        "(a Stage Reward they claimed, a command or a script on them). A stage given to the whole team stays",
-                        "with the party.")
-                .define("keepPartyStagesOnLeave", true);
+                        "When false (default), a player who leaves a party keeps the stages they had when they joined and",
+                        "those they were given themselves in the party (a Stage Reward they claimed, a command or a script",
+                        "on them). A stage given to the whole team stays with the party, like its quest progress. When",
+                        "true, they leave with a copy of all its stages, so one visit to an advanced party unlocks",
+                        "everything it has.")
+                .define("keepPartyStagesOnLeave", false);
+        builder.pop();
+        builder.push("inventory");
+        CHECK_CARRIED_CONTAINERS = builder
+                .comment(
+                        "When true (default), a locked item inside a shulker box, bundle or backpack that a player carries is",
+                        "thrown out like one in the inventory. They are opened when their content changes or a screen closes,",
+                        "never on every tick. The item tag chapters:unchecked_containers lists containers to leave alone,",
+                        "such as a bag that opens a storage shared between players. When false, their content is free.")
+                .define("checkCarriedContainers", true);
         builder.pop();
         builder.push("machines");
         LOCK_MACHINES_BY_OWNER = builder
                 .comment(
-                        "When true (default), furnaces, blast furnaces, smokers and Crafters refuse a craft that is locked",
+                        "When true (default), furnaces, blast furnaces, smokers, brewing stands and Crafters refuse a craft that is locked",
                         "for the player who placed them (or for that player's FTB team). A machine with no known owner,",
                         "such as one placed before this option existed, always crafts. When false, these blocks always craft.",
                         "One entry can opt out with the preventStationCraft flag instead.")
@@ -82,6 +93,10 @@ public final class ChaptersConfig {
 
     public static boolean keepPartyStagesOnLeave() {
         return KEEP_PARTY_STAGES_ON_LEAVE.get();
+    }
+
+    public static boolean checkCarriedContainers() {
+        return CHECK_CARRIED_CONTAINERS.get();
     }
 
     public static boolean strictLoading() {

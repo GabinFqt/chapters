@@ -3,9 +3,11 @@ package com.gabinx.chapters;
 import com.gabinx.chapters.command.ChaptersCommand;
 import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
+import com.gabinx.chapters.compat.curios.CuriosCompat;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
 import com.gabinx.chapters.compat.mekanism.MekanismCompat;
+import com.gabinx.chapters.event.CarriedContainers;
 import com.gabinx.chapters.event.CauldronHandler;
 import com.gabinx.chapters.event.CraftingHandler;
 import com.gabinx.chapters.event.DimensionHandler;
@@ -15,8 +17,10 @@ import com.gabinx.chapters.event.LoadingProblems;
 import com.gabinx.chapters.event.MachineOwnerHandler;
 import com.gabinx.chapters.event.PickupHandler;
 import com.gabinx.chapters.event.PlayerJoinHandler;
+import com.gabinx.chapters.event.ReturnedItems;
 import com.gabinx.chapters.event.ServerStopHandler;
 import com.gabinx.chapters.event.StageEffectsHandler;
+import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.message.ChaptersMessages;
@@ -58,8 +62,9 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListener);
         NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> StageManager.get().onTagsUpdated(event));
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> StageManager.get().onServerStarted(event));
+        NeoForge.EVENT_BUS.addListener(UnenforcedRecipes::onServerStarted);
         NeoForge.EVENT_BUS.addListener(CauldronHandler::onUseOnBlock);
-        NeoForge.EVENT_BUS.addListener(PickupHandler::onPickup);
+        PickupHandler.register(NeoForge.EVENT_BUS);
         ItemUseHandler.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onCrafted);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onServerTick);
@@ -68,6 +73,10 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlaced);
         NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlayerSaved);
         NeoForge.EVENT_BUS.addListener(InventoryAuditor::onTick);
+        NeoForge.EVENT_BUS.addListener(InventoryAuditor::onGameModeChange);
+        NeoForge.EVENT_BUS.addListener(CarriedContainers::onMenuClosed);
+        NeoForge.EVENT_BUS.addListener(CarriedContainers::onPickedUp);
+        NeoForge.EVENT_BUS.addListener(ReturnedItems::onLeaveLevel);
         NeoForge.EVENT_BUS.addListener(DimensionHandler::onTravel);
         NeoForge.EVENT_BUS.addListener(ChaptersKubeJSBridge::onServerTickPost);
         // After the line above, which adds the stages of scripts.
@@ -85,6 +94,7 @@ public final class Chapters {
 
         FtbCompat.bootstrap();
         MekanismCompat.bootstrap();
+        CuriosCompat.bootstrap();
 
         RecipeViewerBootstrap.logDetectedRecipeViewers();
     }

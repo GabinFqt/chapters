@@ -12,9 +12,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.ResultContainer;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
@@ -106,6 +108,39 @@ public class HookGameTests {
         helper.assertTrue(menu.getCarried().getCount() == 5 && matrix.getItem(3).isEmpty(),
                 "a click after the craft should not double an ingredient");
         helper.succeed();
+    }
+
+    /**
+     * The order of the crafting terminal of AE2 ({@code CraftingTermSlot#craftItem}): the event first, with the grid as a
+     * plain container, then the stack goes to the cursor or the inventory. src/e2eae2 has the real terminal.
+     */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void outputHandedOverAfterTheEvent_isRefused(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        SimpleContainer spyglass = new SimpleContainer(9);
+        spyglass.setItem(1, new ItemStack(Items.AMETHYST_SHARD));
+        spyglass.setItem(4, new ItemStack(Items.COPPER_INGOT));
+        spyglass.setItem(7, new ItemStack(Items.COPPER_INGOT));
+        SimpleContainer planks = new SimpleContainer(9);
+        planks.setItem(0, new ItemStack(Items.BIRCH_LOG));
+
+        helper.assertTrue(handOver(player, spyglass, Items.SPYGLASS).isEmpty(), "a locked recipe should give nothing");
+        helper.assertTrue(handOver(player, planks, Items.BIRCH_PLANKS).isEmpty(), "a locked item should give nothing");
+        E2eSupport.grant(player, E2eStages.RECIPE_SPYGLASS);
+        E2eSupport.grant(player, E2eStages.PLANKS);
+        helper.assertTrue(handOver(player, spyglass, Items.SPYGLASS).is(Items.SPYGLASS), "the stage should open the recipe");
+        helper.assertTrue(handOver(player, planks, Items.BIRCH_PLANKS).is(Items.BIRCH_PLANKS), "the stage should open the item");
+        helper.succeed();
+    }
+
+    private static ItemStack handOver(ServerPlayer player, Container grid, Item output) {
+        ItemStack crafted = new ItemStack(output);
+        NeoForge.EVENT_BUS.post(new PlayerEvent.ItemCraftedEvent(player, crafted, grid));
+        player.containerMenu.setCarried(crafted);
+        ItemStack got = player.containerMenu.getCarried().copy();
+        player.containerMenu.setCarried(ItemStack.EMPTY);
+        return got;
     }
 
     private static void craftLocked(ServerPlayer player, CraftingMenu menu) {

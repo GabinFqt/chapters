@@ -73,13 +73,13 @@ public final class LockResolver {
             StageBook book = StageManager.get().book();
             // Most items are in no stage: answer those before reading the player's stages.
             return book.isListed(ContentKind.ITEM, itemId)
-                    && !isExemptFromActionLocks(player)
+                    && !isFree(player)
                     && book.isStackRestricted(
                             itemId, null, stack, EffectiveStages.view(serverPlayer), Restriction.USE);
         }
         return player.level().isClientSide()
                 && player.isLocalPlayer()
-                && !isExemptFromActionLocks(player)
+                && !isFree(player)
                 && (isBlockedLocally(ContentKind.ITEM, itemId, Restriction.USE)
                         || ClientStageIndices.isVariantRestricted(itemId, stack, Restriction.USE));
     }
@@ -94,10 +94,18 @@ public final class LockResolver {
     }
 
     /**
-     * Players the use, equip and menu-click locks skip: machines, like for every other lock, and creative and
-     * spectator players, who build and test the pack.
+     * Whether no lock stops {@code player}. One rule for all of them, so that nobody has to remember which lock follows
+     * which:
+     * <ul>
+     * <li>A player in <b>creative or spectator mode</b> builds and tests the pack. Nothing is refused to them: not
+     * holding, using, wearing, picking up, crafting, moving fluids and chemicals, or travelling. Back in survival,
+     * every lock holds again, and the inventory check throws out what they may not hold within a second.</li>
+     * <li>A <b>fake player</b> is a machine: see {@link #isMachine}.</li>
+     * </ul>
+     * Every hook and handler that has a player asks this, on the client too, where the use of an item is predicted. Two
+     * things look at stages and not at the game mode: what JEI and EMI hide, and a machine that follows its owner.
      */
-    public static boolean isExemptFromActionLocks(Player player) {
+    public static boolean isFree(Player player) {
         return isMachine(player) || player.isCreative() || player.isSpectator();
     }
 
@@ -127,7 +135,7 @@ public final class LockResolver {
      * {@link ClientStageCache} so a blocked bucket use does not visually succeed.
      */
     public static boolean isFluidLocked(Player player, Fluid fluid) {
-        if (player == null || fluid == null || fluid == Fluids.EMPTY) {
+        if (player == null || fluid == null || fluid == Fluids.EMPTY || isFree(player)) {
             return false;
         }
         FluidStack stack = new FluidStack(fluid, 1000);
@@ -174,6 +182,9 @@ public final class LockResolver {
 
     /** For content of any kind, on both sides. On a client only for the flags the kind sends there. */
     public static boolean isBlocked(Player player, ContentKind kind, ResourceLocation id, Restriction restriction) {
+        if (isFree(player)) {
+            return false;
+        }
         if (player instanceof ServerPlayer serverPlayer) {
             return isContentRestricted(serverPlayer, kind, id, restriction);
         }

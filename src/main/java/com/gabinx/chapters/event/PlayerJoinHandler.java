@@ -21,6 +21,7 @@ public final class PlayerJoinHandler {
         if (event.getEntity() instanceof ServerPlayer player) {
             StageChanges.forget(player);
             StageSync.forget(player);
+            CarriedContainers.forget(player);
         }
     }
 
@@ -37,6 +38,7 @@ public final class PlayerJoinHandler {
         if (event.getEntity() instanceof ServerPlayer player) {
             StageSync.sendStages(player);
             DimensionHandler.auditNow(player);
+            ReturnedItems.giveBack(player);
         }
     }
 }

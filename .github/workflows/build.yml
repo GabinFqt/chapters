@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Exact count, so a test that silently stops registering fails CI. Bump it with every GameTest you add or remove.
-      EXPECTED_GAMETESTS: "112"
+      EXPECTED_GAMETESTS: "125"
     steps:
       - uses: actions/checkout@v5
 
@@ -297,6 +297,50 @@ jobs:
       - name: Require a passing GameTest summary
         if: always()
         run: ./scripts/require-gametests.sh run-mek/logs/latest.log "$EXPECTED_MEK_GAMETESTS"
+
+  # Chapters with AE2 and its crafting terminal.
+  gametest-ae2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Same rule as EXPECTED_GAMETESTS, for src/e2eae2.
+      EXPECTED_AE2_GAMETESTS: "3"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Game tests with AE2
+        run: chmod +x ./gradlew && ./gradlew runAe2GameTestServer --no-daemon
+
+      - name: Require a passing GameTest summary
+        if: always()
+        run: ./scripts/require-gametests.sh run-ae2/logs/latest.log "$EXPECTED_AE2_GAMETESTS"
+
+  # Chapters with Curios and Sophisticated Backpacks.
+  gametest-curios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Same rule as EXPECTED_GAMETESTS, for src/e2ecurios.
+      EXPECTED_CURIOS_GAMETESTS: "5"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Game tests with Curios
+        run: chmod +x ./gradlew && ./gradlew runCuriosGameTestServer --no-daemon
+
+      - name: Require a passing GameTest summary
+        if: always()
+        run: ./scripts/require-gametests.sh run-curios/logs/latest.log "$EXPECTED_CURIOS_GAMETESTS"
 
   client-e2e-mekanism:
     runs-on: ubuntu-latest

@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.mekanism;
 
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import mekanism.api.fluid.IExtendedFluidTank;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,12 +22,13 @@ public abstract class FluidUtilsMixin {
     private static void chapters$refuseLockedFluid(
             Player player, InteractionHand hand, ItemStack held, IExtendedFluidTank tank, CallbackInfoReturnable<Boolean> cir
     ) {
-        if (!(player instanceof ServerPlayer serverPlayer)) {
+        if (!(player instanceof ServerPlayer serverPlayer) || LockResolver.isFree(player)) {
             return;
         }
         // A tank that is not empty only exchanges its own fluid.
         FluidStack moved = tank.isEmpty() ? FluidUtil.getFluidContained(held).orElse(FluidStack.EMPTY) : tank.getFluid();
         if (LockResolver.isFluidRestricted(serverPlayer, moved, Restriction.TRANSFER)) {
+            LockMessages.fluid(serverPlayer, moved.getFluid());
             cir.setReturnValue(false);
         }
     }

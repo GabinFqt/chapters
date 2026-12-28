@@ -130,7 +130,7 @@ final class FtbTeamsListeners {
 
     /**
      * Party leave: write what the player leaves with onto their personal team, no longer synced with the party. By
-     * default that is a copy of the party's stages; see {@link ChaptersConfig#keepPartyStagesOnLeave()}.
+     * default that is what they earned themselves, not a copy of the party's stages; see {@link ChaptersConfig#keepPartyStagesOnLeave()}.
      */
     private static void onLeftParty(PlayerLeftPartyTeamEvent event) {
         if (!TeamStageOwnership.isOn()) {

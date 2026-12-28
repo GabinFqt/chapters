@@ -17,8 +17,10 @@ public final class E2eStages {
     public static final ResourceLocation OR_B = id("e2e_or_b");
     public static final ResourceLocation USE = id("e2e_use");
     public static final ResourceLocation BIG = id("e2e_big");
-    /** Smithing, stonecutting and Crafter recipes by id, and the green dye item for furnaces. */
+    /** Smithing, stonecutting and Crafter recipes by id, the green dye item for furnaces and splash potions. */
     public static final ResourceLocation STATIONS = id("e2e_stations");
+
+    public static final ResourceLocation NETHER_TRAVEL = id("e2e_nether_travel");
 
     /** Arrows: no pickup, but they may stay in the inventory. */
     public static final ResourceLocation ARROWS = id("e2e_arrows");

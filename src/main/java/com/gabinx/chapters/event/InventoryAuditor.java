@@ -19,7 +19,9 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.BundleContents;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,10 +31,24 @@ public final class InventoryAuditor {
     /** Mark in the entity data of a stack this class has dropped. */
     private static final String DROPPED_BY_LOCK = "chapters:dropped_by_lock";
 
-    /** Around one place. Stacks beyond it are ordinary drops: three full inventories fit. */
+    /** Many mods read this mark of an item on the ground: their magnets leave it there. */
+    private static final String NO_MAGNET = "PreventRemoteMovement";
+
+    /** Around one place: three full inventories fit. Stacks beyond it go to {@link ReturnedItems}. */
     private static final int MAX_WAITING_STACKS = 128;
 
+    private static ExtraSlots extraSlots = ExtraSlots.NONE;
+
     private InventoryAuditor() {
+    }
+
+    /** Called once while the mod is constructed, by the bridge of a mod that adds slots to players. */
+    public static void useExtraSlots(ExtraSlots slots) {
+        extraSlots = slots;
+    }
+
+    static List<? extends IItemHandlerModifiable> extraSlots(ServerPlayer player) {
+        return extraSlots.of(player);
     }
 
     /**
@@ -43,14 +59,40 @@ public final class InventoryAuditor {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        if (player.tickCount % 20 == 0) {
-            auditNow(player);
+        if (player.tickCount % 20 != 0) {
+            return;
         }
+        // The first check after a login is a full one. Not at the login itself: a team may still be loading.
+        if (CarriedContainers.knows(player)) {
+            auditNow(player);
+            CarriedContainers.checkChanged(player);
+        } else {
+            auditAll(player);
+            DimensionHandler.auditNow(player);
+        }
+    }
+
+    /** Back in survival, the locks hold again: the next check is a full one, like after a login. */
+    public static void onGameModeChange(PlayerEvent.PlayerChangeGameModeEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            CarriedContainers.forget(player);
+        }
+    }
+
+    /**
+     * After a login, and when the stages of the player or the locks have changed: also looks where nothing can have
+     * changed since the last time, or where another event tells about a change.
+     */
+    static void auditAll(ServerPlayer player) {
+        auditNow(player);
+        auditExtraSlots(player);
+        CarriedContainers.checkAll(player);
+        ReturnedItems.giveBack(player);
     }
 
     public static void auditNow(ServerPlayer player) {
         StageBook book = StageManager.get().book();
-        if (book.hasNoItemOrFluidLocks() || LockResolver.isMachine(player)) {
+        if (book.hasNoItemOrFluidLocks() || LockResolver.isFree(player)) {
             return;
         }
         Inventory inventory = player.getInventory();
@@ -97,6 +139,51 @@ public final class InventoryAuditor {
     }
 
     /**
+     * Whether a player may not have {@code stack} in a slot of another mod, where an item works just by being there.
+     * On the client only {@code preventUse} is known.
+     */
+    public static boolean refusesWearing(Player player, ItemStack stack) {
+        return LockResolver.isUseLocked(player, stack)
+                || player instanceof ServerPlayer serverPlayer
+                        && !LockResolver.isFree(player)
+                        && LockResolver.isRestricted(serverPlayer, stack, Restriction.INVENTORY);
+    }
+
+    /** Before the first check after a login, a team may still be loading: that check then looks at these slots too. */
+    public static void auditExtraSlotsOnChange(ServerPlayer player) {
+        if (CarriedContainers.knows(player)) {
+            auditExtraSlots(player);
+        }
+    }
+
+    /** The same as for armour: a stack the player may hold goes to the inventory, any other one is thrown out. */
+    public static void auditExtraSlots(ServerPlayer player) {
+        if (StageManager.get().book().hasNoItemOrFluidLocks() || LockResolver.isFree(player)) {
+            return;
+        }
+        for (IItemHandlerModifiable slots : extraSlots(player)) {
+            for (int slot = 0; slot < slots.getSlots(); slot++) {
+                ItemStack worn = slots.getStackInSlot(slot);
+                if (worn.isEmpty() || !refusesWearing(player, worn)) {
+                    continue;
+                }
+                ItemStack moved = worn.copy();
+                slots.setStackInSlot(slot, ItemStack.EMPTY);
+                if (!LockResolver.isRestricted(player, moved, Restriction.INVENTORY)) {
+                    player.getInventory().add(moved);
+                }
+                if (!moved.isEmpty()) {
+                    ItemStack left = dropLocked(player, moved);
+                    if (!left.isEmpty()) {
+                        slots.setStackInSlot(slot, left);
+                    }
+                }
+                LockMessages.use(player, worn);
+            }
+        }
+    }
+
+    /**
      * Throws a locked stack on the ground, marked so the pickup handler does not hand it back while it is locked. The
      * caller has already taken the stack from the player, and a mod can refuse the throw ({@code ItemTossEvent}): the
      * stack is then put on the ground without asking.
@@ -104,6 +191,10 @@ public final class InventoryAuditor {
      * @return what could not leave the player and must be put back, almost always empty
      */
     static ItemStack dropLocked(ServerPlayer player, ItemStack stack) {
+        boolean waits = canThrowOut(player);
+        if (!waits && ReturnedItems.get(player.server).hold(player.getUUID(), stack)) {
+            return ItemStack.EMPTY;
+        }
         ItemStack kind = stack.copy();
         int before = countOf(player, kind);
         ItemEntity entity = player.drop(stack, false);
@@ -121,27 +212,36 @@ public final class InventoryAuditor {
                 return left;
             }
         }
-        keepForOwner(player, entity);
+        entity.getPersistentData().putBoolean(DROPPED_BY_LOCK, true);
+        if (waits) {
+            keepForOwner(player, entity);
+        }
         return ItemStack.EMPTY;
     }
 
-    /**
-     * The player did not choose to throw this, and may not be allowed to pick it up again for hours. So the stack waits:
-     * no despawn, no fire or lava, and nobody outside their team picks it up (see {@link PickupHandler}). All of it is state that the game already checks, so a
-     * waiting stack costs nothing more than any other. The limit is for whatever gives a locked item again and again.
-     */
-    private static void keepForOwner(ServerPlayer player, ItemEntity entity) {
-        int waiting = player.level().getEntitiesOfClass(
-                ItemEntity.class, entity.getBoundingBox().inflate(16), InventoryAuditor::wasDroppedByLock).size();
-        entity.getPersistentData().putBoolean(DROPPED_BY_LOCK, true);
-        if (waiting < MAX_WAITING_STACKS) {
-            entity.setUnlimitedLifetime();
-            entity.setInvulnerable(true);
-            entity.setTarget(player.getUUID());
-        }
+    /** Whether one more stack may wait around the player. The limit is for what gives a locked item again and again. */
+    static boolean canThrowOut(ServerPlayer player) {
+        return player.level().getEntitiesOfClass(
+                ItemEntity.class, player.getBoundingBox().inflate(16), InventoryAuditor::isKeptForOwner).size()
+                < MAX_WAITING_STACKS;
     }
 
-    private static int countOf(ServerPlayer player, ItemStack kind) {
+    /**
+     * The player did not choose to throw this, and may not be allowed to pick it up again for hours. So the stack
+     * waits: no despawn, no fire or lava, no magnet, no mob, and nobody outside their team picks it up. All of it is
+     * state that the game already checks, so a waiting stack costs nothing more than any other. The endless pickup
+     * delay is for what collects items without asking {@link PickupHandler}, which lets the owner through. Hoppers do
+     * not look at it: see {@code HopperBlockEntityMixin}. The void is for {@link ReturnedItems}.
+     */
+    private static void keepForOwner(ServerPlayer player, ItemEntity entity) {
+        entity.getPersistentData().putBoolean(NO_MAGNET, true);
+        entity.setUnlimitedLifetime();
+        entity.setInvulnerable(true);
+        entity.setNeverPickUp();
+        entity.setTarget(player.getUUID());
+    }
+
+    static int countOf(ServerPlayer player, ItemStack kind) {
         Inventory inventory = player.getInventory();
         int count = 0;
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
@@ -157,6 +257,11 @@ public final class InventoryAuditor {
         return entity.getPersistentData().getBoolean(DROPPED_BY_LOCK);
     }
 
+    /** Whether the stack waits for one player. The target comes first: ordinary drops have none, nor any data. */
+    public static boolean isKeptForOwner(ItemEntity entity) {
+        return entity.getTarget() != null && wasDroppedByLock(entity);
+    }
+
     /**
      * Whether a click would move a stack that {@code dropFromInventory} forces out: without this, a locked item could
      * go from a chest to a machine slot between two audits. Throwing it out of the menu stays possible, so a locked
@@ -166,7 +271,7 @@ public final class InventoryAuditor {
             AbstractContainerMenu menu, int slotId, int button, ClickType clickType, Player clicker) {
         if (!(clicker instanceof ServerPlayer player)
                 || StageManager.get().book().hasNoItemOrFluidLocks()
-                || LockResolver.isExemptFromActionLocks(player)) {
+                || LockResolver.isFree(player)) {
             return false;
         }
         Set<ResourceLocation> owned = EffectiveStages.view(player);
@@ -203,7 +308,7 @@ public final class InventoryAuditor {
         return contents == null || contents.isEmpty() ? ItemStack.EMPTY : contents.getItemUnsafe(0);
     }
 
-    private static boolean isForcedOut(ItemStack stack, Set<ResourceLocation> owned) {
+    static boolean isForcedOut(ItemStack stack, Set<ResourceLocation> owned) {
         return !stack.isEmpty() && LockResolver.isItemRestricted(stack, owned, Restriction.INVENTORY);
     }
 

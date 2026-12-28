@@ -49,7 +49,7 @@ public abstract class CraftingMenuMixin {
         CallbackInfo ci
     ) {
         ItemStack result = resultSlots.getItem(0);
-        if (result.isEmpty() || !(player instanceof ServerPlayer serverPlayer)) {
+        if (result.isEmpty() || !(player instanceof ServerPlayer serverPlayer) || LockResolver.isFree(player)) {
             return;
         }
 

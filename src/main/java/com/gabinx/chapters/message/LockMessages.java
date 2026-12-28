@@ -1,5 +1,6 @@
 package com.gabinx.chapters.message;
 
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.ServerState;
@@ -7,8 +8,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ResultContainer;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
@@ -50,9 +49,20 @@ public final class LockMessages {
         tell(player, "craft", stack.getItem(), stack.getHoverName(), LockResolver.stagesUnlockingItem(player, stack));
     }
 
-    /** The item is free, and the recipe that the open menu shows for it is not. */
-    public static void recipe(ServerPlayer player, ItemStack result) {
-        tell(player, "recipe", result.getItem(), result.getHoverName(), stagesOfShownRecipe(player));
+    /** The item is free, and this recipe for it is not. */
+    public static void recipe(ServerPlayer player, ItemStack result, ResourceLocation recipeId) {
+        tell(player, "recipe", result.getItem(), result.getHoverName(),
+                LockResolver.stagesUnlockingRecipe(player, recipeId));
+    }
+
+    /** The chemical cannot be moved. Mekanism knows its name. */
+    public static void chemical(ServerPlayer player, ResourceLocation chemical, Component name) {
+        tell(player, "fluid", chemical, name, LockResolver.stagesUnlocking(player, ContentKind.CHEMICAL, chemical));
+    }
+
+    /** What lies there, as an item or as an arrow in a block, cannot be picked up. */
+    public static void pickup(ServerPlayer player, ItemStack stack) {
+        tell(player, "pickup", stack.getItem(), stack.getHoverName(), LockResolver.stagesUnlockingItem(player, stack));
     }
 
     public static void fluid(Player player, Fluid fluid) {
@@ -71,7 +81,9 @@ public final class LockMessages {
     }
 
     static void onPickup(ItemEntityPickupEvent.Pre event) {
-        if (!event.canPickup().isFalse() || !(event.getPlayer() instanceof ServerPlayer player)) {
+        if (!event.canPickup().isFalse()
+                || !(event.getPlayer() instanceof ServerPlayer player)
+                || LockResolver.isFree(player)) {
             return;
         }
         Told last = LAST.get().get(player.getUUID());
@@ -82,18 +94,8 @@ public final class LockMessages {
         // Another mod can refuse a pickup too.
         if (LockResolver.isRestricted(player, stack, Restriction.PICKUP)
                 || LockResolver.isRestricted(player, stack, Restriction.INVENTORY)) {
-            tell(player, "pickup", stack.getItem(), stack.getHoverName(),
-                    LockResolver.stagesUnlockingItem(player, stack));
+            pickup(player, stack);
         }
-    }
-
-    private static Set<ResourceLocation> stagesOfShownRecipe(ServerPlayer player) {
-        for (Slot slot : player.containerMenu.slots) {
-            if (slot.container instanceof ResultContainer result && result.getRecipeUsed() != null) {
-                return LockResolver.stagesUnlockingRecipe(player, result.getRecipeUsed().id());
-            }
-        }
-        return Set.of();
     }
 
     private static void tell(Player player, String what, Object subject, Component name, Set<ResourceLocation> stages) {

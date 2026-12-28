@@ -54,10 +54,10 @@ Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse
 | Flag | Applies to | While locked and `true` |
 | --- | --- | --- |
 | `preventPickup` | Items | No picking the item up off the ground, including an arrow or a trident stuck in a block |
-| `dropFromInventory` | Items, and filled buckets of a locked fluid | Dropped from the inventory, about once a second, and again when the stage is removed. The stack on the cursor counts too, and a locked stack cannot be moved in a menu |
+| `dropFromInventory` | Items, and filled buckets of a locked fluid | Dropped from the inventory, about once a second, and again when the stage is removed. The stack on the cursor and the content of carried containers count too, and a locked stack cannot be moved in a menu |
 | `preventUse` | Items | The player cannot use it, place it, hit or break with it, wear it, or keep it in the offhand |
 | `preventCraft` | Items, recipe ids | The vanilla crafting grid will not produce it |
-| `preventStationCraft` | Items, recipe ids | The smithing table, stonecutter, furnaces, and Crafter will not produce it. Only while `preventCraft` is on too |
+| `preventStationCraft` | Items, recipe ids | The smithing table, stonecutter, furnaces, campfire, brewing stand, and Crafter will not produce it. Only while `preventCraft` is on too |
 | `hideInViewers` | Items, fluids, chemicals, recipes | Hidden in JEI and EMI. Its first name, `hideInJei`, still works |
 | `preventTransfer` | Fluids, chemicals | The player cannot place, fill, or transfer it (buckets, glass bottles, cauldrons, and tanks) |
 | `preventTravel` | Dimensions | Travel is cancelled, and a player already inside is sent back to the Overworld |
@@ -81,11 +81,15 @@ A filled bucket of a locked **fluid** is not covered here: `preventTransfer` on 
 
 ### Creative, spectator, and machines
 
-| Player | Use, wearing, and menu clicks | Everything else |
-| --- | --- | --- |
-| Survival, adventure | Locked | Locked |
-| Creative, spectator | Not locked | Locked. The inventory drop also runs in creative |
-| Fake player (a machine that acts as a player) | Not locked | Not locked |
+| Player | Locks |
+| --- | --- |
+| Survival, adventure | All of them |
+| Creative, spectator | None |
+| Fake player (a machine that acts as a player) | None |
+
+A player in creative builds and tests the pack: they can hold, use, craft, and move everything, and enter every dimension. Back in survival, every lock holds again, and what they may not hold is thrown out within a second. To test a lock, use survival.
+
+Two things follow the stages and not the game mode. JEI and EMI still hide locked content in creative. A furnace, a brewing stand or a Crafter that a builder placed follows the stages of that builder.
 
 No lock applies to a fake player: not for items, fluids, pickup, or crafting. It owns no stage, so a lock would still stop the machine after everybody has unlocked the content. Pipes are free for the same reason. To keep a player away from such a machine, lock the machine's item.
 

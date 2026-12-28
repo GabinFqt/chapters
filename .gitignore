@@ -24,6 +24,8 @@ run-e2e-emi-jei/
 run-gametest/
 run-bare/
 run-mek/
+run-ae2/
+run-curios/
 run-e2e-mek/
 run-e2e-mek-emi/
 run-perf/

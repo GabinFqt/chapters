@@ -136,6 +136,7 @@ public abstract class FluidUtilMixin {
     private static boolean chapters$isLocked(@Nullable Player player, FluidStack fluid) {
         if (fluid.isEmpty()
                 || !(player instanceof ServerPlayer serverPlayer)
+                || LockResolver.isFree(player)
                 || !LockResolver.isFluidRestricted(serverPlayer, fluid, Restriction.TRANSFER)) {
             return false;
         }

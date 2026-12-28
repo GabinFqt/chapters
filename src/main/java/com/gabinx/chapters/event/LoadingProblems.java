@@ -1,5 +1,6 @@
 package com.gabinx.chapters.event;
 
+import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.stage.ServerState;
@@ -14,9 +15,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
- * Locks that are off although the pack asks for them: a broken stage file, or a hook that found no place in the game.
+ * Locks that are off although the pack asks for them: a broken stage file, a hook that found no place in the game, or a
+ * mod that Chapters could not connect to.
  * The server starts anyway, and a line in the log is easy to miss, so every operator reads it in chat at login. With
  * {@code strictLoading} the server refuses to start instead.
  */
@@ -25,7 +28,33 @@ public final class LoadingProblems {
     /** What each operator was last told, so that logging in again does not repeat it. */
     private static final ServerState.Part<Map<UUID, List<Component>>> TOLD = ServerState.part(HashMap::new);
 
+    /** Connections to other mods that failed. They are made once per game, so they outlive a server. */
+    private static final List<String> NOT_CONNECTED = new ArrayList<>();
+
     private LoadingProblems() {
+    }
+
+    /**
+     * Connects Chapters to another mod. A failure, mostly a version of that mod with other classes, must not stop the
+     * game, so it is reported like a broken file.
+     *
+     * @param what the mod and what does not work without the connection, for the operators
+     * @return whether it worked
+     */
+    public static boolean connect(String what, Runnable wiring) {
+        try {
+            wiring.run();
+            return true;
+        } catch (Exception | LinkageError e) {
+            Chapters.LOGGER.error("Could not connect to {}", what, e);
+            NOT_CONNECTED.add(what);
+            return false;
+        }
+    }
+
+    /** What {@link #connect} could not do. The log says why. */
+    public static List<String> notConnected() {
+        return List.copyOf(NOT_CONNECTED);
     }
 
     public static void onServerAboutToStart(ServerAboutToStartEvent event) {
@@ -38,9 +67,10 @@ public final class LoadingProblems {
     public static void requireNone() {
         List<String> files = StageManager.get().filesWithoutStage();
         List<String> locks = locksOff();
-        if (!files.isEmpty() || !locks.isEmpty()) {
+        if (!files.isEmpty() || !locks.isEmpty() || !NOT_CONNECTED.isEmpty()) {
             throw new IllegalStateException("Chapters: strictLoading is on and some locks are off."
-                    + " Broken stage files: " + files + ". Locks not enforced: " + locks + ". The log says why.");
+                    + " Broken stage files: " + files + ". Locks not enforced: " + locks + ". Mods not connected: " + NOT_CONNECTED
+                    + ". The log says why.");
         }
     }
 
@@ -54,13 +84,21 @@ public final class LoadingProblems {
         }
     }
 
-    private static List<Component> lines() {
+    static List<Component> lines() {
         List<Component> lines = new ArrayList<>();
         for (String file : StageManager.get().filesWithoutStage()) {
             lines.add(Component.translatable("chapters.problems.file", file));
         }
         for (String lock : locksOff()) {
             lines.add(Component.translatable("chapters.problems.lock", lock));
+        }
+        for (String mod : NOT_CONNECTED) {
+            lines.add(Component.translatable("chapters.problems.integration", mod));
+        }
+        if (!UnenforcedRecipes.found().isEmpty()) {
+            lines.add(Component.translatable("chapters.problems.unenforced", UnenforcedRecipes.found().entrySet().stream()
+                    .map(type -> type.getKey() + " (" + type.getValue().total() + ")")
+                    .collect(Collectors.joining(", "))));
         }
         if (lines.size() <= MAX_SHOWN) {
             return lines;

@@ -2,6 +2,7 @@ package com.gabinx.chapters.mixin.compat.mekanism;
 
 import com.gabinx.chapters.compat.mekanism.ChemicalGate;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import mekanism.api.chemical.IChemicalTank;
 import mekanism.api.fluid.IExtendedFluidTank;
@@ -38,7 +39,9 @@ public abstract class PacketDropperUseMixin {
     )
     private static void chapters$refuseFluid(IExtendedFluidTank from, IExtendedFluidTank to, Player player, CallbackInfo ci) {
         if (player instanceof ServerPlayer serverPlayer
+                && !LockResolver.isFree(player)
                 && LockResolver.isFluidRestricted(serverPlayer, from.getFluid(), Restriction.TRANSFER)) {
+            LockMessages.fluid(serverPlayer, from.getFluid().getFluid());
             ci.cancel();
         }
     }

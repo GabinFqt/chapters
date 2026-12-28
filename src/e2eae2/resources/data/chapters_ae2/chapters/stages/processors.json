@@ -1,0 +1,15 @@
+{
+  "recipes": [
+    "ae2:inscriber/silicon_print"
+  ],
+  "items": [
+    {
+      "id": "ae2:printed_logic_processor",
+      "dropFromInventory": false
+    },
+    {
+      "id": "ae2:charged_certus_quartz_crystal",
+      "preventStationCraft": false
+    }
+  ]
+}

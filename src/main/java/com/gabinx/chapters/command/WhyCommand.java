@@ -121,10 +121,9 @@ final class WhyCommand {
             tell(source, player, lock, lock.id().equals(id) ? name : Component.literal(lock.id().toString()), operator);
         }
         boolean locked = locks.stream().anyMatch(LockExplanation::isLocked);
-        if (locked && player != null && LockResolver.isExemptFromActionLocks(player)
-                && locks.stream().anyMatch(lock -> lock.stops().contains(Restriction.USE))) {
+        if (locked && player != null && LockResolver.isFree(player)) {
             source.sendSuccess(() -> Component.translatable(
-                    "commands.chapters.why.exempt", player.getGameProfile().getName(), Restriction.USE.key()), false);
+                    "commands.chapters.why.exempt", player.getGameProfile().getName()), false);
         }
         return locked ? 1 : 0;
     }

@@ -83,11 +83,17 @@ public class TeamGameTests {
         helper.succeed();
     }
 
+    /** With {@code keepPartyStagesOnLeave = true}. */
     @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
     public static void party_leaveKeepsCopyThenDiverges(GameTestHelper helper) {
         Party party = party(helper);
         E2eSupport.grant(party.a.player(), E2eStages.FULL_PRISMARINE);
-        leave(party.team, party.b.player().getUUID());
+        ChaptersConfig.KEEP_PARTY_STAGES_ON_LEAVE.set(true);
+        try {
+            leave(party.team, party.b.player().getUUID());
+        } finally {
+            ChaptersConfig.KEEP_PARTY_STAGES_ON_LEAVE.set(false);
+        }
         helper.assertTrue(
                 ChaptersAPI.hasStage(party.b.player(), E2eStages.FULL_PRISMARINE),
                 "leaving should copy the party stages onto the personal team");
@@ -102,9 +108,9 @@ public class TeamGameTests {
         helper.succeed();
     }
 
-    /** With {@code keepPartyStagesOnLeave = false}: what B brought in and what B earned, not what A earned. */
+    /** The default, {@code keepPartyStagesOnLeave = false}: what B brought in and what B earned, not what A earned. */
     @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
-    public static void party_leaveCanKeepOwnStagesOnly(GameTestHelper helper) {
+    public static void party_leaveKeepsOwnStagesOnly(GameTestHelper helper) {
         teamsReady(helper);
         ServerPlayer a = E2ePlayers.join(helper).player();
         ServerPlayer b = E2ePlayers.join(helper).player();
@@ -120,12 +126,7 @@ public class TeamGameTests {
         E2eSupport.grant(b, E2eStages.USE);
         E2eSupport.revoke(a, E2eStages.OR_A);
 
-        ChaptersConfig.KEEP_PARTY_STAGES_ON_LEAVE.set(false);
-        try {
-            leave(team, b.getUUID());
-        } finally {
-            ChaptersConfig.KEEP_PARTY_STAGES_ON_LEAVE.set(true);
-        }
+        leave(team, b.getUUID());
         helper.assertValueEqual(
                 ChaptersAPI.getStages(b),
                 Set.of(E2eStages.PLANKS, E2eStages.OR_B, E2eStages.TEASE_QUARTZ, E2eStages.USE),
@@ -242,7 +243,7 @@ public class TeamGameTests {
 
     /**
      * One event per online member who really gained the stage, one request event for the party, and none for the
-     * moves around a join or a leave that leave a player with the same stages.
+     * moves around a join or a leave that leave a player with the same stages. Who leaves loses what the others earned.
      */
     @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
     public static void party_eventsPerMember(GameTestHelper helper) {
@@ -265,10 +266,11 @@ public class TeamGameTests {
                     line("added", b, E2eStages.FULL_PRISMARINE, true));
 
             leave(team, b.getUUID());
-            expect(helper, log);
-            ChaptersAPI.removeStage(b, E2eStages.PLANKS);
             expect(helper, log,
-                    line("removing", b, E2eStages.PLANKS, false), line("removed", b, E2eStages.PLANKS, false));
+                    line("removed", b, E2eStages.FULL_PRISMARINE, false), line("removed", b, E2eStages.PLANKS, false));
+            ChaptersAPI.removeStage(b, E2eStages.TEASE_QUARTZ);
+            expect(helper, log,
+                    line("removing", b, E2eStages.TEASE_QUARTZ, false), line("removed", b, E2eStages.TEASE_QUARTZ, false));
         }
         helper.succeed();
     }

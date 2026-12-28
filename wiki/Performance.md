@@ -26,7 +26,7 @@ The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and
 
 A server tick lasts 50 ms. A lock check, a team read and a furnace tick are a few lookups in tables, so they do not get slower with more locks or more stages.
 
-On every tick, Chapters runs that check for each furnace, blast furnace and smoker that looks up its recipe: the **lit** ones, and those that have fuel and an input but do not start, such as one that a lock refuses. It does nothing for the others. 1 000 lit furnaces take about 0.1 ms per tick, plus what reading the owner from the block costs. When no stage locks a craft, the furnace check stops at once. Apart from that, a tick only looks at two empty variables and, for one player tick in 20, does the inventory check.
+On every tick, Chapters runs that check for each furnace, blast furnace and smoker that looks up its recipe: the **lit** ones, and those that have fuel and an input but do not start, such as one that a lock refuses. It does nothing for the others. 1 000 lit furnaces take about 0.1 ms per tick, plus what reading the owner from the block costs. A brewing stand that has something to brew does the same check for its three bottles. When no stage locks a craft, both stop at once. Apart from that, a tick only looks at two empty variables and, for one player tick in 20, does the inventory check. That check also compares one reference for each shulker box or bundle in the inventory, and opens only one that has changed.
 
 What a pack can add in 1.10 costs this:
 

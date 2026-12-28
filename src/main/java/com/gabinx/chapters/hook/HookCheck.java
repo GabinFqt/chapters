@@ -44,9 +44,13 @@ public final class HookCheck {
                     new Hook("chapters$hideLockedRecipe", "locked recipes in furnaces, blast furnaces and smokers"))),
             new HookedClass("BottleItemMixin", "net.minecraft.world.item.BottleItem", null, List.of(
                     new Hook("chapters$blockFill", "filling a glass bottle from locked water"))),
+            new HookedClass("BrewingStandBlockEntityMixin", "net.minecraft.world.level.block.entity.BrewingStandBlockEntity", null, List.of(
+                    new Hook("chapters$refuseLockedBrew", "brewing a locked item"))),
             new HookedClass("BucketItemMixin", "net.minecraft.world.item.BucketItem", null, List.of(
                     new Hook("chapters$blockFill", "filling a bucket with a locked fluid"),
                     new Hook("chapters$blockEmpty", "emptying a bucket of a locked fluid"))),
+            new HookedClass("CampfireBlockEntityMixin", "net.minecraft.world.level.block.entity.CampfireBlockEntity", null, List.of(
+                    new Hook("chapters$refuseLockedFood", "locked recipes on campfires"))),
             new HookedClass("CrafterBlockMixin", "net.minecraft.world.level.block.CrafterBlock", null, List.of(
                     new Hook("chapters$hideLockedRecipe", "locked recipes in Crafters"))),
             new HookedClass("CrafterMenuMixin", "net.minecraft.world.inventory.CrafterMenu", null, List.of(
@@ -59,6 +63,8 @@ public final class HookCheck {
                     new Hook("chapters$gatePlaceFluid", "placing a locked fluid from a container of another mod"),
                     new Hook("chapters$blockTransferByAmount", "moving a locked fluid between a container and a tank"),
                     new Hook("chapters$blockTransferByStack", "moving an exact amount of a locked fluid between a container and a tank"))),
+            new HookedClass("HopperBlockEntityMixin", "net.minecraft.world.level.block.entity.HopperBlockEntity", null, List.of(
+                    new Hook("chapters$leaveKeptStack", "keeping hoppers away from what a lock threw out of an inventory"))),
             new HookedClass("ServerGamePacketListenerImplMixin", "net.minecraft.server.network.ServerGamePacketListenerImpl", null, List.of(
                     new Hook("chapters$dropLockedBeforeRecipe",
                             "filling a crafting grid from the recipe book with a locked item (the inventory check still runs every second)"),
@@ -69,6 +75,9 @@ public final class HookCheck {
             new HookedClass("StonecutterMenuMixin", "net.minecraft.world.inventory.StonecutterMenu", null, List.of(
                     new Hook("chapters$rememberPlayer", "locked recipes in the stonecutter"),
                     new Hook("chapters$hideLockedResult", "locked recipes in the stonecutter"))),
+            new HookedClass("CraftingTermSlotMixin", "appeng.menu.slot.CraftingTermSlot", "ae2", List.of(
+                    new Hook("chapters$refuseLockedCraft",
+                            "refusing a locked craft in an AE2 terminal before it takes the ingredients (its output is still taken away)"))),
             new HookedClass("BasicRecipeTransferHandlerServerMixin", "mezz.jei.common.transfer.BasicRecipeTransferHandlerServer", "jei", List.of(
                     new Hook("chapters$dropLockedBeforeTransfer",
                             "filling a grid from JEI with a locked item (the inventory check still runs every second)"))),

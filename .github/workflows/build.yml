@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Exact count, so a test that silently stops registering fails CI. Bump it with every GameTest you add or remove.
-      EXPECTED_GAMETESTS: "144"
+      EXPECTED_GAMETESTS: "149"
     steps:
       - uses: actions/checkout@v5
 
@@ -346,6 +346,50 @@ jobs:
       - name: Require a passing GameTest summary
         if: always()
         run: ./scripts/require-gametests.sh run-mek/logs/latest.log "$EXPECTED_MEK_GAMETESTS"
+
+  # Chapters with Farmer's Delight, which it has no code for.
+  gametest-farmers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Same rule as EXPECTED_GAMETESTS, for src/e2efarmers.
+      EXPECTED_FARMERS_GAMETESTS: "3"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Game tests with Farmer's Delight
+        run: chmod +x ./gradlew && ./gradlew runFarmersGameTestServer --no-daemon
+
+      - name: Require a passing GameTest summary
+        if: always()
+        run: ./scripts/require-gametests.sh run-farmers/logs/latest.log "$EXPECTED_FARMERS_GAMETESTS"
+
+  # Chapters with Energized Power, which it has no code for.
+  gametest-energized:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Same rule as EXPECTED_GAMETESTS, for src/e2eenergized.
+      EXPECTED_ENERGIZED_GAMETESTS: "3"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Game tests with Energized Power
+        run: chmod +x ./gradlew && ./gradlew runEnergizedGameTestServer --no-daemon
+
+      - name: Require a passing GameTest summary
+        if: always()
+        run: ./scripts/require-gametests.sh run-energized/logs/latest.log "$EXPECTED_ENERGIZED_GAMETESTS"
 
   # Chapters with AE2 and its crafting terminal.
   gametest-ae2:

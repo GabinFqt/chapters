@@ -156,10 +156,10 @@ class PerfBenchmarkTest {
         byte[] encoded = encode(payload);
         row("Taille brute", kib(encoded.length), "KiB");
         row("Taille compressée (zlib, comme le réseau MC)", kib(deflatedSize(encoded)), "KiB");
-        row("Encodage (serveur)", ms(medianNanos(3, 11, () -> sink = encode(payload))), "ms");
+        row("Encodage (serveur)", ms(medianNanos(3, 11, () -> sink = encode(payloadFrom(book)))), "ms");
         row("Décodage (client)", ms(medianNanos(3, 11, () -> sink = decode(encoded))), "ms");
         ClientboundStageIndicesPayload decoded = decode(encoded);
-        assertEquals(payload, decoded, "payload round-trip");
+        assertEquals(payload.index(), decoded.index(), "payload round-trip");
 
         // ---- Client: recompute what the recipe viewer hides ----
         section("Client: recalcul de ce que JEI masque (chaque changement de stage)");

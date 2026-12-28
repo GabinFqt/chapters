@@ -12,7 +12,7 @@ public final class PlayerJoinHandler {
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             StageChanges.remember(player);
-            StageSync.sendAll(player);
+            StageSync.sendLogin(player);
             DimensionHandler.auditNow(player);
         }
     }
@@ -20,6 +20,7 @@ public final class PlayerJoinHandler {
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             StageChanges.forget(player);
+            StageSync.forget(player);
         }
     }
 

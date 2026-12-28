@@ -3,28 +3,79 @@ package com.gabinx.chapters.e2e.gametest;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
+import com.gabinx.chapters.network.ClientboundIndexOfferPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
+import com.gabinx.chapters.network.EncodedLockIndex;
+import com.gabinx.chapters.network.ServerboundIndexRequestPayload;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.apache.commons.io.FileUtils;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 /** What a reload sends to players, and what the stage commands answer. */
 public class StageLoadingGameTests {
+    /** The login offers a hash, and the index follows once, only when the client asks. Both handlers run for real. */
+    public static void login_sendsTheIndexOnlyWhenAsked(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        E2ePlayers.Joined joined = E2ePlayers.join(helper);
+        List<CustomPacketPayload> login = joined.drainWithoutAnswering();
+        helper.assertTrue(login.stream().noneMatch(ClientboundStageIndicesPayload.class::isInstance),
+                "the login should not send the whole lock index");
+        ClientboundIndexOfferPayload offer = only(helper, login, ClientboundIndexOfferPayload.class);
+
+        // No copy with this hash in the game folder of the test server, so the client side asks.
+        List<CustomPacketPayload> replies = new ArrayList<>();
+        ClientboundIndexOfferPayload.handle(offer, context(joined, replies));
+        ServerboundIndexRequestPayload request = only(helper, replies, ServerboundIndexRequestPayload.class);
+        ServerboundIndexRequestPayload.handle(request, context(joined, replies));
+        ServerboundIndexRequestPayload.handle(request, context(joined, replies));
+        ClientboundStageIndicesPayload sent =
+                only(helper, joined.drainWithoutAnswering(), ClientboundStageIndicesPayload.class);
+        helper.assertTrue(EncodedLockIndex.hashOf(sent.encoded().bytes()).equals(offer.hash()),
+                "the index should have the hash that was offered");
+        helper.succeed();
+    }
+
+    private static <T> T only(GameTestHelper helper, List<CustomPacketPayload> payloads, Class<T> type) {
+        List<T> found = payloads.stream().filter(type::isInstance).map(type::cast).toList();
+        helper.assertTrue(found.size() == 1, "expected one " + type.getSimpleName() + ", found " + found.size());
+        return found.get(0);
+    }
+
+    /** What the two handlers use: the player, and a reply that lands in {@code replies}. */
+    private static IPayloadContext context(E2ePlayers.Joined joined, List<CustomPacketPayload> replies) {
+        return (IPayloadContext) Proxy.newProxyInstance(
+                IPayloadContext.class.getClassLoader(), new Class<?>[] {IPayloadContext.class}, (proxy, method, args) -> {
+                    switch (method.getName()) {
+                        case "player":
+                            return joined.player();
+                        case "reply":
+                            replies.add((CustomPacketPayload) args[0]);
+                            return null;
+                        default:
+                            throw new UnsupportedOperationException(method.getName());
+                    }
+                });
+    }
+
     /** Own batch: a reload started by another test would send its own payload. */
     public static void reload_syncsIndicesOnce(GameTestHelper helper) {
         E2eSupport.prepare(helper);

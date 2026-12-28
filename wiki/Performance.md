@@ -1,0 +1,41 @@
+# Performance
+
+What Chapters costs on a large pack, and how it is measured. These numbers are for Minecraft **26**.
+
+The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and 2 000 recipes, by 200 stages. The player owns half of the stages.
+
+| What | When it runs | Measured | The build fails above |
+| --- | --- | --- | --- |
+| One lock check | Each pickup, craft, click, or use | 0.00002 to 0.00003 ms (20 to 30 ns) | 0.001 ms |
+| Memory taken by one lock check | Same | 0 to 36 bytes, as Java optimizes it | 100 bytes |
+| Inventory check, all 42 slots | Once per second for each player | 0.0011 ms | 0.1 ms |
+| Rebuild of all the locks | Server start, `/reload`, new script stages | 11 ms | 250 ms |
+| Preparing the lock list for clients | Once after each rebuild, on a server | 9 ms | 150 ms |
+| Size of the lock list | See below | 317 KiB | 320 KiB |
+| Reading the lock list | On the client, when it arrives | 7 ms | 100 ms |
+| Reading the client's own copy | On the client, at login | 7 ms | 100 ms |
+| Finding what JEI must hide | On the client, at each stage change | 1.3 ms | 25 ms |
+
+A server tick lasts 50 ms. A lock check is one lookup in a table, so it does not get slower with more locked items. The other lines grow with the number of locks, and none of them runs every tick.
+
+## What goes over the network
+
+- **Login**: the player's stages, and 32 bytes that identify the lock list. A client that already has this list reads its own copy. Any other client asks for it and gets it once.
+- **`/reload`**: the whole list, to every player online.
+- **A stage change**: the id of that stage only.
+- **Single player**: nothing is sent, and no copy is written.
+
+The client keeps its last 8 lists in `chapters/lock-index-cache` in the game folder. You can delete this folder at any time. A copy that is damaged or out of date is not used, and the client asks the server again. The copy only serves what the client shows: the server checks every action with its own locks.
+
+## How it is measured
+
+`PerformanceTest` runs in every build, on every push. Each time is the median of 25 runs, after 25 runs to warm up. The numbers above come from an Apple M1 Max with Java 25, on December 28, 2026. The time limits are far above them because the machines that build the mod are slower and busy. They catch a cost that explodes, not one that doubles. Size and memory do not depend on the machine, so their limits are close.
+
+Run it yourself with `./gradlew test --tests '*PerformanceTest'`. The table is written to `build/perf/performance.md`.
+
+## What is not measured here
+
+- **JEI's own time** to hide or show the ingredients and recipes it is given. On a large pack it is longer than everything Chapters does before it.
+- **The first run after the game starts.** Java is slower until it has run the code a few times.
+- **What surrounds a check in the game**: reading the player's team from FTB Teams, reading the slots, and the time that Minecraft and other mods take in the same action. The inventory check above is the decision alone.
+- **The network itself.** The size is before Minecraft compresses it.

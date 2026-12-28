@@ -1,0 +1,48 @@
+package com.gabinx.chapters.network;
+
+import com.gabinx.chapters.Chapters;
+import com.google.common.hash.HashCode;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+/**
+ * Sent at login instead of the lock index: the hash of its bytes. A client that saved those bytes reads its own copy,
+ * and any other answers with {@link ServerboundIndexRequestPayload}.
+ */
+public record ClientboundIndexOfferPayload(HashCode hash) implements CustomPacketPayload {
+    private static final int HASH_BYTES = 32;
+
+    public static final Type<ClientboundIndexOfferPayload> TYPE =
+            new Type<>(Identifier.fromNamespaceAndPath(Chapters.MOD_ID, "index_offer"));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, ClientboundIndexOfferPayload> STREAM_CODEC =
+            StreamCodec.of((buf, payload) -> buf.writeBytes(payload.hash.asBytes()), buf -> {
+                byte[] hash = new byte[HASH_BYTES];
+                buf.readBytes(hash);
+                return new ClientboundIndexOfferPayload(HashCode.fromBytes(hash));
+            });
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    /**
+     * Runs on the network thread, like the decoding of a sent index: the file is read before the next payload is
+     * handled, so an index that a reload sends right after cannot be overwritten by this older one.
+     */
+    public static void handle(ClientboundIndexOfferPayload payload, IPayloadContext context) {
+        LockIndexCache.inGameDirectory().load(payload.hash).ifPresentOrElse(
+                saved -> {
+                    Chapters.LOGGER.debug("Lock index {} read from the copy of an earlier login", payload.hash);
+                    context.enqueueWork(() -> ClientboundStageIndicesPayload.apply(saved.index()));
+                },
+                () -> {
+                    Chapters.LOGGER.debug("No good copy of lock index {}: asking the server for it", payload.hash);
+                    context.reply(ServerboundIndexRequestPayload.INSTANCE);
+                });
+    }
+}

@@ -1,13 +1,16 @@
 package com.gabinx.chapters;
 
+import com.gabinx.chapters.network.ClientboundIndexOfferPayload;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
+import com.gabinx.chapters.network.ServerboundIndexRequestPayload;
 import com.gabinx.chapters.stage.PlayerStages;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.util.Util;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.network.registration.HandlerThread;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -52,6 +55,16 @@ public final class ChaptersRegistries {
                 ClientboundStageIndicesPayload.TYPE,
                 ClientboundStageIndicesPayload.STREAM_CODEC,
                 ClientboundStageIndicesPayload::handle
+        );
+        registrar.playToServer(
+                ServerboundIndexRequestPayload.TYPE,
+                ServerboundIndexRequestPayload.STREAM_CODEC,
+                ServerboundIndexRequestPayload::handle
+        );
+        registrar.executesOn(HandlerThread.NETWORK).playToClient(
+                ClientboundIndexOfferPayload.TYPE,
+                ClientboundIndexOfferPayload.STREAM_CODEC,
+                ClientboundIndexOfferPayload::handle
         );
     }
 }

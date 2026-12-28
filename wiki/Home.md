@@ -107,6 +107,7 @@ Ops, as usual.
 | [[FTB-integration]] | You use Quests or Teams |
 | [[Limits]] | You need to know what is still unguarded |
 | [[Stages-datapack]] | You do not want KubeJS |
+| [[Performance]] | You want to know what Chapters costs on a large pack |
 | [[Troubleshooting]] | A lock does not do what you expected |
 | [[For-mod-developers]] | Your mod grants stages, or reacts to them |
 

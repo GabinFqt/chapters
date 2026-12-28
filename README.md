@@ -80,6 +80,7 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 | [FTB](https://github.com/GabinFqt/chapters/wiki/FTB-integration) | You use Quests or Teams |
 | [Limits](https://github.com/GabinFqt/chapters/wiki/Limits) | You need to know what is still unguarded |
 | [Datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) | You do not want KubeJS |
+| [Performance](https://github.com/GabinFqt/chapters/wiki/Performance) | You want to know what Chapters costs on a large pack |
 | [Troubleshooting](https://github.com/GabinFqt/chapters/wiki/Troubleshooting) | A lock does not do what you expected |
 | [For mod developers](https://github.com/GabinFqt/chapters/wiki/For-mod-developers) | Your mod grants stages, or reacts to them |
 

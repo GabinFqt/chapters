@@ -45,6 +45,9 @@ public final class E2eGameTests {
         Holder<TestEnvironmentDefinition<?>> reload = event.registerEnvironment(
                 Identifier.fromNamespaceAndPath("chapters", "e2e_reload"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> indexOffer = event.registerEnvironment(
+                Identifier.fromNamespaceAndPath("chapters", "e2e_index_offer"),
+                new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> reloadSync = event.registerEnvironment(
                 Identifier.fromNamespaceAndPath("chapters", "e2e_reload_sync"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
@@ -124,6 +127,7 @@ public final class E2eGameTests {
         instance(event, normal, "bypass_travel_ender_pearl", 40, BypassTravelGameTests::enderPearl_doesNotPullThePlayerIn);
         instance(event, normal, "bypass_travel_respawn_point", 40, BypassTravelGameTests::respawnPoint_doesNotKeepThePlayerInside);
         instance(event, normal, "commands_report", 40, StageLoadingGameTests::commands_reportWhatChanged);
+        instance(event, indexOffer, "login_index_offer", 40, StageLoadingGameTests::login_sendsTheIndexOnlyWhenAsked);
         instance(event, reloadSync, "reload_syncs_once", 400, StageLoadingGameTests::reload_syncsIndicesOnce);
         instance(event, brokenFile, "broken_file", 1200, StageLoadingGameTests::brokenFile_keepsItsStageOnReload);
         instance(event, normal, "end_travel", 40, TravelGameTests::endTravel_blockedUntilStage);

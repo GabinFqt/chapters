@@ -1,9 +1,11 @@
 package com.gabinx.chapters.e2e;
 
 import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.network.ClientboundIndexOfferPayload;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
+import com.gabinx.chapters.network.StageSync;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -44,7 +46,17 @@ public final class E2ePlayers {
     }
 
     public record Joined(ServerPlayer player, EmbeddedChannel channel) {
+        /** Answers a lock index offer like a client that has no copy of it, so the index is among the payloads. */
         public List<CustomPacketPayload> drainPayloads() {
+            List<CustomPacketPayload> payloads = drainWithoutAnswering();
+            if (payloads.stream().anyMatch(ClientboundIndexOfferPayload.class::isInstance)) {
+                StageSync.answerIndexRequest(player);
+                payloads.addAll(drainWithoutAnswering());
+            }
+            return payloads;
+        }
+
+        public List<CustomPacketPayload> drainWithoutAnswering() {
             channel.runPendingTasks();
             List<CustomPacketPayload> payloads = new ArrayList<>();
             Object message;

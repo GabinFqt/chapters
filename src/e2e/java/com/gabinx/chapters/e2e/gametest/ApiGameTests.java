@@ -1,10 +1,14 @@
 package com.gabinx.chapters.e2e.gametest;
 
 import com.gabinx.chapters.api.ChaptersAPI;
+import com.gabinx.chapters.api.ChaptersClientAPI;
+import com.gabinx.chapters.api.TeamStageResult;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.e2e.StageEventLog;
+import com.gabinx.chapters.stage.ClientStageCache;
+import com.gabinx.chapters.stage.ClientStageIndices;
 import com.gabinx.chapters.stage.StageManager;
 import dev.latvian.mods.kubejs.KubeJSPaths;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -20,6 +24,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
@@ -87,6 +92,58 @@ public class ApiGameTests {
                 ChaptersAPI.getStagesUnlockingItem(player, Items.PRISMARINE_SHARD).isEmpty(),
                 "an unlocked item should name no stage");
         helper.succeed();
+    }
+
+    /** Without team stages the id is an online player's, and the grant is an ordinary one that a listener can refuse. */
+    public static void addTeamStage_withoutTeams(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper).player();
+        try (StageEventLog log = new StageEventLog(player)) {
+            log.refuse = true;
+            helper.assertTrue(grantById(player) == TeamStageResult.UNAVAILABLE, "a refused grant stored nothing");
+            log.refuse = false;
+            helper.assertTrue(grantById(player) == TeamStageResult.ADDED, "an online player should gain the stage");
+            helper.assertTrue(grantById(player) == TeamStageResult.ALREADY_PRESENT, "a second grant should change nothing");
+        }
+        E2eSupport.logOut(player);
+        helper.assertTrue(grantById(player) == TeamStageResult.UNAVAILABLE, "an offline player cannot be written to");
+        helper.succeed();
+    }
+
+    private static TeamStageResult grantById(ServerPlayer player) {
+        return ChaptersAPI.addTeamStage(player.level().getServer(), player.getUUID(), E2eStages.PLANKS);
+    }
+
+    /** Runs on a dedicated server, so it also proves that the class loads there. Nothing else here reads the mirror. */
+    public static void clientApi_answersFromTheMirror(GameTestHelper helper) {
+        helper.assertFalse(ChaptersClientAPI.isLocked(Items.PRISMARINE_SHARD), "nothing is locked before a sync");
+        StageManager stages = StageManager.get();
+        try {
+            mirror(stages.itemStagesIndexView(), stages.fluidStagesIndexView());
+            helper.assertTrue(
+                    ChaptersClientAPI.getLockingStages(Items.PRISMARINE_SHARD).equals(Set.of(E2eStages.FULL_PRISMARINE)),
+                    "a locked item should name its stage");
+            helper.assertFalse(ChaptersClientAPI.isLocked(Items.STICK), "a free item should not be locked");
+            helper.assertTrue(
+                    ChaptersClientAPI.getLockingStages(Fluids.FLOWING_LAVA).contains(E2eStages.LAVA_NO_TRANSFER),
+                    "flowing lava should answer for lava");
+            helper.assertTrue(ChaptersClientAPI.isLocked(Items.LAVA_BUCKET), "a filled bucket should answer for its fluid");
+
+            ClientStageCache.set(Set.of(E2eStages.FULL_PRISMARINE));
+            helper.assertTrue(
+                    ChaptersClientAPI.getStages().equals(Set.of(E2eStages.FULL_PRISMARINE)), "the stages should be the synced ones");
+            helper.assertFalse(ChaptersClientAPI.isLocked(Items.PRISMARINE_SHARD), "an owned stage should unlock");
+        } finally {
+            ClientStageCache.set(Set.of());
+            mirror(Map.of(), Map.of());
+        }
+        helper.succeed();
+    }
+
+    private static void mirror(
+            Map<Identifier, Set<Identifier>> items, Map<Identifier, Set<Identifier>> fluids) {
+        Map<Identifier, Set<Identifier>> none = Map.of();
+        ClientStageIndices.replace(items, fluids, none, none, none, none, none, none, none, none, none);
     }
 
     /** Own batch: {@code @a} also reaches the players of the other tests. */

@@ -16,7 +16,9 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Server-side lock checks for a player, reading {@link EffectiveStages} and the live {@link StageManager} book.
@@ -158,55 +160,74 @@ public final class LockResolver {
 
     /** Stages of which any one unlocks the item, or empty when it is not locked for the player. */
     public static Set<Identifier> stagesUnlockingItem(Player player, Item item) {
-        Identifier id = BuiltInRegistries.ITEM.getKey(item);
-        Set<Identifier> forItem = onServer(player)
-                ? unlocking(player, StageManager.get().itemStagesIndexView().get(id))
-                : unlocking(player, ClientStageIndices.itemsView().get(id));
-        if (!forItem.isEmpty()) {
-            return forItem;
+        if (player instanceof ServerPlayer serverPlayer) {
+            StageManager stages = StageManager.get();
+            return unlockingItem(
+                    item, stages.itemStagesIndexView(), stages.fluidStagesIndexView(), lockedFor(serverPlayer));
         }
-        Identifier bucketFluid = bucketFluidId(item);
-        return bucketFluid == null ? Set.of() : stagesUnlockingFluidKind(player, bucketFluid);
+        return player.level().isClientSide() ? localStagesUnlockingItem(item) : Set.of();
+    }
+
+    /** Same as {@link #stagesUnlockingItem} for the local player of this client, from the mirrored indices. */
+    public static Set<Identifier> localStagesUnlockingItem(Item item) {
+        return unlockingItem(
+                item, ClientStageIndices.itemsView(), ClientStageIndices.fluidsView(), ClientStageCache::isLocked);
     }
 
     /** Same as {@link #stagesUnlockingItem} for a fluid. */
     public static Set<Identifier> stagesUnlockingFluid(Player player, Fluid fluid) {
-        return stagesUnlockingFluidKind(player, StageDefinition.fluidKindRegistryKey(fluid));
+        if (player instanceof ServerPlayer serverPlayer) {
+            return unlocking(
+                    StageManager.get().fluidStagesIndexView(),
+                    StageDefinition.fluidKindRegistryKey(fluid),
+                    lockedFor(serverPlayer));
+        }
+        return player.level().isClientSide() ? localStagesUnlockingFluid(fluid) : Set.of();
     }
 
-    private static Set<Identifier> stagesUnlockingFluidKind(Player player, @Nullable Identifier kind) {
-        if (kind == null) {
-            return Set.of();
-        }
-        return onServer(player)
-                ? unlocking(player, StageManager.get().fluidStagesIndexView().get(kind))
-                : unlocking(player, ClientStageIndices.fluidsView().get(kind));
+    /** Same as {@link #localStagesUnlockingItem} for a fluid. */
+    public static Set<Identifier> localStagesUnlockingFluid(Fluid fluid) {
+        return unlocking(
+                ClientStageIndices.fluidsView(),
+                StageDefinition.fluidKindRegistryKey(fluid),
+                ClientStageCache::isLocked);
     }
 
     /** Same as {@link #stagesUnlockingItem} for a recipe id, whatever its output is. */
     public static Set<Identifier> stagesUnlockingRecipe(Player player, Identifier recipeId) {
-        return onServer(player)
-                ? unlocking(player, StageManager.get().recipeStagesIndexView().get(recipeId))
-                : unlocking(player, ClientStageIndices.recipesView().get(recipeId));
+        if (player instanceof ServerPlayer serverPlayer) {
+            return unlocking(StageManager.get().recipeStagesIndexView(), recipeId, lockedFor(serverPlayer));
+        }
+        return player.level().isClientSide()
+                ? unlocking(ClientStageIndices.recipesView(), recipeId, ClientStageCache::isLocked)
+                : Set.of();
     }
 
     /** Same as {@link #stagesUnlockingItem} for a dimension. The dimension index is not mirrored on the client. */
     public static Set<Identifier> stagesUnlockingDimension(ServerPlayer player, Identifier dimensionId) {
-        return unlocking(player, StageManager.get().dimensionStagesIndexView().get(dimensionId));
+        return unlocking(StageManager.get().dimensionStagesIndexView(), dimensionId, lockedFor(player));
     }
 
-    private static boolean onServer(Player player) {
-        return player instanceof ServerPlayer;
+    /** Reads the player's stages only when asked, which is never for content that no stage lists. */
+    private static Predicate<Set<Identifier>> lockedFor(ServerPlayer player) {
+        return defining -> LockRules.isLocked(defining, EffectiveStages.view(player));
     }
 
-    /** {@code defining} itself when the player owns none of it: the indices hold immutable sets, safe to hand out. */
-    private static Set<Identifier> unlocking(Player player, @Nullable Set<Identifier> defining) {
-        if (defining == null) {
-            return Set.of();
-        }
-        boolean locked = player instanceof ServerPlayer serverPlayer
-                ? LockRules.isLocked(defining, EffectiveStages.view(serverPlayer))
-                : player.level().isClientSide() && ClientStageCache.isLocked(defining);
-        return locked ? defining : Set.of();
+    private static Set<Identifier> unlockingItem(
+            Item item,
+            Map<Identifier, Set<Identifier>> items,
+            Map<Identifier, Set<Identifier>> fluids,
+            Predicate<Set<Identifier>> locked) {
+        Set<Identifier> forItem = unlocking(items, BuiltInRegistries.ITEM.getKey(item), locked);
+        return forItem.isEmpty() ? unlocking(fluids, bucketFluidId(item), locked) : forItem;
+    }
+
+    /** The indexed set itself when it locks: the indices hold immutable sets, safe to hand out. */
+    private static Set<Identifier> unlocking(
+            Map<Identifier, Set<Identifier>> index,
+            @Nullable Identifier id,
+            Predicate<Set<Identifier>> locked) {
+        Set<Identifier> defining = id == null ? null : index.get(id);
+        return defining != null && locked.test(defining) ? defining : Set.of();
     }
 }

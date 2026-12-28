@@ -119,7 +119,29 @@ final class FtbTeamsBridge {
     }
 
     static boolean addStage(ServerPlayer player, Identifier stage) {
-        Team team = teamOf(player);
+        return addStage(teamOf(player), stage);
+    }
+
+    static boolean addStage(UUID teamId, Identifier stage) {
+        return addStage(teamById(teamId), stage);
+    }
+
+    @Nullable
+    static Set<UUID> members(UUID teamId) {
+        Team team = teamById(teamId);
+        return team == null ? null : team.getMembers();
+    }
+
+    /** Any team, including those with nobody online. A personal team has the id of its player. */
+    @Nullable
+    private static Team teamById(UUID teamId) {
+        if (!FTBTeamsAPI.api().isManagerLoaded()) {
+            return null;
+        }
+        return FTBTeamsAPI.api().getManager().getTeamByID(teamId).filter(team -> !team.isClientTeam()).orElse(null);
+    }
+
+    private static boolean addStage(@Nullable Team team, Identifier stage) {
         if (team == null || team.isClientTeam()) {
             return false;
         }

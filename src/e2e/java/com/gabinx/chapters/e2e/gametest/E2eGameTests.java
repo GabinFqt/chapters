@@ -104,8 +104,11 @@ public final class E2eGameTests {
         instance(event, teams, "party_events", 80, TeamGameTests::party_eventsPerMember);
         instance(event, teams, "party_keeps_items", 80, TeamGameTests::party_joinAndLeaveKeepUnlockedItems);
         instance(event, teams, "team_stage_helper", 80, TeamGameTests::team_stageFromFtbHelper);
+        instance(event, teams, "team_stage_by_id", 80, TeamGameTests::addTeamStage_byId);
         instance(event, normal, "api_events", 80, ApiGameTests::events_followOneStage);
         instance(event, normal, "api_queries", 80, ApiGameTests::queries_nameTheUnlockingStages);
+        instance(event, normal, "api_team_stage_no_teams", 80, ApiGameTests::addTeamStage_withoutTeams);
+        instance(event, normal, "api_client", 80, ApiGameTests::clientApi_answersFromTheMirror);
         instance(event, command, "command_several_players", 80, ApiGameTests::command_acceptsSeveralPlayers);
         instance(event, kubejs, "kubejs_events_reload", 1200, ApiGameTests::kubejs_eventsQueriesAndReload);
     }

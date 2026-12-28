@@ -7,10 +7,13 @@ import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.helpers.IGuiHelper;
+import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.advanced.ISimpleRecipeManagerPlugin;
 import mezz.jei.api.recipe.category.IRecipeCategory;
+import mezz.jei.api.registration.IAdvancedRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
@@ -24,7 +27,8 @@ import java.util.List;
 
 /**
  * Stands in for two other mods. One hides a vanilla recipe, the way KubeJS does from {@code onRuntimeAvailable}.
- * The other shows machine recipes that are not a {@code RecipeHolder} and may have several outputs.
+ * The other shows machine recipes that are not a {@code RecipeHolder} and may have several outputs, and keeps one of
+ * them out of its category.
  */
 @JeiPlugin
 public final class E2eJeiPlugin implements IModPlugin {
@@ -37,6 +41,9 @@ public final class E2eJeiPlugin implements IModPlugin {
     static final MachineRecipe FREE = new MachineRecipe(Items.COBBLESTONE, List.of(Items.GRAVEL));
     static final MachineRecipe DIAMOND_BYPRODUCT = new MachineRecipe(Items.COBBLESTONE, List.of(Items.GRAVEL, Items.DIAMOND));
     static final MachineRecipe TWO_LOCKED = new MachineRecipe(Items.SAND, List.of(Items.PRISMARINE_SHARD, Items.DIAMOND));
+
+    /** In no category: JEI only gives it to somebody who asks how to make a prismarine shard. */
+    static final MachineRecipe UNLISTED = new MachineRecipe(Items.DIRT, List.of(Items.PRISMARINE_SHARD));
 
     record MachineRecipe(Item input, List<Item> outputs) {
     }
@@ -57,11 +64,43 @@ public final class E2eJeiPlugin implements IModPlugin {
     }
 
     @Override
+    public void registerAdvanced(IAdvancedRegistration registration) {
+        registration.addTypedRecipeManagerPlugin(MACHINE, new UnlistedRecipes());
+    }
+
+    @Override
     public void onRuntimeAvailable(IJeiRuntime runtime) {
         var recipes = runtime.getRecipeManager();
         recipes.hideRecipes(RecipeTypes.CRAFTING, recipes.createRecipeLookup(RecipeTypes.CRAFTING).get()
                 .filter(holder -> HIDDEN_BY_OTHER.equals(holder.id()))
                 .toList());
+    }
+
+    private static final class UnlistedRecipes implements ISimpleRecipeManagerPlugin<MachineRecipe> {
+        @Override
+        public boolean isHandledInput(ITypedIngredient<?> input) {
+            return false;
+        }
+
+        @Override
+        public boolean isHandledOutput(ITypedIngredient<?> output) {
+            return output.getItemStack().filter(stack -> stack.is(Items.PRISMARINE_SHARD)).isPresent();
+        }
+
+        @Override
+        public List<MachineRecipe> getRecipesForInput(ITypedIngredient<?> input) {
+            return List.of();
+        }
+
+        @Override
+        public List<MachineRecipe> getRecipesForOutput(ITypedIngredient<?> output) {
+            return isHandledOutput(output) ? List.of(UNLISTED) : List.of();
+        }
+
+        @Override
+        public List<MachineRecipe> getAllRecipes() {
+            return List.of();
+        }
     }
 
     private static final class MachineCategory implements IRecipeCategory<MachineRecipe> {

@@ -95,6 +95,18 @@ public final class JeiProbes {
                 .anyMatch(recipe::equals);
     }
 
+    /** Asked for by its output, the only way to get this recipe. */
+    static boolean unlistedRecipeVisible() {
+        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        if (runtime == null) {
+            return false;
+        }
+        var focus = runtime.getJeiHelpers().getFocusFactory()
+                .createFocus(RecipeIngredientRole.OUTPUT, VanillaTypes.ITEM_STACK, new ItemStack(Items.PRISMARINE_SHARD));
+        return runtime.getRecipeManager().createRecipeLookup(E2eJeiPlugin.MACHINE).limitFocus(List.of(focus)).get()
+                .anyMatch(recipe -> recipe == E2eJeiPlugin.UNLISTED);
+    }
+
     private static boolean recipeVisible(RecipeType<?> type, ResourceLocation recipeId, Item output) {
         IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
         if (runtime == null) {

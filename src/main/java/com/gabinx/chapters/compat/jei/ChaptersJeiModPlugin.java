@@ -66,6 +66,17 @@ public final class ChaptersJeiModPlugin implements IModPlugin {
         return current == null ? null : current.lastWork();
     }
 
+    /** True while recipes that no JEI category lists may still have to be hidden. Slower, and nobody waits for it. */
+    public static synchronized boolean hasPendingChecks() {
+        return current != null && current.isChecking();
+    }
+
+    /** The last time these checks came to an end, or {@code null}. For the client harness. */
+    @Nullable
+    public static synchronized ViewerWork lastCheck() {
+        return current == null ? null : current.lastCheck();
+    }
+
     /** {@code null} while JEI is not running. */
     @Nullable
     public static synchronized IJeiRuntime runtimeOrNull() {

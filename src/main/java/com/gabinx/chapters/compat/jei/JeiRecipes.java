@@ -1,5 +1,6 @@
 package com.gabinx.chapters.compat.jei;
 
+import com.gabinx.chapters.compat.RecipeHash;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.RecipeHider;
@@ -8,8 +9,11 @@ import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -22,22 +26,33 @@ import java.util.function.BiConsumer;
 final class JeiRecipes implements RecipeHider.Viewer<Lock, RecipeType<?>, Object> {
     /** Render thread time spent on recipes in one client tick. */
     private static final long BUDGET_NANOS = 8_000_000L;
+    /** The same for the lookups after a pass. The locked items are out of the list, so nobody waits for them. */
+    private static final long CHECK_BUDGET_NANOS = 4_000_000L;
 
     private final IJeiRuntime jei;
     private final IRecipeManager manager;
     private final Map<ContentKind, JeiContent<?>> contents;
     private final JeiOutputs outputs;
-    private final RecipeHider<Lock, RecipeType<?>, Object> hider = new RecipeHider<>(this, BUDGET_NANOS, System::nanoTime);
+    private final JeiCompleteLocks completeLocks;
+    private final RecipeHider<Lock, RecipeType<?>, Object> hider =
+            new RecipeHider<>(this, BUDGET_NANOS, CHECK_BUDGET_NANOS, System::nanoTime);
 
     JeiRecipes(IJeiRuntime jei, Map<ContentKind, JeiContent<?>> contents) {
         this.jei = jei;
         this.manager = jei.getRecipeManager();
         this.contents = contents;
-        this.outputs = new JeiOutputs(jei, contents);
+        ClientLevel level = Minecraft.getInstance().level;
+        RecipeHash hash = new RecipeHash(level.registryAccess());
+        this.outputs = new JeiOutputs(jei, contents, level.registryAccess(), hash);
+        this.completeLocks = new JeiCompleteLocks(level.getRecipeManager().getRecipes(), hash);
     }
 
     boolean isBusy() {
         return hider.isBusy();
+    }
+
+    boolean isChecking() {
+        return hider.isChecking();
     }
 
     void work() {
@@ -108,6 +123,12 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, RecipeType<?>, Object
     @Override
     public void passDone() {
         outputs.passDone();
+    }
+
+    @Override
+    @Nullable
+    public Set<Lock> completeLocks() {
+        return completeLocks.step();
     }
 
     /** One category lookup, plus the categories that really produce the content. */

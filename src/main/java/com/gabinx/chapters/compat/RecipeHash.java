@@ -73,7 +73,7 @@ public final class RecipeHash {
         return mix(ids, tags);
     }
 
-    private static long mix(long first, long second) {
+    public static long mix(long first, long second) {
         long mixed = (first * 0x9E3779B97F4A7C15L) ^ second;
         return (mixed ^ (mixed >>> 32)) * 0xD6E8FEB86659FD93L;
     }

@@ -30,6 +30,11 @@ final class JeiLocks {
     private ViewerWork.Clock clock;
     @Nullable
     private ViewerWork last;
+    /** The same for the recipes that no category of JEI lists, which come after. */
+    @Nullable
+    private ViewerWork.Clock checkClock;
+    @Nullable
+    private ViewerWork lastCheck;
 
     JeiLocks(IJeiRuntime runtime) {
         this.runtime = runtime;
@@ -45,6 +50,16 @@ final class JeiLocks {
     @Nullable
     ViewerWork lastWork() {
         return last;
+    }
+
+    /** The last time that JEI was asked about every item hidden by a pass, or {@code null}. */
+    @Nullable
+    ViewerWork lastCheck() {
+        return lastCheck;
+    }
+
+    boolean isChecking() {
+        return recipes.isChecking();
     }
 
     boolean isBusy() {
@@ -79,6 +94,16 @@ final class JeiLocks {
         if (clock != null) {
             clock.time(this::slice);
             stopWhenDone();
+        } else if (recipes.isChecking()) {
+            if (checkClock == null) {
+                checkClock = new ViewerWork.Clock();
+            }
+            checkClock.time(recipes::work);
+            if (!recipes.isChecking()) {
+                lastCheck = checkClock.stop();
+                checkClock = null;
+                log("JEI was asked about each locked item", lastCheck);
+            }
         }
     }
 
@@ -93,7 +118,11 @@ final class JeiLocks {
         }
         last = clock.stop();
         clock = null;
-        Chapters.LOGGER.debug("JEI matches the locks: {} ms of work, at most {} ms in one go, {} ms in all",
-                last.workNanos() / 1_000_000L, last.longestNanos() / 1_000_000L, last.totalNanos() / 1_000_000L);
+        log("JEI matches the locks", last);
+    }
+
+    private static void log(String what, ViewerWork work) {
+        Chapters.LOGGER.debug("{}: {} ms of work, at most {} ms in one go, {} ms in all",
+                what, work.workNanos() / 1_000_000L, work.longestNanos() / 1_000_000L, work.totalNanos() / 1_000_000L);
     }
 }

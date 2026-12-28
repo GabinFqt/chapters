@@ -12,7 +12,6 @@ import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.runtime.IJeiRuntime;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -63,11 +62,11 @@ final class JeiOutputs {
     private boolean firstPass = true;
     private boolean warned;
 
-    JeiOutputs(IJeiRuntime jei, Map<ContentKind, JeiContent<?>> contents) {
+    JeiOutputs(IJeiRuntime jei, Map<ContentKind, JeiContent<?>> contents, RegistryAccess registries, RecipeHash hash) {
         this.manager = jei.getRecipeManager();
         this.contents = contents;
-        this.registries = Minecraft.getInstance().level.registryAccess();
-        this.hash = new RecipeHash(registries);
+        this.registries = registries;
+        this.hash = hash;
     }
 
     private static boolean canListIngredients() {

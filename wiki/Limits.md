@@ -98,7 +98,7 @@ Hidden when `hideInViewers` is on and the player has none of the stages that lis
 
 The items disappear at once. Their recipes follow over the next client ticks, so that the recipe search does not stop the game in a pack that locks thousands of items. [[Performance]] says how long it takes. When more than a thousand items are unlocked together, they also come back over some ticks.
 
-Some mods give JEI a recipe only when it is asked about one precise item, and not in the list of their category. When thousands of items are locked at once, as at login, such a recipe is not hidden. The locked item is, so a player only finds that recipe from a stack they see elsewhere. An older JEI, which cannot list the ingredients of a recipe, is asked about each item instead: slower, and without this gap.
+Some mods give JEI a recipe only when it is asked about one precise item, and not in the list of their category. When thousands of items are locked at once, as at login, such a recipe is hidden later than the others: Chapters asks JEI about each item once the rest is done. With 20 000 locked items this must take less than 250 s at the first login and 60 s at the next ones, or the test run fails. Until then, a player can find that recipe from a stack of the locked item that they see elsewhere.
 
 When the player gains a stage that lists the content, JEI shows it again. A recipe with several hidden outputs comes back when the last one is unlocked. Chapters only shows again what it hid itself: a recipe or an item removed from JEI by KubeJS or by another mod stays hidden. Chapters does not keep something hidden after that unlock, even if the stage was defined with `hideInViewers: false`.
 

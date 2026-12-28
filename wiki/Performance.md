@@ -46,6 +46,8 @@ The client keeps its last 8 lists in `chapters/lock-index-cache` in the game fol
 - **A few**, as in a normal stage change: Chapters asks JEI for the recipes of each item.
 - **Many**, as at login: Chapters reads the outputs of every recipe once. The time follows the number of recipes, not items × lookups. Crafting, smelting and stonecutting recipes tell their result at once. For any other recipe, JEI has to build its page, which is the slow part.
 
+After such a login, Chapters also asks JEI about each locked item, for the recipes that a mod keeps out of the list of its category. Nobody waits for that: it takes 4 ms per tick, only when the rest is done. Chapters remembers the items for which JEI had nothing more to say, and skips them until the recipes of the server change or you close the game.
+
 Only the difference is applied. A `/chapters` command or a script that changes ten locks costs ten lookups. `/reload` is different: JEI itself starts again and forgets what was hidden.
 
 At the **next login**, JEI has forgotten everything too, so the recipes must be hidden again. Chapters remembers what each recipe makes until you close the game, and builds no page twice for a recipe that has not changed. It checks that by comparing what the server sends for the recipe: about 0.002 ms for each. Recipes without an id, such as brewing and anvil recipes, are read again. Nothing is written to disk, because a page also depends on the versions and options of your mods.
@@ -60,6 +62,8 @@ Two client runs do this on every push, one with JEI and one with EMI. Their pack
 | --- | --- | --- | --- |
 | `first-login` | A new world | 5 s | 20 s |
 | `second-login` | The same world again | 3 s | 10 s |
+| `first-login-checks` | JEI only: every locked item is asked for, after `first-login` | 20 s | 250 s |
+| `second-login-checks` | The same after `second-login` | 3 s | 60 s |
 | `one-unlock`, `one-relock` | A stage with one item | 0.5 s | 2 s |
 | `all-unlock`, `all-relock` | A stage with everything | 5 s | 20 s |
 

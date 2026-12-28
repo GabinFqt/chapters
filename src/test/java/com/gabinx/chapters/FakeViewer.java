@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,12 +26,22 @@ public final class FakeViewer implements RecipeHider.Viewer<String, String, Fake
     private final Set<FakeRecipe> hidden = Collections.newSetFromMap(new IdentityHashMap<>());
 
     public boolean canReadOutputs = true;
+    /** Kept by a real viewer from one start to the next. */
+    public Set<String> completeLocks = new HashSet<>();
+    private int stepsBeforeCompleteLocks = 3;
     public int lookups;
     public int passes;
 
     public FakeRecipe add(String type, String... outputs) {
+        FakeRecipe recipe = addUnlisted(type, outputs);
+        recipes.get(type).add(recipe);
+        return recipe;
+    }
+
+    /** A recipe that is given only to somebody who asks for one of its outputs, and is not in its category. */
+    public FakeRecipe addUnlisted(String type, String... outputs) {
         FakeRecipe recipe = new FakeRecipe(Arrays.asList(outputs));
-        recipes.computeIfAbsent(type, key -> new ArrayList<>()).add(recipe);
+        recipes.computeIfAbsent(type, key -> new ArrayList<>());
         types.put(recipe, type);
         for (String output : outputs) {
             byOutput.computeIfAbsent(output, key -> new ArrayList<>()).add(recipe);
@@ -101,5 +112,10 @@ public final class FakeViewer implements RecipeHider.Viewer<String, String, Fake
     @Override
     public void passDone() {
         passes++;
+    }
+
+    @Override
+    public Set<String> completeLocks() {
+        return stepsBeforeCompleteLocks-- > 0 ? null : completeLocks;
     }
 }

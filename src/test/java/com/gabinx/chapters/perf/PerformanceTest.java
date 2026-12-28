@@ -190,7 +190,7 @@ class PerformanceTest {
         }
         List<String> locks = Arrays.stream(ITEMS, 0, LOCKED_ITEMS).map(ResourceLocation::toString).toList();
         long budget = 8_000_000L;
-        RecipeHider<String, String, FakeViewer.FakeRecipe> hider = new RecipeHider<>(viewer, budget, System::nanoTime);
+        RecipeHider<String, String, FakeViewer.FakeRecipe> hider = new RecipeHider<>(viewer, budget, budget / 2, System::nanoTime);
         double[] longest = new double[1];
         long[] hideNanos = new long[15];
         long[] showNanos = new long[15];
@@ -205,7 +205,7 @@ class PerformanceTest {
             showNanos[run] = finish(hider, () -> hider.show(locks), longest);
             assertEquals(0, viewer.hiddenCount());
         }
-        assertEquals(0, viewer.lookups, "thousands of locks should never be looked up one by one");
+        assertEquals(0, viewer.lookups, "nobody should wait for thousands of lookups");
         Arrays.sort(hideNanos);
         Arrays.sort(showNanos);
         atMost("Recipes of 20 000 locked items: hiding, all slices", hideNanos[hideNanos.length / 2] / 1e6, 500, "ms");

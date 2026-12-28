@@ -56,6 +56,9 @@ final class LargePackScript {
                 "the viewer should follow the locks after the first login");
         step(() -> content(prefix));
         limits(viewer, prefix + ".first-login", 5_000, 20_000);
+        if (!emi) {
+            jeiChecks(prefix + ".first-login-checks", 20_000, 250_000);
+        }
         check(prefix + ".hidden", () -> !viewer.visible.test(one) && !viewer.visible.test(other),
                 "locked items should be hidden");
         check(prefix + ".recipes-hidden", () -> recipesHidden(emi, one, other), "recipes of locked items should be hidden");
@@ -78,6 +81,9 @@ final class LargePackScript {
                 && viewer.lastWork.get() != before && !viewer.visible.test(one), TIMEOUT_TICKS,
                 "the viewer should follow the locks after the second login");
         limits(viewer, prefix + ".second-login", 3_000, 10_000);
+        if (!emi) {
+            jeiChecks(prefix + ".second-login-checks", 3_000, 60_000);
+        }
         check(prefix + ".recipes-hidden-again", () -> recipesHidden(emi, one, other),
                 "recipes of locked items should be hidden after the second login");
     }
@@ -92,16 +98,24 @@ final class LargePackScript {
 
     /** Both times must stay under their limit, in milliseconds. */
     private static void limits(Viewer viewer, String id, int workLimit, int totalLimit) {
-        step(() -> {
-            ViewerWork work = viewer.lastWork.get();
-            double workMillis = work.workNanos() / 1e6;
-            double totalMillis = work.totalNanos() / 1e6;
-            ViewerTiming.report(id, String.format(Locale.ROOT,
-                    "%.1f ms of work (limit %d), at most %.1f ms in one go, %.1f ms in all (limit %d)",
-                    workMillis, workLimit, work.longestNanos() / 1e6, totalMillis, totalLimit));
-            row(id + ".limit", workMillis <= workLimit && totalMillis <= totalLimit,
-                    workMillis <= workLimit && totalMillis <= totalLimit ? "" : "slower than the limit");
-        });
+        step(() -> limits(viewer.lastWork.get(), id, workLimit, totalLimit));
+    }
+
+    /** Asks JEI about each locked item, after the pass. Nobody waits for it, so it may take long. */
+    private static void jeiChecks(String id, int workLimit, int totalLimit) {
+        until(id + "-done", () -> !ChaptersJeiModPlugin.hasPendingChecks() && ChaptersJeiModPlugin.lastCheck() != null,
+                TIMEOUT_TICKS, "JEI should have been asked about every locked item");
+        step(() -> limits(ChaptersJeiModPlugin.lastCheck(), id, workLimit, totalLimit));
+    }
+
+    private static void limits(ViewerWork work, String id, int workLimit, int totalLimit) {
+        double workMillis = work.workNanos() / 1e6;
+        double totalMillis = work.totalNanos() / 1e6;
+        ViewerTiming.report(id, String.format(Locale.ROOT,
+                "%.1f ms of work (limit %d), at most %.1f ms in one go, %.1f ms in all (limit %d)",
+                workMillis, workLimit, work.longestNanos() / 1e6, totalMillis, totalLimit));
+        row(id + ".limit", workMillis <= workLimit && totalMillis <= totalLimit,
+                workMillis <= workLimit && totalMillis <= totalLimit ? "" : "slower than the limit");
     }
 
     /** How large the pack is: read here, so that the wiki does not have to guess. */

@@ -35,7 +35,7 @@ public final class StationGate {
 
     /** Empties the result slot of a station menu when its player may not craft what it shows. */
     public static void clearLockedResult(ServerPlayer player, AbstractContainerMenu menu, int resultSlot) {
-        if (StageManager.get().book().hasNoCraftLocks()) {
+        if (StageManager.get().book().hasNoCraftLocks() || LockResolver.isMachine(player)) {
             return;
         }
         Slot slot = menu.getSlot(resultSlot);

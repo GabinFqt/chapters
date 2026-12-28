@@ -1,7 +1,10 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.event.CraftingHandler;
 import com.gabinx.chapters.event.InventoryAuditor;
 import com.gabinx.chapters.stage.ChemicalInteractionActor;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
@@ -17,20 +20,31 @@ public abstract class AbstractContainerMenuMixin {
         at = @At("HEAD"),
         cancellable = true
     )
-    private void chapters$beginChemicalActor(int slotId, int button, ClickType clickType, Player player, CallbackInfo ci) {
-        // Refused before the actor is set: the RETURN hook below does not run for a cancelled click.
-        if (InventoryAuditor.refusesClick((AbstractContainerMenu) (Object) this, slotId, button, clickType, player)) {
+    private void chapters$refuseLockedClick(int slotId, int button, ClickType clickType, Player player, CallbackInfo ci) {
+        AbstractContainerMenu menu = (AbstractContainerMenu) (Object) this;
+        if (InventoryAuditor.refusesClick(menu, slotId, button, clickType, player)
+                || CraftingHandler.refusesTake(menu, slotId, clickType, player)) {
             ci.cancel();
-            return;
         }
-        ChemicalInteractionActor.set(player);
     }
 
-    @Inject(
+    @WrapOperation(
         method = "clicked(IILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V",
-        at = @At("RETURN")
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/inventory/AbstractContainerMenu;doClick(IILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V"
+        )
     )
-    private void chapters$endChemicalActor(int slotId, int button, ClickType clickType, Player player, CallbackInfo ci) {
-        ChemicalInteractionActor.clear();
+    private void chapters$holdChemicalActor(
+        AbstractContainerMenu menu, int slotId, int button, ClickType clickType, Player player, Operation<Void> original
+    ) {
+        Player outer = ChemicalInteractionActor.get();
+        ChemicalInteractionActor.set(player);
+        try {
+            original.call(menu, slotId, button, clickType, player);
+        } finally {
+            // A click can throw, and a mod can catch it: the player must not stay the actor of what the server does next.
+            ChemicalInteractionActor.set(outer);
+        }
     }
 }

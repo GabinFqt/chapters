@@ -20,10 +20,6 @@ public final class ChemicalInteractionActor {
         }
     }
 
-    public static void clear() {
-        ACTOR.remove();
-    }
-
     @Nullable
     public static Player get() {
         return ACTOR.get();

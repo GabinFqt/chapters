@@ -7,8 +7,13 @@ import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultContainer;
+import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
@@ -18,12 +23,19 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumSet;
 import java.util.Optional;
+import java.util.Set;
 
 public final class CraftingHandler {
+    /** The clicks that take the stack of a slot. The others drag or copy. */
+    private static final Set<ClickType> TAKES =
+            EnumSet.of(ClickType.PICKUP, ClickType.QUICK_MOVE, ClickType.SWAP, ClickType.THROW);
+
     private CraftingHandler() {
     }
 
+    /** For grids of other mods, which may neither hide the result nor go through {@link #refusesTake}. */
     public static void onCrafted(PlayerEvent.ItemCraftedEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
@@ -40,23 +52,43 @@ public final class CraftingHandler {
             return;
         }
 
-        int remaining = crafted.getCount();
-        remaining = removeFromCarriedStack(player, crafted, remaining);
-        removeFromInventory(player, crafted, remaining);
-        player.containerMenu.broadcastChanges();
-
-        if (recipeLocked && !itemLocked) {
-            player.displayClientMessage(
-                    Component.translatable("commands.chapters.craft.blocked_recipe", crafted.getHoverName()),
-                    true
-            );
-            return;
+        if (removeOutput(player, crafted)) {
+            player.containerMenu.broadcastChanges();
+            tellBlocked(player, crafted, itemLocked);
         }
+    }
 
-        player.displayClientMessage(
-                Component.translatable("commands.chapters.craft.blocked", crafted.getHoverName()),
-                true
-        );
+    /**
+     * Whether a click would take a locked result out of a crafting grid. The grid normally hides it, but a result that
+     * was already there when the player lost the stage stays until the grid changes. Refused before anything moves, so
+     * the ingredients stay too.
+     */
+    public static boolean refusesTake(AbstractContainerMenu menu, int slotId, ClickType clickType, Player clicker) {
+        if (!(clicker instanceof ServerPlayer player)
+                || !TAKES.contains(clickType)
+                || slotId < 0
+                || slotId >= menu.slots.size()
+                || !(menu.getSlot(slotId) instanceof ResultSlot slot)
+                || slot.getItem().isEmpty()
+                || StageManager.get().book().hasNoCraftLocks()) {
+            return false;
+        }
+        ItemStack result = slot.getItem();
+        boolean itemLocked = LockResolver.isRestricted(player, result, Restriction.CRAFT);
+        boolean recipeLocked = !itemLocked
+                && slot.container instanceof ResultContainer container
+                && container.getRecipeUsed() != null
+                && LockResolver.isRecipeRestricted(player, container.getRecipeUsed().id(), Restriction.CRAFT);
+        if (!CraftGate.shouldBlock(itemLocked, recipeLocked)) {
+            return false;
+        }
+        tellBlocked(player, result, itemLocked);
+        return true;
+    }
+
+    private static void tellBlocked(ServerPlayer player, ItemStack stack, boolean itemLocked) {
+        String key = itemLocked ? "commands.chapters.craft.blocked" : "commands.chapters.craft.blocked_recipe";
+        player.displayClientMessage(Component.translatable(key, stack.getHoverName()), true);
     }
 
     private static boolean isCraftingRecipeLocked(ServerPlayer player, Container craftMatrix, ItemStack crafted) {
@@ -94,41 +126,22 @@ public final class CraftingHandler {
         return null;
     }
 
-    private static int removeFromCarriedStack(ServerPlayer player, ItemStack target, int amount) {
-        if (amount <= 0) {
-            return 0;
-        }
-
-        ItemStack carried = player.containerMenu.getCarried();
-        if (!ItemStack.isSameItemSameComponents(carried, target)) {
-            return amount;
-        }
-
-        int removed = Math.min(amount, carried.getCount());
-        carried.shrink(removed);
-        if (carried.isEmpty()) {
+    /**
+     * Removes the very stack the craft handed over, on the cursor or in the inventory. An equal stack may be one the
+     * player already owned, so when the output is somewhere else it is left to the inventory drop.
+     */
+    private static boolean removeOutput(ServerPlayer player, ItemStack crafted) {
+        if (player.containerMenu.getCarried() == crafted) {
             player.containerMenu.setCarried(ItemStack.EMPTY);
+            return true;
         }
-        return amount - removed;
-    }
-
-    private static void removeFromInventory(ServerPlayer player, ItemStack target, int amount) {
-        if (amount <= 0) {
-            return;
-        }
-
-        for (int slot = 0; slot < player.getInventory().getContainerSize() && amount > 0; slot++) {
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (!ItemStack.isSameItemSameComponents(stack, target)) {
-                continue;
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (inventory.getItem(slot) == crafted) {
+                inventory.setItem(slot, ItemStack.EMPTY);
+                return true;
             }
-
-            int removed = Math.min(amount, stack.getCount());
-            stack.shrink(removed);
-            if (stack.isEmpty()) {
-                player.getInventory().setItem(slot, ItemStack.EMPTY);
-            }
-            amount -= removed;
         }
+        return false;
     }
 }

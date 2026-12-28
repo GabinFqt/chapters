@@ -44,9 +44,13 @@ public final class HookCheck {
                     new Hook("chapters$hideLockedRecipe", "locked recipes in furnaces, blast furnaces and smokers"))),
             new HookedClass("BottleItemMixin", "net.minecraft.world.item.BottleItem", null, List.of(
                     new Hook("chapters$blockFill", "filling a glass bottle from locked water"))),
+            new HookedClass("BrewingStandBlockEntityMixin", "net.minecraft.world.level.block.entity.BrewingStandBlockEntity", null, List.of(
+                    new Hook("chapters$refuseLockedBrew", "brewing a locked item"))),
             new HookedClass("BucketItemMixin", "net.minecraft.world.item.BucketItem", null, List.of(
                     new Hook("chapters$blockFill", "filling a bucket with a locked fluid"),
                     new Hook("chapters$blockEmpty", "emptying a bucket of a locked fluid"))),
+            new HookedClass("CampfireBlockEntityMixin", "net.minecraft.world.level.block.entity.CampfireBlockEntity", null, List.of(
+                    new Hook("chapters$refuseLockedFood", "locked recipes on campfires"))),
             new HookedClass("CrafterBlockMixin", "net.minecraft.world.level.block.CrafterBlock", null, List.of(
                     new Hook("chapters$hideLockedRecipe", "locked recipes in Crafters"))),
             new HookedClass("CrafterMenuMixin", "net.minecraft.world.inventory.CrafterMenu", null, List.of(

@@ -5,13 +5,14 @@ import com.gabinx.chapters.stage.OwnerStages;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.level.block.entity.CrafterBlockEntity;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
 /**
- * Remembers who placed the machines that {@link com.gabinx.chapters.stage.StationGate} checks. The owner is stored even
+ * Remembers who placed the machines that {@link com.gabinx.chapters.stage.StationGate} and {@link SlowStations} check. The owner is stored even
  * when nothing is locked yet, so a lock added later applies to it.
  */
 public final class MachineOwnerHandler {
@@ -24,7 +25,9 @@ public final class MachineOwnerHandler {
             return;
         }
         BlockEntity placed = event.getLevel().getBlockEntity(event.getPos());
-        if (placed instanceof AbstractFurnaceBlockEntity || placed instanceof CrafterBlockEntity) {
+        if (placed instanceof AbstractFurnaceBlockEntity
+                || placed instanceof CrafterBlockEntity
+                || placed instanceof BrewingStandBlockEntity) {
             placed.setData(ChaptersRegistries.MACHINE_OWNER, player.getUUID());
             OwnerStages.get(player.server).remember(
                     player.getUUID(), player.getData(ChaptersRegistries.PLAYER_STAGES).view());

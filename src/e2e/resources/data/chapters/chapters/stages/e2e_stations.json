@@ -5,11 +5,13 @@
     "hideInJei": false
   },
   "items": [
-    "minecraft:green_dye"
+    "minecraft:green_dye",
+    "minecraft:splash_potion"
   ],
   "recipes": [
     "minecraft:netherite_hoe_smithing",
     "minecraft:cut_copper_from_copper_block_stonecutting",
-    "minecraft:bone_meal"
+    "minecraft:bone_meal",
+    "minecraft:baked_potato_from_campfire_cooking"
   ]
 }

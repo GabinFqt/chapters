@@ -5,6 +5,8 @@ import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -12,10 +14,17 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SmithingMenu;
 import net.minecraft.world.inventory.StonecutterMenu;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.level.block.entity.CrafterBlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -104,6 +113,62 @@ public class StationGameTests {
         pulse(helper, pos);
         helper.assertTrue(crafter.getItem(0).getCount() == 1, "the owner's stage should let the Crafter run");
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void campfire_asksThePlayerWhoCooks(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        BlockPos pos = helper.absolutePos(MACHINE_POS);
+        helper.getLevel().setBlock(pos, Blocks.CAMPFIRE.defaultBlockState(), 3);
+        helper.assertFalse(cook(helper, player, pos, Items.POTATO), "a locked recipe should not start");
+        helper.assertTrue(player.getMainHandItem().getCount() == 1, "the player should keep the food");
+        helper.assertTrue(cook(helper, player, pos, Items.KELP), "another recipe should cook");
+        E2eSupport.grant(player, E2eStages.STATIONS);
+        helper.assertTrue(cook(helper, player, pos, Items.POTATO), "the stage should open the recipe");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void brewingStand_followsTheStagesOfItsOwner(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer owner = E2ePlayers.join(helper, false).player();
+        BlockPos pos = E2eSupport.placeAs(helper, owner, Items.BREWING_STAND, MACHINE_POS);
+        helper.assertTrue(brew(helper, pos, Items.GUNPOWDER).is(Items.POTION), "a locked output should not brew");
+        helper.assertTrue(
+                helper.getLevel().getBlockEntity(pos) instanceof BrewingStandBlockEntity stand
+                        && stand.getItem(3).is(Items.GUNPOWDER), "and it should not use up the ingredient");
+        ItemStack awkward = brew(helper, pos, Items.NETHER_WART);
+        helper.assertTrue(awkward.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).is(Potions.AWKWARD),
+                "an output without a lock should brew");
+        E2eSupport.grant(owner, E2eStages.STATIONS);
+        helper.assertTrue(brew(helper, pos, Items.GUNPOWDER).is(Items.SPLASH_POTION), "the owner's stage should open it");
+
+        helper.getLevel().setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+        helper.getLevel().setBlock(pos, Blocks.BREWING_STAND.defaultBlockState(), 3);
+        helper.assertTrue(brew(helper, pos, Items.GUNPOWDER).is(Items.SPLASH_POTION), "a stand without an owner is never locked");
+        helper.succeed();
+    }
+
+    /** @return whether the food went on the campfire */
+    private static boolean cook(GameTestHelper helper, ServerPlayer player, BlockPos pos, Item food) {
+        ItemStack held = new ItemStack(food);
+        player.setItemInHand(InteractionHand.MAIN_HAND, held);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        player.gameMode.useItemOn(player, helper.getLevel(), held, InteractionHand.MAIN_HAND, hit);
+        return held.isEmpty();
+    }
+
+    /** Runs a stand with one bottle of water long enough for one brew, and returns the bottle. */
+    private static ItemStack brew(GameTestHelper helper, BlockPos pos, Item ingredient) {
+        BrewingStandBlockEntity stand = (BrewingStandBlockEntity) helper.getLevel().getBlockEntity(pos);
+        stand.setItem(0, PotionContents.createItemStack(Items.POTION, Potions.WATER));
+        stand.setItem(3, new ItemStack(ingredient));
+        stand.setItem(4, new ItemStack(Items.BLAZE_POWDER));
+        for (int tick = 0; tick < 410; tick++) {
+            BrewingStandBlockEntity.serverTick(helper.getLevel(), pos, helper.getLevel().getBlockState(pos), stand);
+        }
+        return stand.getItem(0);
     }
 
     private static ItemStack smithNetheriteHoe(ServerPlayer player) {

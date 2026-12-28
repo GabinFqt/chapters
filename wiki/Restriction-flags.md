@@ -62,7 +62,7 @@ Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse
 | `preventUse` | Items | The player cannot use it, place it, hit or break with it, wear it, or keep it in the offhand |
 | `preventCraft` | Items, recipe ids | The vanilla crafting grid will not produce it |
 | `preventStationCraft` | Items, recipe ids | The smithing table, stonecutter, furnaces, and Crafter will not produce it. Only while `preventCraft` is on too |
-| `hideInJei` | Items, fluids, chemicals, recipes | Hidden in JEI |
+| `hideInJei` | Items, fluids, chemicals, recipes | Hidden in JEI and EMI |
 | `preventTransfer` | Fluids, chemicals | The player cannot place, fill, or transfer it (buckets, cauldrons, and tanks) |
 | `preventTravel` | Dimensions | Travel is cancelled, and a player already inside is sent back to the Overworld |
 

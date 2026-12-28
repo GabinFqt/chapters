@@ -17,6 +17,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -33,11 +34,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Drives a fresh creative world through the JEI rows of the flags protocol and writes
- * {@code e2e-report.md}. The process exits 0 only when every row passes.
+ * Drives a fresh creative world through the JEI rows of the flags protocol, or through {@link EmiScript} when EMI is
+ * installed, and writes {@code e2e-report.md}. The process exits 0 only when every row passes.
  */
 public final class E2eClientHarness {
     private static final String WORLD_NAME = "flags-e2e";
+    /** The EMI runs may have no JEI, so nothing on their way may touch {@link JeiProbes}. */
+    private static final boolean EMI = ModList.get().isLoaded("emi");
     private static final Pattern RUNTIME_COUNT = Pattern.compile("at runtime: (\\d+)");
     private static final Pattern REFRESH_MS = Pattern.compile("(\\d+) ms");
 
@@ -129,8 +132,8 @@ public final class E2eClientHarness {
                 && minecraft.player != null
                 && minecraft.level != null
                 && minecraft.screen == null
-                && JeiProbes.ready()
-                && !JeiProbes.itemVisible(Items.PRISMARINE_SHARD)) {
+                && viewerReady()
+                && !(EMI ? EmiProbes.itemVisible(Items.PRISMARINE_SHARD) : JeiProbes.itemVisible(Items.PRISMARINE_SHARD))) {
             LogTap.mark();
             perfMarkNs = System.nanoTime();
             inWorld = true;
@@ -139,7 +142,7 @@ public final class E2eClientHarness {
         }
         int bootLimit = Boolean.getBoolean("chapters.e2e.perf") ? 10800 : 3600;
         if (bootTicks > bootLimit) {
-            row("0.boot", false, "timed out waiting for a world with JEI locks applied");
+            row("0.boot", false, "timed out waiting for a world with recipe viewer locks applied");
             finish();
         }
     }
@@ -191,6 +194,10 @@ public final class E2eClientHarness {
     }
 
     private static void buildScript() {
+        if (EMI) {
+            EmiScript.build();
+            return;
+        }
         if (Boolean.getBoolean("chapters.e2e.perf")) {
             buildPerfScript();
             return;
@@ -538,7 +545,7 @@ public final class E2eClientHarness {
         return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(namespace, path);
     }
 
-    private static net.minecraft.resources.ResourceLocation id(String path) {
+    static net.minecraft.resources.ResourceLocation id(String path) {
         return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", path);
     }
 
@@ -622,7 +629,7 @@ public final class E2eClientHarness {
         expect(id + "-log", E2eClientHarness::noIngredientLines, "respawn should not touch JEI ingredients");
     }
 
-    private static void rejoin(String id) {
+    static void rejoin(String id) {
         mark();
         STEPS.add(minecraft -> {
             quitToTitle(minecraft);
@@ -665,7 +672,11 @@ public final class E2eClientHarness {
 
     private static boolean settledInWorld() {
         Minecraft minecraft = Minecraft.getInstance();
-        return minecraft.player != null && minecraft.player.isAlive() && minecraft.level != null && minecraft.screen == null && JeiProbes.ready();
+        return minecraft.player != null && minecraft.player.isAlive() && minecraft.level != null && minecraft.screen == null && viewerReady();
+    }
+
+    private static boolean viewerReady() {
+        return EMI ? EmiProbes.ready() : JeiProbes.ready();
     }
 
     /**
@@ -694,7 +705,7 @@ public final class E2eClientHarness {
                 && LockResolver.isUseLocked(player, player.getMainHandItem());
     }
 
-    private static void command(String command) {
+    static void command(String command) {
         STEPS.add(minecraft -> {
             if (!(minecraft.player instanceof LocalPlayer local)) {
                 row("command", false, "no player for /" + command);
@@ -705,7 +716,18 @@ public final class E2eClientHarness {
         });
     }
 
-    private static void settle() {
+    static void step(Runnable action) {
+        STEPS.add(minecraft -> {
+            action.run();
+            return true;
+        });
+    }
+
+    static void until(String id, BooleanSupplier condition, String why) {
+        STEPS.add(new Until(id, condition, 3600, why));
+    }
+
+    static void settle() {
         STEPS.add(new Wait(20));
     }
 
@@ -716,7 +738,7 @@ public final class E2eClientHarness {
         });
     }
 
-    private static void check(String id, BooleanSupplier ok, String why) {
+    static void check(String id, BooleanSupplier ok, String why) {
         STEPS.add(minecraft -> {
             boolean pass;
             try {

@@ -1,5 +1,7 @@
 package com.gabinx.chapters;
 
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.stage.StageDefinition;
@@ -61,28 +63,17 @@ class StageIndicesPayloadTest {
         book.replaceDatapack(defs);
 
         ClientboundStageIndicesPayload decoded = assertRoundTrip(book);
-        assertEquals(Set.of(hard, soft), decoded.itemStages().get(DIAMOND));
-        assertEquals(Set.of(hard), decoded.itemJeiStages().get(DIAMOND));
-        assertEquals(Set.of(hard), decoded.itemUseStages().get(DIAMOND));
-        assertEquals(Set.of(hard), decoded.fluidTransferStages().get(WATER));
-        assertFalse(decoded.fluidJeiStages().containsKey(LAVA));
-        assertFalse(decoded.fluidTransferStages().containsKey(LAVA));
-        assertTrue(decoded.fluidStages().containsKey(LAVA));
+        assertEquals(Set.of(hard, soft), decoded.index().stages(ContentKind.ITEM).get(DIAMOND));
+        assertEquals(Set.of(hard), decoded.index().stages(ContentKind.ITEM, Restriction.JEI).get(DIAMOND));
+        assertEquals(Set.of(hard), decoded.index().stages(ContentKind.ITEM, Restriction.USE).get(DIAMOND));
+        assertEquals(Set.of(hard), decoded.index().stages(ContentKind.FLUID, Restriction.TRANSFER).get(WATER));
+        assertFalse(decoded.index().stages(ContentKind.FLUID, Restriction.JEI).containsKey(LAVA));
+        assertFalse(decoded.index().stages(ContentKind.FLUID, Restriction.TRANSFER).containsKey(LAVA));
+        assertTrue(decoded.index().stages(ContentKind.FLUID).containsKey(LAVA));
     }
 
     private static ClientboundStageIndicesPayload assertRoundTrip(StageBook book) {
-        ClientboundStageIndicesPayload payload = new ClientboundStageIndicesPayload(
-                book.itemStagesIndexView(),
-                book.fluidStagesIndexView(),
-                book.chemicalStagesIndexView(),
-                book.recipeStagesIndexView(),
-                book.itemJeiStagesIndexView(),
-                book.fluidJeiStagesIndexView(),
-                book.chemicalJeiStagesIndexView(),
-                book.recipeJeiStagesIndexView(),
-                book.fluidTransferStagesIndexView(),
-                book.chemicalTransferStagesIndexView(),
-                book.itemUseStagesIndexView());
+        ClientboundStageIndicesPayload payload = new ClientboundStageIndicesPayload(book.index());
         RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
         ClientboundStageIndicesPayload.STREAM_CODEC.encode(buf, payload);
         ClientboundStageIndicesPayload decoded = ClientboundStageIndicesPayload.STREAM_CODEC.decode(buf);

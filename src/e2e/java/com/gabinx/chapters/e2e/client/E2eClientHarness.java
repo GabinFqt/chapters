@@ -1,6 +1,8 @@
 package com.gabinx.chapters.e2e.client;
 
 import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.ClientStageCache;
 import com.gabinx.chapters.stage.ClientStageIndices;
 import com.gabinx.chapters.stage.LockResolver;
@@ -648,9 +650,9 @@ public final class E2eClientHarness {
             return minecraft.player == null && minecraft.screen instanceof TitleScreen;
         }, 600, "should reach the title screen"));
         check(id + "-forgot", () -> ClientStageCache.snapshot().isEmpty()
-                        && ClientStageIndices.itemsView().isEmpty()
-                        && ClientStageIndices.itemUseView().isEmpty()
-                        && ClientStageIndices.fluidsView().isEmpty(),
+                        && ClientStageIndices.stages(ContentKind.ITEM).isEmpty()
+                        && ClientStageIndices.stages(ContentKind.ITEM, Restriction.USE).isEmpty()
+                        && ClientStageIndices.stages(ContentKind.FLUID).isEmpty(),
                 "the client should forget the stages and locks of the world it left");
         STEPS.add(minecraft -> {
             minecraft.execute(() -> minecraft.createWorldOpenFlows().openWorld(worldFolder, () -> {

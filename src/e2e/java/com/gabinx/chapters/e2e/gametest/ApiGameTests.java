@@ -7,6 +7,7 @@ import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.e2e.StageEventLog;
+import com.gabinx.chapters.logic.LockIndex;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.stage.ClientStageCache;
 import com.gabinx.chapters.stage.ClientStageIndices;
@@ -25,7 +26,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
@@ -120,7 +120,7 @@ public class ApiGameTests {
         helper.assertFalse(ChaptersClientAPI.isLocked(Items.PRISMARINE_SHARD), "nothing is locked before a sync");
         StageManager stages = StageManager.get();
         try {
-            mirror(stages.itemStagesIndexView(), stages.fluidStagesIndexView());
+            ClientStageIndices.replace(stages.book().index());
             helper.assertTrue(
                     ChaptersClientAPI.getLockingStages(Items.PRISMARINE_SHARD).equals(Set.of(E2eStages.FULL_PRISMARINE)),
                     "a locked item should name its stage");
@@ -136,15 +136,9 @@ public class ApiGameTests {
             helper.assertFalse(ChaptersClientAPI.isLocked(Items.PRISMARINE_SHARD), "an owned stage should unlock");
         } finally {
             ClientStageCache.set(Set.of());
-            mirror(Map.of(), Map.of());
+            ClientStageIndices.replace(LockIndex.EMPTY);
         }
         helper.succeed();
-    }
-
-    private static void mirror(
-            Map<Identifier, Set<Identifier>> items, Map<Identifier, Set<Identifier>> fluids) {
-        Map<Identifier, Set<Identifier>> none = Map.of();
-        ClientStageIndices.replace(items, fluids, none, none, none, none, none, none, none, none, none);
     }
 
     /** Own batch: {@code @a} also reaches the players of the other tests. */

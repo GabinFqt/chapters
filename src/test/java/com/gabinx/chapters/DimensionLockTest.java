@@ -1,7 +1,7 @@
 package com.gabinx.chapters;
 
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.DimensionGate;
-import com.gabinx.chapters.logic.FixedContentCatalog;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.stage.StageDefinition;
 import com.google.gson.JsonArray;
@@ -30,10 +30,10 @@ class DimensionLockTest {
         Identifier stage = id("tutorial:intro_dims");
         StageBook book = bookWithDimensions(stage, THE_NETHER, THE_END);
 
-        assertTrue(book.isDimensionLocked(THE_NETHER, Set.of()));
-        assertTrue(book.isDimensionLocked(THE_END, Set.of()));
-        assertFalse(book.isDimensionLocked(OVERWORLD, Set.of()));
-        assertFalse(book.isDimensionLocked(THE_NETHER, Set.of(stage)));
+        assertTrue(book.isLocked(ContentKind.DIMENSION, THE_NETHER, Set.of()));
+        assertTrue(book.isLocked(ContentKind.DIMENSION, THE_END, Set.of()));
+        assertFalse(book.isLocked(ContentKind.DIMENSION, OVERWORLD, Set.of()));
+        assertFalse(book.isLocked(ContentKind.DIMENSION, THE_NETHER, Set.of(stage)));
     }
 
     @Test
@@ -50,16 +50,16 @@ class DimensionLockTest {
         StageBook book = new StageBook(TutorialFixtures.tutorialCatalog());
         book.setRuntimeDefinitions(List.of(StageDefinition.fromJson(stage, json)));
 
-        assertTrue(book.isDimensionLocked(THE_NETHER, Set.of()));
-        assertTrue(book.isItemLocked(NETHERITE_INGOT, Set.of()));
-        assertFalse(book.isRecipeLocked(id("minecraft:diamond_pickaxe"), Set.of()));
+        assertTrue(book.isLocked(ContentKind.DIMENSION, THE_NETHER, Set.of()));
+        assertTrue(book.isLocked(ContentKind.ITEM, NETHERITE_INGOT, Set.of()));
+        assertFalse(book.isLocked(ContentKind.RECIPE, id("minecraft:diamond_pickaxe"), Set.of()));
     }
 
     @Test
     void dimensionTagExpandsViaCatalog() {
         Identifier stage = id("tutorial:tag_dims");
         FixedContentCatalog catalog = TutorialFixtures.tutorialCatalog()
-                .addDimensionTag(DIM_TAG, THE_NETHER, THE_END);
+                .addTag(ContentKind.DIMENSION, DIM_TAG, THE_NETHER, THE_END);
 
         JsonObject json = new JsonObject();
         JsonArray dimensions = new JsonArray();
@@ -69,18 +69,18 @@ class DimensionLockTest {
         StageBook book = new StageBook(catalog);
         book.setRuntimeDefinitions(List.of(StageDefinition.fromJson(stage, json)));
 
-        assertTrue(book.isDimensionLocked(THE_NETHER, Set.of()));
-        assertTrue(book.isDimensionLocked(THE_END, Set.of()));
-        assertFalse(book.isDimensionLocked(OVERWORLD, Set.of()));
-        assertFalse(book.isDimensionLocked(THE_NETHER, Set.of(stage)));
+        assertTrue(book.isLocked(ContentKind.DIMENSION, THE_NETHER, Set.of()));
+        assertTrue(book.isLocked(ContentKind.DIMENSION, THE_END, Set.of()));
+        assertFalse(book.isLocked(ContentKind.DIMENSION, OVERWORLD, Set.of()));
+        assertFalse(book.isLocked(ContentKind.DIMENSION, THE_NETHER, Set.of(stage)));
     }
 
     @Test
     void dimensionNamespaceExpandsViaCatalog() {
         Identifier stage = id("tutorial:ns_dims");
         FixedContentCatalog catalog = TutorialFixtures.tutorialCatalog()
-                .addDimension(MOD_DIM)
-                .addDimension(id("othermod:void"));
+                .add(ContentKind.DIMENSION, MOD_DIM)
+                .add(ContentKind.DIMENSION, id("othermod:void"));
 
         JsonObject json = new JsonObject();
         JsonArray dimensions = new JsonArray();
@@ -90,17 +90,17 @@ class DimensionLockTest {
         StageBook book = new StageBook(catalog);
         book.setRuntimeDefinitions(List.of(StageDefinition.fromJson(stage, json)));
 
-        assertTrue(book.isDimensionLocked(MOD_DIM, Set.of()));
-        assertTrue(book.isDimensionLocked(id("othermod:void"), Set.of()));
-        assertFalse(book.isDimensionLocked(THE_NETHER, Set.of()));
+        assertTrue(book.isLocked(ContentKind.DIMENSION, MOD_DIM, Set.of()));
+        assertTrue(book.isLocked(ContentKind.DIMENSION, id("othermod:void"), Set.of()));
+        assertFalse(book.isLocked(ContentKind.DIMENSION, THE_NETHER, Set.of()));
     }
 
     @Test
     void itemAtModDoesNotIndexDimensions() {
         Identifier stage = id("tutorial:item_mod");
         FixedContentCatalog catalog = TutorialFixtures.tutorialCatalog()
-                .addDimension(MOD_DIM)
-                .addItem(id("othermod:widget"));
+                .add(ContentKind.DIMENSION, MOD_DIM)
+                .add(ContentKind.ITEM, id("othermod:widget"));
 
         JsonObject json = new JsonObject();
         JsonArray items = new JsonArray();
@@ -110,8 +110,8 @@ class DimensionLockTest {
         StageBook book = new StageBook(catalog);
         book.setRuntimeDefinitions(List.of(StageDefinition.fromJson(stage, json)));
 
-        assertTrue(book.isItemLocked(id("othermod:widget"), Set.of()));
-        assertFalse(book.isDimensionLocked(MOD_DIM, Set.of()));
+        assertTrue(book.isLocked(ContentKind.ITEM, id("othermod:widget"), Set.of()));
+        assertFalse(book.isLocked(ContentKind.DIMENSION, MOD_DIM, Set.of()));
     }
 
     @Test
@@ -124,9 +124,9 @@ class DimensionLockTest {
                 stageB, StageDefinition.fromJson(stageB, dimensionsJson(THE_NETHER))
         ));
 
-        assertTrue(book.isDimensionLocked(THE_NETHER, Set.of()));
-        assertFalse(book.isDimensionLocked(THE_NETHER, Set.of(stageA)));
-        assertFalse(book.isDimensionLocked(THE_NETHER, Set.of(stageB)));
+        assertTrue(book.isLocked(ContentKind.DIMENSION, THE_NETHER, Set.of()));
+        assertFalse(book.isLocked(ContentKind.DIMENSION, THE_NETHER, Set.of(stageA)));
+        assertFalse(book.isLocked(ContentKind.DIMENSION, THE_NETHER, Set.of(stageB)));
     }
 
     @Test

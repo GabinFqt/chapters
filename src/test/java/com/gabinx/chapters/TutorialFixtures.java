@@ -1,6 +1,6 @@
 package com.gabinx.chapters;
 
-import com.gabinx.chapters.logic.FixedContentCatalog;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.stage.StageDefinition;
 import com.google.gson.JsonObject;
@@ -55,18 +55,7 @@ public final class TutorialFixtures {
     /** A client mirror holding every index the server would send for {@code book}. */
     public static com.gabinx.chapters.logic.ClientStageView mirror(StageBook book) {
         var view = new com.gabinx.chapters.logic.ClientStageView();
-        view.replaceIndices(
-                book.itemStagesIndexView(),
-                book.fluidStagesIndexView(),
-                book.chemicalStagesIndexView(),
-                book.recipeStagesIndexView(),
-                book.itemJeiStagesIndexView(),
-                book.fluidJeiStagesIndexView(),
-                book.chemicalJeiStagesIndexView(),
-                book.recipeJeiStagesIndexView(),
-                book.fluidTransferStagesIndexView(),
-                book.chemicalTransferStagesIndexView(),
-                book.itemUseStagesIndexView());
+        view.replaceIndex(book.index());
         return view;
     }
 
@@ -76,18 +65,18 @@ public final class TutorialFixtures {
 
     public static FixedContentCatalog tutorialCatalog() {
         return new FixedContentCatalog()
-                .addItem(NETHERITE_INGOT)
-                .addItem(DIAMOND)
-                .addItem(EMERALD)
-                .addItem(GOLDEN_APPLE)
-                .addItem(DIAMOND_PICKAXE)
-                .addItem(APPLE)
-                .addItem(GOLD_INGOT)
-                .addItem(id("minecraft:stick"))
+                .add(ContentKind.ITEM, NETHERITE_INGOT)
+                .add(ContentKind.ITEM, DIAMOND)
+                .add(ContentKind.ITEM, EMERALD)
+                .add(ContentKind.ITEM, GOLDEN_APPLE)
+                .add(ContentKind.ITEM, DIAMOND_PICKAXE)
+                .add(ContentKind.ITEM, APPLE)
+                .add(ContentKind.ITEM, GOLD_INGOT)
+                .add(ContentKind.ITEM, id("minecraft:stick"))
                 .setBucket(WATER, WATER_BUCKET)
                 .setBucket(LAVA, LAVA_BUCKET)
-                .addChemical(HYDROGEN)
-                .addItemTag(id("minecraft:planks"), id("minecraft:oak_planks"), id("minecraft:birch_planks"));
+                .add(ContentKind.CHEMICAL, HYDROGEN)
+                .addTag(ContentKind.ITEM, id("minecraft:planks"), id("minecraft:oak_planks"), id("minecraft:birch_planks"));
     }
 
     public static StageBook loadTutorialBook() throws IOException {

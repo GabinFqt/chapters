@@ -6,6 +6,7 @@ import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.logic.ClientStageView;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
@@ -83,11 +84,11 @@ public class TravelGameTests {
 
         ServerPlayer respawned = joined.player().level().getServer().getPlayerList().respawn(joined.player(), false, Entity.RemovalReason.KILLED);
         helper.assertTrue(applyToClient(joined, client) == 0, "respawn should not send the lock index again");
-        helper.assertFalse(client.hidden(null).items().contains(PRISMARINE), "the owned item should stay visible after respawn");
-        helper.assertTrue(client.hidden(null).items().contains(DIAMOND), "a locked item should stay hidden after respawn");
+        helper.assertFalse(client.hidden(null).of(ContentKind.ITEM).contains(PRISMARINE), "the owned item should stay visible after respawn");
+        helper.assertTrue(client.hidden(null).of(ContentKind.ITEM).contains(DIAMOND), "a locked item should stay hidden after respawn");
         E2eSupport.revoke(respawned, E2eStages.FULL_PRISMARINE);
         helper.assertTrue(applyToClient(joined, client) == 0, "losing a stage should not send the lock index");
-        helper.assertTrue(client.hidden(null).items().contains(PRISMARINE), "losing the stage after respawn should hide the item");
+        helper.assertTrue(client.hidden(null).of(ContentKind.ITEM).contains(PRISMARINE), "losing the stage after respawn should hide the item");
 
         // Definitions rebuilt while the player is dead: the broadcast must reach the old entity's connection.
         respawned.setHealth(0.0F);
@@ -102,10 +103,7 @@ public class TravelGameTests {
         for (CustomPacketPayload payload : joined.drainPayloads()) {
             if (payload instanceof ClientboundStageIndicesPayload index) {
                 indexPayloads++;
-                client.replaceIndices(
-                        index.itemStages(), index.fluidStages(), index.chemicalStages(), index.recipeStages(),
-                        index.itemJeiStages(), index.fluidJeiStages(), index.chemicalJeiStages(), index.recipeJeiStages(),
-                        index.fluidTransferStages(), index.chemicalTransferStages(), index.itemUseStages());
+                client.replaceIndex(index.index());
             } else if (payload instanceof ClientboundStagesPayload stages) {
                 client.setStages(stages.stages());
             } else if (payload instanceof ClientboundStageDeltaPayload delta) {

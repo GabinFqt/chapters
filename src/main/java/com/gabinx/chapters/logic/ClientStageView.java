@@ -3,27 +3,17 @@ package com.gabinx.chapters.logic;
 import net.minecraft.resources.Identifier;
 
 import java.util.Collections;
-import java.util.LinkedHashMap;
+import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Client-side mirror of owned stages + lock indices; computes sets hidden from recipe viewers.
+ * Client-side mirror of owned stages + lock index; computes sets hidden from recipe viewers.
  */
 public final class ClientStageView {
     private final Set<Identifier> stages = new LinkedHashSet<>();
-    private Map<Identifier, Set<Identifier>> items = Map.of();
-    private Map<Identifier, Set<Identifier>> fluids = Map.of();
-    private Map<Identifier, Set<Identifier>> chemicals = Map.of();
-    private Map<Identifier, Set<Identifier>> recipes = Map.of();
-    private Map<Identifier, Set<Identifier>> itemJei = Map.of();
-    private Map<Identifier, Set<Identifier>> fluidJei = Map.of();
-    private Map<Identifier, Set<Identifier>> chemicalJei = Map.of();
-    private Map<Identifier, Set<Identifier>> recipeJei = Map.of();
-    private Map<Identifier, Set<Identifier>> fluidTransfer = Map.of();
-    private Map<Identifier, Set<Identifier>> chemicalTransfer = Map.of();
-    private Map<Identifier, Set<Identifier>> itemUse = Map.of();
+    private volatile LockIndex index = LockIndex.EMPTY;
 
     public synchronized void setStages(Set<Identifier> next) {
         stages.clear();
@@ -49,82 +39,34 @@ public final class ClientStageView {
         return LockRules.isLocked(definingStages, stages);
     }
 
-    public synchronized void replaceIndices(
-            Map<Identifier, Set<Identifier>> nextItems,
-            Map<Identifier, Set<Identifier>> nextFluids,
-            Map<Identifier, Set<Identifier>> nextChemicals,
-            Map<Identifier, Set<Identifier>> nextRecipes,
-            Map<Identifier, Set<Identifier>> nextItemJei,
-            Map<Identifier, Set<Identifier>> nextFluidJei,
-            Map<Identifier, Set<Identifier>> nextChemicalJei,
-            Map<Identifier, Set<Identifier>> nextRecipeJei,
-            Map<Identifier, Set<Identifier>> nextFluidTransfer,
-            Map<Identifier, Set<Identifier>> nextChemicalTransfer,
-            Map<Identifier, Set<Identifier>> nextItemUse
-    ) {
-        items = freeze(nextItems);
-        fluids = freeze(nextFluids);
-        chemicals = freeze(nextChemicals);
-        recipes = freeze(nextRecipes);
-        itemJei = freeze(nextItemJei);
-        fluidJei = freeze(nextFluidJei);
-        chemicalJei = freeze(nextChemicalJei);
-        recipeJei = freeze(nextRecipeJei);
-        fluidTransfer = freeze(nextFluidTransfer);
-        chemicalTransfer = freeze(nextChemicalTransfer);
-        itemUse = freeze(nextItemUse);
+    public synchronized void replaceIndex(LockIndex next) {
+        index = next;
     }
 
-    public synchronized Map<Identifier, Set<Identifier>> itemsView() {
-        return items;
+    public LockIndex index() {
+        return index;
     }
 
-    public synchronized Map<Identifier, Set<Identifier>> fluidsView() {
-        return fluids;
-    }
+    /**
+     * Ids the recipe viewer hides for the current stages: one consistent snapshot of stages and index. Kinds with
+     * nothing to hide are left out, so two of them are equal when they hide the same ids.
+     */
+    public record Hidden(Map<ContentKind, Set<Identifier>> ids) {
+        public static final Hidden NOTHING = new Hidden(Map.of());
 
-    public synchronized Map<Identifier, Set<Identifier>> chemicalsView() {
-        return chemicals;
-    }
+        public Hidden {
+            Map<ContentKind, Set<Identifier>> copy = new EnumMap<>(ContentKind.class);
+            ids.forEach((kind, hidden) -> {
+                if (!hidden.isEmpty()) {
+                    copy.put(kind, Collections.unmodifiableSet(hidden));
+                }
+            });
+            ids = Collections.unmodifiableMap(copy);
+        }
 
-    public synchronized Map<Identifier, Set<Identifier>> recipesView() {
-        return recipes;
-    }
-
-    public synchronized Map<Identifier, Set<Identifier>> itemJeiView() {
-        return itemJei;
-    }
-
-    public synchronized Map<Identifier, Set<Identifier>> fluidJeiView() {
-        return fluidJei;
-    }
-
-    public synchronized Map<Identifier, Set<Identifier>> chemicalJeiView() {
-        return chemicalJei;
-    }
-
-    public synchronized Map<Identifier, Set<Identifier>> recipeJeiView() {
-        return recipeJei;
-    }
-
-    public synchronized Map<Identifier, Set<Identifier>> fluidTransferView() {
-        return fluidTransfer;
-    }
-
-    public synchronized Map<Identifier, Set<Identifier>> chemicalTransferView() {
-        return chemicalTransfer;
-    }
-
-    public synchronized Map<Identifier, Set<Identifier>> itemUseView() {
-        return itemUse;
-    }
-
-    /** Ids the recipe viewer hides for the current stages: one consistent snapshot of stages and indices. */
-    public record Hidden(
-            Set<Identifier> items,
-            Set<Identifier> fluids,
-            Set<Identifier> chemicals,
-            Set<Identifier> recipes) {
+        public Set<Identifier> of(ContentKind kind) {
+            return ids.getOrDefault(kind, Collections.emptySet());
+        }
     }
 
     /**
@@ -132,19 +74,19 @@ public final class ClientStageView {
      * their fluid, so {@code catalog} maps each hidden fluid to its bucket item.
      */
     public synchronized Hidden hidden(ContentCatalog catalog) {
-        Set<Identifier> active = snapshotStages();
-        Set<Identifier> hiddenFluids = computeFlagRestricted(fluids, fluidJei, active);
-        Set<Identifier> hiddenItems = computeFlagRestricted(items, itemJei, active);
-        if (catalog != null) {
-            for (Identifier fluidId : hiddenFluids) {
-                hiddenItems.addAll(catalog.bucketItemsForFluid(fluidId));
+        Map<ContentKind, Set<Identifier>> hidden = new EnumMap<>(ContentKind.class);
+        for (ContentKind kind : ContentKind.values()) {
+            if (kind.clientFlags().contains(Restriction.JEI)) {
+                hidden.put(kind, computeFlagRestricted(
+                        index.stages(kind), index.stages(kind, Restriction.JEI), stages));
             }
         }
-        return new Hidden(
-                hiddenItems,
-                hiddenFluids,
-                computeFlagRestricted(chemicals, chemicalJei, active),
-                computeFlagRestricted(recipes, recipeJei, active));
+        if (catalog != null) {
+            for (Identifier fluidId : hidden.get(ContentKind.FLUID)) {
+                hidden.get(ContentKind.ITEM).addAll(catalog.bucketItemsForFluid(fluidId));
+            }
+        }
+        return new Hidden(hidden);
     }
 
     /**
@@ -168,16 +110,5 @@ public final class ClientStageView {
             }
         }
         return restricted;
-    }
-
-    private static Map<Identifier, Set<Identifier>> freeze(Map<Identifier, Set<Identifier>> next) {
-        if (next == null || next.isEmpty()) {
-            return Map.of();
-        }
-        Map<Identifier, Set<Identifier>> copy = new LinkedHashMap<>(next.size());
-        for (Map.Entry<Identifier, Set<Identifier>> e : next.entrySet()) {
-            copy.put(e.getKey(), Set.copyOf(e.getValue()));
-        }
-        return Collections.unmodifiableMap(copy);
     }
 }

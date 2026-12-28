@@ -48,6 +48,7 @@ public final class CraftGate {
     ) {
         boolean outputLocked = itemId != null
                 && book.isItemOrFluidBucketRestricted(itemId, bucketFluidId, owned, Restriction.STATION);
-        return shouldBlock(outputLocked, !outputLocked && book.isRecipeRestricted(recipeId, owned, Restriction.STATION));
+        return shouldBlock(outputLocked, !outputLocked
+                && book.isRestricted(ContentKind.RECIPE, recipeId, owned, Restriction.STATION));
     }
 }

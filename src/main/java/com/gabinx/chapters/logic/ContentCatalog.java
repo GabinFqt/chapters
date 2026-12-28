@@ -9,21 +9,12 @@ import java.util.Set;
  * indices without depending on live registries in unit tests.
  */
 public interface ContentCatalog {
-    Set<Identifier> itemsInTag(Identifier tagId);
+    Set<Identifier> inTag(ContentKind kind, Identifier tagId);
 
-    Set<Identifier> itemsInNamespace(String namespace);
+    Set<Identifier> inNamespace(ContentKind kind, String namespace);
 
-    Set<Identifier> fluidsInTag(Identifier tagId);
-
-    Set<Identifier> fluidsInNamespace(String namespace);
-
-    Set<Identifier> chemicalsInTag(Identifier tagId);
-
-    Set<Identifier> chemicalsInNamespace(String namespace);
-
-    Set<Identifier> dimensionsInTag(Identifier tagId);
-
-    Set<Identifier> dimensionsInNamespace(String namespace);
+    /** Whether the game has this content. */
+    boolean exists(ContentKind kind, Identifier id);
 
     /** Item id of the filled bucket for this fluid kind, or empty if none. */
     Set<Identifier> bucketItemsForFluid(Identifier fluidKindId);

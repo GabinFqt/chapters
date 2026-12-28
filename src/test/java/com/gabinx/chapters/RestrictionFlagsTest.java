@@ -1,6 +1,7 @@
 package com.gabinx.chapters;
 
 import com.gabinx.chapters.logic.ClientStageView;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.InventoryPlan;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.RestrictionFlags;
@@ -38,7 +39,7 @@ class RestrictionFlagsTest {
         json.add("items", items);
 
         StageDefinition def = StageDefinition.fromJson(stage, json);
-        assertEquals(RestrictionFlags.ALL, def.items().get(DIAMOND));
+        assertEquals(RestrictionFlags.ALL, def.entries(ContentKind.ITEM).ids().get(DIAMOND));
     }
 
     @Test
@@ -55,11 +56,11 @@ class RestrictionFlagsTest {
         StageBook book = new StageBook(TutorialFixtures.tutorialCatalog());
         book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json)));
 
-        assertTrue(book.isItemLocked(EMERALD, Set.of()));
-        assertFalse(book.isItemRestricted(EMERALD, Set.of(), Restriction.JEI));
-        assertTrue(book.isItemRestricted(EMERALD, Set.of(), Restriction.PICKUP));
-        assertFalse(book.itemJeiStagesIndexView().containsKey(EMERALD));
-        assertTrue(book.itemStagesIndexView().containsKey(EMERALD));
+        assertTrue(book.isLocked(ContentKind.ITEM, EMERALD, Set.of()));
+        assertFalse(book.isRestricted(ContentKind.ITEM, EMERALD, Set.of(), Restriction.JEI));
+        assertTrue(book.isRestricted(ContentKind.ITEM, EMERALD, Set.of(), Restriction.PICKUP));
+        assertFalse(book.index().stages(ContentKind.ITEM, Restriction.JEI).containsKey(EMERALD));
+        assertTrue(book.index().stages(ContentKind.ITEM).containsKey(EMERALD));
     }
 
     @Test
@@ -76,7 +77,7 @@ class RestrictionFlagsTest {
         StageBook book = new StageBook(TutorialFixtures.tutorialCatalog());
         book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json)));
 
-        assertTrue(book.isItemLocked(DIAMOND, Set.of()));
+        assertTrue(book.isLocked(ContentKind.ITEM, DIAMOND, Set.of()));
         List<Integer> slots = InventoryPlan.slotsToDrop(List.of(DIAMOND), book, Set.of(), TutorialFixtures::bucketFluid);
         assertEquals(List.of(), slots);
     }
@@ -99,10 +100,10 @@ class RestrictionFlagsTest {
         StageBook book = new StageBook(TutorialFixtures.tutorialCatalog());
         book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json)));
 
-        assertTrue(book.isItemRestricted(DIAMOND, Set.of(), Restriction.USE));
-        assertFalse(book.isItemRestricted(DIAMOND, Set.of(stage), Restriction.USE));
-        assertFalse(book.isItemRestricted(EMERALD, Set.of(), Restriction.USE));
-        assertEquals(Set.of(DIAMOND), book.itemUseStagesIndexView().keySet());
+        assertTrue(book.isRestricted(ContentKind.ITEM, DIAMOND, Set.of(), Restriction.USE));
+        assertFalse(book.isRestricted(ContentKind.ITEM, DIAMOND, Set.of(stage), Restriction.USE));
+        assertFalse(book.isRestricted(ContentKind.ITEM, EMERALD, Set.of(), Restriction.USE));
+        assertEquals(Set.of(DIAMOND), book.index().stages(ContentKind.ITEM, Restriction.USE).keySet());
     }
 
     @Test
@@ -144,9 +145,9 @@ class RestrictionFlagsTest {
                 stageB, StageDefinition.fromJson(stageB, noJei)
         ));
 
-        assertTrue(book.isItemRestricted(DIAMOND, Set.of(), Restriction.JEI));
-        assertTrue(book.itemJeiStagesIndexView().get(DIAMOND).contains(stageA));
-        assertFalse(book.itemJeiStagesIndexView().get(DIAMOND).contains(stageB));
+        assertTrue(book.isRestricted(ContentKind.ITEM, DIAMOND, Set.of(), Restriction.JEI));
+        assertTrue(book.index().stages(ContentKind.ITEM, Restriction.JEI).get(DIAMOND).contains(stageA));
+        assertFalse(book.index().stages(ContentKind.ITEM, Restriction.JEI).get(DIAMOND).contains(stageB));
     }
 
     @Test
@@ -174,12 +175,12 @@ class RestrictionFlagsTest {
         ));
 
         Set<Identifier> ownedB = Set.of(stageB);
-        assertFalse(book.isItemLocked(DIAMOND, ownedB));
-        assertFalse(book.isItemRestricted(DIAMOND, ownedB, Restriction.JEI));
-        assertFalse(book.isItemRestricted(DIAMOND, ownedB, Restriction.PICKUP));
+        assertFalse(book.isLocked(ContentKind.ITEM, DIAMOND, ownedB));
+        assertFalse(book.isRestricted(ContentKind.ITEM, DIAMOND, ownedB, Restriction.JEI));
+        assertFalse(book.isRestricted(ContentKind.ITEM, DIAMOND, ownedB, Restriction.PICKUP));
 
         Set<Identifier> jeiHidden = ClientStageView.computeFlagRestricted(
-                book.itemStagesIndexView(), book.itemJeiStagesIndexView(), ownedB);
+                book.index().stages(ContentKind.ITEM), book.index().stages(ContentKind.ITEM, Restriction.JEI), ownedB);
         assertFalse(jeiHidden.contains(DIAMOND));
     }
 
@@ -204,10 +205,10 @@ class RestrictionFlagsTest {
                 stageB, StageDefinition.fromJson(stageB, inventoryOnly)
         ));
 
-        assertTrue(book.isItemRestricted(DIAMOND, Set.of(), Restriction.PICKUP));
-        assertTrue(book.isItemRestricted(DIAMOND, Set.of(), Restriction.INVENTORY));
-        assertFalse(book.isItemRestricted(DIAMOND, Set.of(stageA), Restriction.PICKUP));
-        assertFalse(book.isItemRestricted(DIAMOND, Set.of(stageA), Restriction.INVENTORY));
+        assertTrue(book.isRestricted(ContentKind.ITEM, DIAMOND, Set.of(), Restriction.PICKUP));
+        assertTrue(book.isRestricted(ContentKind.ITEM, DIAMOND, Set.of(), Restriction.INVENTORY));
+        assertFalse(book.isRestricted(ContentKind.ITEM, DIAMOND, Set.of(stageA), Restriction.PICKUP));
+        assertFalse(book.isRestricted(ContentKind.ITEM, DIAMOND, Set.of(stageA), Restriction.INVENTORY));
     }
 
     @Test
@@ -225,9 +226,9 @@ class RestrictionFlagsTest {
         StageBook book = new StageBook(TutorialFixtures.tutorialCatalog());
         book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json)));
 
-        assertFalse(book.isItemRestricted(OAK_PLANKS, Set.of(), Restriction.PICKUP));
-        assertTrue(book.isItemRestricted(BIRCH_PLANKS, Set.of(), Restriction.PICKUP));
-        assertTrue(book.isItemLocked(OAK_PLANKS, Set.of()));
+        assertFalse(book.isRestricted(ContentKind.ITEM, OAK_PLANKS, Set.of(), Restriction.PICKUP));
+        assertTrue(book.isRestricted(ContentKind.ITEM, BIRCH_PLANKS, Set.of(), Restriction.PICKUP));
+        assertTrue(book.isLocked(ContentKind.ITEM, OAK_PLANKS, Set.of()));
     }
 
     @Test
@@ -244,9 +245,9 @@ class RestrictionFlagsTest {
         StageBook book = new StageBook(TutorialFixtures.tutorialCatalog());
         book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json)));
 
-        assertTrue(book.isFluidLocked(WATER, Set.of()));
-        assertFalse(book.isFluidRestricted(WATER, Set.of(), Restriction.TRANSFER));
-        assertFalse(book.fluidTransferStagesIndexView().containsKey(WATER));
+        assertTrue(book.isLocked(ContentKind.FLUID, WATER, Set.of()));
+        assertFalse(book.isRestricted(ContentKind.FLUID, WATER, Set.of(), Restriction.TRANSFER));
+        assertFalse(book.index().stages(ContentKind.FLUID, Restriction.TRANSFER).containsKey(WATER));
     }
 
     @Test
@@ -264,8 +265,8 @@ class RestrictionFlagsTest {
         StageBook book = new StageBook(TutorialFixtures.tutorialCatalog());
         book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json)));
 
-        assertTrue(book.isDimensionLocked(nether, Set.of()));
-        assertFalse(book.isDimensionRestricted(nether, Set.of(), Restriction.TRAVEL));
+        assertTrue(book.isLocked(ContentKind.DIMENSION, nether, Set.of()));
+        assertFalse(book.isRestricted(ContentKind.DIMENSION, nether, Set.of(), Restriction.TRAVEL));
     }
 
     @Test
@@ -285,9 +286,9 @@ class RestrictionFlagsTest {
 
         StageBook softOnly = new StageBook(TutorialFixtures.tutorialCatalog());
         softOnly.replaceDatapack(Map.of(soft, StageDefinition.fromJson(soft, softJson)));
-        assertTrue(softOnly.isItemLocked(DIAMOND, Set.of()));
-        assertFalse(softOnly.isItemRestricted(DIAMOND, Set.of(), Restriction.PICKUP));
-        assertFalse(softOnly.itemJeiStagesIndexView().containsKey(DIAMOND));
+        assertTrue(softOnly.isLocked(ContentKind.ITEM, DIAMOND, Set.of()));
+        assertFalse(softOnly.isRestricted(ContentKind.ITEM, DIAMOND, Set.of(), Restriction.PICKUP));
+        assertFalse(softOnly.index().stages(ContentKind.ITEM, Restriction.JEI).containsKey(DIAMOND));
 
         StageBook book = new StageBook(TutorialFixtures.tutorialCatalog());
         book.replaceDatapack(Map.of(
@@ -295,14 +296,14 @@ class RestrictionFlagsTest {
                 hard, StageDefinition.fromJson(hard, hardJson)
         ));
 
-        assertTrue(book.isItemLocked(DIAMOND, Set.of()));
-        assertTrue(book.isItemRestricted(DIAMOND, Set.of(), Restriction.PICKUP));
-        assertTrue(book.itemStagesIndexView().get(DIAMOND).contains(soft));
-        assertTrue(book.itemJeiStagesIndexView().get(DIAMOND).contains(hard));
-        assertFalse(book.itemJeiStagesIndexView().get(DIAMOND).contains(soft));
+        assertTrue(book.isLocked(ContentKind.ITEM, DIAMOND, Set.of()));
+        assertTrue(book.isRestricted(ContentKind.ITEM, DIAMOND, Set.of(), Restriction.PICKUP));
+        assertTrue(book.index().stages(ContentKind.ITEM).get(DIAMOND).contains(soft));
+        assertTrue(book.index().stages(ContentKind.ITEM, Restriction.JEI).get(DIAMOND).contains(hard));
+        assertFalse(book.index().stages(ContentKind.ITEM, Restriction.JEI).get(DIAMOND).contains(soft));
 
-        assertFalse(book.isItemLocked(DIAMOND, Set.of(soft)));
-        assertFalse(book.isItemRestricted(DIAMOND, Set.of(soft), Restriction.PICKUP));
+        assertFalse(book.isLocked(ContentKind.ITEM, DIAMOND, Set.of(soft)));
+        assertFalse(book.isRestricted(ContentKind.ITEM, DIAMOND, Set.of(soft), Restriction.PICKUP));
     }
 
     @Test
@@ -318,11 +319,11 @@ class RestrictionFlagsTest {
         json.add("items", items);
 
         StageDefinition def = StageDefinition.fromJson(stage, json);
-        RestrictionFlags flags = def.items().get(DIAMOND);
-        assertFalse(flags.preventPickup());
-        assertFalse(flags.preventCraft());
-        assertTrue(flags.dropFromInventory());
-        assertTrue(flags.hideInJei());
+        RestrictionFlags flags = def.entries(ContentKind.ITEM).ids().get(DIAMOND);
+        assertFalse(flags.allows(Restriction.PICKUP));
+        assertFalse(flags.allows(Restriction.CRAFT));
+        assertTrue(flags.allows(Restriction.INVENTORY));
+        assertTrue(flags.allows(Restriction.JEI));
     }
 
 

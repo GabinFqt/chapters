@@ -2,6 +2,9 @@ package com.gabinx.chapters.network;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.compat.RecipeViewerCompat;
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.LockIndex;
+import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.ClientStageIndices;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -10,54 +13,16 @@ import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Server-to-client payload carrying lock indices, JEI-filtered indices, transfer-filtered fluid/chemical indices, and
- * the use-filtered item index.
- */
-public record ClientboundStageIndicesPayload(
-        Map<Identifier, Set<Identifier>> itemStages,
-        Map<Identifier, Set<Identifier>> fluidStages,
-        Map<Identifier, Set<Identifier>> chemicalStages,
-        Map<Identifier, Set<Identifier>> recipeStages,
-        Map<Identifier, Set<Identifier>> itemJeiStages,
-        Map<Identifier, Set<Identifier>> fluidJeiStages,
-        Map<Identifier, Set<Identifier>> chemicalJeiStages,
-        Map<Identifier, Set<Identifier>> recipeJeiStages,
-        Map<Identifier, Set<Identifier>> fluidTransferStages,
-        Map<Identifier, Set<Identifier>> chemicalTransferStages,
-        Map<Identifier, Set<Identifier>> itemUseStages
-) implements CustomPacketPayload {
-
-    /**
-     * Wraps instead of copying: callers pass {@code StageBook}'s frozen indices or freshly decoded maps, and
-     * {@link Map#copyOf} probes very slowly on tens of thousands of ids that share a prefix.
-     */
+/** Server-to-client payload carrying the {@link LockIndex} of every kind that clients need. */
+public record ClientboundStageIndicesPayload(LockIndex index) implements CustomPacketPayload {
     public ClientboundStageIndicesPayload {
-        itemStages = Collections.unmodifiableMap(itemStages);
-        fluidStages = Collections.unmodifiableMap(fluidStages);
-        chemicalStages = Collections.unmodifiableMap(chemicalStages);
-        recipeStages = Collections.unmodifiableMap(recipeStages);
-        itemJeiStages = Collections.unmodifiableMap(itemJeiStages);
-        fluidJeiStages = Collections.unmodifiableMap(fluidJeiStages);
-        chemicalJeiStages = Collections.unmodifiableMap(chemicalJeiStages);
-        recipeJeiStages = Collections.unmodifiableMap(recipeJeiStages);
-        fluidTransferStages = Collections.unmodifiableMap(fluidTransferStages);
-        chemicalTransferStages = Collections.unmodifiableMap(chemicalTransferStages);
-        itemUseStages = Collections.unmodifiableMap(itemUseStages);
+        index = index.forClients();
     }
-
-    private static final int FLAG_JEI = 1;
-    /** Second bit: {@code preventTransfer} for fluids and chemicals, {@code preventUse} for items. */
-    private static final int FLAG_ACTION = 2;
-    private static final int FLAG_BITS = 2;
 
     public static final Type<ClientboundStageIndicesPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(Chapters.MOD_ID, "stage_indices"));
@@ -71,31 +36,29 @@ public record ClientboundStageIndicesPayload(
     }
 
     /**
-     * Wire layout: stage id palette, then one section per content kind (items, fluids, chemicals, recipes). A section
-     * groups ids by namespace; each defining stage is a palette index carrying the JEI / action bits of the flag
-     * indices, so those indices cost no extra ids on the wire.
+     * Wire layout: stage id palette, then one section per content kind that clients get. A section groups ids by
+     * namespace. Each defining stage is a palette index followed by one bit per client flag of the kind, so the flag
+     * lists cost no extra ids on the wire.
      */
     private static void write(RegistryFriendlyByteBuf buf, ClientboundStageIndicesPayload payload) {
-        List<Identifier> palette = new ArrayList<>();
-        Map<Identifier, Integer> paletteIndex = new HashMap<>();
-        for (Map<Identifier, Set<Identifier>> index : List.of(
-                payload.itemStages, payload.fluidStages, payload.chemicalStages, payload.recipeStages)) {
-            for (Set<Identifier> stages : index.values()) {
+        LockIndex index = payload.index;
+        Map<Identifier, Integer> palette = new LinkedHashMap<>();
+        for (ContentKind kind : ContentKind.values()) {
+            for (Set<Identifier> stages : index.stages(kind).values()) {
                 for (Identifier stage : stages) {
-                    if (paletteIndex.putIfAbsent(stage, palette.size()) == null) {
-                        palette.add(stage);
-                    }
+                    palette.putIfAbsent(stage, palette.size());
                 }
             }
         }
         buf.writeVarInt(palette.size());
-        for (Identifier stage : palette) {
+        for (Identifier stage : palette.keySet()) {
             Identifier.STREAM_CODEC.encode(buf, stage);
         }
-        writeSection(buf, paletteIndex, payload.itemStages, payload.itemJeiStages, payload.itemUseStages);
-        writeSection(buf, paletteIndex, payload.fluidStages, payload.fluidJeiStages, payload.fluidTransferStages);
-        writeSection(buf, paletteIndex, payload.chemicalStages, payload.chemicalJeiStages, payload.chemicalTransferStages);
-        writeSection(buf, paletteIndex, payload.recipeStages, payload.recipeJeiStages, Map.of());
+        for (ContentKind kind : ContentKind.values()) {
+            if (kind.isSentToClients()) {
+                writeSection(buf, palette, index, kind);
+            }
+        }
     }
 
     private static ClientboundStageIndicesPayload read(RegistryFriendlyByteBuf buf) {
@@ -104,113 +67,103 @@ public record ClientboundStageIndicesPayload(
         for (int i = 0; i < paletteSize; i++) {
             palette.add(Identifier.STREAM_CODEC.decode(buf));
         }
-        Section items = readSection(buf, palette);
-        Section fluids = readSection(buf, palette);
-        Section chemicals = readSection(buf, palette);
-        Section recipes = readSection(buf, palette);
-        return new ClientboundStageIndicesPayload(
-                items.lock(),
-                fluids.lock(),
-                chemicals.lock(),
-                recipes.lock(),
-                items.jei(),
-                fluids.jei(),
-                chemicals.jei(),
-                recipes.jei(),
-                fluids.action(),
-                chemicals.action(),
-                items.action());
+        LockIndex.Builder index = new LockIndex.Builder();
+        for (ContentKind kind : ContentKind.values()) {
+            if (kind.isSentToClients()) {
+                readSection(buf, palette, index, kind);
+            }
+        }
+        return new ClientboundStageIndicesPayload(index.build());
     }
 
-    /** Flag indices must be subsets of {@code lock} (as {@code StageBook} builds them); other entries are not sent. */
     private static void writeSection(
-            RegistryFriendlyByteBuf buf,
-            Map<Identifier, Integer> paletteIndex,
-            Map<Identifier, Set<Identifier>> lock,
-            Map<Identifier, Set<Identifier>> jei,
-            Map<Identifier, Set<Identifier>> action
-    ) {
+            RegistryFriendlyByteBuf buf, Map<Identifier, Integer> palette, LockIndex index, ContentKind kind) {
         Map<String, List<Map.Entry<Identifier, Set<Identifier>>>> byNamespace = new LinkedHashMap<>();
-        for (Map.Entry<Identifier, Set<Identifier>> e : lock.entrySet()) {
+        for (Map.Entry<Identifier, Set<Identifier>> e : index.stages(kind).entrySet()) {
             byNamespace.computeIfAbsent(e.getKey().getNamespace(), k -> new ArrayList<>()).add(e);
         }
+        List<Restriction> flags = kind.clientFlags();
+        List<Set<Identifier>> flagged = new ArrayList<>(flags.size());
         buf.writeVarInt(byNamespace.size());
         for (Map.Entry<String, List<Map.Entry<Identifier, Set<Identifier>>>> group : byNamespace.entrySet()) {
             buf.writeUtf(group.getKey());
             buf.writeVarInt(group.getValue().size());
             for (Map.Entry<Identifier, Set<Identifier>> e : group.getValue()) {
                 Identifier id = e.getKey();
-                Set<Identifier> jeiStages = jei.getOrDefault(id, Set.of());
-                Set<Identifier> actionStages = action.getOrDefault(id, Set.of());
+                flagged.clear();
+                for (Restriction flag : flags) {
+                    flagged.add(index.stages(kind, flag).getOrDefault(id, Set.of()));
+                }
                 buf.writeUtf(id.getPath());
                 buf.writeVarInt(e.getValue().size());
                 for (Identifier stage : e.getValue()) {
-                    int flags = (jeiStages.contains(stage) ? FLAG_JEI : 0)
-                            | (actionStages.contains(stage) ? FLAG_ACTION : 0);
-                    buf.writeVarInt(paletteIndex.get(stage) << FLAG_BITS | flags);
+                    int ref = palette.get(stage) << flags.size();
+                    for (int bit = 0; bit < flagged.size(); bit++) {
+                        if (flagged.get(bit).contains(stage)) {
+                            ref |= 1 << bit;
+                        }
+                    }
+                    buf.writeVarInt(ref);
                 }
             }
         }
     }
 
-    private static Section readSection(RegistryFriendlyByteBuf buf, List<Identifier> palette) {
-        Map<Identifier, Set<Identifier>> lock = new LinkedHashMap<>();
-        Map<Identifier, Set<Identifier>> jei = new LinkedHashMap<>();
-        Map<Identifier, Set<Identifier>> action = new LinkedHashMap<>();
+    private static void readSection(
+            RegistryFriendlyByteBuf buf, List<Identifier> palette, LockIndex.Builder index, ContentKind kind) {
+        List<Restriction> flags = kind.clientFlags();
+        Map<Identifier, Set<Identifier>> all = new LinkedHashMap<>();
+        List<Map<Identifier, Set<Identifier>>> flagged = new ArrayList<>(flags.size());
+        for (int bit = 0; bit < flags.size(); bit++) {
+            flagged.add(new LinkedHashMap<>());
+        }
         int namespaces = buf.readVarInt();
         for (int n = 0; n < namespaces; n++) {
             String namespace = buf.readUtf();
             int count = buf.readVarInt();
             for (int i = 0; i < count; i++) {
                 Identifier id = Identifier.fromNamespaceAndPath(namespace, buf.readUtf());
-                int stageCount = buf.readVarInt();
-                Set<Identifier> stages = new LinkedHashSet<>(Math.max(stageCount, 1));
-                Set<Identifier> jeiStages = new LinkedHashSet<>();
-                Set<Identifier> actionStages = new LinkedHashSet<>();
-                for (int j = 0; j < stageCount; j++) {
-                    int ref = buf.readVarInt();
-                    Identifier stage = palette.get(ref >>> FLAG_BITS);
-                    stages.add(stage);
-                    if ((ref & FLAG_JEI) != 0) {
-                        jeiStages.add(stage);
-                    }
-                    if ((ref & FLAG_ACTION) != 0) {
-                        actionStages.add(stage);
-                    }
+                int[] refs = new int[buf.readVarInt()];
+                int commonBits = -1;
+                for (int j = 0; j < refs.length; j++) {
+                    refs[j] = buf.readVarInt();
+                    commonBits &= refs[j];
                 }
-                lock.put(id, stages);
-                if (!jeiStages.isEmpty()) {
-                    jei.put(id, jeiStages);
-                }
-                if (!actionStages.isEmpty()) {
-                    action.put(id, actionStages);
+                Set<Identifier> defining = stagesWith(0, refs, palette, flags.size());
+                all.put(id, defining);
+                for (int bit = 0; bit < flags.size(); bit++) {
+                    int mask = 1 << bit;
+                    // Nearly every stage leaves its flags on: those ids share one set.
+                    Set<Identifier> stages = (commonBits & mask) != 0
+                            ? defining
+                            : stagesWith(mask, refs, palette, flags.size());
+                    if (!stages.isEmpty()) {
+                        flagged.get(bit).put(id, stages);
+                    }
                 }
             }
         }
-        return new Section(lock, jei, action);
+        index.put(kind, all);
+        for (int bit = 0; bit < flags.size(); bit++) {
+            index.put(kind, flags.get(bit), flagged.get(bit));
+        }
     }
 
-    private record Section(
-            Map<Identifier, Set<Identifier>> lock,
-            Map<Identifier, Set<Identifier>> jei,
-            Map<Identifier, Set<Identifier>> action) {
+    /** The stages whose reference has every bit of {@code mask}. */
+    private static Set<Identifier> stagesWith(
+            int mask, int[] refs, List<Identifier> palette, int flagBits) {
+        List<Identifier> stages = new ArrayList<>(refs.length);
+        for (int ref : refs) {
+            if ((ref & mask) == mask) {
+                stages.add(palette.get(ref >>> flagBits));
+            }
+        }
+        return Set.copyOf(stages);
     }
 
     public static void handle(ClientboundStageIndicesPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            ClientStageIndices.replace(
-                    payload.itemStages,
-                    payload.fluidStages,
-                    payload.chemicalStages,
-                    payload.recipeStages,
-                    payload.itemJeiStages,
-                    payload.fluidJeiStages,
-                    payload.chemicalJeiStages,
-                    payload.recipeJeiStages,
-                    payload.fluidTransferStages,
-                    payload.chemicalTransferStages,
-                    payload.itemUseStages
-            );
+            ClientStageIndices.replace(payload.index);
             RecipeViewerCompat.refresh();
         });
     }

@@ -20,7 +20,6 @@ public final class FtbCompat {
     private static final String FTB_LIBRARY = "ftblibrary";
     private static final String FTB_TEAMS = "ftbteams";
 
-    private static boolean libraryActive;
     private static boolean teamsActive;
 
     private FtbCompat() {
@@ -31,7 +30,6 @@ public final class FtbCompat {
         if (mods.isLoaded(FTB_LIBRARY)) {
             try {
                 FtbLibraryHook.installStageProvider();
-                libraryActive = true;
                 Chapters.LOGGER.info("Chapters: registered as FTB Library stage provider");
             } catch (Throwable t) {
                 Chapters.LOGGER.error("Chapters: failed to register FTB Library stage provider", t);
@@ -48,10 +46,6 @@ public final class FtbCompat {
                 Chapters.LOGGER.error("Chapters: failed to wire FTB Teams listeners", t);
             }
         }
-    }
-
-    public static boolean isLibraryLoaded() {
-        return libraryActive;
     }
 
     public static boolean isTeamsLoaded() {

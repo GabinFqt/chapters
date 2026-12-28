@@ -1,11 +1,7 @@
 package com.gabinx.chapters.logic;
 
 import com.gabinx.chapters.stage.StageDefinition;
-import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
@@ -19,7 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Datapack + runtime stage definitions and the five lock indices. Independent of the
+ * Datapack + runtime stage definitions and the lock index built from them. Independent of the
  * {@link com.gabinx.chapters.stage.StageManager} singleton so unit tests can own an instance.
  */
 public final class StageBook {
@@ -27,38 +23,19 @@ public final class StageBook {
     private final Map<Identifier, StageDefinition> datapackDefinitions = new LinkedHashMap<>();
     private final Map<Identifier, StageDefinition> runtimeDefinitions = new LinkedHashMap<>();
 
-    /** Every index built from the merged definitions. Swapped whole, so lock checks never take a lock. */
-    private volatile Indices indices = Indices.EMPTY;
+    /** Everything built from the merged definitions. Swapped whole, so lock checks never take a lock. */
+    private volatile Built built;
 
-    /** Edge maps are contentId → (stageId → flags); the others are the plain and flag-filtered stage sets. */
-    private record Indices(
-            Map<Identifier, Map<Identifier, RestrictionFlags>> itemEdges,
-            Map<Identifier, Map<Identifier, RestrictionFlags>> fluidEdges,
-            Map<Identifier, Map<Identifier, RestrictionFlags>> chemicalEdges,
-            Map<Identifier, Map<Identifier, RestrictionFlags>> recipeEdges,
-            Map<Identifier, Map<Identifier, RestrictionFlags>> dimensionEdges,
-            Map<Identifier, Set<Identifier>> itemStages,
-            Map<Identifier, Set<Identifier>> fluidStages,
-            Map<Identifier, Set<Identifier>> chemicalStages,
-            Map<Identifier, Set<Identifier>> recipeStages,
-            Map<Identifier, Set<Identifier>> dimensionStages,
-            Map<Identifier, Set<Identifier>> itemJeiStages,
-            Map<Identifier, Set<Identifier>> fluidJeiStages,
-            Map<Identifier, Set<Identifier>> chemicalJeiStages,
-            Map<Identifier, Set<Identifier>> recipeJeiStages,
-            Map<Identifier, Set<Identifier>> fluidTransferStages,
-            Map<Identifier, Set<Identifier>> chemicalTransferStages,
-            Map<Identifier, Set<Identifier>> itemUseStages
-    ) {
-        static final Indices EMPTY = new Indices(
-                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
-                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
-                Map.of(), Map.of(), Map.of(), Map.of(),
-                Map.of(), Map.of(), Map.of());
+    /** @param edges by kind ordinal: contentId → (stageId → flags). A flat array, so a lookup costs one array read */
+    private record Built(Map<Identifier, Map<Identifier, RestrictionFlags>>[] edges, LockIndex index) {
+        Map<Identifier, Map<Identifier, RestrictionFlags>> edges(ContentKind kind) {
+            return edges[kind.ordinal()];
+        }
     }
 
     public StageBook(ContentCatalog catalog) {
         this.catalog = Objects.requireNonNull(catalog, "catalog");
+        rebuildLocked();
     }
 
     public ContentCatalog catalog() {
@@ -94,14 +71,6 @@ public final class StageBook {
         }
     }
 
-    public synchronized void replaceDatapackFromJson(Map<Identifier, JsonObject> objects) {
-        Map<Identifier, StageDefinition> next = new LinkedHashMap<>();
-        if (objects != null) {
-            objects.forEach((id, json) -> next.put(id, StageDefinition.fromJson(id, json)));
-        }
-        replaceDatapack(next);
-    }
-
     public synchronized void setRuntimeDefinitions(Collection<StageDefinition> runtime) {
         setRuntimeLocked(runtime);
         rebuildLocked();
@@ -111,99 +80,44 @@ public final class StageBook {
         Map<Identifier, StageDefinition> merged = allDefinitionsLocked();
         ContentCatalog catalog = new MemoizedCatalog(this.catalog);
 
-        Map<Identifier, Map<Identifier, RestrictionFlags>> itemMap = new HashMap<>();
-        Map<Identifier, Map<Identifier, RestrictionFlags>> fluidMap = new HashMap<>();
-        Map<Identifier, Map<Identifier, RestrictionFlags>> chemicalMap = new HashMap<>();
-        Map<Identifier, Map<Identifier, RestrictionFlags>> recipeMap = new HashMap<>();
-        Map<Identifier, Map<Identifier, RestrictionFlags>> dimensionMap = new HashMap<>();
-
-        for (StageDefinition def : merged.values()) {
-            Identifier stageId = def.id();
-            // Tags / namespaces first (OR within the stage), then explicit ids replace for that stage.
-            for (Map.Entry<TagKey<Item>, RestrictionFlags> e : def.tags().entrySet()) {
-                for (Identifier itemId : catalog.itemsInTag(e.getKey().location())) {
-                    putEdgeOr(itemMap, itemId, stageId, e.getValue());
-                }
+        @SuppressWarnings("unchecked")
+        Map<Identifier, Map<Identifier, RestrictionFlags>>[] edgesByKind =
+                new Map[ContentKind.values().length];
+        LockIndex.Builder index = new LockIndex.Builder();
+        for (ContentKind kind : ContentKind.values()) {
+            Map<Identifier, Map<Identifier, RestrictionFlags>> collected = new HashMap<>();
+            for (StageDefinition def : merged.values()) {
+                collectEdges(kind, def, catalog, collected);
             }
-            for (Map.Entry<String, RestrictionFlags> e : def.namespaces().entrySet()) {
-                for (Identifier itemId : catalog.itemsInNamespace(e.getKey())) {
-                    putEdgeOr(itemMap, itemId, stageId, e.getValue());
-                }
-            }
-            for (Map.Entry<Identifier, RestrictionFlags> e : def.items().entrySet()) {
-                putEdgeReplace(itemMap, e.getKey(), stageId, e.getValue());
-            }
-
-            for (Map.Entry<TagKey<Fluid>, RestrictionFlags> e : def.fluidTags().entrySet()) {
-                for (Identifier fluidId : catalog.fluidsInTag(e.getKey().location())) {
-                    putEdgeOr(fluidMap, fluidId, stageId, e.getValue());
-                }
-            }
-            for (Map.Entry<String, RestrictionFlags> e : def.fluidNamespaces().entrySet()) {
-                for (Identifier fluidId : catalog.fluidsInNamespace(e.getKey())) {
-                    putEdgeOr(fluidMap, fluidId, stageId, e.getValue());
-                }
-            }
-            for (Map.Entry<Identifier, RestrictionFlags> e : def.fluids().entrySet()) {
-                putEdgeReplace(fluidMap, e.getKey(), stageId, e.getValue());
-            }
-
-            for (Map.Entry<Identifier, RestrictionFlags> e : def.chemicalTags().entrySet()) {
-                for (Identifier chemicalId : catalog.chemicalsInTag(e.getKey())) {
-                    putEdgeOr(chemicalMap, chemicalId, stageId, e.getValue());
-                }
-            }
-            for (Map.Entry<String, RestrictionFlags> e : def.chemicalNamespaces().entrySet()) {
-                for (Identifier chemicalId : catalog.chemicalsInNamespace(e.getKey())) {
-                    putEdgeOr(chemicalMap, chemicalId, stageId, e.getValue());
-                }
-            }
-            for (Map.Entry<Identifier, RestrictionFlags> e : def.chemicals().entrySet()) {
-                putEdgeReplace(chemicalMap, e.getKey(), stageId, e.getValue());
-            }
-
-            for (Map.Entry<Identifier, RestrictionFlags> e : def.recipes().entrySet()) {
-                putEdgeOr(recipeMap, e.getKey(), stageId, e.getValue());
-            }
-
-            for (Map.Entry<Identifier, RestrictionFlags> e : def.dimensionTags().entrySet()) {
-                for (Identifier dimensionId : catalog.dimensionsInTag(e.getKey())) {
-                    putEdgeOr(dimensionMap, dimensionId, stageId, e.getValue());
-                }
-            }
-            for (Map.Entry<String, RestrictionFlags> e : def.dimensionNamespaces().entrySet()) {
-                for (Identifier dimensionId : catalog.dimensionsInNamespace(e.getKey())) {
-                    putEdgeOr(dimensionMap, dimensionId, stageId, e.getValue());
-                }
-            }
-            for (Map.Entry<Identifier, RestrictionFlags> e : def.dimensions().entrySet()) {
-                putEdgeReplace(dimensionMap, e.getKey(), stageId, e.getValue());
+            var edges = freezeEdges(collected);
+            edgesByKind[kind.ordinal()] = edges;
+            index.put(kind, stageIndexFrom(edges));
+            for (Restriction flag : kind.clientFlags()) {
+                index.put(kind, flag, flagIndexFrom(edges, flag));
             }
         }
+        built = new Built(edgesByKind, index.build());
+    }
 
-        var itemEdges = freezeEdges(itemMap);
-        var fluidEdges = freezeEdges(fluidMap);
-        var chemicalEdges = freezeEdges(chemicalMap);
-        var recipeEdges = freezeEdges(recipeMap);
-        var dimensionEdges = freezeEdges(dimensionMap);
-        indices = new Indices(
-                itemEdges,
-                fluidEdges,
-                chemicalEdges,
-                recipeEdges,
-                dimensionEdges,
-                stageIndexFrom(itemEdges),
-                stageIndexFrom(fluidEdges),
-                stageIndexFrom(chemicalEdges),
-                stageIndexFrom(recipeEdges),
-                stageIndexFrom(dimensionEdges),
-                flagIndexFrom(itemEdges, Restriction.JEI),
-                flagIndexFrom(fluidEdges, Restriction.JEI),
-                flagIndexFrom(chemicalEdges, Restriction.JEI),
-                flagIndexFrom(recipeEdges, Restriction.JEI),
-                flagIndexFrom(fluidEdges, Restriction.TRANSFER),
-                flagIndexFrom(chemicalEdges, Restriction.TRANSFER),
-                flagIndexFrom(itemEdges, Restriction.USE));
+    /** Tags / namespaces first (OR within the stage), then explicit ids replace for that stage. */
+    private static void collectEdges(
+            ContentKind kind,
+            StageDefinition def,
+            ContentCatalog catalog,
+            Map<Identifier, Map<Identifier, RestrictionFlags>> out
+    ) {
+        ContentEntries entries = def.entries(kind);
+        entries.tags().forEach((tagId, flags) -> {
+            for (Identifier id : catalog.inTag(kind, tagId)) {
+                putEdgeOr(out, id, def.id(), flags);
+            }
+        });
+        entries.namespaces().forEach((namespace, flags) -> {
+            for (Identifier id : catalog.inNamespace(kind, namespace)) {
+                putEdgeOr(out, id, def.id(), flags);
+            }
+        });
+        entries.ids().forEach((id, flags) -> putEdgeReplace(out, id, def.id(), flags));
     }
 
     /** OR-merge flags for the same stage (tag / namespace expansions). */
@@ -213,8 +127,7 @@ public final class StageBook {
             Identifier stageId,
             RestrictionFlags flags
     ) {
-        RestrictionFlags f = flags == null ? RestrictionFlags.ALL : flags;
-        map.computeIfAbsent(contentId, k -> new LinkedHashMap<>()).merge(stageId, f, RestrictionFlags::or);
+        map.computeIfAbsent(contentId, k -> new LinkedHashMap<>()).merge(stageId, flags, RestrictionFlags::or);
     }
 
     /** Explicit id replaces any prior flags for this stage (overrides tag / namespace). */
@@ -224,56 +137,12 @@ public final class StageBook {
             Identifier stageId,
             RestrictionFlags flags
     ) {
-        RestrictionFlags f = flags == null ? RestrictionFlags.ALL : flags;
-        map.computeIfAbsent(contentId, k -> new LinkedHashMap<>()).put(stageId, f);
+        map.computeIfAbsent(contentId, k -> new LinkedHashMap<>()).put(stageId, flags);
     }
 
-    public Map<Identifier, Set<Identifier>> itemStagesIndexView() {
-        return indices.itemStages();
-    }
-
-    public Map<Identifier, Set<Identifier>> fluidStagesIndexView() {
-        return indices.fluidStages();
-    }
-
-    public Map<Identifier, Set<Identifier>> chemicalStagesIndexView() {
-        return indices.chemicalStages();
-    }
-
-    public Map<Identifier, Set<Identifier>> recipeStagesIndexView() {
-        return indices.recipeStages();
-    }
-
-    public Map<Identifier, Set<Identifier>> dimensionStagesIndexView() {
-        return indices.dimensionStages();
-    }
-
-    public Map<Identifier, Set<Identifier>> itemJeiStagesIndexView() {
-        return indices.itemJeiStages();
-    }
-
-    public Map<Identifier, Set<Identifier>> fluidJeiStagesIndexView() {
-        return indices.fluidJeiStages();
-    }
-
-    public Map<Identifier, Set<Identifier>> chemicalJeiStagesIndexView() {
-        return indices.chemicalJeiStages();
-    }
-
-    public Map<Identifier, Set<Identifier>> recipeJeiStagesIndexView() {
-        return indices.recipeJeiStages();
-    }
-
-    public Map<Identifier, Set<Identifier>> fluidTransferStagesIndexView() {
-        return indices.fluidTransferStages();
-    }
-
-    public Map<Identifier, Set<Identifier>> chemicalTransferStagesIndexView() {
-        return indices.chemicalTransferStages();
-    }
-
-    public Map<Identifier, Set<Identifier>> itemUseStagesIndexView() {
-        return indices.itemUseStages();
+    /** The stages of every locked id, by kind. What clients mirror. */
+    public LockIndex index() {
+        return built.index;
     }
 
     public synchronized Map<Identifier, StageDefinition> allDefinitions() {
@@ -305,64 +174,18 @@ public final class StageBook {
         return ids;
     }
 
-    public boolean isItemLocked(Identifier itemId, Set<Identifier> ownedStages) {
-        if (itemId == null) {
-            return false;
-        }
-        return LockRules.isLocked(indices.itemStages().get(itemId), ownedStages);
+    /** Whether the player owns none of the stages that list {@code id}, whatever their flags. */
+    public boolean isLocked(ContentKind kind, @Nullable Identifier id, Set<Identifier> ownedStages) {
+        return id != null && LockRules.isLocked(index().stages(kind).get(id), ownedStages);
     }
 
-    public boolean isFluidLocked(Identifier fluidKindId, Set<Identifier> ownedStages) {
-        if (fluidKindId == null) {
-            return false;
-        }
-        return LockRules.isLocked(indices.fluidStages().get(fluidKindId), ownedStages);
-    }
-
-    public boolean isChemicalLocked(Identifier chemicalId, Set<Identifier> ownedStages) {
-        if (chemicalId == null) {
-            return false;
-        }
-        return LockRules.isLocked(indices.chemicalStages().get(chemicalId), ownedStages);
-    }
-
-    public boolean isRecipeLocked(Identifier recipeId, Set<Identifier> ownedStages) {
-        if (recipeId == null) {
-            return false;
-        }
-        return LockRules.isLocked(indices.recipeStages().get(recipeId), ownedStages);
-    }
-
-    public boolean isDimensionLocked(Identifier dimensionId, Set<Identifier> ownedStages) {
-        if (dimensionId == null) {
-            return false;
-        }
-        return LockRules.isLocked(indices.dimensionStages().get(dimensionId), ownedStages);
-    }
-
-    public boolean isItemRestricted(
-            Identifier itemId, Set<Identifier> ownedStages, Restriction restriction) {
-        return isRestricted(indices.itemEdges().get(itemId), ownedStages, restriction);
-    }
-
-    public boolean isFluidRestricted(
-            Identifier fluidKindId, Set<Identifier> ownedStages, Restriction restriction) {
-        return isRestricted(indices.fluidEdges().get(fluidKindId), ownedStages, restriction);
-    }
-
-    public boolean isChemicalRestricted(
-            Identifier chemicalId, Set<Identifier> ownedStages, Restriction restriction) {
-        return isRestricted(indices.chemicalEdges().get(chemicalId), ownedStages, restriction);
-    }
-
-    public boolean isRecipeRestricted(
-            Identifier recipeId, Set<Identifier> ownedStages, Restriction restriction) {
-        return isRestricted(indices.recipeEdges().get(recipeId), ownedStages, restriction);
-    }
-
-    public boolean isDimensionRestricted(
-            Identifier dimensionId, Set<Identifier> ownedStages, Restriction restriction) {
-        return isRestricted(indices.dimensionEdges().get(dimensionId), ownedStages, restriction);
+    /** Whether {@code id} is locked and one of its stages enables {@code restriction}. */
+    public boolean isRestricted(
+            ContentKind kind,
+            @Nullable Identifier id,
+            Set<Identifier> ownedStages,
+            Restriction restriction) {
+        return id != null && isRestricted(built.edges(kind).get(id), ownedStages, restriction);
     }
 
     /**
@@ -375,29 +198,31 @@ public final class StageBook {
             @Nullable Identifier bucketFluidId,
             Set<Identifier> ownedStages,
             Restriction restriction) {
-        Indices current = indices;
-        return isRestricted(current.itemEdges().get(itemId), ownedStages, restriction)
-                || (bucketFluidId != null
-                        && isRestricted(current.fluidEdges().get(bucketFluidId), ownedStages, restriction));
+        Built current = built;
+        return isRestricted(current.edges(ContentKind.ITEM).get(itemId), ownedStages, restriction)
+                || (bucketFluidId != null && isRestricted(
+                        current.edges(ContentKind.FLUID).get(bucketFluidId), ownedStages, restriction));
     }
 
     /** True when no item and no fluid is gated, so inventory checks can stop early. */
     public boolean hasNoItemOrFluidLocks() {
-        Indices current = indices;
-        return current.itemEdges().isEmpty() && current.fluidEdges().isEmpty();
+        Built current = built;
+        return current.edges(ContentKind.ITEM).isEmpty() && current.edges(ContentKind.FLUID).isEmpty();
     }
 
     /** True when no lock can stop a craft, so the station checks can stop early. Fluids count for filled buckets. */
     public boolean hasNoCraftLocks() {
-        Indices current = indices;
-        return current.recipeEdges().isEmpty() && current.itemEdges().isEmpty() && current.fluidEdges().isEmpty();
+        return built.edges(ContentKind.RECIPE).isEmpty() && hasNoItemOrFluidLocks();
     }
 
-    /** Whether a stage locks a dimension through a tag or a namespace, which only the running server can resolve. */
-    public synchronized boolean usesDimensionExpansion() {
+    /** Whether a stage has a tag or a namespace that only the running server can resolve, such as a dimension tag. */
+    public synchronized boolean needsRunningServer() {
         for (StageDefinition def : allDefinitionsLocked().values()) {
-            if (!def.dimensionTags().isEmpty() || !def.dimensionNamespaces().isEmpty()) {
-                return true;
+            for (ContentKind kind : ContentKind.values()) {
+                ContentEntries entries = def.entries(kind);
+                if (kind.needsServer() && !(entries.tags().isEmpty() && entries.namespaces().isEmpty())) {
+                    return true;
+                }
             }
         }
         return false;
@@ -408,19 +233,19 @@ public final class StageBook {
         rebuildLocked();
     }
 
-    static boolean isRestricted(
+    private static boolean isRestricted(
             Map<Identifier, RestrictionFlags> edges,
             Set<Identifier> ownedStages,
             Restriction restriction
     ) {
-        if (edges == null || edges.isEmpty() || restriction == null) {
+        if (edges == null || edges.isEmpty()) {
             return false;
         }
         if (!LockRules.isLocked(edges.keySet(), ownedStages)) {
             return false;
         }
         for (RestrictionFlags flags : edges.values()) {
-            if (flags != null && flags.allows(restriction)) {
+            if (flags.allows(restriction)) {
                 return true;
             }
         }
@@ -444,14 +269,14 @@ public final class StageBook {
             Map<Identifier, Map<Identifier, RestrictionFlags>> edges,
             Restriction restriction
     ) {
-        if (edges.isEmpty() || restriction == null) {
+        if (edges.isEmpty()) {
             return Map.of();
         }
         Map<Identifier, Set<Identifier>> out = new LinkedHashMap<>();
         for (Map.Entry<Identifier, Map<Identifier, RestrictionFlags>> e : edges.entrySet()) {
             LinkedHashSet<Identifier> stages = new LinkedHashSet<>();
             for (Map.Entry<Identifier, RestrictionFlags> edge : e.getValue().entrySet()) {
-                if (edge.getValue() != null && edge.getValue().allows(restriction)) {
+                if (edge.getValue().allows(restriction)) {
                     stages.add(edge.getKey());
                 }
             }

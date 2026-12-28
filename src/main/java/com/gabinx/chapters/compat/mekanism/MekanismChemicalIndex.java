@@ -1,20 +1,16 @@
 package com.gabinx.chapters.compat.mekanism;
 
-import com.gabinx.chapters.stage.StageDefinition;
 import mekanism.api.MekanismAPI;
 import mekanism.api.chemical.Chemical;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 
-import java.util.HashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
- * Builds the chemical → defining stages map when Mekanism is loaded.
+ * The chemicals that Mekanism has registered. Not built and not plugged in while Mekanism has no version for Minecraft 26.
  */
 @SuppressWarnings("removal")
 public final class MekanismChemicalIndex {
@@ -51,25 +47,5 @@ public final class MekanismChemicalIndex {
             }
         }
         return out;
-    }
-
-    public static Map<Identifier, Set<Identifier>> buildIndex(List<StageDefinition> mergedDefinitions) {
-        Map<Identifier, Set<Identifier>> chemicalMap = new HashMap<>();
-        for (StageDefinition def : mergedDefinitions) {
-            for (Identifier chemicalId : def.chemicals().keySet()) {
-                chemicalMap.computeIfAbsent(chemicalId, k -> new LinkedHashSet<>()).add(def.id());
-            }
-            for (Identifier tagId : def.chemicalTags().keySet()) {
-                for (Identifier key : chemicalsInTag(tagId)) {
-                    chemicalMap.computeIfAbsent(key, k -> new LinkedHashSet<>()).add(def.id());
-                }
-            }
-            for (String ns : def.chemicalNamespaces().keySet()) {
-                for (Identifier key : chemicalsInNamespace(ns)) {
-                    chemicalMap.computeIfAbsent(key, k -> new LinkedHashSet<>()).add(def.id());
-                }
-            }
-        }
-        return chemicalMap;
     }
 }

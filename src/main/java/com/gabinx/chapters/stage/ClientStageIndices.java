@@ -2,44 +2,24 @@ package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentCatalog;
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.LockIndex;
+import com.gabinx.chapters.logic.Restriction;
 import net.minecraft.resources.Identifier;
 
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Server-authoritative snapshots of the stage-locking indices, mirrored on the logical client.
+ * Server-authoritative snapshot of the lock index, mirrored on the logical client.
  * Delegates storage to a shared {@link ClientStageView} used also by {@link ClientStageCache}.
  */
 public final class ClientStageIndices {
     private ClientStageIndices() {
     }
 
-    public static synchronized void replace(
-            Map<Identifier, Set<Identifier>> nextItems,
-            Map<Identifier, Set<Identifier>> nextFluids,
-            Map<Identifier, Set<Identifier>> nextChemicals,
-            Map<Identifier, Set<Identifier>> nextRecipes,
-            Map<Identifier, Set<Identifier>> nextItemJei,
-            Map<Identifier, Set<Identifier>> nextFluidJei,
-            Map<Identifier, Set<Identifier>> nextChemicalJei,
-            Map<Identifier, Set<Identifier>> nextRecipeJei,
-            Map<Identifier, Set<Identifier>> nextFluidTransfer,
-            Map<Identifier, Set<Identifier>> nextChemicalTransfer,
-            Map<Identifier, Set<Identifier>> nextItemUse
-    ) {
-        ClientStageMirror.VIEW.replaceIndices(
-                nextItems,
-                nextFluids,
-                nextChemicals,
-                nextRecipes,
-                nextItemJei,
-                nextFluidJei,
-                nextChemicalJei,
-                nextRecipeJei,
-                nextFluidTransfer,
-                nextChemicalTransfer,
-                nextItemUse);
+    public static void replace(LockIndex next) {
+        ClientStageMirror.VIEW.replaceIndex(next);
     }
 
     /** What the recipe viewer hides for the mirrored stages; see {@link ClientStageView#hidden}. */
@@ -47,47 +27,13 @@ public final class ClientStageIndices {
         return ClientStageMirror.VIEW.hidden(catalog);
     }
 
-    public static Map<Identifier, Set<Identifier>> itemsView() {
-        return ClientStageMirror.VIEW.itemsView();
+    /** See {@link LockIndex#stages(ContentKind)}. Empty for a kind that is not sent to clients. */
+    public static Map<Identifier, Set<Identifier>> stages(ContentKind kind) {
+        return ClientStageMirror.VIEW.index().stages(kind);
     }
 
-    public static Map<Identifier, Set<Identifier>> fluidsView() {
-        return ClientStageMirror.VIEW.fluidsView();
-    }
-
-    public static Map<Identifier, Set<Identifier>> chemicalsView() {
-        return ClientStageMirror.VIEW.chemicalsView();
-    }
-
-    public static Map<Identifier, Set<Identifier>> recipesView() {
-        return ClientStageMirror.VIEW.recipesView();
-    }
-
-    public static Map<Identifier, Set<Identifier>> itemJeiView() {
-        return ClientStageMirror.VIEW.itemJeiView();
-    }
-
-    public static Map<Identifier, Set<Identifier>> fluidJeiView() {
-        return ClientStageMirror.VIEW.fluidJeiView();
-    }
-
-    public static Map<Identifier, Set<Identifier>> chemicalJeiView() {
-        return ClientStageMirror.VIEW.chemicalJeiView();
-    }
-
-    public static Map<Identifier, Set<Identifier>> recipeJeiView() {
-        return ClientStageMirror.VIEW.recipeJeiView();
-    }
-
-    public static Map<Identifier, Set<Identifier>> fluidTransferView() {
-        return ClientStageMirror.VIEW.fluidTransferView();
-    }
-
-    public static Map<Identifier, Set<Identifier>> chemicalTransferView() {
-        return ClientStageMirror.VIEW.chemicalTransferView();
-    }
-
-    public static Map<Identifier, Set<Identifier>> itemUseView() {
-        return ClientStageMirror.VIEW.itemUseView();
+    /** See {@link LockIndex#stages(ContentKind, Restriction)}. */
+    public static Map<Identifier, Set<Identifier>> stages(ContentKind kind, Restriction flag) {
+        return ClientStageMirror.VIEW.index().stages(kind, flag);
     }
 }

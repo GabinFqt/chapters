@@ -2,6 +2,7 @@ package com.gabinx.chapters.logic;
 
 import net.minecraft.resources.Identifier;
 
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -13,72 +14,39 @@ import java.util.function.Function;
  */
 final class MemoizedCatalog implements ContentCatalog {
     private final ContentCatalog source;
-    private final Map<Identifier, Set<Identifier>> itemTags = new HashMap<>();
-    private final Map<String, Set<Identifier>> itemNamespaces = new HashMap<>();
-    private final Map<Identifier, Set<Identifier>> fluidTags = new HashMap<>();
-    private final Map<String, Set<Identifier>> fluidNamespaces = new HashMap<>();
-    private final Map<Identifier, Set<Identifier>> chemicalTags = new HashMap<>();
-    private final Map<String, Set<Identifier>> chemicalNamespaces = new HashMap<>();
-    private final Map<Identifier, Set<Identifier>> dimensionTags = new HashMap<>();
-    private final Map<String, Set<Identifier>> dimensionNamespaces = new HashMap<>();
-    private final Map<Identifier, Set<Identifier>> buckets = new HashMap<>();
+    private final Map<ContentKind, Map<Identifier, Set<Identifier>>> tags = new EnumMap<>(ContentKind.class);
+    private final Map<ContentKind, Map<String, Set<Identifier>>> namespaces = new EnumMap<>(ContentKind.class);
 
     MemoizedCatalog(ContentCatalog source) {
         this.source = source;
     }
 
     private static <K> Set<Identifier> memo(
-            Map<K, Set<Identifier>> cache, K key, Function<K, Set<Identifier>> lookup) {
-        Set<Identifier> hit = cache.get(key);
-        if (hit == null) {
-            hit = Set.copyOf(lookup.apply(key));
-            cache.put(key, hit);
-        }
-        return hit;
+            Map<ContentKind, Map<K, Set<Identifier>>> cache,
+            ContentKind kind,
+            K key,
+            Function<K, Set<Identifier>> lookup) {
+        return cache.computeIfAbsent(kind, k -> new HashMap<>())
+                .computeIfAbsent(key, k -> Set.copyOf(lookup.apply(k)));
     }
 
     @Override
-    public Set<Identifier> itemsInTag(Identifier tagId) {
-        return memo(itemTags, tagId, source::itemsInTag);
+    public Set<Identifier> inTag(ContentKind kind, Identifier tagId) {
+        return memo(tags, kind, tagId, id -> source.inTag(kind, id));
     }
 
     @Override
-    public Set<Identifier> itemsInNamespace(String namespace) {
-        return memo(itemNamespaces, namespace, source::itemsInNamespace);
+    public Set<Identifier> inNamespace(ContentKind kind, String namespace) {
+        return memo(namespaces, kind, namespace, name -> source.inNamespace(kind, name));
     }
 
     @Override
-    public Set<Identifier> fluidsInTag(Identifier tagId) {
-        return memo(fluidTags, tagId, source::fluidsInTag);
-    }
-
-    @Override
-    public Set<Identifier> fluidsInNamespace(String namespace) {
-        return memo(fluidNamespaces, namespace, source::fluidsInNamespace);
-    }
-
-    @Override
-    public Set<Identifier> chemicalsInTag(Identifier tagId) {
-        return memo(chemicalTags, tagId, source::chemicalsInTag);
-    }
-
-    @Override
-    public Set<Identifier> chemicalsInNamespace(String namespace) {
-        return memo(chemicalNamespaces, namespace, source::chemicalsInNamespace);
-    }
-
-    @Override
-    public Set<Identifier> dimensionsInTag(Identifier tagId) {
-        return memo(dimensionTags, tagId, source::dimensionsInTag);
-    }
-
-    @Override
-    public Set<Identifier> dimensionsInNamespace(String namespace) {
-        return memo(dimensionNamespaces, namespace, source::dimensionsInNamespace);
+    public boolean exists(ContentKind kind, Identifier id) {
+        return source.exists(kind, id);
     }
 
     @Override
     public Set<Identifier> bucketItemsForFluid(Identifier fluidKindId) {
-        return memo(buckets, fluidKindId, source::bucketItemsForFluid);
+        return source.bucketItemsForFluid(fluidKindId);
     }
 }

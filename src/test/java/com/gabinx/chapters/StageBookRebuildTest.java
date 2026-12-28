@@ -1,6 +1,7 @@
 package com.gabinx.chapters;
 
 import com.gabinx.chapters.logic.ContentCatalog;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.stage.StageDefinition;
 import com.google.gson.JsonArray;
@@ -32,7 +33,7 @@ class StageBookRebuildTest {
         }
         book.replaceDatapack(defs);
         assertEquals(1, catalog.namespaceScans, "five stages share one @mymod lookup");
-        assertTrue(book.isItemLocked(id("mymod:gear"), Set.of()));
+        assertTrue(book.isLocked(ContentKind.ITEM, id("mymod:gear"), Set.of()));
 
         book.replaceDatapack(defs);
         assertEquals(2, catalog.namespaceScans, "a new rebuild must see registry changes, so it scans again");
@@ -44,13 +45,13 @@ class StageBookRebuildTest {
         StageBook book = new StageBook(catalog);
         Identifier stage = id("test:end_tag");
         book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json("dimensions", "#test:ends"))));
-        assertTrue(book.usesDimensionExpansion());
-        assertFalse(book.isDimensionLocked(THE_END, Set.of()), "no server yet: the tag resolves to nothing");
+        assertTrue(book.needsRunningServer());
+        assertFalse(book.isLocked(ContentKind.DIMENSION, THE_END, Set.of()), "no server yet: the tag resolves to nothing");
 
         catalog.serverStarted = true;
         book.rebuild();
-        assertTrue(book.isDimensionLocked(THE_END, Set.of()), "after the server starts the tag resolves");
-        assertFalse(book.isDimensionLocked(THE_END, Set.of(stage)));
+        assertTrue(book.isLocked(ContentKind.DIMENSION, THE_END, Set.of()), "after the server starts the tag resolves");
+        assertFalse(book.isLocked(ContentKind.DIMENSION, THE_END, Set.of(stage)));
     }
 
     @Test
@@ -58,7 +59,7 @@ class StageBookRebuildTest {
         StageBook book = new StageBook(new CountingCatalog());
         Identifier stage = id("test:end_id");
         book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json("dimensions", THE_END.toString()))));
-        assertFalse(book.usesDimensionExpansion());
+        assertFalse(book.needsRunningServer());
     }
 
     private static JsonObject json(String key, String entry) {
@@ -75,44 +76,22 @@ class StageBookRebuildTest {
         boolean serverStarted;
 
         @Override
-        public Set<Identifier> itemsInTag(Identifier tagId) {
-            return Set.of();
+        public Set<Identifier> inTag(ContentKind kind, Identifier tagId) {
+            return kind == ContentKind.DIMENSION && serverStarted ? Set.of(THE_END) : Set.of();
         }
 
         @Override
-        public Set<Identifier> itemsInNamespace(String namespace) {
+        public Set<Identifier> inNamespace(ContentKind kind, String namespace) {
+            if (kind != ContentKind.ITEM) {
+                return Set.of();
+            }
             namespaceScans++;
             return new HashSet<>(Set.of(id(namespace + ":gear"), id(namespace + ":plate")));
         }
 
         @Override
-        public Set<Identifier> fluidsInTag(Identifier tagId) {
-            return Set.of();
-        }
-
-        @Override
-        public Set<Identifier> fluidsInNamespace(String namespace) {
-            return Set.of();
-        }
-
-        @Override
-        public Set<Identifier> chemicalsInTag(Identifier tagId) {
-            return Set.of();
-        }
-
-        @Override
-        public Set<Identifier> chemicalsInNamespace(String namespace) {
-            return Set.of();
-        }
-
-        @Override
-        public Set<Identifier> dimensionsInTag(Identifier tagId) {
-            return serverStarted ? Set.of(THE_END) : Set.of();
-        }
-
-        @Override
-        public Set<Identifier> dimensionsInNamespace(String namespace) {
-            return Set.of();
+        public boolean exists(ContentKind kind, Identifier id) {
+            return true;
         }
 
         @Override

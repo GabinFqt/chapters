@@ -1,5 +1,6 @@
 package com.gabinx.chapters;
 
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.stage.StageDefinition;
 import com.google.gson.JsonArray;
@@ -29,9 +30,9 @@ class RuntimeStagesTest {
                 DIAMOND, EMERALD, GOLDEN_APPLE, GOLD_INGOT, APPLE
         ))));
 
-        assertTrue(book.isItemLocked(DIAMOND, Set.of()));
-        assertTrue(book.isItemLocked(APPLE, Set.of()));
-        assertFalse(book.isItemLocked(DIAMOND, Set.of(stage)));
+        assertTrue(book.isLocked(ContentKind.ITEM, DIAMOND, Set.of()));
+        assertTrue(book.isLocked(ContentKind.ITEM, APPLE, Set.of()));
+        assertFalse(book.isLocked(ContentKind.ITEM, DIAMOND, Set.of(stage)));
     }
 
     @Test
@@ -45,16 +46,16 @@ class RuntimeStagesTest {
         StageBook book = new StageBook(TutorialFixtures.tutorialCatalog());
         book.setRuntimeDefinitions(List.of(StageDefinition.fromJson(stage, json)));
 
-        assertTrue(book.isItemLocked(NETHERITE_INGOT, Set.of()));
-        assertTrue(book.isItemLocked(DIAMOND, Set.of()));
-        assertFalse(book.isItemLocked(NETHERITE_INGOT, Set.of(stage)));
+        assertTrue(book.isLocked(ContentKind.ITEM, NETHERITE_INGOT, Set.of()));
+        assertTrue(book.isLocked(ContentKind.ITEM, DIAMOND, Set.of()));
+        assertFalse(book.isLocked(ContentKind.ITEM, NETHERITE_INGOT, Set.of(stage)));
     }
 
     @Test
     void runtimeOverridesSameDatapackId() {
         Identifier stage = id("tutorial:intro_nether");
         StageBook book = TutorialFixtures.loadTutorialBookUnchecked();
-        assertTrue(book.isItemLocked(NETHERITE_INGOT, Set.of()));
+        assertTrue(book.isLocked(ContentKind.ITEM, NETHERITE_INGOT, Set.of()));
 
         JsonObject json = new JsonObject();
         JsonArray items = new JsonArray();
@@ -62,8 +63,8 @@ class RuntimeStagesTest {
         json.add("items", items);
         book.setRuntimeDefinitions(List.of(StageDefinition.fromJson(stage, json)));
 
-        assertFalse(book.isItemLocked(NETHERITE_INGOT, Set.of()));
-        assertTrue(book.isItemLocked(DIAMOND, Set.of()));
+        assertFalse(book.isLocked(ContentKind.ITEM, NETHERITE_INGOT, Set.of()));
+        assertTrue(book.isLocked(ContentKind.ITEM, DIAMOND, Set.of()));
     }
 
     private static JsonObject itemsJson(Identifier... itemIds) {

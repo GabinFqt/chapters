@@ -4,14 +4,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.RegistryContentCatalog;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageContentCheck;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -157,9 +155,9 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         }
         auditLoadedPlayersAfterReload();
         StageChanges.effects().broadcastLocks();
-        reportDatapackProblems(server);
+        reportDatapackProblems();
         if (scripted != null) {
-            report(scripted.definitions(), scripted.problems(), server);
+            report(scripted.definitions(), scripted.problems());
         }
     }
 
@@ -168,26 +166,22 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         book.setRuntimeDefinitions(runtime);
         auditLoadedPlayersAfterReload();
         StageChanges.effects().broadcastLocks();
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server != null) {
-            report(runtime, problems, server);
+        if (ServerLifecycleHooks.getCurrentServer() != null) {
+            report(runtime, problems);
         }
     }
 
-    private void reportDatapackProblems(MinecraftServer server) {
+    private void reportDatapackProblems() {
         Loaded loaded = unchecked;
         unchecked = null;
         if (loaded != null) {
-            report(loaded.definitions().values(), loaded.problems(), server);
+            report(loaded.definitions().values(), loaded.problems());
         }
     }
 
-    private void report(Collection<StageDefinition> definitions, StageProblems problems, MinecraftServer server) {
-        StageContentCheck.check(definitions, book.catalog(), new StageContentCheck.KnownIds(
-                BuiltInRegistries.ITEM::containsKey,
-                BuiltInRegistries.FLUID::containsKey,
-                id -> server.getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, id)).isPresent(),
-                id -> server.getLevel(ResourceKey.create(Registries.DIMENSION, id)) != null), problems);
+    /** Only while a server runs: the check asks it for its recipes and dimensions. */
+    private void report(Collection<StageDefinition> definitions, StageProblems problems) {
+        StageContentCheck.check(definitions, book.catalog(), problems);
         if (!problems.isEmpty()) {
             Chapters.LOGGER.warn(String.join("\n", problems.lines()));
         }
@@ -198,11 +192,11 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
      * then. Rebuild once the levels are loaded so those entries lock from the first login, not only after /reload.
      */
     public void onServerStarted(ServerStartedEvent event) {
-        if (book.usesDimensionExpansion()) {
+        if (book.needsRunningServer()) {
             book.rebuild();
             Chapters.LOGGER.info("Rebuilt stage indices now that dimensions are loaded");
         }
-        reportDatapackProblems(event.getServer());
+        reportDatapackProblems();
     }
 
     private static void auditLoadedPlayersAfterReload() {
@@ -216,23 +210,23 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     }
 
     public Map<Identifier, Set<Identifier>> itemStagesIndexView() {
-        return book.itemStagesIndexView();
+        return book.index().stages(ContentKind.ITEM);
     }
 
     public Map<Identifier, Set<Identifier>> fluidStagesIndexView() {
-        return book.fluidStagesIndexView();
+        return book.index().stages(ContentKind.FLUID);
     }
 
     public Map<Identifier, Set<Identifier>> chemicalStagesIndexView() {
-        return book.chemicalStagesIndexView();
+        return book.index().stages(ContentKind.CHEMICAL);
     }
 
     public Map<Identifier, Set<Identifier>> recipeStagesIndexView() {
-        return book.recipeStagesIndexView();
+        return book.index().stages(ContentKind.RECIPE);
     }
 
     public Map<Identifier, Set<Identifier>> dimensionStagesIndexView() {
-        return book.dimensionStagesIndexView();
+        return book.index().stages(ContentKind.DIMENSION);
     }
 
     public Map<Identifier, StageDefinition> allDefinitions() {

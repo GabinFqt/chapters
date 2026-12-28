@@ -1,5 +1,6 @@
 package com.gabinx.chapters;
 
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.stage.StageDefinition;
 import com.google.gson.JsonArray;
@@ -27,14 +28,14 @@ class ChemicalLockTest {
         StageBook book = new StageBook(TutorialFixtures.tutorialCatalog());
         book.setRuntimeDefinitions(List.of(StageDefinition.fromJson(stage, json)));
 
-        assertTrue(book.isChemicalLocked(HYDROGEN, Set.of()));
-        assertFalse(book.isChemicalLocked(HYDROGEN, Set.of(stage)));
+        assertTrue(book.isLocked(ContentKind.CHEMICAL, HYDROGEN, Set.of()));
+        assertFalse(book.isLocked(ContentKind.CHEMICAL, HYDROGEN, Set.of(stage)));
     }
 
     @Test
     void chemicalIndexEmptyWhenNoneDeclared() throws Exception {
         StageBook book = TutorialFixtures.loadTutorialBook();
-        assertTrue(book.chemicalStagesIndexView().isEmpty());
-        assertFalse(book.isChemicalLocked(HYDROGEN, Set.of()));
+        assertTrue(book.index().stages(ContentKind.CHEMICAL).isEmpty());
+        assertFalse(book.isLocked(ContentKind.CHEMICAL, HYDROGEN, Set.of()));
     }
 }

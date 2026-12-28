@@ -1,10 +1,13 @@
 package com.gabinx.chapters.logic;
 
+import com.gabinx.chapters.stage.StageDefinition;
 import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -16,114 +19,62 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
- * Production catalog backed by {@link BuiltInRegistries}, and by {@link ChemicalCatalog} for chemicals.
+ * Production catalog backed by {@link BuiltInRegistries}, the running server, and {@link ChemicalCatalog} for chemicals.
  */
 public final class RegistryContentCatalog implements ContentCatalog {
     public static final RegistryContentCatalog INSTANCE = new RegistryContentCatalog();
 
-    private ChemicalCatalog chemicals = ChemicalCatalog.NONE;
+    /** Where the ids of one kind come from. */
+    private interface Lookup {
+        Set<Identifier> inTag(Identifier tagId);
+
+        Set<Identifier> inNamespace(String namespace);
+
+        boolean exists(Identifier id);
+    }
+
+    private static final Lookup ITEMS = new InRegistry<>(BuiltInRegistries.ITEM, BuiltInRegistries.ITEM::getKey);
+    private static final Lookup FLUIDS = new InRegistry<>(BuiltInRegistries.FLUID,
+            fluid -> fluid == Fluids.EMPTY ? null : StageDefinition.fluidKindRegistryKey(fluid));
+    private static final Lookup RECIPES = new Recipes();
+    private static final Lookup DIMENSIONS = new Dimensions();
+
+    private Lookup chemicals = new Chemicals(ChemicalCatalog.NONE);
 
     private RegistryContentCatalog() {
     }
 
     /** Called once while the mod is constructed. */
     public void useChemicals(ChemicalCatalog next) {
-        chemicals = next;
+        chemicals = new Chemicals(next);
+    }
+
+    private Lookup lookup(ContentKind kind) {
+        return switch (kind) {
+            case ITEM -> ITEMS;
+            case FLUID -> FLUIDS;
+            case CHEMICAL -> chemicals;
+            case RECIPE -> RECIPES;
+            case DIMENSION -> DIMENSIONS;
+        };
     }
 
     @Override
-    public Set<Identifier> itemsInTag(Identifier tagId) {
-        Set<Identifier> out = new LinkedHashSet<>();
-        TagKey<Item> tag = TagKey.create(BuiltInRegistries.ITEM.key(), tagId);
-        for (Holder<Item> holder : BuiltInRegistries.ITEM.getTagOrEmpty(tag)) {
-            Identifier key = BuiltInRegistries.ITEM.getKey(holder.value());
-            if (key != null) {
-                out.add(key);
-            }
-        }
-        return out;
+    public Set<Identifier> inTag(ContentKind kind, Identifier tagId) {
+        return lookup(kind).inTag(tagId);
     }
 
     @Override
-    public Set<Identifier> itemsInNamespace(String namespace) {
-        Set<Identifier> out = new LinkedHashSet<>();
-        for (Item item : BuiltInRegistries.ITEM) {
-            Identifier key = BuiltInRegistries.ITEM.getKey(item);
-            if (key != null && namespace.equals(key.getNamespace())) {
-                out.add(key);
-            }
-        }
-        return out;
+    public Set<Identifier> inNamespace(ContentKind kind, String namespace) {
+        return lookup(kind).inNamespace(namespace);
     }
 
     @Override
-    public Set<Identifier> fluidsInTag(Identifier tagId) {
-        Set<Identifier> out = new LinkedHashSet<>();
-        TagKey<Fluid> tag = TagKey.create(BuiltInRegistries.FLUID.key(), tagId);
-        for (Holder<Fluid> holder : BuiltInRegistries.FLUID.getTagOrEmpty(tag)) {
-            Identifier kind = com.gabinx.chapters.stage.StageDefinition.fluidKindRegistryKey(holder.value());
-            if (kind != null) {
-                out.add(kind);
-            }
-        }
-        return out;
-    }
-
-    @Override
-    public Set<Identifier> fluidsInNamespace(String namespace) {
-        Set<Identifier> out = new LinkedHashSet<>();
-        for (Fluid fluid : BuiltInRegistries.FLUID) {
-            if (fluid == null || fluid == Fluids.EMPTY) {
-                continue;
-            }
-            Identifier kind = com.gabinx.chapters.stage.StageDefinition.fluidKindRegistryKey(fluid);
-            if (kind != null && namespace.equals(kind.getNamespace())) {
-                out.add(kind);
-            }
-        }
-        return out;
-    }
-
-    @Override
-    public Set<Identifier> chemicalsInTag(Identifier tagId) {
-        return chemicals.inTag(tagId);
-    }
-
-    @Override
-    public Set<Identifier> chemicalsInNamespace(String namespace) {
-        return chemicals.inNamespace(namespace);
-    }
-
-    @Override
-    public Set<Identifier> dimensionsInTag(Identifier tagId) {
-        var server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) {
-            return Set.of();
-        }
-        Set<Identifier> out = new LinkedHashSet<>();
-        TagKey<LevelStem> tag = TagKey.create(Registries.LEVEL_STEM, tagId);
-        for (Holder<LevelStem> holder : server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM).getTagOrEmpty(tag)) {
-            holder.unwrapKey().map(ResourceKey::identifier).ifPresent(out::add);
-        }
-        return out;
-    }
-
-    @Override
-    public Set<Identifier> dimensionsInNamespace(String namespace) {
-        var server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) {
-            return Set.of();
-        }
-        Set<Identifier> out = new LinkedHashSet<>();
-        for (ResourceKey<Level> key : server.levelKeys()) {
-            Identifier id = key.identifier();
-            if (namespace.equals(id.getNamespace())) {
-                out.add(id);
-            }
-        }
-        return out;
+    public boolean exists(ContentKind kind, Identifier id) {
+        return lookup(kind).exists(id);
     }
 
     @Override
@@ -138,5 +89,112 @@ public final class RegistryContentCatalog implements ContentCatalog {
         }
         Identifier bucketId = BuiltInRegistries.ITEM.getKey(bucket);
         return bucketId == null ? Set.of() : Set.of(bucketId);
+    }
+
+    /** @param idOf the id that locks use for an entry, or {@code null} for an entry no lock can name */
+    private record InRegistry<T>(Registry<T> registry, Function<T, Identifier> idOf) implements Lookup {
+        @Override
+        public Set<Identifier> inTag(Identifier tagId) {
+            Set<Identifier> out = new LinkedHashSet<>();
+            for (Holder<T> holder : registry.getTagOrEmpty(TagKey.create(registry.key(), tagId))) {
+                Identifier id = idOf.apply(holder.value());
+                if (id != null) {
+                    out.add(id);
+                }
+            }
+            return out;
+        }
+
+        @Override
+        public Set<Identifier> inNamespace(String namespace) {
+            Set<Identifier> out = new LinkedHashSet<>();
+            for (T value : registry) {
+                Identifier id = idOf.apply(value);
+                if (id != null && namespace.equals(id.getNamespace())) {
+                    out.add(id);
+                }
+            }
+            return out;
+        }
+
+        @Override
+        public boolean exists(Identifier id) {
+            return registry.containsKey(id);
+        }
+    }
+
+    private record Chemicals(ChemicalCatalog source) implements Lookup {
+        @Override
+        public Set<Identifier> inTag(Identifier tagId) {
+            return source.inTag(tagId);
+        }
+
+        @Override
+        public Set<Identifier> inNamespace(String namespace) {
+            return source.inNamespace(namespace);
+        }
+
+        /** Never asked: an entry of an optional mod is not a mistake when it matches nothing. */
+        @Override
+        public boolean exists(Identifier id) {
+            return true;
+        }
+    }
+
+    /** Recipe entries are plain ids. */
+    private static final class Recipes implements Lookup {
+        @Override
+        public Set<Identifier> inTag(Identifier tagId) {
+            return Set.of();
+        }
+
+        @Override
+        public Set<Identifier> inNamespace(String namespace) {
+            return Set.of();
+        }
+
+        @Override
+        public boolean exists(Identifier id) {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            return server != null && server.getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, id)).isPresent();
+        }
+    }
+
+    private static final class Dimensions implements Lookup {
+        @Override
+        public Set<Identifier> inTag(Identifier tagId) {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            if (server == null) {
+                return Set.of();
+            }
+            Set<Identifier> out = new LinkedHashSet<>();
+            TagKey<LevelStem> tag = TagKey.create(Registries.LEVEL_STEM, tagId);
+            for (Holder<LevelStem> holder
+                    : server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM).getTagOrEmpty(tag)) {
+                holder.unwrapKey().map(ResourceKey::identifier).ifPresent(out::add);
+            }
+            return out;
+        }
+
+        @Override
+        public Set<Identifier> inNamespace(String namespace) {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            if (server == null) {
+                return Set.of();
+            }
+            Set<Identifier> out = new LinkedHashSet<>();
+            for (ResourceKey<Level> key : server.levelKeys()) {
+                if (namespace.equals(key.identifier().getNamespace())) {
+                    out.add(key.identifier());
+                }
+            }
+            return out;
+        }
+
+        @Override
+        public boolean exists(Identifier id) {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            return server != null && server.getLevel(ResourceKey.create(Registries.DIMENSION, id)) != null;
+        }
     }
 }

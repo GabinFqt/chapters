@@ -81,9 +81,9 @@ public class StageLoadingGameTests {
                 });
     }
 
-    /** Own batch: a reload started by another test would send its own payload. */
+    /** Own batch: a reload started by another test could change the locks. Every client already has this lock list. */
     @GameTest(template = "empty", batch = "chaptersreloadsync", timeoutTicks = 400)
-    public static void reload_syncsIndicesOnce(GameTestHelper helper) {
+    public static void reload_sendsNoUnchangedIndex(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         E2ePlayers.Joined joined = E2ePlayers.join(helper);
         joined.drainPayloads();
@@ -94,7 +94,7 @@ public class StageLoadingGameTests {
                 long sent = joined.drainPayloads().stream()
                         .filter(ClientboundStageIndicesPayload.class::isInstance)
                         .count();
-                helper.assertTrue(sent == 1, "one reload should send the lock index once, sent " + sent);
+                helper.assertTrue(sent == 0, "a reload that changes no lock should send no index, sent " + sent);
                 helper.succeed();
             } catch (Throwable thrown) {
                 helper.fail(thrown.toString());
@@ -106,6 +106,8 @@ public class StageLoadingGameTests {
     @GameTest(template = "empty", batch = "chaptersbrokenfile", timeoutTicks = 1200)
     public static void brokenFile_keepsItsStageOnReload(GameTestHelper helper) throws IOException {
         E2eSupport.prepare(helper);
+        E2ePlayers.Joined joined = E2ePlayers.join(helper);
+        joined.drainPayloads();
         MinecraftServer server = helper.getLevel().getServer();
         Path pack = server.getWorldPath(LevelResource.DATAPACK_DIR).resolve("chapters_e2e_broken");
         Path stages = pack.resolve("data/chapters/chapters/stages");
@@ -120,6 +122,10 @@ public class StageLoadingGameTests {
             helper.assertTrue(
                     stagesOfBarrier().containsAll(Set.of(id("e2e_bad_syntax"), id("e2e_bad_shape"), id("e2e_deleted"))),
                     "the three stages should load");
+            helper.assertTrue(
+                    only(helper, joined.drainPayloads(), ClientboundStageIndicesPayload.class).index().equals(
+                            StageManager.get().book().index().forClients()),
+                    "a reload that changes the locks should send the new index");
 
             Files.writeString(stages.resolve("e2e_bad_syntax.json"), "{\"items\": [");
             Files.writeString(stages.resolve("e2e_bad_shape.json"), "{\"items\": \"minecraft:barrier\"}");

@@ -8,8 +8,10 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class ChaptersConfig {
     public static final ModConfigSpec.BooleanValue SYNC_WITH_FTB_TEAMS;
     public static final ModConfigSpec.BooleanValue KEEP_PARTY_STAGES_ON_LEAVE;
+    public static final ModConfigSpec.BooleanValue PARTY_KEEPS_BROUGHT_STAGES;
     public static final ModConfigSpec.BooleanValue CHECK_CARRIED_CONTAINERS;
     public static final ModConfigSpec.BooleanValue LOCK_MACHINES_BY_OWNER;
+    public static final ModConfigSpec.BooleanValue FAKE_PLAYERS_FOLLOW_OWNER;
     public static final ModConfigSpec.BooleanValue STRICT_LOADING;
     public static final ModConfigSpec.BooleanValue SHOW_STAGE_NAMES;
     public static final ModConfigSpec.BooleanValue LOCKED_TOOLTIP;
@@ -35,6 +37,13 @@ public final class ChaptersConfig {
                         "true, they leave with a copy of all its stages, so one visit to an advanced party unlocks",
                         "everything it has.")
                 .define("keepPartyStagesOnLeave", false);
+        PARTY_KEEPS_BROUGHT_STAGES = builder
+                .comment(
+                        "A party has the stages of all its members. When false (default), a stage that a player had before",
+                        "they joined leaves the party with them, unless another member brought it too, the party has been given",
+                        "it since, or one of its other stages requires it. When true, the party keeps it for good, so one visit",
+                        "of an advanced player unlocks everything they have. Stages brought before this option existed stay.")
+                .define("partyKeepsBroughtStages", false);
         builder.pop();
         builder.push("inventory");
         CHECK_CARRIED_CONTAINERS = builder
@@ -49,10 +58,19 @@ public final class ChaptersConfig {
         LOCK_MACHINES_BY_OWNER = builder
                 .comment(
                         "When true (default), furnaces, blast furnaces, smokers, brewing stands and Crafters refuse a craft that is locked",
-                        "for the player who placed them (or for that player's FTB team). A machine with no known owner,",
+                        "for the player who placed them (or for that player's FTB team). The same goes for the machines of",
+                        "Mekanism and Create. A machine also works for the last player who used it by hand and had a stage it",
+                        "lacked, and nobody takes a result out of it that is locked for them. A machine with no known owner,",
                         "such as one placed before this option existed, always crafts. When false, these blocks always craft.",
                         "One entry can opt out with the preventStationCraft flag instead.")
                 .define("lockMachinesByOwner", true);
+        FAKE_PLAYERS_FOLLOW_OWNER = builder
+                .comment(
+                        "Some machines act as a player who does not exist: a Deployer, a block breaker or placer. When true",
+                        "(default), every lock of their owner holds for them too, when the owner is known: the player whose id",
+                        "the machine uses, or who placed it if it is a machine that Chapters remembers. An unknown owner means",
+                        "that no lock applies. When false, no lock ever applies to such a machine.")
+                .define("fakePlayersFollowOwner", true);
         builder.pop();
         builder.push("loading");
         STRICT_LOADING = builder
@@ -95,6 +113,10 @@ public final class ChaptersConfig {
         return KEEP_PARTY_STAGES_ON_LEAVE.get();
     }
 
+    public static boolean partyKeepsBroughtStages() {
+        return PARTY_KEEPS_BROUGHT_STAGES.get();
+    }
+
     public static boolean checkCarriedContainers() {
         return CHECK_CARRIED_CONTAINERS.get();
     }
@@ -113,6 +135,10 @@ public final class ChaptersConfig {
 
     public static boolean playersCanAskWhy() {
         return PLAYERS_CAN_ASK_WHY.get();
+    }
+
+    public static boolean fakePlayersFollowOwner() {
+        return FAKE_PLAYERS_FOLLOW_OWNER.get();
     }
 
     public static boolean lockMachinesByOwner() {

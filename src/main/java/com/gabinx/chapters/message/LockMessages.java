@@ -140,6 +140,10 @@ public final class LockMessages {
     }
 
     private static void tell(Player player, String what, Object subject, Component name, Set<ResourceLocation> stages) {
+        // It can carry the id of a real player, who would then miss the same message about their own action.
+        if (player.isFakePlayer()) {
+            return;
+        }
         if (player instanceof ServerPlayer serverPlayer && !isNews(serverPlayer, what, subject)) {
             return;
         }

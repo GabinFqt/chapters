@@ -1,6 +1,7 @@
 package com.gabinx.chapters.compat.mekanism;
 
 import com.gabinx.chapters.event.LoadingProblems;
+import com.gabinx.chapters.event.MachineResults;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.logic.ChemicalCatalog;
 import com.gabinx.chapters.stage.CoveredRecipeTypes;
@@ -47,6 +48,7 @@ public final class MekanismCompat {
         });
         // A lambda, not a method reference: that would load the class here.
         LoadingProblems.connect("Mekanism (owners of its machines)", () -> MachineOwners.track(block -> MekanismOwners.isMachine(block)));
+        LoadingProblems.connect("Mekanism (results of its machines)", () -> MachineResults.track(slot -> MekanismOwners.isResult(slot)));
     }
 
     /** Once it is known whether the machines ask. */

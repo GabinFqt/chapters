@@ -5,8 +5,9 @@ import com.gabinx.chapters.stage.MachineOwners;
 import com.gabinx.chapters.stage.OwnerStages;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
 /**
@@ -18,13 +19,25 @@ public final class MachineOwnerHandler {
     }
 
     public static void onPlaced(BlockEvent.EntityPlaceEvent event) {
-        // A fake player holds no stages: as an owner it would lock the machine for good.
-        if (!(event.getEntity() instanceof ServerPlayer player) || player instanceof FakePlayer) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
         BlockEntity placed = event.getLevel().getBlockEntity(event.getPos());
         if (placed != null && MachineOwners.isTracked(placed)) {
             MachineOwners.setOwner(placed, player);
+        }
+    }
+
+    /** Last, so that only a click that nobody refuses counts. */
+    public static void onUsed(PlayerInteractEvent.RightClickBlock event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)
+                || player.isFakePlayer()
+                || event.getUseBlock() == TriState.FALSE) {
+            return;
+        }
+        BlockEntity used = event.getLevel().getBlockEntity(event.getPos());
+        if (used != null && MachineOwners.isTracked(used)) {
+            MachineOwners.onUsedBy(used, player);
         }
     }
 

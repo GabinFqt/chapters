@@ -1,0 +1,7 @@
+{
+  "restrictions": {
+    "preventPickup": false,
+    "dropFromInventory": false
+  },
+  "items": ["minecraft:blue_dye"]
+}

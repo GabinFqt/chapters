@@ -1,6 +1,5 @@
 package com.gabinx.chapters.compat.create;
 
-import com.gabinx.chapters.stage.MachineOwners;
 import com.simibubi.create.content.fluids.drain.ItemDrainBlockEntity;
 import com.simibubi.create.content.fluids.spout.SpoutBlockEntity;
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlockEntity;
@@ -13,10 +12,8 @@ import com.simibubi.create.content.processing.basin.BasinOperatingBlockEntity;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.Set;
-import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
@@ -67,18 +64,15 @@ public final class CreateMachines {
 
     /**
      * The block between two Crushing Wheels appears by itself, so it is the wheels around it that count, and each of
-     * their owners needs the stage.
+     * them must be allowed to work.
      */
-    static Collection<UUID> ownersOfWheelsAround(BlockEntity controller) {
-        Set<UUID> owners = new LinkedHashSet<>();
+    static List<BlockEntity> wheelsAround(BlockEntity controller) {
+        List<BlockEntity> wheels = new ArrayList<>();
         for (Direction side : Direction.values()) {
             if (controller.getLevel().getBlockEntity(controller.getBlockPos().relative(side)) instanceof CrushingWheelBlockEntity wheel) {
-                UUID owner = MachineOwners.ownerOf(wheel);
-                if (owner != null) {
-                    owners.add(owner);
-                }
+                wheels.add(wheel);
             }
         }
-        return owners;
+        return wheels;
     }
 }

@@ -88,12 +88,13 @@ public final class LockResolver {
     }
 
     /**
-     * Whether {@code player} is a fake player, which a machine acts through. No lock applies to it, whatever its kind:
-     * it owns no stage, so a lock would still stop it after everybody has unlocked the content. Pipes, which act
-     * without any player, are free for the same reason.
+     * Whether {@code player} is a fake player, which a machine acts through, and nobody knows whom it works for. No lock
+     * applies to it, whatever its kind: it owns no stage, so a lock would still stop it after everybody has unlocked the
+     * content. Pipes, which act without any player, are free for the same reason. With a known owner it is judged by
+     * their stages, whatever their game mode: see {@link FakePlayers}.
      */
     public static boolean isMachine(Player player) {
-        return player.isFakePlayer();
+        return player.isFakePlayer() && FakePlayers.stagesBehind(player) == null;
     }
 
     /**

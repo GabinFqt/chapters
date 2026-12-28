@@ -59,6 +59,7 @@ class StaticStateTest {
             Map.entry("CreateMachines.WORKING", "set and removed within one call"),
             Map.entry("CoveredRecipeTypes.TYPES", "filled while mods are constructed and set up"),
             Map.entry("MachineOwners.MACHINES", "filled while mods are constructed"),
+            Map.entry("MachineResults.SLOTS", "filled while mods are constructed"),
             Map.entry("HookCheck.APPLIED", "what the mixin plugin did to classes, once per run"),
             Map.entry("HookCheck.missingAtStartup", "what the mixin plugin did to classes, once per run"));
 

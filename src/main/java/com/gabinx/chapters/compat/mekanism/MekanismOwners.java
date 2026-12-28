@@ -3,16 +3,20 @@ package com.gabinx.chapters.compat.mekanism;
 import com.gabinx.chapters.stage.MachineOwners;
 import mekanism.common.content.evaporation.EvaporationMultiblockData;
 import mekanism.common.entity.EntityRobit;
+import mekanism.common.inventory.container.slot.InventoryContainerSlot;
+import mekanism.common.inventory.slot.OutputInventorySlot;
 import mekanism.common.lib.security.ISecurityTile;
 import mekanism.common.recipe.lookup.IRecipeLookupHandler;
 import mekanism.common.tile.machine.TileEntityFormulaicAssemblicator;
 import mekanism.common.tile.multiblock.TileEntityThermalEvaporationController;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Whose stages count for a machine of Mekanism: whoever placed it, as for a furnace, or used a tier installer on it.
@@ -29,19 +33,20 @@ public final class MekanismOwners {
                 || block instanceof TileEntityThermalEvaporationController;
     }
 
-    @Nullable
-    static UUID of(ServerLevel level, IRecipeLookupHandler<?> machine) {
-        if (machine instanceof BlockEntity block) {
-            return of(level, block);
-        }
+    static boolean isResult(Slot slot) {
+        return slot instanceof InventoryContainerSlot shown && shown.getInventorySlot() instanceof OutputInventorySlot;
+    }
+
+    /** Whether the machine may not make something that is {@code locked} for these players. */
+    static boolean refuses(ServerLevel level, IRecipeLookupHandler<?> machine, Predicate<UUID> locked) {
         if (machine instanceof EntityRobit robit) {
-            return known(level, robit.getOwnerUUID());
+            UUID owner = known(level, robit.getOwnerUUID());
+            return owner != null && locked.test(owner);
         }
-        if (machine instanceof EvaporationMultiblockData tower) {
-            BlockEntity controller = controllerOf(level, tower);
-            return controller == null ? null : of(level, controller);
-        }
-        return null;
+        BlockEntity block = machine instanceof EvaporationMultiblockData tower ? controllerOf(level, tower)
+                : machine instanceof BlockEntity itself ? itself
+                : null;
+        return block != null && MachineOwners.refuses(block, of(level, block), locked);
     }
 
     @Nullable

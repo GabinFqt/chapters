@@ -53,6 +53,21 @@ public interface StageOwnership {
     boolean addToTeam(UUID teamId, ResourceLocation stage);
 
     /**
+     * Read-only stages of a player who is away, when they are kept where {@link #changeAway} can reach them.
+     *
+     * @return {@code null} when only the file of the player has them
+     */
+    @Nullable
+    default Set<ResourceLocation> storedAway(UUID playerId) {
+        return null;
+    }
+
+    /** Call it only when {@link #storedAway} found the stages. {@link #add} or {@link #remove} for a player who is away. */
+    default void changeAway(UUID playerId, ResourceLocation stage, boolean add) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
      * Whether {@link #add} and {@link #remove} already bring the change to every player concerned, through
      * {@link com.gabinx.chapters.api.ChaptersExtensions#publishChanges}. Telling this player again would refresh their client twice.
      */

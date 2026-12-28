@@ -3,6 +3,7 @@ package com.gabinx.chapters.compat.create;
 import com.gabinx.chapters.compat.MachineRecipe;
 import com.gabinx.chapters.compat.RecipeIds;
 import com.gabinx.chapters.message.LockMessages;
+import com.gabinx.chapters.stage.FakePlayers;
 import com.gabinx.chapters.stage.MachineOwners;
 import com.gabinx.chapters.stage.StationGate;
 import com.simibubi.create.AllRecipeTypes;
@@ -38,13 +39,12 @@ public final class CreateGate {
     private CreateGate() {
     }
 
-    /** Whether the machine may use this recipe for whoever placed it. */
+    /** Whether the machine may use this recipe: {@link MachineOwners} says for whom it works. */
     public static boolean mayUse(BlockEntity machine, RecipeHolder<?> recipe) {
         if (MachineRecipe.nothingIsLocked() || !(machine.getLevel() instanceof ServerLevel level)) {
             return true;
         }
-        UUID owner = MachineOwners.ownerOf(machine);
-        return owner == null || !isLockedFor(level, owner, recipe);
+        return mayMake(level, machine, recipe.id(), recipe.value());
     }
 
     /** Same for a machine that only kept the recipe, without its id. */
@@ -52,9 +52,17 @@ public final class CreateGate {
         if (MachineRecipe.nothingIsLocked() || !(machine.getLevel() instanceof ServerLevel level)) {
             return true;
         }
-        UUID owner = MachineOwners.ownerOf(machine);
-        return owner == null
-                || !describe(level, RecipeIds.of(level.getServer(), recipe), recipe).isLockedFor(level.getServer(), owner);
+        return MachineOwners.resolve(machine) == null
+                || mayMake(level, machine, RecipeIds.of(level.getServer(), recipe), recipe);
+    }
+
+    private static boolean mayMake(ServerLevel level, BlockEntity machine, @Nullable ResourceLocation id, Recipe<?> recipe) {
+        UUID placer = MachineOwners.resolve(machine);
+        if (placer == null) {
+            return true;
+        }
+        MachineRecipe made = describe(level, id, recipe);
+        return !MachineOwners.refuses(machine, placer, player -> made.isLockedFor(level.getServer(), player));
     }
 
     public static <T extends RecipeHolder<?>> Optional<T> filter(BlockEntity machine, Optional<T> found) {
@@ -90,8 +98,8 @@ public final class CreateGate {
         if (MachineRecipe.nothingIsLocked() || !(controller.getLevel() instanceof ServerLevel level)) {
             return true;
         }
-        for (UUID owner : CreateMachines.ownersOfWheelsAround(controller)) {
-            if (isLockedFor(level, owner, recipe)) {
+        for (BlockEntity wheel : CreateMachines.wheelsAround(controller)) {
+            if (!mayMake(level, wheel, recipe.id(), recipe.value())) {
                 return false;
             }
         }
@@ -103,7 +111,7 @@ public final class CreateGate {
      * that takes a fluid without a recipe, a bucket for instance, is no craft.
      */
     public static boolean maySpoutFill(BlockEntity spout, ItemStack stack, FluidStack fluid) {
-        if (MachineRecipe.nothingIsLocked() || MachineOwners.ownerOf(spout) == null) {
+        if (MachineRecipe.nothingIsLocked() || MachineOwners.resolve(spout) == null) {
             return true;
         }
         Level level = spout.getLevel();
@@ -130,7 +138,7 @@ public final class CreateGate {
 
     /** Same for the Item Drain, which is only told that the item can be emptied. */
     public static boolean mayDrainEmpty(BlockEntity drain, ItemStack stack) {
-        if (MachineRecipe.nothingIsLocked() || MachineOwners.ownerOf(drain) == null) {
+        if (MachineRecipe.nothingIsLocked() || MachineOwners.resolve(drain) == null) {
             return true;
         }
         Optional<RecipeHolder<Recipe<SingleRecipeInput>>> recipe =
@@ -145,7 +153,7 @@ public final class CreateGate {
         }
         ServerLevel level = maker.serverLevel();
         if (maker instanceof FakePlayer) {
-            return !isLockedFor(level, maker.getUUID(), recipe);
+            return !describe(level, recipe.id(), recipe.value()).isLockedFor(level.getServer(), FakePlayers.ownerOf(maker));
         }
         for (ItemStack result : describe(level, recipe.id(), recipe.value()).items()) {
             if (!StationGate.mayCraft(maker, recipe.id(), result)) {
@@ -162,10 +170,6 @@ public final class CreateGate {
         }
         List<RecipeHolder<Recipe<SingleRecipeInput>>> recipes = SandPaperPolishingRecipe.getMatchingRecipes(player.level(), stack);
         return recipes.isEmpty() || mayApply(player, recipes.getFirst());
-    }
-
-    private static boolean isLockedFor(ServerLevel level, UUID owner, RecipeHolder<?> recipe) {
-        return describe(level, recipe.id(), recipe.value()).isLockedFor(level.getServer(), owner);
     }
 
     /**

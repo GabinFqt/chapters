@@ -83,6 +83,21 @@ final class TeamStageOwnership extends PlayerStageOwnership {
         return FtbTeamsBridge.addStage(teamId, stage);
     }
 
+    @Override
+    @Nullable
+    public Set<ResourceLocation> storedAway(UUID playerId) {
+        return isOn() ? FtbTeamsBridge.cachedStages(playerId) : null;
+    }
+
+    @Override
+    public void changeAway(UUID playerId, ResourceLocation stage, boolean add) {
+        if (add) {
+            FtbTeamsBridge.addStageAway(playerId, stage);
+        } else {
+            FtbTeamsBridge.removeStageAway(playerId, stage);
+        }
+    }
+
     /** Each write fires {@code TeamEvent.PROPERTIES_CHANGED}, which {@link FtbTeamsListeners} publishes. */
     @Override
     public boolean publishesChanges(ServerPlayer player) {

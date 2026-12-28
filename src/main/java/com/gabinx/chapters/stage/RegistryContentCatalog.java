@@ -25,16 +25,35 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
  * Production catalog backed by {@link BuiltInRegistries}, the running server, and {@link ChemicalCatalog} for chemicals.
  */
 public final class RegistryContentCatalog implements ContentCatalog {
     public static final RegistryContentCatalog INSTANCE = new RegistryContentCatalog();
+
+    private static final KindLookup NOTHING = new KindLookup() {
+        @Override
+        public Set<ResourceLocation> inTag(ResourceLocation tagId) {
+            return Set.of();
+        }
+
+        @Override
+        public Set<ResourceLocation> inNamespace(String namespace) {
+            return Set.of();
+        }
+
+        @Override
+        public boolean exists(ResourceLocation id) {
+            return false;
+        }
+    };
 
     /** Filled while mods are constructed, and only read while an index is built. */
     private final Map<ContentKind, KindLookup> lookups = new ConcurrentHashMap<>();
@@ -48,6 +67,7 @@ public final class RegistryContentCatalog implements ContentCatalog {
         use(ContentKind.ENTITY, ofRegistry(BuiltInRegistries.ENTITY_TYPE));
         use(ContentKind.BLOCK, ofRegistry(BuiltInRegistries.BLOCK));
         use(ContentKind.SCREEN, ofRegistry(BuiltInRegistries.MENU));
+        use(ContentKind.STRUCTURE, new Structures());
         useChemicals(ChemicalCatalog.NONE);
     }
 
@@ -98,6 +118,16 @@ public final class RegistryContentCatalog implements ContentCatalog {
     }
 
     @Override
+    public Stream<ResourceLocation> ids(ContentKind kind) {
+        return lookup(kind).ids();
+    }
+
+    @Override
+    public Stream<ResourceLocation> tags(ContentKind kind) {
+        return lookup(kind).tags();
+    }
+
+    @Override
     public Set<ResourceLocation> bucketItemsForFluid(ResourceLocation fluidKindId) {
         Fluid fluid = BuiltInRegistries.FLUID.get(fluidKindId);
         if (fluid == null || fluid == Fluids.EMPTY) {
@@ -140,6 +170,16 @@ public final class RegistryContentCatalog implements ContentCatalog {
         @Override
         public boolean exists(ResourceLocation id) {
             return registry.containsKey(id);
+        }
+
+        @Override
+        public Stream<ResourceLocation> ids() {
+            return registry.stream().map(idOf).filter(Objects::nonNull).distinct();
+        }
+
+        @Override
+        public Stream<ResourceLocation> tags() {
+            return registry.getTagNames().map(TagKey::location);
         }
     }
 
@@ -193,6 +233,50 @@ public final class RegistryContentCatalog implements ContentCatalog {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
             return server != null && server.getRecipeManager().byKey(id).isPresent();
         }
+
+        @Override
+        public Stream<ResourceLocation> ids() {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            return server == null ? Stream.empty() : server.getRecipeManager().getRecipeIds();
+        }
+
+        @Override
+        public Stream<ResourceLocation> tags() {
+            return BuiltInRegistries.RECIPE_TYPE.keySet().stream();
+        }
+    }
+
+    /** In datapacks, so there are none before a server runs. */
+    private static final class Structures implements KindLookup {
+        private static KindLookup ofServer() {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            return server == null ? NOTHING : ofRegistry(server.registryAccess().registryOrThrow(Registries.STRUCTURE));
+        }
+
+        @Override
+        public Set<ResourceLocation> inTag(ResourceLocation tagId) {
+            return ofServer().inTag(tagId);
+        }
+
+        @Override
+        public Set<ResourceLocation> inNamespace(String namespace) {
+            return ofServer().inNamespace(namespace);
+        }
+
+        @Override
+        public boolean exists(ResourceLocation id) {
+            return ofServer().exists(id);
+        }
+
+        @Override
+        public Stream<ResourceLocation> ids() {
+            return ofServer().ids();
+        }
+
+        @Override
+        public Stream<ResourceLocation> tags() {
+            return ofServer().tags();
+        }
     }
 
     private static final class Dimensions implements KindLookup {
@@ -230,6 +314,12 @@ public final class RegistryContentCatalog implements ContentCatalog {
         public boolean exists(ResourceLocation id) {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
             return server != null && server.getLevel(ResourceKey.create(Registries.DIMENSION, id)) != null;
+        }
+
+        @Override
+        public Stream<ResourceLocation> ids() {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            return server == null ? Stream.empty() : server.levelKeys().stream().map(ResourceKey::location);
         }
     }
 }

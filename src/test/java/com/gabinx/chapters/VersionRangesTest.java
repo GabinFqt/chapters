@@ -34,6 +34,7 @@ class VersionRangesTest {
             Map.entry("create", "create_version"),
             Map.entry("ae2", "ae2_version"),
             Map.entry("curios", "curios_version"),
+            Map.entry("accessories", "accessories_version"),
             Map.entry("ftblibrary", "ftb_library_version"),
             Map.entry("ftbteams", "ftb_teams_version"),
             Map.entry("ftbquests", "ftb_quests_version"));

@@ -4,6 +4,7 @@ import com.gabinx.chapters.event.LoadingProblems;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.stage.CoveredRecipeTypes;
+import com.gabinx.chapters.stage.GenericGate;
 import com.gabinx.chapters.stage.MachineOwners;
 import net.minecraft.resources.ResourceLocation;
 
@@ -17,7 +18,11 @@ public final class CreateCompat {
     public static void bootstrap() {
         if (InstalledMods.isUsable("create")) {
             // A lambda, not a method reference: that would load the class here, outside the catch.
-            LoadingProblems.connect("Create (owners of its machines)", () -> MachineOwners.track(block -> CreateMachines.isMachine(block)));
+            LoadingProblems.connect("Create (owners of its machines)", () -> {
+                MachineOwners.track(block -> CreateMachines.isMachine(block));
+                // Some of its blocks look recipes up for others, such as the one between two Crushing Wheels.
+                GenericGate.leaveTo("create");
+            });
         }
     }
 

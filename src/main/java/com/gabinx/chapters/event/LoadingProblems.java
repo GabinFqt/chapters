@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -88,6 +89,21 @@ public final class LoadingProblems {
     public static void onServerAboutToStart(ServerAboutToStartEvent event) {
         if (ChaptersConfig.strictLoading()) {
             requireNone();
+        }
+    }
+
+    /**
+     * Once more when the server runs, before anybody can join: on a first start no operator is there to read the chat,
+     * and the error of a broken file is far up in the log by then.
+     */
+    public static void onServerStarted(ServerStartedEvent event) {
+        List<String> open = new ArrayList<>();
+        StageManager.get().filesWithoutStage().forEach(file -> open.add("the stage file " + file + " is broken"));
+        locksOff().forEach(lock -> open.add("not enforced: " + lock));
+        NOT_CONNECTED.forEach(mod -> open.add("could not connect to " + mod));
+        if (!open.isEmpty()) {
+            Chapters.LOGGER.warn("SOME LOCKS ARE OPEN, and players can join now:\n- {}\n{}", String.join("\n- ", open),
+                    "/chapters problems says why. Set strictLoading = true in chapters-common.toml to stop the server instead.");
         }
     }
 

@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Exact count, so a test that silently stops registering fails CI. Bump it with every GameTest you add or remove.
-      EXPECTED_GAMETESTS: "145"
+      EXPECTED_GAMETESTS: "165"
     steps:
       - uses: actions/checkout@v5
 
@@ -44,7 +44,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Same rule as above, for src/e2ebare.
-      EXPECTED_BARE_GAMETESTS: "3"
+      EXPECTED_BARE_GAMETESTS: "4"
     steps:
       - uses: actions/checkout@v5
 
@@ -242,7 +242,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2emek.
-      EXPECTED_MEK_GAMETESTS: "24"
+      EXPECTED_MEK_GAMETESTS: "25"
     steps:
       - uses: actions/checkout@v5
 
@@ -251,6 +251,38 @@ jobs:
           task: runMekanismGameTestServer
           dir: run-mek
           expected: ${{ env.EXPECTED_MEK_GAMETESTS }}
+
+  # Chapters with Farmer's Delight, which it has no code for.
+  gametest-farmers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Same rule as EXPECTED_GAMETESTS, for src/e2efarmers.
+      EXPECTED_FARMERS_GAMETESTS: "6"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/gametest
+        with:
+          task: runFarmersGameTestServer
+          dir: run-farmers
+          expected: ${{ env.EXPECTED_FARMERS_GAMETESTS }}
+
+  # Chapters with Energized Power, which it has no code for.
+  gametest-energized:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Same rule as EXPECTED_GAMETESTS, for src/e2eenergized.
+      EXPECTED_ENERGIZED_GAMETESTS: "3"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/gametest
+        with:
+          task: runEnergizedGameTestServer
+          dir: run-energized
+          expected: ${{ env.EXPECTED_ENERGIZED_GAMETESTS }}
 
   # Chapters with AE2 and its crafting terminal.
   gametest-ae2:
@@ -284,13 +316,29 @@ jobs:
           dir: run-curios
           expected: ${{ env.EXPECTED_CURIOS_GAMETESTS }}
 
+  # Chapters with Accessories.
+  gametest-accessories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Same rule as EXPECTED_GAMETESTS, for src/e2eaccessories.
+      EXPECTED_ACCESSORIES_GAMETESTS: "2"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/gametest
+        with:
+          task: runAccessoriesGameTestServer
+          dir: run-accessories
+          expected: ${{ env.EXPECTED_ACCESSORIES_GAMETESTS }}
+
   # Chapters with Create and its machines.
   gametest-create:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2ecreate.
-      EXPECTED_CREATE_GAMETESTS: "16"
+      EXPECTED_CREATE_GAMETESTS: "17"
     steps:
       - uses: actions/checkout@v5
 

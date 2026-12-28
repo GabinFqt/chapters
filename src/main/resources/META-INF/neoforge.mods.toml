@@ -164,6 +164,21 @@ ordering="NONE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
+modId="accessories"
+type="optional"
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="accessories"
+type="discouraged"
+reason="Chapters works with Accessories 1.1.0-beta.24 or later, before 1.2. It leaves this version alone, so its locks do nothing there."
+versionRange="(,1.1.0-beta.24),[1.2,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
 modId="ftblibrary"
 type="optional"
 versionRange="[0,)"

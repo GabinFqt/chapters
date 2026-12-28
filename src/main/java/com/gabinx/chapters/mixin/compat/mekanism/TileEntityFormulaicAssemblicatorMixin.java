@@ -55,7 +55,7 @@ public abstract class TileEntityFormulaicAssemblicatorMixin {
             return;
         }
         if (!StationGate.mayCraft(
-                level.getServer(), MekanismOwners.of(level, machine), recipe == null ? null : recipe.id(), lastOutputStack)) {
+                level.getServer(), machine, MekanismOwners.of(level, machine), recipe == null ? null : recipe.id(), lastOutputStack)) {
             chapters$refusal.hold(recipe, lastOutputStack, book.index(), revision);
             cir.setReturnValue(false);
         }

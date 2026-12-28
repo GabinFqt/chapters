@@ -237,7 +237,7 @@ public final class CarriedContainers {
                 }
                 ItemStack left = throwOut(taken);
                 if (!left.isEmpty()) {
-                    handler.insertItem(slot, left, false);
+                    InventoryAuditor.returnLeftover(player, handler.insertItem(slot, left, false));
                     return;
                 }
             }

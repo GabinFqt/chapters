@@ -104,9 +104,13 @@ public final class BlockLockHandler {
     private static void refusePlacing(Player player, Block block) {
         LockMessages.place(player, block);
         if (player instanceof ServerPlayer serverPlayer) {
-            sendSlot(serverPlayer, player.getInventory().selected);
-            sendSlot(serverPlayer, Inventory.SLOT_OFFHAND);
+            sendHands(serverPlayer);
         }
+    }
+
+    static void sendHands(ServerPlayer player) {
+        sendSlot(player, player.getInventory().selected);
+        sendSlot(player, Inventory.SLOT_OFFHAND);
     }
 
     private static void sendSlot(ServerPlayer player, int slot) {

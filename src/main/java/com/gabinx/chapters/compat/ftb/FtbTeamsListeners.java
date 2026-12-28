@@ -3,6 +3,7 @@ package com.gabinx.chapters.compat.ftb;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.ChaptersRegistries;
+import com.gabinx.chapters.logic.BroughtStages;
 import com.gabinx.chapters.logic.StageAccounts;
 import com.gabinx.chapters.network.StageSync;
 import com.gabinx.chapters.stage.OwnerRevision;
@@ -24,6 +25,7 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -65,6 +67,8 @@ final class FtbTeamsListeners {
                 FtbTeamsBridge.takeOut(team, refused);
             }
         }
+        FtbTeamsBridge.updateBrought(
+                team, brought -> brought.keepOnly(toResourceLocations(FtbTeamsBridge.readStageStrings(team))));
         StageChanges.publish(online);
     }
 
@@ -95,7 +99,8 @@ final class FtbTeamsListeners {
     /**
      * Party join: union previous personal stages + current party stages into the party store,
      * so every online member sees the merged set. The attachment is cleared once merged, so a stage
-     * the party later removes cannot come back from it.
+     * the party later removes cannot come back from it. A stage whose required stages are not all in the
+     * party is held back: the player has it again when they leave.
      */
     private static void onJoinedParty(PlayerJoinedPartyTeamEvent event) {
         if (!TeamStageOwnership.isOn()) {
@@ -116,7 +121,15 @@ final class FtbTeamsListeners {
                 ? player.getData(ChaptersRegistries.PLAYER_STAGES.get()).view()
                 : Set.of();
         Set<ResourceLocation> mergedIds = StageAccounts.mergeOnPartyJoin(partyIds, previousIds, attachmentIds);
+        Set<ResourceLocation> refused = refusedOnJoin(party, partyIds, mergedIds);
+        mergedIds.removeAll(refused);
         Set<String> merged = toStrings(mergedIds);
+        UUID joined = player != null ? player.getUUID() : previous != null ? previous.getOwner() : null;
+        if (joined != null) {
+            BroughtStages brought = FtbTeamsBridge.broughtTo(party);
+            brought.join(joined, partyIds, StageAccounts.mergeOnPartyJoin(Set.of(), previousIds, attachmentIds), refused);
+            FtbTeamsBridge.saveBrought(party, brought);
+        }
 
         FtbTeamsBridge.writeStageStrings(party, merged);
         if (player != null) {
@@ -131,9 +144,22 @@ final class FtbTeamsListeners {
         );
     }
 
+    /** Whoever creates a party is alone in it, and nobody gains anything yet: they keep all they have. */
+    private static Set<ResourceLocation> refusedOnJoin(
+            Team party, Set<ResourceLocation> before, Set<ResourceLocation> merged) {
+        if (party.getMembers().size() <= 1) {
+            return Set.of();
+        }
+        Map<ResourceLocation, Set<ResourceLocation>> refused =
+                StageAccounts.refusedOnTeam(before, merged, StageChanges::requirements);
+        refused.forEach((stage, missing) -> StageChanges.refuse(stage, "party " + party.getShortName(), missing));
+        return refused.keySet();
+    }
+
     /**
      * Party leave: write what the player leaves with onto their personal team, no longer synced with the party. By
      * default that is what they earned themselves, not a copy of the party's stages; see {@link ChaptersConfig#keepPartyStagesOnLeave()}.
+     * The party then loses what they alone had brought; see {@link ChaptersConfig#partyKeepsBroughtStages()}.
      */
     private static void onLeftParty(PlayerLeftPartyTeamEvent event) {
         if (!TeamStageOwnership.isOn()) {
@@ -143,11 +169,16 @@ final class FtbTeamsListeners {
         Team personal = event.getPlayerTeam();
         ServerPlayer player = event.getPlayer();
 
+        Set<ResourceLocation> partyIds =
+                party != null ? toResourceLocations(FtbTeamsBridge.readStageStrings(party)) : Set.of();
         Set<ResourceLocation> snapshot = StageAccounts.stagesAfterPartyLeave(
-                party != null ? toResourceLocations(FtbTeamsBridge.readStageStrings(party)) : Set.of(),
+                partyIds,
                 personal != null ? toResourceLocations(FtbTeamsBridge.readStageStrings(personal)) : Set.of(),
                 ChaptersConfig.keepPartyStagesOnLeave()
         );
+        if (party != null && !party.isClientTeam()) {
+            snapshot.addAll(takeOutOfParty(party, event.getPlayerId(), partyIds, event.getTeamDeleted()));
+        }
         if (personal != null && !personal.isClientTeam()) {
             FtbTeamsBridge.writeStageStrings(personal, toStrings(snapshot));
             Chapters.LOGGER.info(
@@ -160,6 +191,30 @@ final class FtbTeamsListeners {
         if (player != null) {
             StageChanges.publish(List.of(player));
         }
+    }
+
+    /** @return what the player could not bring, which is theirs again */
+    private static Set<ResourceLocation> takeOutOfParty(
+            Team party, UUID player, Set<ResourceLocation> stages, boolean partyIsGone) {
+        BroughtStages brought = FtbTeamsBridge.broughtTo(party);
+        if (brought.isEmpty()) {
+            return Set.of();
+        }
+        Set<ResourceLocation> heldBack = brought.takeHeldBack(player);
+        Set<ResourceLocation> lost =
+                brought.leave(player, stages, ChaptersConfig.partyKeepsBroughtStages(), StageChanges::requirements);
+        if (partyIsGone) {
+            return heldBack;
+        }
+        FtbTeamsBridge.saveBrought(party, brought);
+        if (!lost.isEmpty()) {
+            Set<ResourceLocation> left = new HashSet<>(stages);
+            left.removeAll(lost);
+            FtbTeamsBridge.writeStageStrings(party, toStrings(left));
+            Chapters.LOGGER.info("Chapters: {} stage(s) left party {} with the member who brought them: {}",
+                    lost.size(), party.getShortName(), lost);
+        }
+        return heldBack;
     }
 
     /**

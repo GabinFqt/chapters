@@ -27,7 +27,10 @@ run-gametest/
 run-bare/
 run-mek/
 run-ae2/
+run-farmers/
+run-energized/
 run-curios/
+run-accessories/
 run-create/
 run-e2e-mek/
 run-e2e-mek-emi/

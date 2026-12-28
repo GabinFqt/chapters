@@ -6,6 +6,7 @@ import java.util.Properties
 plugins {
     java
     eclipse
+    `maven-publish`
     id("net.neoforged.moddev") version "2.0.74"
     id("me.modmuss50.mod-publish-plugin") version "2.2.0"
     id("com.diffplug.spotless") version "8.12.0"
@@ -67,6 +68,17 @@ repositories {
     maven("https://maven.theillusivec4.top/") {
         content {
             includeGroup("top.theillusivec4.curios")
+        }
+    }
+    // Accessories, and what it needs: owo and one module of the Forgified Fabric API.
+    maven("https://maven.wispforest.io/releases") {
+        content {
+            includeGroupAndSubgroups("io.wispforest")
+        }
+    }
+    maven("https://maven.su5ed.dev/releases") {
+        content {
+            includeGroupAndSubgroups("org.sinytra")
         }
     }
     maven("https://api.modrinth.com/maven") {
@@ -377,7 +389,8 @@ neoForge {
         }
         // A client that joins a dedicated server over a real connection. scripts/dedicated-e2e.sh starts both. The server
         // has Chapters without the e2e mod: its locks come from the datapacks of src/e2e/dedicated.
-        val dedicatedPort = "25599"
+        // The script picks a free one, so that two of them can run at the same time.
+        val dedicatedPort = providers.environmentVariable("CHAPTERS_E2E_PORT").getOrElse("25599")
         val dedicatedServerDir = file("run-e2e-dedicated-server")
         create("dedicatedE2eServer") {
             server()
@@ -531,9 +544,10 @@ neoForge {
     }
 }
 
-// Chapters with AE2, with Curios and Sophisticated Backpacks, and with Create: no other run loads them. One source set each,
-// src/e2eae2, src/e2ecurios and src/e2ecreate, with its GameTests and stages, and the players of src/e2e.
-val slotModRuns = listOf("ae2", "curios", "create").associateWith { mod ->
+// Chapters with AE2, with Curios and Sophisticated Backpacks, with Accessories, with Create, and with two mods it knows nothing
+// about, Farmer's Delight and Energized Power: no other run loads them. One source set each, src/e2eae2, src/e2ecurios,
+// src/e2eaccessories, src/e2ecreate, src/e2efarmers and src/e2eenergized, with its GameTests and stages, and the players of src/e2e.
+val slotModRuns = listOf("ae2", "curios", "accessories", "create", "farmers", "energized").associateWith { mod ->
     sourceSets.create("e2e$mod") {
         compileClasspath += sourceSets.main.get().compileClasspath
         compileClasspath += sourceSets.main.get().output
@@ -548,8 +562,11 @@ dependencies {
     "e2eae2RuntimeOnly"("org.appliedenergistics:guideme:${property("guideme_version")}")
     "e2ecuriosCompileOnly"("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}")
     "e2ecuriosRuntimeOnly"("top.theillusivec4.curios:curios-neoforge:${runVersion("curios_version")}")
-    "e2ecuriosImplementation"("maven.modrinth:sophisticated-core:${property("sophisticated_core_version")}")
-    "e2ecuriosImplementation"("maven.modrinth:sophisticated-backpacks:${property("sophisticated_backpacks_version")}")
+    "e2ecuriosImplementation"("maven.modrinth:sophisticated-core:${runVersion("sophisticated_core_version")}")
+    "e2ecuriosImplementation"("maven.modrinth:sophisticated-backpacks:${runVersion("sophisticated_backpacks_version")}")
+    "e2eaccessoriesImplementation"("io.wispforest:accessories-neoforge:${runVersion("accessories_version")}")
+    "e2efarmersImplementation"("maven.modrinth:farmers-delight:${runVersion("farmers_delight_version")}")
+    "e2eenergizedImplementation"("maven.modrinth:energized-power:${runVersion("energized_power_version")}")
     // Its jar holds Ponder, Flywheel and Registrate, and its Maven file asks for a dozen mods it only knows how to talk to.
     "e2ecreateCompileOnly"("com.simibubi.create:create-1.21.1:${property("create_version")}") { isTransitive = false }
     "e2ecreateRuntimeOnly"("com.simibubi.create:create-1.21.1:${runVersion("create_version")}") { isTransitive = false }
@@ -592,6 +609,8 @@ listOf("testRuntimeClasspath", "testCompileClasspath").forEach { configName ->
         exclude(group = "mekanism")
         exclude(group = "org.appliedenergistics")
         exclude(group = "top.theillusivec4.curios")
+        exclude(group = "io.wispforest")
+        exclude(group = "org.sinytra.forgified-fabric-api")
         exclude(group = "com.simibubi.create")
     }
 }
@@ -728,6 +747,9 @@ dependencies {
     // The terminal is not in the api jar of AE2.
     compileOnly("org.appliedenergistics:appliedenergistics2:${property("ae2_version")}") { isTransitive = false }
     compileOnly("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}") { isTransitive = false }
+    compileOnly("io.wispforest:accessories-neoforge:${property("accessories_version")}") { isTransitive = false }
+    // The events of Accessories have the types of Fabric.
+    compileOnly("org.sinytra.forgified-fabric-api:fabric-api-base:${property("fabric_api_base_version")}") { isTransitive = false }
 
     compileOnly("maven.modrinth:jade:${property("jade_version")}")
     runtimeOnly("maven.modrinth:jade:${runVersion("jade_version")}")
@@ -804,6 +826,63 @@ publishMods {
             optional { slug = "ftb-library-forge" }
             optional { slug = "ftb-teams-forge" }
             optional { slug = "ftb-quests-forge" }
+        }
+    }
+}
+
+// The pages of the API for other mods, in the documentation site and next to the jar on Maven.
+val apiJavadoc = tasks.register<Javadoc>("apiJavadoc") {
+    group = "documentation"
+    description = "Javadoc of com.gabinx.chapters.api, the only stable packages."
+    val main = sourceSets.main.get()
+    source = main.java.matching { include("com/gabinx/chapters/api/**") }
+    classpath = main.compileClasspath + main.output
+    setDestinationDir(layout.buildDirectory.dir("docs/api").get().asFile)
+    title = "Chapters ${project.property("mod_version")} API"
+    (options as StandardJavadocDocletOptions).apply {
+        encoding = "UTF-8"
+        addStringOption("Xdoclint:all,-missing", "-quiet")
+        addBooleanOption("notimestamp", true)
+    }
+}
+val apiJavadocJar = tasks.register<Jar>("apiJavadocJar") {
+    archiveClassifier = "javadoc"
+    from(apiJavadoc)
+}
+val mainSourcesJar = tasks.register<Jar>("mainSourcesJar") {
+    archiveClassifier = "sources"
+    from(sourceSets.main.get().allSource)
+}
+
+// GitHub Packages, for mods that compile against Chapters. Three files and not the "java" component: its pom would make
+// every mod of the dev runs (JEI, KubeJS, FTB) a dependency.
+publishing {
+    publications.create<MavenPublication>("mod") {
+        artifactId = property("mod_id").toString()
+        artifact(tasks.jar)
+        artifact(mainSourcesJar)
+        artifact(apiJavadocJar)
+        pom {
+            name = property("mod_name").toString()
+            description = property("mod_description").toString()
+            url = "https://github.com/GabinFqt/chapters"
+            licenses {
+                license {
+                    name = "MIT"
+                    url = "https://github.com/GabinFqt/chapters/blob/main/LICENSE"
+                }
+            }
+            scm { url = "https://github.com/GabinFqt/chapters" }
+        }
+    }
+    // Only release.yml publishes, on a version tag. Anywhere else there is no repository to publish to.
+    if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+        repositories.maven("https://maven.pkg.github.com/GabinFqt/chapters") {
+            name = "GitHubPackages"
+            credentials {
+                username = providers.environmentVariable("GITHUB_ACTOR").orNull
+                password = providers.environmentVariable("GITHUB_TOKEN").orNull
+            }
         }
     }
 }

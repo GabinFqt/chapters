@@ -1,9 +1,11 @@
 package com.gabinx.chapters;
 
 import com.gabinx.chapters.api.ChaptersExtensions;
+import com.gabinx.chapters.authoring.StageDrafts;
 import com.gabinx.chapters.command.ChaptersCommand;
 import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
+import com.gabinx.chapters.compat.accessories.AccessoriesCompat;
 import com.gabinx.chapters.compat.create.CreateCompat;
 import com.gabinx.chapters.compat.curios.CuriosCompat;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
@@ -25,17 +27,21 @@ import com.gabinx.chapters.event.ReturnedItems;
 import com.gabinx.chapters.event.ScreenLockHandler;
 import com.gabinx.chapters.event.ServerStopHandler;
 import com.gabinx.chapters.event.StageEffectsHandler;
+import com.gabinx.chapters.event.StructureLockHandler;
 import com.gabinx.chapters.event.UnenforcedRecipes;
+import com.gabinx.chapters.event.WaitingStacks;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.message.ChaptersMessages;
 import com.gabinx.chapters.message.client.LockTooltip;
 import com.gabinx.chapters.stage.Extensions;
+import com.gabinx.chapters.stage.GenericGate;
 import com.gabinx.chapters.stage.OwnerRevision;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.logging.LogUtils;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -48,6 +54,7 @@ import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 
@@ -77,20 +84,32 @@ public final class Chapters {
         ItemUseHandler.register(NeoForge.EVENT_BUS);
         EntityHandler.register(NeoForge.EVENT_BUS);
         BlockLockHandler.register(NeoForge.EVENT_BUS);
+        StructureLockHandler.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(ScreenLockHandler::onOpened);
+        NeoForge.EVENT_BUS.addListener(StageDrafts::onMenuOpened);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onCrafted);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onServerTick);
         NeoForge.EVENT_BUS.addListener(LoadingProblems::onServerAboutToStart);
+        NeoForge.EVENT_BUS.addListener(LoadingProblems::onServerStarted);
         NeoForge.EVENT_BUS.addListener(LoadingProblems::onLogin);
         NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlaced);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, MachineOwnerHandler::onUsed);
         NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlayerSaved);
         NeoForge.EVENT_BUS.addListener(InventoryAuditor::onTick);
         NeoForge.EVENT_BUS.addListener(InventoryAuditor::onGameModeChange);
         NeoForge.EVENT_BUS.addListener(CarriedContainers::onMenuClosed);
         NeoForge.EVENT_BUS.addListener(CarriedContainers::onPickedUp);
         NeoForge.EVENT_BUS.addListener(ReturnedItems::onLeaveLevel);
+        NeoForge.EVENT_BUS.addListener(WaitingStacks::onLeaveLevel);
         NeoForge.EVENT_BUS.addListener(DimensionHandler::onTravel);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> StageManager.get().onServerTick(event));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre event) -> GenericGate.refresh());
+        NeoForge.EVENT_BUS.addListener((LevelTickEvent.Post event) -> {
+            // In singleplayer the client ticks its own level at the same time, on its thread.
+            if (!event.getLevel().isClientSide()) {
+                GenericGate.endOfTick();
+            }
+        });
         NeoForge.EVENT_BUS.addListener(ServerStopHandler::onServerStopped);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogin);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogout);
@@ -106,6 +125,7 @@ public final class Chapters {
         FtbCompat.bootstrap();
         MekanismCompat.bootstrap();
         CuriosCompat.bootstrap();
+        AccessoriesCompat.bootstrap();
         CreateCompat.bootstrap();
 
         RecipeViewerBootstrap.logDetectedRecipeViewers();

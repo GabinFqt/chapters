@@ -13,9 +13,12 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -56,6 +59,19 @@ public class BareGameTests {
         helper.assertTrue(
                 StageManager.get().filesWithoutStage().equals(List.of("data/chapters_bare/chapters/stages/bad_shape.json")),
                 "the start should remember which file is broken, found " + StageManager.get().filesWithoutStage());
+        helper.succeed();
+    }
+
+    /** Nobody is online yet, so the log is the only place where the owner of the server can see it. */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void brokenFile_isToldOnceTheServerRuns(GameTestHelper helper) throws IOException {
+        List<String> log = Files.readAllLines(FMLPaths.GAMEDIR.get().resolve("logs/latest.log"));
+        List<String> told = log.stream().filter(line -> line.contains("LOCKS ARE OPEN")).toList();
+        helper.assertTrue(told.size() == 1, "one warning should sum it up, found " + told);
+        helper.assertTrue(
+                log.subList(log.indexOf(told.getFirst()), log.size()).stream()
+                        .limit(5).anyMatch(line -> line.contains("chapters_bare/chapters/stages/bad_shape.json")),
+                "it should name the broken file");
         helper.succeed();
     }
 

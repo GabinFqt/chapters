@@ -4,6 +4,7 @@ import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.compat.RecipeHash;
 import com.gabinx.chapters.e2e.E2ePlayers;
+import com.gabinx.chapters.e2e.E2eStructures;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.event.EntityHandler;
 import com.gabinx.chapters.event.InventoryAuditor;
@@ -12,24 +13,38 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.loot.LockedLootModifier;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
+import com.gabinx.chapters.stage.GenericGate;
+import com.gabinx.chapters.stage.MachineOwners;
 import com.gabinx.chapters.stage.StageManager;
+import com.gabinx.chapters.stage.StructureLocks;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
 import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CookingBookCategory;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.SmeltingRecipe;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -243,6 +258,69 @@ public class PerfGameTests {
             }
         })) * 1_000.0 / rolls);
         cow.discard();
+        measureMachines(helper, player, report);
+        measureStructures(helper, player, report);
+    }
+
+    /** What a block entity pays for its tick, and a machine of another mod for a recipe that it found. */
+    private static void measureMachines(GameTestHelper helper, ServerPlayer player, PerfRows report) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = new BlockPos(3, 2, 3);
+        Block ofAnotherMod = BuiltInRegistries.BLOCK.entrySet().stream()
+                .filter(block -> !block.getKey().location().getNamespace().equals("minecraft"))
+                .map(Map.Entry::getValue)
+                .filter(EntityBlock.class::isInstance)
+                .findFirst().orElseThrow();
+        helper.setBlock(at, ofAnotherMod);
+        BlockEntity machine = level.getBlockEntity(helper.absolutePos(at));
+        MachineOwners.setOwner(machine, player);
+
+        int ticks = 1_000_000;
+        ChaptersConfig.LOCK_MACHINES_OF_OTHER_MODS.set(false);
+        GenericGate.refresh();
+        report.add("machine_tick_off_ns", median(5, () -> repeat(ticks, () -> GenericGate.beforeTick(machine)))
+                * 1_000_000.0 / ticks);
+        ChaptersConfig.LOCK_MACHINES_OF_OTHER_MODS.set(true);
+        GenericGate.refresh();
+        report.add("machine_tick_ns", median(5, () -> repeat(ticks, () -> GenericGate.beforeTick(machine)))
+                * 1_000_000.0 / ticks);
+
+        Optional<RecipeHolder<SmeltingRecipe>> free = recipeFor(Items.STONE);
+        Optional<RecipeHolder<SmeltingRecipe>> locked = recipeFor(BuiltInRegistries.ITEM.get(PROBE));
+        helper.assertTrue(GenericGate.filter(free, level).isPresent(), "a free recipe should pass");
+        helper.assertTrue(GenericGate.filter(locked, level).isEmpty(), "a locked recipe should not");
+        int lookups = 200_000;
+        report.add("machine_lookup_free_ns", median(5, () -> repeat(lookups,
+                () -> sink = GenericGate.filter(free, level))) * 1_000_000.0 / lookups);
+        report.add("machine_lookup_locked_ns", median(5, () -> repeat(lookups,
+                () -> sink = GenericGate.filter(locked, level))) * 1_000_000.0 / lookups);
+        GenericGate.endOfTick();
+        helper.setBlock(at, Blocks.AIR);
+    }
+
+    private static Optional<RecipeHolder<SmeltingRecipe>> recipeFor(Item result) {
+        return Optional.of(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath("chapters_e2e", "perf_smelting"),
+                new SmeltingRecipe("", CookingBookCategory.MISC, Ingredient.of(Items.DIRT), new ItemStack(result), 0, 200)));
+    }
+
+    /** A click on a block inside a locked structure, and next to one in the same chunk. */
+    private static void measureStructures(GameTestHelper helper, ServerPlayer player, PerfRows report) {
+        BlockPos from = new BlockPos(4, 1, 0);
+        BlockPos to = new BlockPos(7, 3, 7);
+        BlockPos inside = helper.absolutePos(new BlockPos(5, 2, 3));
+        BlockPos nowhere = inside.above(100);
+        E2eStructures.put(helper, "minecraft:desert_pyramid", from, to);
+        try {
+            helper.assertTrue(StructureLocks.lockedAt(player, inside, Restriction.BREAK) != null
+                    && StructureLocks.lockedAt(player, nowhere, Restriction.BREAK) == null, "only the inside is locked");
+            int clicks = 100_000;
+            report.add("structure_check_ns", median(5, () -> repeat(clicks,
+                    () -> sink = StructureLocks.lockedAt(player, inside, Restriction.BREAK))) * 1_000_000.0 / clicks);
+            report.add("structure_check_outside_ns", median(5, () -> repeat(clicks,
+                    () -> sink = StructureLocks.lockedAt(player, nowhere, Restriction.BREAK))) * 1_000_000.0 / clicks);
+        } finally {
+            E2eStructures.clear(helper, from, to);
+        }
     }
 
     private static void repeat(int times, Runnable body) {
@@ -273,6 +351,12 @@ public class PerfGameTests {
             Map.entry("party_add_ms", 0.22),
             Map.entry("party_remove_ms", 0.18),
             Map.entry("party_change_ms", 1.2),
+            Map.entry("machine_tick_off_ns", 50.0),
+            Map.entry("machine_tick_ns", 100.0),
+            Map.entry("machine_lookup_free_ns", 5_000.0),
+            Map.entry("machine_lookup_locked_ns", 5_000.0),
+            Map.entry("structure_check_ns", 20_000.0),
+            Map.entry("structure_check_outside_ns", 20_000.0),
             // These do not depend on the machine: a stage change never sends the lock list.
             Map.entry("party_change_index_payloads", 0.0),
             Map.entry("party_change_kib", 1.0),

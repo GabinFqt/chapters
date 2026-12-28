@@ -97,6 +97,7 @@ record ProblemReport(List<Section> sections) {
     private static void checkContent(StageBook book, StageProblems found) {
         StageContentCheck.check(book.allDefinitions().values(), book.catalog(), found);
         StageRuleCheck.check(book.allDefinitions(), found);
+        StageRuleCheck.checkReplaced(book, found);
     }
 
     /** @return the files that cannot be read as a stage, with the reason */

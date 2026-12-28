@@ -1,0 +1,5 @@
+[items]
+locked = ["minecraft:shield|priority=600"]
+
+[dimensions]
+locked = ["id:minecraft:the_end"]

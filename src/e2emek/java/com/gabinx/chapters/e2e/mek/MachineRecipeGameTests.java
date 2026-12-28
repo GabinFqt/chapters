@@ -9,6 +9,7 @@ import com.gabinx.chapters.event.UnenforcedRecipes;
 import mekanism.api.inventory.IInventorySlot;
 import mekanism.common.content.evaporation.EvaporationMultiblockData;
 import mekanism.common.inventory.slot.FormulaicCraftingSlot;
+import mekanism.common.inventory.slot.OutputInventorySlot;
 import mekanism.common.registries.MekanismBlocks;
 import mekanism.common.registries.MekanismItems;
 import mekanism.common.tile.base.TileEntityMekanism;
@@ -71,6 +72,31 @@ public class MachineRecipeGameTests {
                     E2eSupport.grant(without, RECIPES);
                 })
                 .thenWaitUntil(() -> helper.assertTrue(count(refused, Items.GRAVEL) > 0, "the stage should start the machine"))
+                .thenSucceed();
+    }
+
+    /** The rule for a player who has the stage while the owner has not, and the result slot for the reverse. */
+    @GameTest(template = "empty", timeoutTicks = 900)
+    public static void machine_worksForAUserAndKeepsWhatIsLockedForAnother(GameTestHelper helper) {
+        ServerPlayer owner = MekFixtures.join(helper);
+        ServerPlayer advanced = E2ePlayers.join(helper, false).player();
+        E2eSupport.grant(advanced, RECIPES);
+        TileEntityMekanism crusher = placeFull(helper, owner, MekanismBlocks.CRUSHER.asItem(), LEFT);
+        BlockPos at = helper.absolutePos(LEFT);
+        advanced.gameMode.useItemOn(advanced, helper.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
+        hopperOver(helper, LEFT, new ItemStack(Items.COBBLESTONE, 4));
+
+        IInventorySlot output = crusher.getInventorySlots(null).stream()
+                .filter(OutputInventorySlot.class::isInstance).findFirst().orElseThrow();
+        output.setStack(new ItemStack(Items.BLUE_DYE));
+        MekFixtures.open(helper, owner, crusher);
+        MekFixtures.clickWith(owner, output, ItemStack.EMPTY);
+        helper.assertTrue(output.getStack().is(Items.BLUE_DYE), "a result that is locked for the player should stay");
+        output.setStack(ItemStack.EMPTY);
+        owner.closeContainer();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(count(crusher, Items.GRAVEL) > 0, "it should work for whoever used it"))
                 .thenSucceed();
     }
 

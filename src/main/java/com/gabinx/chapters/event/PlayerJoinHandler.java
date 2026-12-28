@@ -1,6 +1,7 @@
 package com.gabinx.chapters.event;
 
 import com.gabinx.chapters.network.StageSync;
+import com.gabinx.chapters.stage.PendingChanges;
 import com.gabinx.chapters.stage.StageChanges;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -13,6 +14,8 @@ public final class PlayerJoinHandler {
         if (event.getEntity() instanceof ServerPlayer player) {
             StageChanges.remember(player);
             StageSync.sendLogin(player);
+            // Before the dimension check, which would send the player out of where they may stay by now.
+            PendingChanges.apply(player);
             DimensionHandler.auditNow(player);
         }
     }

@@ -29,8 +29,8 @@ import java.util.function.Supplier;
 /**
  * Craft locks outside the crafting grid. A menu knows its player; a furnace or a Crafter only knows who placed it.
  * <p>
- * The checks sit where each vanilla station uses its recipe, not in {@code RecipeManager}: vanilla and many mods share
- * one cache of lookups between all their machines, so an answer filtered for one owner would reach the others.
+ * The checks sit where each vanilla station uses its recipe. The machines of mods that nobody has looked at are asked
+ * for in {@link GenericGate}, on the way out of {@code RecipeManager}.
  */
 public final class StationGate {
     private StationGate() {
@@ -93,6 +93,12 @@ public final class StationGate {
                 || !isLockedForOwner(level, machine, recipeId, result);
     }
 
+    /** Same for a machine whose placer is found in another way than {@link MachineOwners#ownerOf}. */
+    public static boolean mayCraft(
+            MinecraftServer server, BlockEntity machine, @Nullable UUID placer, @Nullable ResourceLocation recipeId, ItemStack result) {
+        return !MachineOwners.refuses(machine, placer, player -> !mayCraft(server, player, recipeId, result));
+    }
+
     /** @param owner {@code null} when nobody knows: the craft is then allowed */
     public static boolean mayCraft(
             MinecraftServer server, @Nullable UUID owner, @Nullable ResourceLocation recipeId, ItemStack result) {
@@ -113,8 +119,9 @@ public final class StationGate {
                 || !(machine.getLevel() instanceof ServerLevel level)) {
             return true;
         }
-        Set<ResourceLocation> owned = stagesOfOwner(level, machine);
-        return owned == null || !book.isRestricted(kind, id, owned, Restriction.STATION);
+        MinecraftServer server = level.getServer();
+        return !MachineOwners.refuses(
+                machine, MachineOwners.resolve(machine), player -> !mayProduce(server, player, kind, id));
     }
 
     /** @param owner {@code null} when nobody knows: the output is then allowed */
@@ -132,13 +139,10 @@ public final class StationGate {
 
     private static boolean isLockedForOwner(
             ServerLevel level, BlockEntity machine, @Nullable ResourceLocation recipeId, ItemStack result) {
-        return ChaptersConfig.lockMachinesByOwner() && blocks(recipeId, result, () -> stagesOfOwner(level, machine));
-    }
-
-    @Nullable
-    private static Set<ResourceLocation> stagesOfOwner(ServerLevel level, BlockEntity machine) {
-        UUID owner = MachineOwners.ownerOf(machine);
-        return owner == null ? null : EffectiveStages.view(level.getServer(), owner);
+        // The first question is for somebody without any stage: only a craft that is locked at all looks for an owner.
+        return ChaptersConfig.lockMachinesByOwner()
+                && blocks(recipeId, result, Set::of)
+                && !mayCraft(level.getServer(), machine, MachineOwners.resolve(machine), recipeId, result);
     }
 
     private static boolean blocks(

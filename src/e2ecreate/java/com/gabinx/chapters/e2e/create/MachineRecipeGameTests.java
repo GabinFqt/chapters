@@ -87,6 +87,21 @@ public class MachineRecipeGameTests {
                 .thenSucceed();
     }
 
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void millstone_worksForAPlayerWhoUsesIt(GameTestHelper helper) {
+        ServerPlayer owner = CreateFixtures.join(helper);
+        ServerPlayer advanced = E2ePlayers.join(helper, false).player();
+        E2eSupport.grant(advanced, MACHINES);
+        MillstoneBlockEntity machine = millstone(helper, owner, new BlockPos(2, 3, 5));
+        BlockPos at = machine.getBlockPos();
+        advanced.gameMode.useItemOn(advanced, helper.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(
+                        machine.outputInv.getStackInSlot(0).is(Items.FLINT), "it should work for whoever used it"))
+                .thenSucceed();
+    }
+
     /** The owner is saved with the block: a loaded copy still has it. */
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void owner_isSavedWithTheMachine(GameTestHelper helper) {

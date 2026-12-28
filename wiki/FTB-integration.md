@@ -2,8 +2,6 @@
 
 Chapters notices [FTB Library](https://www.curseforge.com/minecraft/mc-mods/ftb-library-forge), [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams-forge), and [FTB Quests](https://www.curseforge.com/minecraft/mc-mods/ftb-quests-forge) when they are installed. Nothing to register. A missing mod just skips that part.
 
-Works on Minecraft **1.21** (Chapters **1.x**) and **26** (Chapters **2.x**) with a matching FTB build.
-
 For Stage Reward, Stage Task, and Stage Required you need **FTB Library** and **FTB Quests**. **FTB Teams** is only for shared party unlocks.
 
 ---
@@ -27,14 +25,14 @@ Define the stage first ([[KubeJS]] or [[Stages-datapack]]). The id you type in Q
 
 On by default when FTB Teams is installed.
 
-A party shares stages. One member claims a Stage Reward, runs `/chapters add`, or calls `PlayerStages.of(player).add(...)`, and the other online members get it too. JEI and the inventory drop update for them as well.
+A party shares stages. One member claims a Stage Reward, runs `/chapters add`, or calls `PlayerStages.of(player).add(...)`, and the other online members get it too. The recipe viewers and the inventory drop update for them as well.
 
 A solo player keeps stages on their own personal team until they join a party.
 
 | Moment | What Chapters does |
 | --- | --- |
-| Player **joins** a party | The party gains the union of its stages and the stages the player had. Everyone online in the party sees the combined set |
-| Player **leaves** a party | They keep their own stages, not what the others earned: see [below](#what-a-leaving-player-keeps). Later grants on either side stay separate |
+| Player **joins** a party | The party gains the union of its stages and the stages the player had. Everyone online in the party sees the combined set. A stage whose `requires` the party lacks is [held back](#stages-that-require-others) |
+| Player **leaves** a party | They keep their own stages, not what the others earned: see [below](#what-a-leaving-player-keeps). The party loses [what only they brought](#what-the-party-keeps). Later grants on either side stay separate |
 | First login after you **add** FTB Teams to an old world | Stages that player already had move onto their personal team. They are not dumped into a party |
 
 `/chapters reload` re-reads datapack JSON and server scripts. It does not clear stages stored on teams. Use FTB Teams' own commands to wipe team stages.
@@ -46,7 +44,7 @@ A player who leaves, or is kicked, keeps:
 - The stages they had when they joined
 - The stages they were given themselves in the party: a Stage Reward they claimed, `/chapters add` on them, a script that adds to them. This counts even when the party already had the stage
 
-Not kept: what the other members earned, a stage that the party has lost since, and a stage given to the whole team, such as an FTB Quests reward set as a **team reward**. The party itself loses nothing. FTB Quests does the same with quest progress, so the player can earn the rest again.
+Not kept: what the other members earned, a stage that the party has lost since, and a stage given to the whole team, such as an FTB Quests reward set as a **team reward**. FTB Quests does the same with quest progress, so the player can earn the rest again.
 
 To let them leave with a copy of all the stages of the party, set this in `config/chapters-common.toml`. One visit to an advanced party then unlocks everything it has.
 
@@ -57,7 +55,26 @@ To let them leave with a copy of all the stages of the party, set this in `confi
 
 This was the default in Chapters 1.9. A config file that already has the option keeps its value.
 
-You can change the option at any time: it is read when a player leaves. Stages earned in a party before Chapters 1.9 were not recorded as anybody's own, so for those parties only the stages from before the party count.
+You can change the option at any time: it is read when a player leaves. Stages earned in a party before Chapters 1.9 (2.10 on Minecraft 26) were not recorded as anybody's own, so for those parties only the stages from before the party count.
+
+### What the party keeps
+
+From 1.10, a stage that a player had **before** they joined leaves the party with them. Otherwise one visit of an advanced player would open everything they have, for good. The party keeps:
+
+- Every stage that it was given while they were there, whoever earned it. This counts even for a stage that the visitor had brought: once a member earns it too, it belongs to the party
+- A stage that another member brought as well
+- A stage that one of its other stages requires
+
+The same goes for a player who is kicked, also while offline, and for the player who created the party. An item that is locked again then leaves the inventory of the members, as after any lost stage. A stage that the party had before 1.10 stays.
+
+To let the party keep everything, as before 1.10:
+
+```toml
+[ftb]
+	partyKeepsBroughtStages = true
+```
+
+It is read when a player leaves. An FTB Quests reward set as a **team reward** says nothing when the party already has the stage, so it does not make a brought stage the party's own.
 
 ### Stages that require others
 
@@ -65,7 +82,7 @@ A stage with `requires` ([[Stages-datapack]], from 1.10) is refused while the **
 
 - A refused reward is spent. Make the quest depend on the quest that gives the first stage.
 - A team that loses a required stage keeps the stages that came after it.
-- Joining or leaving a party is not a grant: the stages move as they are.
+- A player who joins cannot bring a stage while the party lacks one that it requires. It is held back, and they have it again when they leave. Whoever creates a party brings all they have.
 - One case is not covered: a mod that writes to a team while none of its members is online.
 
 ### Turn party sharing off

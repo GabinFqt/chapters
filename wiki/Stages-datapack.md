@@ -1,8 +1,8 @@
 # Datapack stages
 
-Use this when the pack should not depend on KubeJS. The stage ids, the prefixes, and the flags are the same as [[KubeJS]]. A KubeJS `defineStage` with the **same id** replaces the JSON. It does not merge.
+Use this when the pack should not depend on KubeJS. The stage ids, the prefixes, and the flags are the same as [[KubeJS]]. A KubeJS `defineStage` with the **same id** replaces the JSON. It does not merge, and `/chapters problems` names the stage.
 
-Most packs should use KubeJS. Start on [[Home]] if you can ship scripts.
+Most packs should use KubeJS. Start on [[Home]] if you can ship scripts. To write these files from inside the game, see [[Stages-in-game]].
 
 ## Where the file goes
 
@@ -29,7 +29,7 @@ This is the datapack form of the KubeJS iron-age stage: all of Create, and the N
 }
 ```
 
-`@create` inside `items` also locks that mod's fluids and, on 1.21, its Mekanism chemicals. Dimensions, entities, blocks and screens are only locked by their own lists. Check and grant:
+`@create` inside `items` also locks that mod's fluids and its Mekanism chemicals. Dimensions, entities, blocks, screens and structures are only locked by their own lists. Check and grant:
 
 ```
 /chapters check Steve mypack:iron_age
@@ -48,13 +48,14 @@ Omit any key you do not use.
 | `hidden` | `true`: players are never told which stage they need |
 | `items` | Item ids (`minecraft:diamond`), item tags (`#minecraft:swords`), or a mod (`@create`). `@` also locks that mod's fluids and Mekanism chemicals |
 | `fluids` | Fluid ids, `#` fluid tags, or `@` for every fluid from a mod |
-| `chemicals` | Mekanism chemical ids, tags, or `@mod`. On **1.21**, indexed when Mekanism is installed. On **26**, accepted and ignored |
-| `recipes` | Recipe ids (`minecraft:diamond_pickaxe`), or `@` for every recipe id of a mod. Vanilla grid, vanilla stations, JEI, EMI and REI. See [[Limits]] |
+| `chemicals` | Mekanism chemical ids, tags, or `@mod`. Accepted and ignored when Mekanism is not installed |
+| `recipes` | Recipe ids (`minecraft:diamond_pickaxe`), or `@` for every recipe id of a mod: the crafting grid, the vanilla stations, the terminals of AE2, the machines of Mekanism and Create, and the recipe viewers. See [[Limits]] |
 | `recipe_types` | Recipe types (`minecraft:smelting`, `create:crushing`): every recipe of that type, whatever mod adds it |
 | `dimensions` | Dimension ids (`minecraft:the_nether`), `#` dimension tags, or `@` for every loaded dimension from a mod |
 | `entities` | Entity types (`minecraft:villager`), `#` entity tags (`#minecraft:raiders`), or `@` for every entity of a mod. From 1.10. See [[Restriction-flags]] |
 | `blocks` | Block ids (`minecraft:anvil`), `#` block tags, or `@` for every block of a mod: no placing, breaking or clicking them. Their items stay free. See [[Limits]] |
 | `screens` | Menu type ids (`minecraft:anvil`, `mekanism:enrichment_chamber`), or `@` for every container screen of a mod. See [[Limits]] |
+| `structures` | Structure ids (`minecraft:desert_pyramid`), `#` structure tags (`#minecraft:village`), or `@` for every structure of a mod: nothing inside is broken, placed, clicked or opened. See [[Limits]] |
 | `namespaces` | Mod ids. Same as writing `@mod` under items: items, fluids, and chemicals |
 | `fluid_namespaces` | Extra mod ids, fluids only |
 | `chemical_namespaces` | Extra mod ids, chemicals only |
@@ -98,7 +99,7 @@ Omit any key you do not use.
 }
 ```
 
-Both stay visible in JEI. Diamond is fully locked otherwise. Emerald is visible, stays in the inventory, and still cannot be picked up or crafted on the vanilla grid. Flag rules: [[Restriction-flags]].
+Both stay visible in JEI, EMI and REI. Diamond is fully locked otherwise. Emerald is visible, stays in the inventory, and still cannot be picked up or crafted on the vanilla grid. Flag rules: [[Restriction-flags]].
 
 ### Some stacks of an item
 
@@ -211,7 +212,7 @@ VS Code, in `.vscode/settings.json` of the pack:
 
 IntelliJ: Settings, Languages & Frameworks, Schemas and DTDs, JSON Schema Mappings, with the same address and the folder `chapters/stages`.
 
-You can also name it in one file, with `"$schema"` and that address. Chapters ignores this key.
+You can also name it in one file, with `"$schema"` and that address. Chapters ignores this key. The files that `/chapters stage` and `/chapters import` write have it.
 
 ## Mistakes in the log
 
@@ -226,7 +227,7 @@ An id from a mod that is not installed is listed too. You can ignore it. Chemica
 
 ## Same id in two files
 
-If several stages list the same item, fluid, recipe, dimension, entity, block, or screen:
+If several stages list the same item, fluid, recipe, dimension, entity, block, screen, or structure:
 
 - Owning **any one** of them unlocks it completely, unless an entry says `withStages`.
 - While the player has none, a behaviour is blocked if **any** listing has that flag on.
@@ -249,7 +250,7 @@ Inside a **single** file, an explicit id overrides the flags and the `withStages
 }
 ```
 
-Add `"chemicals": ["mekanism:hydrogen"]` on 1.21 when you want it. Safe to leave in on 26: it indexes nothing there.
+Add `"chemicals": ["mekanism:hydrogen"]` when you want it. It is safe in a pack without Mekanism: it locks nothing there.
 
 ## Copy-paste pack
 

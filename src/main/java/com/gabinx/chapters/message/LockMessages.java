@@ -93,7 +93,7 @@ public final class LockMessages {
                 LockResolver.stagesUnlockingDimension(player, dimension));
     }
 
-    /** @param what {@code place}, {@code break} or {@code interact} */
+    /** @param what {@code place}, {@code break} or {@code interact_block} */
     private static void block(Player player, String what, Block block) {
         tell(player, what, block, block.getName(), LockResolver.stagesUnlockingBlock(player, block));
     }
@@ -107,12 +107,18 @@ public final class LockMessages {
     }
 
     public static void interact(Player player, Block block) {
-        block(player, "interact", block);
+        block(player, "interact_block", block);
     }
 
     /** @param title what the screen would have shown at its top */
     public static void screen(ServerPlayer player, ResourceLocation menuType, Component title) {
         tell(player, "screen", menuType, title, LockResolver.stagesUnlocking(player, ContentKind.SCREEN, menuType));
+    }
+
+    /** The player may not touch what is inside the structure. */
+    public static void structure(ServerPlayer player, ResourceLocation structure) {
+        tell(player, "structure", structure, Component.literal(structure.toString()),
+                LockResolver.stagesUnlocking(player, ContentKind.STRUCTURE, structure));
     }
 
     /** The player was sent out of a dimension. */
@@ -140,6 +146,10 @@ public final class LockMessages {
     }
 
     private static void tell(Player player, String what, Object subject, Component name, Set<ResourceLocation> stages) {
+        // It can carry the id of a real player, who would then miss the same message about their own action.
+        if (player.isFakePlayer()) {
+            return;
+        }
         if (player instanceof ServerPlayer serverPlayer && !isNews(serverPlayer, what, subject)) {
             return;
         }

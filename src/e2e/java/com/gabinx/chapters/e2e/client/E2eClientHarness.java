@@ -18,9 +18,9 @@ import static com.gabinx.chapters.e2e.client.HarnessSteps.row;
 
 /**
  * Creates a fresh creative world and drives it through the script of the run: {@link JeiScript}, {@link EmiScript} when
- * EMI is installed, {@link ChemicalScript} when Mekanism is, or {@link PerfScript}. With a server to join it runs
- * {@link DedicatedScript} instead, without a world of its own. Writes {@code e2e-report.md}. The process exits 0 only
- * when every row passes.
+ * EMI is installed, {@link ChemicalScript} when Mekanism is, {@link PerfScript} or {@link LargePackScript}. With a
+ * server to join it runs {@link DedicatedScript} instead, without a world of its own. Writes {@code e2e-report.md}. The
+ * process exits 0 only when every row passes.
  */
 public final class E2eClientHarness {
     private static final String WORLD_NAME = "flags-e2e";
@@ -28,6 +28,8 @@ public final class E2eClientHarness {
     static final boolean EMI = ModList.get().isLoaded("emi");
     /** Takes the pictures of the store pages instead of testing. */
     private static final boolean GALLERY = Boolean.getBoolean("chapters.e2e.gallery");
+    /** Times the recipe viewer on the pack of {@code generateE2eLargePack} instead of testing. */
+    private static final boolean LARGE = Boolean.getBoolean("chapters.e2e.large");
 
     private static int bootTicks;
     private static boolean createOpened;
@@ -176,6 +178,10 @@ public final class E2eClientHarness {
     private static void buildScript() {
         if (GALLERY) {
             GalleryScript.build(EMI);
+            return;
+        }
+        if (LARGE) {
+            LargePackScript.build(EMI);
             return;
         }
         if (ModList.get().isLoaded("mekanism")) {

@@ -1,5 +1,6 @@
 package com.gabinx.chapters.perf;
 
+import com.gabinx.chapters.FakeViewer;
 import com.gabinx.chapters.FixedContentCatalog;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
@@ -7,6 +8,7 @@ import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.InventoryPlan;
 import com.gabinx.chapters.logic.LockIndex;
 import com.gabinx.chapters.logic.ParsedStageCache;
+import com.gabinx.chapters.logic.RecipeHider;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageDefinition;
@@ -258,6 +260,60 @@ class PerformanceTest {
         // Half of the locked items, and the buckets of half of the fluids.
         assertEquals(LOCKED_ITEMS / 2 + STAGES * FLUIDS_PER_STAGE / 2, client.hidden(CATALOG).of(ContentKind.ITEM).size());
         atMost("What to hide after one stage change", millis, 25, "ms");
+    }
+
+    /**
+     * What Chapters itself adds to JEI's work on recipes, with 40 000 recipes of which 20 000 make a locked item. The
+     * viewer is a fake that answers at once, so JEI's own part is not in these numbers: the client runs measure it.
+     */
+    @Test
+    void recipesOfLockedItems() {
+        FakeViewer viewer = new FakeViewer();
+        for (int i = 0; i < ITEMS.length; i++) {
+            viewer.add("type_" + i % 50, ITEMS[i].toString(), ITEMS[(i + 1) % ITEMS.length].toString());
+        }
+        List<String> locks = Arrays.stream(ITEMS, 0, LOCKED_ITEMS).map(ResourceLocation::toString).toList();
+        long budget = 8_000_000L;
+        RecipeHider<String, String, FakeViewer.FakeRecipe> hider = new RecipeHider<>(viewer, budget, budget / 2, System::nanoTime);
+        double[] longest = new double[1];
+        long[] hideNanos = new long[15];
+        long[] showNanos = new long[15];
+        for (int i = 0; i < 2 * hideNanos.length; i++) {
+            int run = i % hideNanos.length;
+            hideNanos[run] = finish(hider, () -> hider.hide(locks), longest);
+            // The recipe before the first locked item makes it as a second output.
+            assertEquals(LOCKED_ITEMS + 1, viewer.hiddenCount());
+            if (i == hideNanos.length - 1) {
+                longest[0] = 0;
+            }
+            showNanos[run] = finish(hider, () -> hider.show(locks), longest);
+            assertEquals(0, viewer.hiddenCount());
+        }
+        assertEquals(0, viewer.lookups, "nobody should wait for thousands of lookups");
+        Arrays.sort(hideNanos);
+        Arrays.sort(showNanos);
+        atMost("Recipes of 20 000 locked items: hiding, all slices", hideNanos[hideNanos.length / 2] / 1e6, 500, "ms");
+        atMost("Recipes of 20 000 locked items: showing, all slices", showNanos[showNanos.length / 2] / 1e6, 500, "ms");
+        atMost("Recipes of 20 000 locked items: longest slice", longest[0] / 1e6, 100, "ms");
+
+        finish(hider, () -> hider.hide(locks), longest);
+        List<String> one = List.of(locks.getFirst());
+        double single = millis(() -> {
+            finish(hider, () -> hider.show(one), longest);
+            finish(hider, () -> hider.hide(one), longest);
+        });
+        atMost("One item unlocked and locked again, 20 000 others locked", single, 10, "ms");
+    }
+
+    private static long finish(RecipeHider<?, ?, ?> hider, Runnable change, double[] longest) {
+        long start = System.nanoTime();
+        change.run();
+        while (hider.isBusy()) {
+            long slice = System.nanoTime();
+            hider.runSlice();
+            longest[0] = Math.max(longest[0], System.nanoTime() - slice);
+        }
+        return System.nanoTime() - start;
     }
 
     @Test

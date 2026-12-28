@@ -12,7 +12,7 @@ The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and
 | Memory taken by one lock check | Same | 0 bytes | 100 bytes |
 | Reading the stages of an FTB team that owns 10 000 | Before a check on content that some stage lists | 0.00003 ms (34 ns) | 0.001 ms |
 | One lit furnace, output in no stage | Every tick | 0.00006 ms (61 ns) | 0.001 ms |
-| One lit furnace, output locked by a stage its owner has | Every tick | 0.00026 ms (260 ns) | 0.001 ms |
+| One lit furnace, output locked by a stage its owner has | Every tick | 0.0001 ms (107 ns) | 0.001 ms |
 | Inventory check, all 42 slots | Once per second for each player | 0.0012 ms | 0.1 ms |
 | Rebuild of all the locks | Server start, `/reload`, new script stages | 11 ms | 250 ms |
 | Preparing the lock list for clients | Once after each rebuild, on a server | 13 ms | 150 ms |
@@ -20,10 +20,13 @@ The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and
 | Reading the lock list | On the client, when it arrives | 7 ms | 100 ms |
 | Reading the client's own copy | On the client, at login | 7 ms | 100 ms |
 | Finding what JEI and EMI must hide | On the client, at each stage change | 1.4 ms | 25 ms |
+| Chapters' part of hiding the recipes of 20 000 items in JEI | On the client, at login, spread over ticks | 12 to 24 ms | 500 ms |
+| Chapters' part of showing them again | On the client, when all of them are unlocked, spread over ticks | 7 to 10 ms | 500 ms |
+| Same, one item unlocked and locked again | On the client, at a stage change | 0.001 ms | 10 ms |
 
 A server tick lasts 50 ms. A lock check, a team read and a furnace tick are a few lookups in tables, so they do not get slower with more locks or more stages.
 
-On every tick, Chapters runs that check for each furnace, blast furnace and smoker that is **lit** and has a recipe, and nothing for the others. 1 000 lit furnaces take about 0.3 ms per tick, plus what reading the owner from the block costs. When no stage locks a craft, the furnace check stops at once. Apart from that, a tick only looks at two empty variables and, for one player tick in 20, does the inventory check.
+On every tick, Chapters runs that check for each furnace, blast furnace and smoker that looks up its recipe: the **lit** ones, and those that have fuel and an input but do not start, such as one that a lock refuses. It does nothing for the others. 1 000 lit furnaces take about 0.1 ms per tick, plus what reading the owner from the block costs. When no stage locks a craft, the furnace check stops at once. Apart from that, a tick only looks at two empty variables and, for one player tick in 20, does the inventory check.
 
 What a pack can add in 1.10 costs this:
 
@@ -44,6 +47,46 @@ The rebuild and the lines about the lock list grow with the number of locks. The
 
 The client keeps its last 8 lists in `chapters/lock-index-cache` in the game folder. You can delete this folder at any time. A copy that is damaged or out of date is not used, and the client asks the server again. The copy only serves what the client shows: the server checks every action with its own locks.
 
+## JEI and EMI on a large pack
+
+**Items** leave JEI at once, in one call. Unlocked items come back 1 000 per tick.
+
+**Recipes** are hidden and shown in slices of 8 ms per client tick, so the game does not freeze. A tick lasts 50 ms: 100 ms of work takes about 0.6 s to show. How they are found depends on how many locks changed:
+
+- **A few**, as in a normal stage change: Chapters asks JEI for the recipes of each item.
+- **Many**, as at login: Chapters reads the outputs of every recipe once. The time follows the number of recipes, not items × lookups. Crafting, smelting and stonecutting recipes tell their result at once. For any other recipe, JEI has to build its page, which is the slow part.
+
+After such a login, Chapters also asks JEI about each locked item, for the recipes that a mod keeps out of the list of its category. Nobody waits for that: it takes 4 ms per tick, only when the rest is done. Chapters remembers the items for which JEI had nothing more to say, and skips them until the recipes of the server change or you close the game.
+
+Only the difference is applied. A `/chapters` command or a script that changes ten locks costs ten lookups. `/reload` is different: JEI itself starts again and forgets what was hidden.
+
+At the **next login**, JEI has forgotten everything too, so the recipes must be hidden again. Chapters remembers what each recipe makes until you close the game, and builds no page twice for a recipe that has not changed. It checks that by comparing what the server sends for the recipe: about 0.002 ms for each. Recipes without an id, such as brewing and anvil recipes, are read again. Nothing is written to disk, because a page also depends on the versions and options of your mods.
+
+**EMI** needs no search: Chapters filters its lists when EMI reads them, with one table lookup per output.
+
+### Measured in the game
+
+Two client runs do this on every push, one with JEI and one with EMI. Their pack locks every item and fluid of the game and of the mods in the run: 20 000 items of a test mod and all the vanilla ones. It has 20 000 recipes that make them, half crafting and half smithing, and 2 000 locked recipe ids. The run fails when one of these limits is passed.
+
+| Row of the report | What happens | Limit, work on the render thread | Limit, until it all shows |
+| --- | --- | --- | --- |
+| `first-login` | A new world | 5 s | 20 s |
+| `second-login` | The same world again | 3 s | 10 s |
+| `first-login-checks` | JEI only: every locked item is asked for, after `first-login` | 20 s | 250 s |
+| `second-login-checks` | The same after `second-login` | 3 s | 60 s |
+| `one-unlock`, `one-relock` | A stage with one item | 0.5 s | 2 s |
+| `all-unlock`, `all-relock` | A stage with everything | 5 s | 20 s |
+
+To read the measured times, open a run of the **Build** workflow on GitHub: they are on its page, under `client-large`. The full names are `timing.large.jei.first-login`, `timing.large.emi.first-login` and so on, and `timing.large.jei.content` gives the exact number of items, fluids and recipes. That machine has no graphics card, so expect better on a player's computer.
+
+Before Chapters 1.10, JEI was asked about each locked item. The same workflow then needed 2.2 s for 1 332 vanilla items, at every login.
+
+## On a running server
+
+`PerfGameTests` runs on every push too, on a real server with 2 000 items, 60 stages, 5 000 recipes and an FTB party. It covers what the table above leaves out: a whole login, a pickup, a stage change with what it sends, an inventory check with the slots read from the player. On an Apple M1 Max: 16 ms for a login, 0.002 ms for a pickup, 0.02 ms for an inventory check, 0.02 ms for a stage change, 0.14 ms for one in a party of two. The limits are at least ten times higher. The numbers of each push are on the page of the run, under `server-performance`.
+
+Run it yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv`.
+
 ## How it is measured
 
 `PerformanceTest` runs in every build, on every push. Each time is the median of 25 runs, after 25 runs to warm up. The numbers above come from an Apple M1 Max with Java 21, on December 28, 2026. The time limits are far above them because the machines that build the mod are slower and busy. They catch a cost that explodes, not one that doubles. Size and memory do not depend on the machine, so their limits are close.
@@ -52,7 +95,8 @@ Run it yourself with `./gradlew test --tests '*PerformanceTest'`. The table is w
 
 ## What is not measured here
 
-- **JEI's and EMI's own time** to hide or show the ingredients and recipes they are given. On a large pack it is longer than everything Chapters does before it. The client tests time it on every push, for all vanilla items at once: open a run of the **Build** workflow on GitHub, download `client-e2e` (JEI) or `run-e2e-emi` (EMI), and read the `timing` rows of `e2e-report.md`. The same lines are in the log of the job. That machine has no graphics card and few mods, so compare runs with each other, not with your pack. JEI hides items at once and looks their recipes up in slices of 8 ms per client tick.
+- **JEI and EMI in a real pack of 400 mods.** The large client runs have one test mod and simple recipes. The pages of some mods are slower to build.
+- **Recipe pages while many recipes are hidden**: how fast JEI or EMI opens them.
 - **The first run after the game starts.** Java is slower until it has run the code a few times. In a larger test pack, the first search for what to hide took about 10 ms, and the next ones 3 to 5 ms.
-- **What surrounds a check in the game**: finding the player's team in FTB Teams, reading the slots, finding the owner of a furnace, and the time that Minecraft and other mods take in the same action. The inventory check above is the decision alone.
+- **What surrounds a check in the game**: finding the player's team in FTB Teams, reading the slots, finding the owner of a furnace, and the time that Minecraft and other mods take in the same action. The table at the top is about the decision alone. The server run includes part of this, with one or two players.
 - **The network itself.** The size is before Minecraft compresses it.

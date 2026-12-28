@@ -25,7 +25,7 @@ class StaticStateTest {
                     + "([\\w.<>,?\\[\\] ]+?)\\s+(\\w+)\\s*(?:=\\s*([^;]*?))?;", Pattern.DOTALL);
     /** A final field that starts like this can still change inside. */
     private static final Pattern MUTABLE = Pattern.compile(
-            "^(?:new\\s+(?:\\w*Map|\\w*Set|\\w*List|\\w*Deque|\\w*Queue|\\w*Cache|Atomic\\w+|ThreadLocal|\\w+\\[)"
+            "^(?:new\\s+(?:\\w*Map|\\w*Set|\\w*List|\\w*Deque|\\w*Queue|\\w*Cache|\\w*Memory|Atomic\\w+|ThreadLocal|\\w+\\[)"
                     + "|ConcurrentHashMap\\.|ThreadLocal\\.|Collections\\.synchronized)");
 
     private static final Map<String, String> ALLOWED = Map.ofEntries(
@@ -36,6 +36,9 @@ class StaticStateTest {
             Map.entry("StageManager.scriptedStages", "plugged in while the mod is constructed"),
             Map.entry("FtbCompat.teamsActive", "whether a mod is installed"),
             Map.entry("ChaptersJeiModPlugin.current", "what JEI shows: JEI makes a new one for each connection"),
+            Map.entry("JeiCompleteLocks.last", "compared with the hash of every recipe before use, so another server is fine"),
+            Map.entry("JeiOutputs.KNOWN", "compared with the content of the recipe before use, so another server is fine"),
+            Map.entry("ChaptersEmiView.lastWork", "how long the last refresh took, for the client harness"),
             Map.entry("ChaptersEmiView.hidden", "what EMI shows, set again when the client's stages change"),
             Map.entry("ChaptersEmiView.shownFor", "what EMI shows, compared with the list EMI holds"),
             Map.entry("ChaptersEmiView.shownIndex", "what EMI shows, compared with the list EMI holds"),

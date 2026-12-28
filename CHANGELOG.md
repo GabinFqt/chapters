@@ -19,8 +19,11 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Measured at every build**: the wiki has a new page, [Performance](https://github.com/GabinFqt/chapters/wiki/Performance), with the numbers for 20 000 locked items. The build fails when one of them gets out of hand.
 
 ## Fixes
+- **EMI**: if a later EMI version drops something Chapters needs, Chapters now sees it when the game starts, says so once in the log, and reloads EMI at each stage change. Before, that way back failed too.
+- **Changing worlds**: nothing of a single-player world, such as its stages, stays in memory for the next one.
 - **Other mods**: another mod that changes the same game code no longer crashes the game because of Chapters. Only that lock is lost, and the log names it (`Lock not enforced`).
 - **Tanks**: a tank that fails in the middle of a transfer no longer leaves pipes judged against the player who used it.
+- **For mods**: `StageDefinition`, the internal type that `ChaptersAPI.getDefinition` returns, is in another package. A mod that calls this method must be compiled again.
 - **Changing servers**: the client forgets stages and locks when it leaves a server.
 
 ---

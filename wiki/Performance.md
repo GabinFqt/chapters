@@ -9,6 +9,7 @@ The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and
 | One lock check | Each pickup, craft, click, or use | 0.00003 ms (30 ns) | 0.001 ms |
 | Memory taken by one lock check | Same | 36 bytes | 100 bytes |
 | Inventory check, all 42 slots | Once per second for each player | 0.0012 ms | 0.1 ms |
+| A lit furnace, or one with something to smelt | Every tick, for each furnace | Not measured: up to three lookups in a table | No limit |
 | Rebuild of all the locks | Server start, `/reload`, new script stages | 11 ms | 250 ms |
 | Preparing the lock list for clients | Once after each rebuild, on a server | 13 ms | 150 ms |
 | Size of the lock list | See below | 317 KiB | 320 KiB |
@@ -16,13 +17,13 @@ The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and
 | Reading the client's own copy | On the client, at login | 7 ms | 100 ms |
 | Finding what JEI and EMI must hide | On the client, at each stage change | 1.4 ms | 25 ms |
 
-A server tick lasts 50 ms. A lock check is one lookup in a table, so it does not get slower with more locked items. The other lines grow with the number of locks, and none of them runs every tick.
+A server tick lasts 50 ms. A lock check is one lookup in a table, so it does not get slower with more locked items. The furnace line does not either. It reads the owner's stages only when some stage locks that recipe or its result, and stops at one test when no stage locks a craft. The lines from the rebuild down grow with the number of locks, and none of them runs every tick.
 
 ## What goes over the network
 
 - **Login**: the player's stages, and 32 bytes that identify the lock list. A client that already has this list reads its own copy. Any other client asks for it and gets it once.
 - **`/reload`**: the whole list, to every player online.
-- **A stage change**: the id of that stage only.
+- **A stage change**: the id of that stage only. When FTB Teams holds the stages, which is the default with that mod: all the stages of the team, to each online member.
 - **Single player**: nothing is sent, and no copy is written.
 
 The client keeps its last 8 lists in `chapters/lock-index-cache` in the game folder. You can delete this folder at any time. A copy that is damaged or out of date is not used, and the client asks the server again. The copy only serves what the client shows: the server checks every action with its own locks.
@@ -35,7 +36,7 @@ Run it yourself with `./gradlew test --tests '*PerformanceTest'`. The table is w
 
 ## What is not measured here
 
-- **JEI's and EMI's own time** to hide or show the ingredients and recipes they are given. On a large pack it is longer than everything Chapters does before it.
+- **JEI's and EMI's own time** to hide or show the ingredients and recipes they are given. On a large pack it is longer than everything Chapters does before it. The client tests time it on every push, for all vanilla items at once: open a run of the **Build** workflow on GitHub, download `client-e2e` (JEI) or `run-e2e-emi` (EMI), and read the `timing` rows of `e2e-report.md`. The same lines are in the log of the job. That machine has no graphics card and few mods, so compare runs with each other, not with your pack. JEI hides items at once and looks their recipes up in slices of 8 ms per client tick.
 - **The first run after the game starts.** Java is slower until it has run the code a few times. In a larger test pack, the first search for what to hide took about 10 ms, and the next ones 3 to 5 ms.
 - **What surrounds a check in the game**: reading the player's team from FTB Teams, reading the slots, and the time that Minecraft and other mods take in the same action. The inventory check above is the decision alone.
 - **The network itself.** The size is before Minecraft compresses it.

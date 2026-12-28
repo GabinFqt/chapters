@@ -430,9 +430,17 @@ final class JeiScript {
         });
     }
 
+    /** With an empty hand: the script holds a locked item here, which may not hit any block. */
     private static boolean clientHitRefused(Block block) {
-        return onClientBlock(block, pos -> CommonHooks.onLeftClickBlock(Minecraft.getInstance().player, pos, Direction.UP,
-                ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK).isCanceled());
+        LocalPlayer player = Minecraft.getInstance().player;
+        ItemStack held = player.getMainHandItem();
+        try {
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            return onClientBlock(block, pos -> CommonHooks.onLeftClickBlock(player, pos, Direction.UP,
+                    ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK).isCanceled());
+        } finally {
+            player.setItemInHand(InteractionHand.MAIN_HAND, held);
+        }
     }
 
     /** Asks with {@code block} next to the player, where only the client sees it, and puts the old block back. */

@@ -3,6 +3,8 @@ package com.gabinx.chapters.e2e.gametest;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
+import com.gabinx.chapters.stage.ChemicalInteractionActor;
+import net.minecraft.ReportedException;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -17,6 +19,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
@@ -28,9 +31,17 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
+import net.neoforged.neoforge.fluids.FluidActionResult;
+import net.neoforged.neoforge.fluids.FluidUtil;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 /** {@code preventUse}, the cursor stack, and the pickup and drop loop. Stage {@code e2e_use} lets the player hold its items. */
 public class ItemUseGameTests {
@@ -143,6 +154,115 @@ public class ItemUseGameTests {
         helper.succeed();
     }
 
+    /** The other locks: a machine owns no stage, so nothing could ever unlock water, pickup or crafting for it. */
+    public static void fakePlayer_skipsFluidPickupAndCraftLocks(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer machine = FakePlayerFactory.getMinecraft(helper.getLevel());
+        Vec3 feet = helper.absoluteVec(new Vec3(2.5, 1.0, 2.5));
+        machine.snapTo(feet.x, feet.y, feet.z, 0.0F, 0.0F);
+        try {
+            BlockPos water = new BlockPos(2, 2, 4);
+            helper.setBlock(water, Blocks.WATER);
+            FluidActionResult picked = FluidUtil.tryPickUpFluid(
+                    new ItemStack(Items.BUCKET), machine, helper.getLevel(), helper.absolutePos(water), Direction.UP);
+            helper.assertTrue(picked.isSuccess(), "a machine should move a locked fluid");
+
+            helper.setBlock(water, Blocks.WATER);
+            hold(machine, Items.BUCKET);
+            helper.assertTrue(
+                    Items.BUCKET.use(machine.level(), machine, InteractionHand.MAIN_HAND).consumesAction(),
+                    "a machine should fill a bucket with a locked fluid");
+            machine.getInventory().clearContent();
+
+            ItemEntity offered = E2eSupport.offerPickup(helper, machine, Items.PRISMARINE_SHARD);
+            helper.assertFalse(offered.isAlive(), "a machine should pick up a locked item");
+            helper.assertTrue(
+                    E2eSupport.craft(machine, E2eSupport.grid(new ItemStack(Items.BIRCH_LOG))).is(Items.BIRCH_PLANKS),
+                    "a machine should craft a locked item");
+        } finally {
+            machine.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    /** A mod can cancel the toss event, and vanilla then forgets the stack, which the lock has already taken away. */
+    public static void refusedThrow_doesNotDeleteTheStack(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        AtomicBoolean handBack = new AtomicBoolean();
+        Consumer<ItemTossEvent> refuse = (ItemTossEvent event) -> {
+            event.setCanceled(true);
+            if (handBack.get()) {
+                player.getInventory().add(event.getEntity().getItem().copy());
+            }
+        };
+        Consumer<EntityJoinLevelEvent> noItems = (EntityJoinLevelEvent event) -> {
+            if (event.getEntity() instanceof ItemEntity) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(refuse);
+        try {
+            handBack.set(true);
+            E2eSupport.give(player, Items.PRISMARINE_SHARD, 5);
+            E2eSupport.settle(player);
+            helper.assertTrue(
+                    E2eSupport.count(player, Items.PRISMARINE_SHARD) == 5
+                            && droppedStacks(helper, player, Items.PRISMARINE_SHARD).isEmpty(),
+                    "a stack handed back by the mod that refuses the throw should not be duplicated");
+
+            handBack.set(false);
+            NeoForge.EVENT_BUS.addListener(noItems);
+            try {
+                E2eSupport.settle(player);
+            } finally {
+                NeoForge.EVENT_BUS.unregister(noItems);
+            }
+            helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 5,
+                    "a stack that cannot reach the ground should go back to its slot");
+
+            E2eSupport.settle(player);
+            helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 0, "the locked stack should leave");
+            helper.assertTrue(droppedNear(helper, player, Items.PRISMARINE_SHARD).getItem().getCount() == 5,
+                    "a refused throw should still put the whole stack on the ground");
+
+            for (int slot = 0; slot < 36; slot++) {
+                player.getInventory().setItem(slot, new ItemStack(Items.DIRT, 64));
+            }
+            player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+            player.doTick();
+            helper.assertTrue(player.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "a locked helmet should come off");
+            droppedNear(helper, player, Items.IRON_HELMET);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(refuse);
+        }
+        helper.succeed();
+    }
+
+    /** A mod may catch what a click throws. The player must not stay the one that later chemical moves are judged by. */
+    public static void clickThatThrows_releasesTheChemicalActor(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        AtomicReference<Player> during = new AtomicReference<>();
+        SimpleContainer chest = new SimpleContainer(27) {
+            @Override
+            public ItemStack removeItem(int slot, int amount) {
+                during.set(ChemicalInteractionActor.get());
+                throw new IllegalStateException("e2e: this slot throws");
+            }
+        };
+        chest.setItem(0, new ItemStack(Items.STICK));
+        ChestMenu menu = ChestMenu.threeRows(7, player.getInventory(), chest);
+        try {
+            menu.clicked(0, 0, ContainerInput.PICKUP, player);
+            helper.fail("the click should have thrown");
+        } catch (ReportedException expected) {
+            helper.assertTrue(during.get() == player, "the player should be the actor during the click");
+            helper.assertTrue(ChemicalInteractionActor.get() == null, "the actor should be released after the click");
+        }
+        helper.succeed();
+    }
+
     public static void lockedStack_doesNotLeaveChestOnCursor(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
@@ -217,9 +337,13 @@ public class ItemUseGameTests {
     }
 
     private static ItemEntity droppedNear(GameTestHelper helper, ServerPlayer player, Item item) {
-        List<ItemEntity> found = helper.getLevel().getEntitiesOfClass(
-                ItemEntity.class, new AABB(player.blockPosition()).inflate(3), entity -> entity.getItem().is(item));
+        List<ItemEntity> found = droppedStacks(helper, player, item);
         helper.assertTrue(found.size() == 1, "expected one dropped stack of " + item + ", found " + found.size());
         return found.getFirst();
+    }
+
+    private static List<ItemEntity> droppedStacks(GameTestHelper helper, ServerPlayer player, Item item) {
+        return helper.getLevel().getEntitiesOfClass(
+                ItemEntity.class, new AABB(player.blockPosition()).inflate(3), entity -> entity.getItem().is(item));
     }
 }

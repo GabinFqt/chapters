@@ -45,7 +45,7 @@ public final class InventoryAuditor {
 
     public static void auditNow(ServerPlayer player) {
         StageBook book = StageManager.get().book();
-        if (book.hasNoItemOrFluidLocks()) {
+        if (book.hasNoItemOrFluidLocks() || LockResolver.isMachine(player)) {
             return;
         }
         Inventory inventory = player.getInventory();
@@ -73,18 +73,62 @@ public final class InventoryAuditor {
             } else {
                 inventory.setItem(slot, ItemStack.EMPTY);
             }
-            dropLocked(player, drop);
+            ItemStack left = dropLocked(player, drop);
+            if (left.isEmpty()) {
+                continue;
+            }
+            if (carried) {
+                player.containerMenu.setCarried(left);
+            } else if (inventory.getItem(slot).isEmpty()) {
+                inventory.setItem(slot, left);
+            } else {
+                // Whoever refused the throw has already put a part of the stack back into this slot.
+                inventory.add(left);
+            }
         }
         // An item the player may keep can still be worn when its stage is removed: no equipment event tells us.
         ItemUseHandler.takeOffLocked(player);
     }
 
-    /** Throws a locked stack on the ground, marked so the pickup handler does not hand it back while it is locked. */
-    static void dropLocked(ServerPlayer player, ItemStack stack) {
+    /**
+     * Throws a locked stack on the ground, marked so the pickup handler does not hand it back while it is locked. The
+     * caller has already taken the stack from the player, and a mod can refuse the throw ({@code ItemTossEvent}): the
+     * stack is then put on the ground without asking.
+     *
+     * @return what could not leave the player and must be put back, almost always empty
+     */
+    static ItemStack dropLocked(ServerPlayer player, ItemStack stack) {
+        ItemStack kind = stack.copy();
+        int before = countOf(player, kind);
         ItemEntity entity = player.drop(stack, false);
-        if (entity != null) {
-            entity.getPersistentData().putBoolean(DROPPED_BY_LOCK, true);
+        if (entity == null) {
+            // Some mods hand the stack back when they refuse the throw. Dropping it as well would duplicate it.
+            int returned = countOf(player, kind) - before;
+            int lost = Math.min(stack.getCount(), kind.getCount() - returned);
+            if (lost <= 0) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack left = kind.copyWithCount(lost);
+            entity = new ItemEntity(player.level(), player.getX(), player.getEyeY() - 0.3, player.getZ(), left);
+            entity.setPickUpDelay(40);
+            if (!player.level().addFreshEntity(entity)) {
+                return left;
+            }
         }
+        entity.getPersistentData().putBoolean(DROPPED_BY_LOCK, true);
+        return ItemStack.EMPTY;
+    }
+
+    private static int countOf(ServerPlayer player, ItemStack kind) {
+        Inventory inventory = player.getInventory();
+        int count = 0;
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (ItemStack.isSameItemSameComponents(stack, kind)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
     }
 
     static boolean wasDroppedByLock(ItemEntity entity) {

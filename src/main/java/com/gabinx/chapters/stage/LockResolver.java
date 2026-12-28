@@ -22,6 +22,8 @@ import java.util.function.Predicate;
 
 /**
  * Server-side lock checks for a player, reading {@link EffectiveStages} and the live {@link StageManager} book.
+ * <p>
+ * Every check here answers "not locked" for a machine: see {@link #isMachine}.
  */
 public final class LockResolver {
     private LockResolver() {
@@ -29,7 +31,7 @@ public final class LockResolver {
 
     /** Item restriction, counting a filled bucket as restricted while its fluid is. */
     public static boolean isRestricted(ServerPlayer player, ItemStack stack, Restriction restriction) {
-        if (stack.isEmpty() || restriction == null) {
+        if (stack.isEmpty() || restriction == null || isMachine(player)) {
             return false;
         }
         return isItemRestricted(stack.getItem(), EffectiveStages.view(player), restriction);
@@ -66,11 +68,20 @@ public final class LockResolver {
     }
 
     /**
-     * Players the use, equip and menu-click locks skip. Creative and spectator players build and test the pack. A fake
-     * player is a machine: it owns no stage, so a lock would still stop it after its owner has unlocked the item.
+     * Whether {@code player} is a fake player, which a machine acts through. No lock applies to it, whatever its kind:
+     * it owns no stage, so a lock would still stop it after everybody has unlocked the content. Pipes, which act
+     * without any player, are free for the same reason.
+     */
+    public static boolean isMachine(Player player) {
+        return player.isFakePlayer();
+    }
+
+    /**
+     * Players the use, equip and menu-click locks skip: machines, like for every other lock, and creative and
+     * spectator players, who build and test the pack.
      */
     public static boolean isExemptFromActionLocks(Player player) {
-        return player.isCreative() || player.isSpectator() || player.isFakePlayer();
+        return isMachine(player) || player.isCreative() || player.isSpectator();
     }
 
     /** Fluid kind held by a filled bucket item, else {@code null}. */
@@ -87,7 +98,7 @@ public final class LockResolver {
     }
 
     public static boolean isFluidRestricted(ServerPlayer player, FluidStack stack, Restriction restriction) {
-        if (stack == null || stack.isEmpty() || restriction == null) {
+        if (stack == null || stack.isEmpty() || restriction == null || isMachine(player)) {
             return false;
         }
         Identifier kind = StageDefinition.fluidKindRegistryKey(stack.getFluid());
@@ -130,7 +141,7 @@ public final class LockResolver {
 
     public static boolean isChemicalRestricted(
             ServerPlayer player, Identifier chemicalRegistryKey, Restriction restriction) {
-        if (chemicalRegistryKey == null || restriction == null) {
+        if (chemicalRegistryKey == null || restriction == null || isMachine(player)) {
             return false;
         }
         return StageManager.get()
@@ -140,7 +151,7 @@ public final class LockResolver {
 
     public static boolean isRecipeRestricted(
             ServerPlayer player, Identifier recipeHolderId, Restriction restriction) {
-        if (recipeHolderId == null || restriction == null) {
+        if (recipeHolderId == null || restriction == null || isMachine(player)) {
             return false;
         }
         return StageManager.get()
@@ -150,7 +161,7 @@ public final class LockResolver {
 
     public static boolean isDimensionRestricted(
             ServerPlayer player, Identifier dimensionId, Restriction restriction) {
-        if (dimensionId == null || restriction == null) {
+        if (dimensionId == null || restriction == null || isMachine(player)) {
             return false;
         }
         return StageManager.get()
@@ -210,7 +221,7 @@ public final class LockResolver {
 
     /** Reads the player's stages only when asked, which is never for content that no stage lists. */
     private static Predicate<Set<Identifier>> lockedFor(ServerPlayer player) {
-        return defining -> LockRules.isLocked(defining, EffectiveStages.view(player));
+        return defining -> !isMachine(player) && LockRules.isLocked(defining, EffectiveStages.view(player));
     }
 
     private static Set<Identifier> unlockingItem(

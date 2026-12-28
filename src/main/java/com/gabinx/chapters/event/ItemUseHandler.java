@@ -140,11 +140,15 @@ public final class ItemUseHandler {
         // The equipment event still reads the worn stack after us, so move a copy and leave that object whole.
         ItemStack moved = worn.copy();
         player.setItemSlot(slot, ItemStack.EMPTY);
-        if (LockResolver.isRestricted(player, moved, Restriction.INVENTORY)) {
-            InventoryAuditor.dropLocked(player, moved);
-        } else {
-            // Drops what does not fit.
-            player.getInventory().placeItemBackInInventory(moved);
+        if (!LockResolver.isRestricted(player, moved, Restriction.INVENTORY)) {
+            // Takes what fits out of the stack.
+            player.getInventory().add(moved);
+        }
+        if (!moved.isEmpty()) {
+            ItemStack left = InventoryAuditor.dropLocked(player, moved);
+            if (!left.isEmpty()) {
+                player.setItemSlot(slot, left);
+            }
         }
         tellLocked(player, worn);
     }

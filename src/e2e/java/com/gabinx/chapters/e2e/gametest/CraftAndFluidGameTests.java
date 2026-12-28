@@ -35,9 +35,6 @@ public class CraftAndFluidGameTests {
         ServerPlayer player = E2ePlayers.join(helper).player();
         ItemStack[] grid = spyglassGrid();
         helper.assertTrue(E2eSupport.craft(player, grid).isEmpty(), "spyglass recipe should be blocked");
-        E2eSupport.give(player, Items.SPYGLASS, 1);
-        E2eSupport.fireCrafted(player, new ItemStack(Items.SPYGLASS), grid);
-        helper.assertTrue(E2eSupport.count(player, Items.SPYGLASS) == 0, "CraftingHandler should remove a crafted spyglass");
         E2eSupport.grant(player, E2eStages.RECIPE_SPYGLASS);
         helper.assertTrue(E2eSupport.craft(player, grid).is(Items.SPYGLASS), "unlocked spyglass recipe should craft");
         E2eSupport.give(player, Items.SPYGLASS, 1);

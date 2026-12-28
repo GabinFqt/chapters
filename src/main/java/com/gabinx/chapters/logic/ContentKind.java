@@ -31,6 +31,9 @@ public final class ContentKind {
     public static final ContentKind RECIPE = named("recipe")
             .groups().tagsAre("recipe_type").needsServer().clientFlags(Restriction.JEI).registerBuiltIn();
     public static final ContentKind DIMENSION = named("dimension").groups().needsServer().registerBuiltIn();
+    /** Entity types. An {@code @mod} for items does not cover them: packs written before this kind lock no mob. */
+    public static final ContentKind ENTITY = named("entity").listKey("entities")
+            .groups().clientFlags(Restriction.ATTACK, Restriction.INTERACT).registerBuiltIn();
     /** Blocks in the world. Their items are {@link #ITEM}. {@link BlockLock} says which entries count for a block. */
     public static final ContentKind BLOCK = named("block")
             .groups().clientFlags(Restriction.PLACE, Restriction.BREAK, Restriction.INTERACT).registerBuiltIn();

@@ -60,6 +60,9 @@ public final class HookCheck {
                     new Hook("chapters$hideLockedPreview", "hiding a locked result in the Crafter screen (the block itself has its own check)"))),
             new HookedClass("CraftingMenuMixin", "net.minecraft.world.inventory.CraftingMenu", null, List.of(
                     new Hook("chapters$hideLockedResult", "hiding a locked result in the crafting grids (taking it has its own check)"))),
+            new HookedClass("FlintAndSteelItemMixin", "net.minecraft.world.item.FlintAndSteelItem", null, List.of(
+                    new Hook("chapters$refuseLockedFire",
+                            "refusing a locked fire before it burns (it still goes out at once, and the lighter is worn)"))),
             new HookedClass("FluidUtilMixin", "net.neoforged.neoforge.fluids.FluidUtil", null, List.of(
                     new Hook("chapters$holdFillActor", "filling a container with a locked fluid from a tank"),
                     new Hook("chapters$holdEmptyActor", "emptying a container of a locked fluid into a tank"),
@@ -68,6 +71,8 @@ public final class HookCheck {
                     new Hook("chapters$blockTransferByStack", "moving an exact amount of a locked fluid between a container and a tank"))),
             new HookedClass("HopperBlockEntityMixin", "net.minecraft.world.level.block.entity.HopperBlockEntity", null, List.of(
                     new Hook("chapters$leaveKeptStack", "keeping hoppers away from what a lock threw out of an inventory"))),
+            new HookedClass("NaturalSpawnerMixin", "net.minecraft.world.level.NaturalSpawner", null, List.of(
+                    new Hook("chapters$refuseLockedSpawn", "natural spawns of a locked entity"))),
             new HookedClass("ServerGamePacketListenerImplMixin", "net.minecraft.server.network.ServerGamePacketListenerImpl", null, List.of(
                     new Hook("chapters$dropLockedBeforeRecipe",
                             "filling a crafting grid from the recipe book with a locked item (the inventory check still runs every second)"),

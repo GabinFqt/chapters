@@ -66,7 +66,7 @@ public class BlockLockGameTests {
         helper.succeed();
     }
 
-    /** Attempts: a block that goes on water without a click on a block, and one that no block item places. */
+    /** Attempts: a block that goes on water without a click on a block, and those that no block item places. */
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
     public static void lockedBlock_isNotPlacedInOtherWays(GameTestHelper helper) {
         E2eSupport.prepare(helper);
@@ -86,8 +86,21 @@ public class BlockLockGameTests {
         ItemStack lighter = new ItemStack(Items.FLINT_AND_STEEL);
         click(helper, player, InteractionHand.MAIN_HAND, lighter, ground, Direction.UP);
         helper.assertBlockPresent(Blocks.AIR, onTop);
+        // The server alone refuses this one, after the fact.
+        ItemStack charge = new ItemStack(Items.FIRE_CHARGE);
+        click(helper, player, InteractionHand.MAIN_HAND, charge, ground, Direction.UP);
+        helper.assertBlockPresent(Blocks.AIR, onTop);
+        helper.assertTrue(charge.getCount() == 1, "a refused fire should not use up the charge");
+        helper.setBlock(ground, Blocks.MANGROVE_LOG);
+        ItemStack axe = new ItemStack(Items.IRON_AXE);
+        click(helper, player, InteractionHand.MAIN_HAND, axe, ground, Direction.UP);
+        helper.assertBlockPresent(Blocks.MANGROVE_LOG, ground);
+        helper.assertTrue(lighter.getDamageValue() == 0 && axe.getDamageValue() == 0, "a refused tool should not be worn");
 
         E2eSupport.grant(player, E2eStages.BLOCKS);
+        click(helper, player, InteractionHand.MAIN_HAND, axe, ground, Direction.UP);
+        helper.assertBlockPresent(Blocks.STRIPPED_MANGROVE_LOG, ground);
+        helper.setBlock(ground, Blocks.STONE);
         click(helper, player, InteractionHand.MAIN_HAND, lighter, ground, Direction.UP);
         helper.assertBlockPresent(Blocks.FIRE, onTop);
         helper.setBlock(onTop, Blocks.AIR);

@@ -1,15 +1,21 @@
 package com.gabinx.chapters;
 
+import com.gabinx.chapters.loot.HasStageCondition;
+import com.gabinx.chapters.loot.LockedLootModifier;
 import com.gabinx.chapters.network.ClientboundIndexOfferPayload;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
 import com.gabinx.chapters.network.ServerboundIndexRequestPayload;
 import com.gabinx.chapters.stage.PlayerStages;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.Util;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.HandlerThread;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -39,11 +45,26 @@ public final class ChaptersRegistries {
                     .build()
     );
 
+    private static final DeferredRegister<LootItemConditionType> LOOT_CONDITIONS =
+            DeferredRegister.create(Registries.LOOT_CONDITION_TYPE, Chapters.MOD_ID);
+
+    public static final Supplier<LootItemConditionType> HAS_STAGE =
+            LOOT_CONDITIONS.register("has_stage", () -> new LootItemConditionType(HasStageCondition.CODEC));
+
+    private static final DeferredRegister<MapCodec<? extends IGlobalLootModifier>> LOOT_MODIFIERS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, Chapters.MOD_ID);
+
+    static {
+        LOOT_MODIFIERS.register("remove_locked_items", () -> LockedLootModifier.CODEC);
+    }
+
     private ChaptersRegistries() {
     }
 
     public static void register(IEventBus modBus) {
         ATTACHMENTS.register(modBus);
+        LOOT_CONDITIONS.register(modBus);
+        LOOT_MODIFIERS.register(modBus);
         modBus.addListener(ChaptersRegistries::registerPayloads);
     }
 

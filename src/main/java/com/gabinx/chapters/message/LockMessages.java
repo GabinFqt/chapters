@@ -7,6 +7,8 @@ import com.gabinx.chapters.stage.ServerState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -68,6 +70,22 @@ public final class LockMessages {
 
     public static void fluid(Player player, Fluid fluid) {
         tell(player, "fluid", fluid, fluid.getFluidType().getDescription(), LockResolver.stagesUnlockingFluid(player, fluid));
+    }
+
+    /** The entity took no damage from the player. */
+    public static void attack(Player player, Entity target) {
+        entity(player, "attack", target);
+    }
+
+    /** The entity did not answer a right click. */
+    public static void interact(Player player, Entity target) {
+        entity(player, "interact", target);
+    }
+
+    private static void entity(Player player, String what, Entity target) {
+        EntityType<?> type = target.getType();
+        tell(player, what, type, type.getDescription(),
+                LockResolver.stagesUnlocking(player, ContentKind.ENTITY, EntityType.getKey(type)));
     }
 
     public static void travel(ServerPlayer player, ResourceLocation dimension) {

@@ -403,6 +403,64 @@ class PerformanceTest {
         atMost("One tick of a lit furnace, output unlocked by its owner", unlockedNanos, 1_000, "ns");
     }
 
+    /** What a hit, a right click and a spawn attempt ask, with every type of a very large game locked. */
+    @Test
+    void entityCheck() {
+        ResourceLocation[] types = new ResourceLocation[2_000];
+        JsonArray entities = new JsonArray();
+        for (int i = 0; i < types.length; i++) {
+            types[i] = id("mobs", "mob_" + i);
+            entities.add(types[i].toString());
+        }
+        JsonObject json = new JsonObject();
+        json.add("entities", entities);
+        StageBook book = new StageBook(CATALOG);
+        ResourceLocation stage = id("pack", "beasts");
+        book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json)));
+        int[] refused = new int[1];
+        double nanos = medianNanos(() -> {
+            refused[0] = 0;
+            for (ResourceLocation type : types) {
+                if (book.isRestricted(ContentKind.ENTITY, type, OWNED, Restriction.SPAWN)) {
+                    refused[0]++;
+                }
+            }
+        }) / types.length;
+        assertEquals(types.length, refused[0]);
+        atMost("One check of an entity", nanos, 1_000, "ns");
+    }
+
+    /** A chest of 27 stacks, half of them locked with {@code preventLoot}. A pack without the flag stops before that. */
+    @Test
+    void lootRoll() {
+        JsonArray items = new JsonArray();
+        for (int i = 0; i < LOCKED_ITEMS; i++) {
+            items.add(ITEMS[i].toString());
+        }
+        JsonObject flags = new JsonObject();
+        flags.addProperty("preventLoot", true);
+        JsonObject json = new JsonObject();
+        json.add("items", items);
+        json.add("restrictions", flags);
+        StageBook book = new StageBook(CATALOG);
+        ResourceLocation stage = id("pack", "treasure");
+        book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json)));
+        assertTrue(BOOK.leavesLootAlone(), "nothing asks for it in the pack of the other tests");
+        int[] removed = new int[1];
+        int rolls = 1_000;
+        double nanos = medianNanos(() -> {
+            removed[0] = 0;
+            for (int i = 0; i < 27 * rolls; i++) {
+                ResourceLocation item = ITEMS[i % 2 == 0 ? i % LOCKED_ITEMS : LOCKED_ITEMS + i % LOCKED_ITEMS];
+                if (!book.leavesLootAlone() && book.isRestricted(ContentKind.ITEM, item, OWNED, Restriction.LOOT)) {
+                    removed[0]++;
+                }
+            }
+        }) / rolls;
+        assertEquals(27 * rolls / 2, removed[0]);
+        atMost("One loot roll of 27 stacks", nanos / 1_000, 50, "µs");
+    }
+
     private static void smelt(ResourceLocation recipe, ResourceLocation output, int ticks, int[] blocked) {
         for (int i = 0; i < ticks; i++) {
             if (CraftGate.blocksStation(BOOK, recipe, output, null, () -> OWNED)) {

@@ -196,6 +196,13 @@ public final class LockResolver {
                 && isBlockedLocally(kind, id, restriction);
     }
 
+    /** Whether any stage locks something of this kind, for the side of {@code player}. */
+    public static boolean hasLocks(Player player, ContentKind kind) {
+        return !(player instanceof ServerPlayer
+                ? StageManager.get().book().index().stages(kind)
+                : ClientStageIndices.stages(kind)).isEmpty();
+    }
+
     /** Whether {@code player} may not do this to {@code block}. The client predicts it from the mirrored indices. */
     public static boolean isBlockLocked(Player player, Block block, Restriction restriction) {
         if (isFree(player)) {

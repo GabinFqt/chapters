@@ -1,5 +1,6 @@
 package com.gabinx.chapters.event;
 
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
@@ -10,6 +11,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
@@ -39,6 +41,8 @@ public final class BlockLockHandler {
         bus.addListener(EventPriority.HIGH, BlockLockHandler::onBroken);
         bus.addListener(EventPriority.HIGH, BlockLockHandler::onHit);
         bus.addListener(EventPriority.HIGH, BlockLockHandler::onUse);
+        // Last, to see what other mods make of the block.
+        bus.addListener(EventPriority.LOWEST, BlockLockHandler::onChangedByTool);
     }
 
     /**
@@ -54,7 +58,7 @@ public final class BlockLockHandler {
         return false;
     }
 
-    /** Server only. For what no block item places, such as a fire from flint and steel. The game takes the block away. */
+    /** Server only. For what no block item places, such as a fire from a fire charge. The game takes the block away. */
     private static void onPlaced(BlockEvent.EntityPlaceEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
@@ -64,11 +68,32 @@ public final class BlockLockHandler {
                 : List.of(event.getBlockSnapshot());
         for (BlockSnapshot snapshot : placed) {
             Block block = snapshot.getCurrentState().getBlock();
-            if (LockResolver.isBlockLocked(player, block, Restriction.PLACE)) {
+            // A campfire that is lit was there before.
+            if (!snapshot.getState().is(block) && LockResolver.isBlockLocked(player, block, Restriction.PLACE)) {
                 event.setCanceled(true);
                 refusePlacing(player, block);
                 return;
             }
+        }
+    }
+
+    /** An axe on a log, a hoe on dirt. On both sides and before the tool is worn, which the game would not undo. */
+    private static void onChangedByTool(BlockEvent.BlockToolModificationEvent event) {
+        Player player = event.getPlayer();
+        if (player == null || !LockResolver.hasLocks(player, ContentKind.BLOCK)) {
+            return;
+        }
+        BlockState before = event.getState();
+        BlockState after = event.getFinalState() == before
+                ? before.getBlock().getToolModifiedState(before, event.getContext(), event.getItemAbility(), true)
+                : event.getFinalState();
+        if (after == null || after.is(before.getBlock())
+                || !LockResolver.isBlockLocked(player, after.getBlock(), Restriction.PLACE)) {
+            return;
+        }
+        event.setCanceled(true);
+        if (!event.isSimulated()) {
+            LockMessages.place(player, after.getBlock());
         }
     }
 

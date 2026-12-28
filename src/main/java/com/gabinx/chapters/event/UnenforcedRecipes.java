@@ -4,6 +4,7 @@ import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
+import com.gabinx.chapters.stage.CoveredRecipeTypes;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
@@ -27,7 +28,8 @@ import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Locked recipes that a machine of another mod makes anyway, because nothing in Chapters stands in its way. Counted by
+ * Locked recipes that a machine of another mod makes anyway, because nothing in Chapters stands in its way: what is in
+ * {@link CoveredRecipeTypes} has machines that ask. Counted by
  * recipe type and told to the pack author, who can lock the machine itself, or set {@code preventStationCraft} to
  * {@code false} to say that it is meant. Looks at every recipe once per load of the stages, and never after.
  */
@@ -88,7 +90,7 @@ public final class UnenforcedRecipes {
         StageBook book = StageManager.get().book();
         if (!book.hasNoCraftLocks()) {
             for (RecipeHolder<?> recipe : server.getRecipeManager().getRecipes()) {
-                if (ENFORCED.contains(recipe.value().getType())) {
+                if (isEnforced(recipe.value().getType())) {
                     continue;
                 }
                 boolean listed = book.isRestricted(ContentKind.RECIPE, recipe.id().identifier(), Set.of(), Restriction.STATION);
@@ -101,6 +103,14 @@ public final class UnenforcedRecipes {
             open.forEach((type, count) -> Chapters.LOGGER.warn("Locked recipes not enforced in {}", line(type, count)));
         }
         FOUND.get().set(Collections.unmodifiableMap(open));
+    }
+
+    private static boolean isEnforced(RecipeType<?> type) {
+        if (ENFORCED.contains(type)) {
+            return true;
+        }
+        Identifier id = BuiltInRegistries.RECIPE_TYPE.getKey(type);
+        return id != null && CoveredRecipeTypes.contains(id);
     }
 
     /** By what the recipe shows, the only output that every recipe can tell. Some recipes of mods show nothing. */

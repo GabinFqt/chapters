@@ -12,6 +12,7 @@ import com.gabinx.chapters.e2e.StageEventLog;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
 import com.gabinx.chapters.stage.EffectiveStages;
+import com.gabinx.chapters.stage.OwnerRevision;
 import com.gabinx.chapters.stage.PlayerStages;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -352,12 +353,14 @@ public class TeamGameTests {
         }
 
         UUID awayId = away.team().getId();
+        int revision = OwnerRevision.now();
         helper.assertTrue(
                 ChaptersAPI.addTeamStage(server, awayId, E2eStages.PLANKS) == TeamStageResult.ADDED,
                 "a team with nobody online should gain the stage");
         helper.assertTrue(
                 EffectiveStages.view(server, away.player().getUUID()).contains(E2eStages.PLANKS),
                 "the offline player should have it");
+        helper.assertTrue(OwnerRevision.now() != revision, "their machines should hear about it");
 
         helper.assertTrue(
                 ChaptersAPI.addTeamStage(server, UUID.randomUUID(), E2eStages.PLANKS) == TeamStageResult.UNAVAILABLE,

@@ -26,6 +26,7 @@ import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.message.ChaptersMessages;
 import com.gabinx.chapters.message.client.LockTooltip;
+import com.gabinx.chapters.stage.OwnerRevision;
 import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.logging.LogUtils;
@@ -36,6 +37,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
@@ -62,6 +64,8 @@ public final class Chapters {
         StageManager.useScriptedStages(ChaptersKubeJSBridge::takeScheduled);
 
         modBus.addListener(this::onCommonSetup);
+        // Options decide whose stages count for a machine.
+        modBus.addListener((ModConfigEvent.Reloading event) -> OwnerRevision.next());
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListener);
         NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent.ServerDataLoad event) -> StageManager.get().onTagsUpdated(event));

@@ -135,6 +135,17 @@ public final class HookCheck {
         missingAtStartup = List.copyOf(found);
     }
 
+    /** Whether every hook of these mixins has its place in the game, once {@link #reportMissing} has looked. */
+    public static boolean areInPlace(String... mixins) {
+        for (String mixin : mixins) {
+            HookedClass hooked = ALL.stream().filter(known -> known.mixin().equals(mixin)).findFirst().orElseThrow();
+            if (hooked.hooks().stream().anyMatch(missingAtStartup::contains)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** What {@link #reportMissing} warned about. */
     public static List<Hook> missingAtStartup() {
         return missingAtStartup;

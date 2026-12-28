@@ -1,18 +1,18 @@
 # Limits
 
-What Chapters actually stops, and what it leaves alone. Flag names are documented in [[Restriction-flags]].
+What Chapters actually stops, and what it leaves alone, on Minecraft 1.21. What is different on 26: [[Minecraft-versions]]. Flag names are documented in [[Restriction-flags]].
 
 ## Vanilla crafting grid
 
 Chapters blocks locked recipe ids and craft-locked items on the **vanilla crafting grid** (the 2x2 inventory grid and the 3x3 table).
 
-The crafting terminals of **Applied Energistics 2** (1.21), wireless ones too, still show a locked result. Clicking it gives nothing and costs nothing.
+The crafting terminals of **Applied Energistics 2**, wireless ones too, still show a locked result. Clicking it gives nothing and costs nothing.
 
 The crafting grid of another mod can show a locked result and let the player take it. Chapters then removes the output and puts the ingredients back into the grid. They are lost in two cases: the recipe gives something back, like the buckets of a cake, or that mod fills its grid from a network.
 
 ## Vanilla stations
 
-The same locks also apply to these blocks, on **1.21** and on **26** (from 1.8 and 2.8).
+The same locks also apply to these blocks, from 1.8.
 
 | Block | Whose stages count |
 | --- | --- |
@@ -42,7 +42,7 @@ To leave the stations open:
 
 ## Machines of Mekanism and Create
 
-On **1.21**, from 1.10, the machines of these two mods refuse a locked recipe too, whoever feeds them: a hopper, a pipe, a belt or a player. As for a furnace, the stages of the player who **placed** the machine count, also while they are offline. `preventStationCraft: false` and `lockMachinesByOwner = false` leave these machines open too.
+From 1.10, the machines of these two mods refuse a locked recipe too, whoever feeds them: a hopper, a pipe, a belt or a player. As for a furnace, the stages of the player who **placed** the machine count, also while they are offline. `preventStationCraft: false` and `lockMachinesByOwner = false` leave these machines open too.
 
 A recipe is refused when its id is locked, or when **one** of its outputs is: an item, a fluid or a chemical, by-products included.
 
@@ -82,7 +82,7 @@ If an update of one of these mods moves what Chapters hooks, the log and `/chapt
 
 ## Machines of other mods
 
-On **1.21**, from 1.10, Chapters also stops machines of mods that it does not know. Most machines ask the game for a recipe while they tick. Chapters knows which block is ticking, and takes a locked recipe out of the answer for the player who **placed** that block, or their FTB team. The machine then sees nothing to do and keeps its input. It starts when it asks again after the stage.
+From 1.10, Chapters also stops machines of mods that it does not know. Most machines ask the game for a recipe while they tick. Chapters knows which block is ticking, and takes a locked recipe out of the answer for the player who **placed** that block, or their FTB team. The machine then sees nothing to do and keeps its input. It starts when it asks again after the stage.
 
 This was tried with the Cooking Pot of **Farmer's Delight** and the machines of **Energized Power**. Other mods that work the same way need nothing more.
 
@@ -138,7 +138,7 @@ These are not checked:
 
 ### Curios slots
 
-On 1.21, with Curios, a locked item does not go into a Curios slot. One that is already there is taken off when the player loses the stage. An item that they may hold but not use goes back to the inventory.
+With Curios, a locked item does not go into a Curios slot. One that is already there is taken off when the player loses the stage. An item that they may hold but not use goes back to the inventory.
 
 ### Containers the player carries
 
@@ -237,11 +237,11 @@ A lock on **some stacks** of an item (`components`, `predicates`) does not hide 
 
 If JEI shows a locked item, or the reverse, after a `/chapters reload`, reconnect, or toggle `/chapters add` and `remove` once. See [[Troubleshooting]].
 
-On **1.21**, with JEI, Chapters, and Mekanism together, chemical recipes are included in that hide. On **26**, chemical gating is not in the jar.
+With JEI and Mekanism together, chemical recipes are included in that hide.
 
 ## EMI
 
-EMI works the same way on Minecraft **1.21**, from EMI 1.1.13. It is optional too. The flag is the same one, `hideInViewers`: there is no separate flag for EMI.
+EMI works the same way, from EMI 1.1.13. It is optional too. The flag is the same one, `hideInViewers`: there is no separate flag for EMI.
 
 A recipe is hidden when **any** of its outputs is locked, machine recipes included, or when its id is locked. A gained or lost stage shows in EMI at once. Chapters filters EMI's lists in place and does not reload EMI.
 
@@ -257,7 +257,7 @@ EMI has no official way to hide something while the game runs: its plugin API on
 
 ## REI
 
-Roughly Enough Items works the same way on Minecraft **1.21**, from Chapters 1.10 and REI 16.0.754. It is optional too, and follows the same flag, `hideInViewers`.
+Roughly Enough Items works the same way, from Chapters 1.10 and REI 16.0.754. It is optional too, and follows the same flag, `hideInViewers`.
 
 Locked items and fluids leave the list and the search. A recipe is hidden when **any** of its outputs is locked, or when its id is locked. With a lock on **some stacks** of an item, those stacks and the recipes that make them are hidden, and the others stay. A gained or lost stage shows at once, without a REI reload, and an unlocked item comes back to its place in the list.
 
@@ -285,8 +285,6 @@ If the Overworld is locked for them too, they are **not** moved. That avoids a l
 
 An item `@mod` line does not lock dimensions. Use `dimension:`.
 
-On **26**, prefer dimension ids over dimension tags for vanilla dimensions. Minecraft 26 reads dimension tags before the world has created its dimensions: a tag entry such as `minecraft:the_end` stops the world from loading unless it is written `{ "id": "minecraft:the_end", "required": false }`, and even then the tag stays empty until the first `/reload`. On **1.21** dimension tags work from the first start.
-
 ## Entities
 
 From 1.10. What each flag stops: [[Restriction-flags]]. An item `@mod` line does not lock the entities of the mod. Use `entity:`.
@@ -299,14 +297,13 @@ From 1.10. What each flag stops: [[Restriction-flags]]. An item `@mod` line does
 
 **Right clicks.** A player who already rides the entity or trades with it when they lose the stage can finish. Dispensers and machines still shear, milk and feed.
 
-**Spawns.** One question is asked when the mob would appear: does the nearest player of that dimension have the stage? This covers natural spawns, spawners, trial spawners, and the mobs and animals that come with new terrain or a structure. These still appear:
+**Spawns.** One question is asked when the mob would appear: does the nearest player of that dimension have the stage? This covers natural spawns, spawners and trial spawners, which all try again later. These still appear:
 
+- Animals that come with new terrain, and mobs that come with a structure, such as villagers and guardians. They are made once: refused for the player who happens to be near, they would be missing for everybody, for good. `preventAttack` and `preventInteract` still protect them. To have none at all, change the structure or the biome with a datapack
 - Spawn eggs, commands, and mods that spawn mobs themselves
 - Phantoms, patrols, raids, village cats, the wandering trader, and zombie sieges
 - Chicken jockeys and other riders, which come with a mob that is free
 - Everything, while no player is in that dimension
-
-A spawner tries again later, and a trial spawner waits. What new terrain leaves out does **not** come back: a village that was found by a player without the stage stays without its villagers.
 
 A mob that spawned next to a player who has the stage can walk to one who has not.
 
@@ -327,11 +324,12 @@ To turn the removal off for some tables, override `data/chapters/loot_modifiers/
 
 ## Structures
 
-From 1.10, on 1.21. A locked structure (`structure:` in KubeJS, `structures` in a stage file) protects what is **inside** it. Until the stage is there, a player cannot break, place or click blocks, open containers, use buckets, or take paintings, item frames and chest minecarts there. With `preventLoot: true`, its chests, pots and suspicious blocks give nothing.
+From 1.10. A locked structure (`structure:` in KubeJS, `structures` in a stage file) protects what is **inside** it. Until the stage is there, a player cannot break, place or click blocks, open containers, use buckets, or take paintings, item frames and chest minecarts there. With `preventLoot: true`, its chests, pots and suspicious blocks give nothing.
 
 **Nobody is kept from walking in.** That would mean looking at where each player stands, against every structure around, on every tick. Chapters only looks when a player does something to a block. To keep players out, lock the dimension, or the mobs inside.
 
 - Inside means inside the box of one of its pieces. The box of a house also holds some air and ground around it.
+- One structure can be generated many times. The lock counts for all of them, in every dimension.
 - The client does not know where structures are. A block that is refused can vanish or show for a moment before the server puts it back.
 - Explosions, pistons, machines and projectiles still work in it, and so does a hopper under a chest. Mobs can be fought.
 - What players build inside is protected too. Think of a base in a village before you lock it, and lock it before the world is in use.
@@ -352,7 +350,7 @@ ChaptersEvents.defineStage('mypack:deep_ores', [
 
 ## Mekanism
 
-On Minecraft **1.21** (Chapters **1.x**), with Mekanism installed, `chemical:` entries gate player transfers, JEI, and EMI. Mekanism does not show its chemicals in REI. Without Mekanism, the lines are accepted and index nothing.
+With Mekanism installed, `chemical:` entries gate player transfers, JEI, and EMI. Mekanism does not show its chemicals in REI. Without Mekanism, the lines are accepted and index nothing.
 
 While a chemical is locked with `preventTransfer`, the player cannot:
 
@@ -371,8 +369,6 @@ These still work:
 - **Burning it** in a jetpack, a flamethrower or a scuba tank that already holds it. Lock the item.
 - The bucket mode of the fluid tank **item**, which takes and places fluids in the world. Lock the item.
 - FramedBlocks camouflage, which takes a chemical out of the held item.
-
-On Minecraft **26** (Chapters **2.x**), chemical gating is not compiled in. `chemical:` entries do nothing. Items, fluids, recipes, and dimensions still lock.
 
 ## Who needs the mod installed
 

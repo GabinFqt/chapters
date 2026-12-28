@@ -335,7 +335,7 @@
           "default": true
         },
         "preventSpawn": {
-          "description": "Entities: no spawn by the game, by a spawner or with new terrain while the nearest player does not have the stage. On by default.",
+          "description": "Entities: no spawn by the game or by a spawner while the nearest player does not have the stage. On by default.",
           "type": "boolean",
           "default": true
         },

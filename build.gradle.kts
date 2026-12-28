@@ -5,6 +5,7 @@ import java.nio.file.Path
 plugins {
     java
     eclipse
+    `maven-publish`
     id("net.neoforged.moddev") version "2.0.74"
     id("me.modmuss50.mod-publish-plugin") version "2.2.0"
     id("com.diffplug.spotless") version "8.12.0"
@@ -784,6 +785,63 @@ publishMods {
             optional { slug = "ftb-library-forge" }
             optional { slug = "ftb-teams-forge" }
             optional { slug = "ftb-quests-forge" }
+        }
+    }
+}
+
+// The pages of the API for other mods, in the documentation site and next to the jar on Maven.
+val apiJavadoc = tasks.register<Javadoc>("apiJavadoc") {
+    group = "documentation"
+    description = "Javadoc of com.gabinx.chapters.api, the only stable packages."
+    val main = sourceSets.main.get()
+    source = main.java.matching { include("com/gabinx/chapters/api/**") }
+    classpath = main.compileClasspath + main.output
+    setDestinationDir(layout.buildDirectory.dir("docs/api").get().asFile)
+    title = "Chapters ${project.property("mod_version")} API"
+    (options as StandardJavadocDocletOptions).apply {
+        encoding = "UTF-8"
+        addStringOption("Xdoclint:all,-missing", "-quiet")
+        addBooleanOption("notimestamp", true)
+    }
+}
+val apiJavadocJar = tasks.register<Jar>("apiJavadocJar") {
+    archiveClassifier = "javadoc"
+    from(apiJavadoc)
+}
+val mainSourcesJar = tasks.register<Jar>("mainSourcesJar") {
+    archiveClassifier = "sources"
+    from(sourceSets.main.get().allSource)
+}
+
+// GitHub Packages, for mods that compile against Chapters. Three files and not the "java" component: its pom would make
+// every mod of the dev runs (JEI, KubeJS, FTB) a dependency.
+publishing {
+    publications.create<MavenPublication>("mod") {
+        artifactId = property("mod_id").toString()
+        artifact(tasks.jar)
+        artifact(mainSourcesJar)
+        artifact(apiJavadocJar)
+        pom {
+            name = property("mod_name").toString()
+            description = property("mod_description").toString()
+            url = "https://github.com/GabinFqt/chapters"
+            licenses {
+                license {
+                    name = "MIT"
+                    url = "https://github.com/GabinFqt/chapters/blob/main/LICENSE"
+                }
+            }
+            scm { url = "https://github.com/GabinFqt/chapters" }
+        }
+    }
+    // Only release.yml publishes, on a version tag. Anywhere else there is no repository to publish to.
+    if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+        repositories.maven("https://maven.pkg.github.com/GabinFqt/chapters") {
+            name = "GitHubPackages"
+            credentials {
+                username = providers.environmentVariable("GITHUB_ACTOR").orNull
+                password = providers.environmentVariable("GITHUB_TOKEN").orNull
+            }
         }
     }
 }

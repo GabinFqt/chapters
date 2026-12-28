@@ -1,0 +1,44 @@
+[stage]
+id = "iron_age"
+display_name = "&6Iron Age"
+description = "Smelt iron to unlock iron tools and basic industrial blocks."
+icon = "minecraft:iron_pickaxe"
+unlock_message = "&6Iron Age unlocked."
+dependency = "stone_age"
+
+[display]
+frame = "task"
+
+[items]
+locked = ["id:minecraft:iron_pickaxe", "minecraft:shield", "mod:create", "tag:c:ingots/steel", "#c:gems", "name:netherite"]
+always_unlocked = ["id:create:wrench"]
+
+[blocks]
+locked = ["minecraft:anvil"]
+always_unlocked = []
+
+[recipes]
+locked_ids = ["id:minecraft:blaze_powder"]
+locked_items = ["id:minecraft:bucket"]
+
+[screens]
+locked = ["id:minecraft:crafting_table", "id:mypack:backpack"]
+
+[mobs]
+locked_spawns = ["id:minecraft:creeper"]
+
+[structures]
+locked_entry = ["id:minecraft:stronghold", "tag:minecraft:village"]
+
+[loot]
+locked = ["id:minecraft:saddle"]
+
+[enchants]
+locked = ["id:minecraft:mending"]
+
+[crops]
+locked = []
+
+[[triggers]]
+type = "advancement"
+advancement = "minecraft:story/smelt_iron"

@@ -49,10 +49,10 @@ Several `defineStage` calls in the same load are applied together.
 | `'fluid:minecraft:lava'` | One fluid |
 | `'fluid:#minecraft:water'` | Fluid tag |
 | `'fluid:@create'` | Fluids from that mod only |
-| `'chemical:mekanism:hydrogen'` | One Mekanism chemical. Indexed on **1.21** when Mekanism is installed. On **26**, the line is accepted and locks nothing |
-| `'chemical:#mekanism:dirty'` | Chemical tag (same 1.21 rule) |
+| `'chemical:mekanism:hydrogen'` | One Mekanism chemical, when Mekanism is installed. Without it the line is accepted and locks nothing |
+| `'chemical:#mekanism:dirty'` | Chemical tag |
 | `'chemical:@mekanism'` | Chemicals from that mod only |
-| `'recipe:minecraft:diamond_pickaxe'` | That recipe id. Vanilla grid, vanilla stations and JEI. The output item stays free unless you also lock the item |
+| `'recipe:minecraft:diamond_pickaxe'` | That recipe id: the crafting grid, the vanilla stations, the terminals of AE2, the machines of Mekanism and Create, and the recipe viewers. The output item stays free unless you also lock the item |
 | `'recipe:@create'` | Every recipe id of that mod |
 | `'recipe_type:minecraft:smelting'` | Every recipe of that type |
 | `'dimension:minecraft:the_nether'` | One dimension |

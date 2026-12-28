@@ -1,5 +1,6 @@
 package com.gabinx.chapters;
 
+import com.gabinx.chapters.authoring.StageDrafts;
 import com.gabinx.chapters.command.ChaptersCommand;
 import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
@@ -81,6 +82,7 @@ public final class Chapters {
         BlockLockHandler.register(NeoForge.EVENT_BUS);
         StructureLockHandler.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(ScreenLockHandler::onOpened);
+        NeoForge.EVENT_BUS.addListener(StageDrafts::onMenuOpened);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onCrafted);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onServerTick);
         NeoForge.EVENT_BUS.addListener(LoadingProblems::onServerAboutToStart);

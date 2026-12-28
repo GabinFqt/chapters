@@ -87,8 +87,6 @@ public final class HookCheck {
             new HookedClass("RecipeManagerMixin", "net.minecraft.world.item.crafting.RecipeManager", null, List.of(
                     new Hook("chapters$hideLockedRecipe", GENERIC_GATE),
                     new Hook("chapters$hideLockedRecipes", GENERIC_GATE))),
-            new HookedClass("ServerLevelMixin", "net.minecraft.server.level.ServerLevel", null, List.of(
-                    new Hook("chapters$leaveOutLockedMobs", "keeping locked entities out of new terrain and structures"))),
             new HookedClass("ServerGamePacketListenerImplMixin", "net.minecraft.server.network.ServerGamePacketListenerImpl", null, List.of(
                     new Hook("chapters$dropLockedBeforeRecipe",
                             "filling a crafting grid from the recipe book with a locked item (the inventory check still runs every second)"),

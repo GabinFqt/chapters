@@ -17,6 +17,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.animal.MushroomCow;
 import net.minecraft.world.entity.animal.Wolf;
@@ -32,6 +33,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -182,18 +184,18 @@ public class EntityGameTests {
 
     /** A spawner and a trial spawner that make a cow on one block, and a cow that comes with a new chunk. */
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
-    public static void lockedEntity_doesNotComeFromSpawnersOrNewTerrain(GameTestHelper helper) {
+    public static void lockedEntity_doesNotComeFromSpawnersButComesWithTheTerrain(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
         helper.setBlock(GRASS.below(), Blocks.GRASS_BLOCK);
 
         helper.assertTrue(cowsFromSpawner(helper) == 0, "a spawner made a cow for a player without the stage");
         helper.assertTrue(cowsFromTrialSpawner(helper) == 0, "a trial spawner made a cow for a player without the stage");
-        helper.assertTrue(cowsFromTerrain(helper) == 0, "a cow came with the terrain for a player without the stage");
+        helper.assertTrue(cowsFromTerrain(helper, MobSpawnType.CHUNK_GENERATION) == 1, "new terrain lost its cow for good");
+        helper.assertTrue(cowsFromTerrain(helper, MobSpawnType.STRUCTURE) == 1, "a structure lost its cow for good");
         E2eSupport.grant(player, E2eStages.BEASTS);
         helper.assertTrue(cowsFromSpawner(helper) > 0, "no cow from a spawner next to a player with the stage");
         helper.assertTrue(cowsFromTrialSpawner(helper) == 1, "no cow from a trial spawner next to a player with the stage");
-        helper.assertTrue(cowsFromTerrain(helper) == 1, "no cow with the terrain next to a player with the stage");
         helper.succeed();
     }
 
@@ -222,9 +224,13 @@ public class EntityGameTests {
         return cows;
     }
 
-    private static int cowsFromTerrain(GameTestHelper helper) {
+    /** The two steps that the game takes: the event while the terrain is made, then the way into the world. */
+    private static int cowsFromTerrain(GameTestHelper helper, MobSpawnType type) {
         Cow cow = EntityType.COW.create(helper.getLevel());
         cow.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(GRASS)));
+        EventHooks.finalizeMobSpawn(
+                cow, helper.getLevel(), helper.getLevel().getCurrentDifficultyAt(cow.blockPosition()), type, null);
+        helper.assertFalse(cow.isSpawnCancelled(), "a cow that comes by " + type + " should not be refused");
         helper.getLevel().addWorldGenChunkEntities(Stream.of(cow));
         return removeCows(helper, GRASS.east(2));
     }

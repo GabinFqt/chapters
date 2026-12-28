@@ -56,14 +56,14 @@ Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse
 | `preventPickup` | Items | No picking the item up off the ground, including an arrow or a trident stuck in a block |
 | `dropFromInventory` | Items, and filled buckets of a locked fluid | Dropped from the inventory, about once a second, and again when the stage is removed. The stack on the cursor and the content of carried containers count too, and a locked stack cannot be moved in a menu |
 | `preventUse` | Items | The player cannot use it, place it, hit or break with it, wear it, or keep it in the offhand |
-| `preventCraft` | Items, recipe ids | The vanilla crafting grid will not produce it |
+| `preventCraft` | Items, recipe ids | The vanilla crafting grid and the terminals of AE2 will not produce it |
 | `preventStationCraft` | Items, recipe ids, fluids, chemicals | The smithing table, stonecutter, furnaces, campfire, brewing stand, Crafter, the [machines of Mekanism and Create](Limits#machines-of-mekanism-and-create), and most [machines of other mods](Limits#machines-of-other-mods) will not produce it. Only while `preventCraft` is on too |
-| `hideInViewers` | Items, fluids, chemicals, recipes | Hidden in JEI, EMI and REI. Its first name, `hideInJei`, still works |
+| `hideInViewers` | Items, fluids, chemicals, recipes | Hidden in the recipe viewers: JEI, EMI and REI. Its first name, `hideInJei`, still works |
 | `preventTransfer` | Fluids, chemicals | The player cannot place, fill, or transfer it (buckets, glass bottles, cauldrons, and tanks) |
 | `preventTravel` | Dimensions | Travel is cancelled, and a player already inside is sent back to the Overworld |
 | `preventAttack` | Entities | The player deals no damage to it: by hand, with a projectile or an explosion of theirs, or through their pet |
 | `preventInteract` | Entities, blocks, structures | No right click on it. Entities: no trading, taming, riding, feeding, shearing, or milking. Blocks: no answer to a click, so no screen, and no tool or other item works on it. Another block can still be put against it. Structures: the same for each block inside |
-| `preventSpawn` | Entities | It does not spawn while the nearest player lacks the stage: naturally, from a spawner, or with new terrain and structures |
+| `preventSpawn` | Entities | It does not spawn while the nearest player lacks the stage: naturally, or from a spawner |
 | `preventLoot` | Items, filled buckets of a locked fluid, structures | **Off by default.** Taken out of the loot the player causes: chests, mob drops, fishing, ores. On a structure: its chests, pots and suspicious blocks give nothing |
 | `preventPlace` | Blocks, structures | The player cannot place the block, from either hand, or make it with a tool. Structures: no block and no bucket inside |
 | `preventBreak` | Blocks, structures | The player cannot break it, by hand or with a tool. Structures: nothing inside |
@@ -90,7 +90,7 @@ A filled bucket of a locked **fluid** is not covered here: `preventTransfer` on 
 
 One player decides: the one **nearest** to the place. Their stages count, and with FTB Teams those of their team. A player with the stage who stands further away changes nothing. In creative, the nearest player lets everything spawn.
 
-It is asked once, when the mob would appear: naturally, from a spawner, or with new terrain and its structures. A mob that already stands there stays. Spawn eggs, commands, and the other ways a mob appears are free: see [[Limits]].
+It is asked once, when the mob would appear: naturally, or from a spawner. A mob that already stands there stays, and so does one that comes with new terrain or a structure: it is made only once. Spawn eggs, commands, and the other ways a mob appears are free: see [[Limits]].
 
 ### What `preventLoot` does
 
@@ -168,7 +168,7 @@ Every entry accepts every flag name. Handlers ignore the ones that are not their
 | --- | --- |
 | Item (`'minecraft:…'`, `'#tag'`, `'@mod'`) | `preventPickup`, `dropFromInventory`, `preventUse`, `preventCraft`, `preventStationCraft`, `hideInViewers`, `preventLoot` |
 | Fluid (`'fluid:…'`) | `preventTransfer`, `preventStationCraft`, `hideInViewers`, `preventLoot`. Filled buckets follow the fluid for the inventory drop, for loot and for JEI |
-| Chemical (`'chemical:…'`, 1.21 with Mekanism) | `preventTransfer`, `preventStationCraft`, `hideInViewers` |
+| Chemical (`'chemical:…'`, with Mekanism) | `preventTransfer`, `preventStationCraft`, `hideInViewers` |
 | Recipe (`'recipe:…'`) | `preventCraft`, `preventStationCraft`, `hideInViewers` |
 | Dimension (`'dimension:…'`) | `preventTravel` |
 | Entity (`'entity:…'`) | `preventAttack`, `preventInteract`, `preventSpawn` |

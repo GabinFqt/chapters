@@ -49,6 +49,12 @@ public final class StageBook {
         rebuildLocked();
     }
 
+    /** Adds these stages to those of the datapacks, or puts them in place of the ones with the same id. */
+    public synchronized void updateDatapack(Map<ResourceLocation, StageDefinition> changed) {
+        datapackDefinitions.putAll(changed);
+        rebuildLocked();
+    }
+
     /** Replaces both kinds of stages with a single rebuild. */
     public synchronized void replaceAll(
             Map<ResourceLocation, StageDefinition> datapack, Collection<StageDefinition> runtime) {

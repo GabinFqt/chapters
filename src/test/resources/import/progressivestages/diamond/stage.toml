@@ -1,0 +1,6 @@
+[schema]
+version = 4
+
+[stage]
+display_name = "Diamond Age"
+dependencies = ["iron_age", "mypack:nether"]

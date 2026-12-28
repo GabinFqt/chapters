@@ -2,8 +2,6 @@
 
 Chapters notices [FTB Library](https://www.curseforge.com/minecraft/mc-mods/ftb-library-forge), [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams-forge), and [FTB Quests](https://www.curseforge.com/minecraft/mc-mods/ftb-quests-forge) when they are installed. Nothing to register. A missing mod just skips that part.
 
-Works on Minecraft **1.21** (Chapters **1.x**) and **26** (Chapters **2.x**) with a matching FTB build.
-
 For Stage Reward, Stage Task, and Stage Required you need **FTB Library** and **FTB Quests**. **FTB Teams** is only for shared party unlocks.
 
 ---
@@ -27,7 +25,7 @@ Define the stage first ([[KubeJS]] or [[Stages-datapack]]). The id you type in Q
 
 On by default when FTB Teams is installed.
 
-A party shares stages. One member claims a Stage Reward, runs `/chapters add`, or calls `PlayerStages.of(player).add(...)`, and the other online members get it too. JEI and the inventory drop update for them as well.
+A party shares stages. One member claims a Stage Reward, runs `/chapters add`, or calls `PlayerStages.of(player).add(...)`, and the other online members get it too. The recipe viewers and the inventory drop update for them as well.
 
 A solo player keeps stages on their own personal team until they join a party.
 
@@ -57,7 +55,7 @@ To let them leave with a copy of all the stages of the party, set this in `confi
 
 This was the default in Chapters 1.9. A config file that already has the option keeps its value.
 
-You can change the option at any time: it is read when a player leaves. Stages earned in a party before Chapters 1.9 were not recorded as anybody's own, so for those parties only the stages from before the party count.
+You can change the option at any time: it is read when a player leaves. Stages earned in a party before Chapters 1.9 (2.10 on Minecraft 26) were not recorded as anybody's own, so for those parties only the stages from before the party count.
 
 ### Stages that require others
 

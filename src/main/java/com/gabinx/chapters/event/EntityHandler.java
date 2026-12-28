@@ -21,12 +21,9 @@ import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.stream.Stream;
-
 /**
  * Locks on entity types: no damage from the player ({@code preventAttack}), no right click ({@code preventInteract}), no
- * spawn next to the player ({@code preventSpawn}), whether the game, a spawner or new terrain makes it. An entity in no
- * stage costs one hash lookup.
+ * spawn next to the player ({@code preventSpawn}), by the game or a spawner. An entity in no stage costs one hash lookup.
  */
 public final class EntityHandler {
     private EntityHandler() {
@@ -121,19 +118,12 @@ public final class EntityHandler {
      * their reward for mobs that nobody fought.
      */
     private static void onSpawnerSpawn(FinalizeSpawnEvent event) {
-        // Structures fire this too, on the threads that make the terrain.
+        // Only what tries again later. New terrain and structures make their mobs once: one that is refused for whoever was
+        // near would be gone for everybody. They fire this too, on the threads that make the terrain.
         if (event.getSpawnType() == MobSpawnType.SPAWNER
                 && refusesSpawnAt(event.getLevel().getLevel(), event.getX(), event.getY(), event.getZ(), event.getEntity().getType())) {
             event.setSpawnCancelled(true);
         }
-    }
-
-    /** What new terrain comes with, in a structure or not. Once per mob, when its chunk enters the world. */
-    public static Stream<Entity> withoutLockedMobs(ServerLevel level, Stream<Entity> entities) {
-        if (StageManager.get().book().hasNoLocks(ContentKind.ENTITY)) {
-            return entities;
-        }
-        return entities.filter(entity -> !refusesSpawnAt(level, entity.getX(), entity.getY(), entity.getZ(), entity.getType()));
     }
 
     /** Same rule as {@link #refusesSpawn}, where the game has no player at hand. Only a listed type makes it look for one. */

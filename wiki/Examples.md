@@ -18,7 +18,7 @@ Lock netherite until the stage exists.
 ChaptersEvents.defineStage('mypack:netherite', ['minecraft:netherite_ingot'])
 ```
 
-Until the player has `mypack:netherite`, the ingot is hidden in JEI, cannot be picked up, is dropped from the inventory, and will not craft on the vanilla grid.
+Until the player has `mypack:netherite`, the ingot is hidden in JEI, EMI and REI, cannot be picked up, is dropped from the inventory, and cannot be crafted.
 
 ```
 /chapters add Steve mypack:netherite
@@ -37,7 +37,7 @@ ChaptersEvents.defineStage('mypack:iron_age', [
 ])
 ```
 
-`@create` covers that mod's items and fluids (and Mekanism chemicals, on 1.21). Dimensions need their own line. Create machines can still craft other unlocked items: see [[Limits]].
+`@create` covers that mod's items and fluids (and Mekanism chemicals). Dimensions need their own line. Create machines can still craft other unlocked items: see [[Limits]].
 
 ---
 
@@ -73,7 +73,7 @@ Every item in `#minecraft:swords` at the time the stage is loaded. `/chapters re
 ChaptersEvents.defineStage('mypack:no_lava', ['fluid:minecraft:lava'])
 ```
 
-The player cannot place lava or move it with a bucket or a tank. JEI hides it. A pipe can still move it ([[Limits]]).
+The player cannot place lava or move it with a bucket or a tank. JEI, EMI and REI hide it. A pipe can still move it ([[Limits]]).
 
 Fluid only, without the mod's items: `'fluid:@create'`. The bare `'@create'` form locks items and fluids together.
 
@@ -87,9 +87,9 @@ ChaptersEvents.defineStage('mypack:no_diamond_pick', [
 ])
 ```
 
-That recipe id will not craft on the vanilla grid or a vanilla station, and JEI hides it. A diamond pickaxe obtained another way still works. To lock the item too, add `'minecraft:diamond_pickaxe'` on this stage or another one.
+That recipe id will not craft on the vanilla grid or a vanilla station, and JEI, EMI and REI hide it. A diamond pickaxe obtained another way still works. To lock the item too, add `'minecraft:diamond_pickaxe'` on this stage or another one.
 
-The machines of Mekanism and Create refuse it too, on 1.21. Those of other mods are not covered by a recipe lock. See [[Limits]].
+The terminals of Applied Energistics 2 and the machines of Mekanism and Create refuse it too. Most of those of other mods do too, for the player who placed them. See [[Limits]].
 
 ---
 
@@ -121,9 +121,22 @@ Villagers cannot be hurt or traded with, and those of a village are still there.
 
 ---
 
+## One machine
+
+```js
+ChaptersEvents.defineStage('mypack:ore_doubling', [
+  'screen:mekanism:enrichment_chamber',
+  'block:mekanism:enrichment_chamber'
+])
+```
+
+The player cannot open the machine, place it or break it. The item stays free: add `'mekanism:enrichment_chamber'` to lock it too. `/chapters why screen` completes the ids of the screens. What a machine still does without the player: [[Limits]].
+
+---
+
 ## Mekanism hydrogen
 
-Minecraft **1.21** only, with Mekanism installed. On Minecraft **26** the line is accepted and locks nothing.
+With Mekanism installed. Without it, and on Minecraft 26, the line is accepted and locks nothing.
 
 ```js
 ChaptersEvents.defineStage('mypack:hydrogen', ['chemical:mekanism:hydrogen'])

@@ -25,7 +25,6 @@
     "RecipeCacheMixin",
     "RecipeManagerMixin",
     "ServerGamePacketListenerImplMixin",
-    "ServerLevelMixin",
     "ServerPlayerMixin",
     "SmithingMenuMixin",
     "StonecutterMenuMixin",

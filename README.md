@@ -71,7 +71,7 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 | `/chapters problems` | What is wrong with the stages: broken files, wrong ids, locks that do not work. Click to copy |
 | `/chapters list` | Every stage, and how many online players have it |
 | `/chapters list <player>` | Stages that player has |
-| `/chapters info <stage>` | Where the stage comes from, how much it locks, and who has it online |
+| `/chapters info <stage>` | Where the stage comes from, what it requires, how much it locks, and who has it online |
 | `/chapters check <player> <stage>` | `true` or `false` |
 | `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`), then reports broken files and problems |
 

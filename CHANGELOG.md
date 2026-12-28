@@ -3,12 +3,12 @@
 Client and server need this same version: the lock list is sent in a new way.
 
 ## Stages
-- **Stages in order**: `requires` on a stage refuses it until the player has the stages you name.
+- **Stages in order**: `requires` on a stage refuses it until the player or their FTB team has the stages you name. `/chapters add` says which ones are missing.
 - **Several stages together**: `withStages` on an entry unlocks it only when the player has all of them, not any one.
 - **One potion, one enchanted book**: an entry with `components` or `predicates` locks only the stacks that match.
 - **Leave something out**: `!create:wrench` next to `@create` or a `#tag` keeps that item free.
 - **Recipes by mod or type**: `recipe:@create` and `recipe_type:create:crushing`, or `recipe_types` in a stage file.
-- All of this works in stage files and in KubeJS, and the log names the mistakes.
+- All of this works in stage files and in KubeJS. The log names the mistakes, and messages, tooltips, `/chapters why` and `/chapters info` explain the result.
 
 ## Easier to understand
 - **Players read which stage they need**: a refusal says `(needs Iron Age)`, and so do the tooltip of a locked item and Jade. New refusal messages for pickup and fluids.

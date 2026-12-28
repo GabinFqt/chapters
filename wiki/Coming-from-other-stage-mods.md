@@ -43,6 +43,9 @@ Chapters has no editor in the game.
 | A list of known stages, such as `known_stages.json` in Game Stages Reborn | No list. A stage exists as soon as a script or a file defines it |
 | `/gamestage add <player> <stage>` (GameStages README) | `/chapters add <player> mypack:iron_age`. There are `remove`, `check` and `list` too |
 | An item, a tag, a whole mod | `'minecraft:iron_ingot'`, `'#minecraft:swords'`, `'@create'` |
+| A whole mod except one item | `'@create'` and `'!create:wrench'`, from 1.10 |
+| One potion or one enchanted book | An entry with `components` or `predicates`, from 1.10: [[Stages-datapack]] |
+| A stage that comes after another | `requires`, from 1.10: [[Stages-datapack]] |
 | A recipe | `'recipe:minecraft:diamond_pickaxe'`, by recipe id. The recipe stays in the game for the others |
 | A dimension | `'dimension:minecraft:the_nether'` |
 | A fluid | `'fluid:minecraft:lava'`, and included in `'@create'` |
@@ -55,7 +58,7 @@ Chapters has no editor in the game.
 
 - **A lock is complete by default.** The item is hidden, cannot be picked up, used or crafted, and leaves the inventory. History Stages lets the player keep a locked item in the main hand, and ProgressiveStages does not drop locked items unless you turn that on. For the same result, turn flags off for a stage or for one entry: [[Restriction-flags]].
 - **Fluids are locked in the game too.** AStages and Decursio Stages only hide them in recipe viewers. In Chapters, a player cannot fill, place or move a locked fluid by hand either, unless you write `preventTransfer: false`.
-- **Several stages on one item mean "any one of them".** Another Stages and Stagelock can also ask for all of them. Chapters cannot.
+- **Several stages on one item mean "any one of them"**, unless you ask for all of them. Another Stages and Stagelock can do that too. Here, write `withStages` on the entry, from 1.10: `{ id: 'minecraft:beacon', withStages: ['mypack:nether'] }`. See [[Stages-datapack]].
 - **Machines of other mods still craft a locked recipe.** Vanilla furnaces and the Crafter follow the player who placed them. Another Stages also locks recipes in the machines of many mods, and History Stages does it for its server-wide stages. Here, lock the item as well. See [[Limits]].
 - **Players read the name of the stage** when something is refused, and in the tooltip. Set it with `name`, or keep it secret with `hidden`: [[Stages-datapack]].
 

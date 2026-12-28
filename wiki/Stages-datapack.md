@@ -146,12 +146,12 @@ From 1.10.
 While the player lacks one of these stages, this one is **refused**: `/chapters add`, a script, an FTB Quests reward and another mod get "no", and the log names what is missing. It is not kept for later, so give it again once the player has the others.
 
 - With FTB Teams, the stages of the team count.
-- The rule is only read when a stage is given. A player who loses `stone_age` later keeps this stage, and so do players who had it before you wrote the rule.
-- A stage that another mod writes straight into the FTB team, such as an FTB Quests Stage Reward set as a **team** reward, does not pass through Chapters and is not refused.
+- The rule is only read when a stage is given. A player who loses `stone_age` later keeps this stage, and so do players who had it before you wrote the rule. A player who joins a party brings all their stages.
+- An FTB Quests Stage Reward set as a **team** reward follows the rule too: Chapters takes the stage out of the team again at once. The quest reward itself is spent, so make the quest depend on the one that gives `stone_age`.
 
 ## A name for players
 
-When a lock refuses something, the player reads which stage is needed: `You cannot use this item yet: Iron Pickaxe (needs Iron Age)`. The tooltip of a locked item says it too, and Jade for a block.
+When a lock refuses something, the player reads which stage is needed: `You cannot use this item yet: Iron Pickaxe (needs Iron Age)`. The tooltip of a locked item says it too, and Jade for a block. Stages that only work together are named together: `(needs Nether and Ocean)`.
 
 ```json
 {

@@ -42,7 +42,7 @@ They sync the clients and check inventories and dimensions themselves. With FTB 
 
 `getStage` returns a `StageInfo`: its `id()`, what it `requires()`, and its `entries(LockKind.ITEM)`, with for each the text, the active `LockFlag`s, `withStages`, and the components. It is a read-only copy of what the pack wrote. Tags are not resolved in it: to know what is locked, use the queries below. It replaces `getDefinition`, which is deprecated because it returns an internal type.
 
-`addTeamStage` returns `ADDED`, `ALREADY_PRESENT`, or `UNAVAILABLE` when nothing could be stored, so you can try again later. A player's personal team has the player's id, also while they are in a party: pass the party's id to reach the party. Without FTB Teams, or with `syncWithFtbTeams` off, pass the id of an online player.
+`addTeamStage` returns `ADDED`, `ALREADY_PRESENT`, or `UNAVAILABLE` when nothing could be stored, so you can try again later. That is also the answer while the team lacks a stage that this one `requires`: `getStage(id)` tells which ones it names, and the log says which one is missing. A player's personal team has the player's id, also while they are in a party: pass the party's id to reach the party. Without FTB Teams, or with `syncWithFtbTeams` off, pass the id of an online player.
 
 ## Events
 
@@ -103,7 +103,7 @@ public static final LockKind SPELL = LockKind.builder("spell", LockCatalog.ofReg
 
 Call `register()` in the **constructor of your mod**, on both sides. Later it throws, because the list of kinds is closed before the first lock is read. It also throws when the prefix is taken.
 
-The pack author then writes `"spells": ["mymod:fireball", "#mymod:fire", "@othermod", "!mymod:spark"]`, or `'spell:mymod:fireball'` in KubeJS. Flags, `withStages`, exclusions, the report of mistakes and `/reload` work without more code.
+The pack author then writes `"spells": ["mymod:fireball", "#mymod:fire", "@othermod", "!mymod:spark"]`, or `'spell:mymod:fireball'` in KubeJS. Flags, `withStages`, exclusions, the report of mistakes and `/reload` work without more code. An editor that uses the JSON schema of Chapters underlines the key all the same: the schema only knows the lists of Chapters itself.
 
 | Part | What it does |
 | --- | --- |

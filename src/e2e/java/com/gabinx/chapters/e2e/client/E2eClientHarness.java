@@ -47,8 +47,9 @@ import java.util.regex.Pattern;
 
 /**
  * Drives a fresh creative world through the JEI rows of the flags protocol, through {@link EmiScript} when EMI is
- * installed, or through {@link ChemicalScript} when Mekanism is. With a server to join it runs {@link DedicatedScript}
- * instead, without a world of its own. Writes {@code e2e-report.md}. The process exits 0 only when every row passes.
+ * installed, or through {@link ChemicalScript} when Mekanism is. The runs with a large pack use
+ * {@link LargePackScript}. With a server to join it runs {@link DedicatedScript} instead, without a world of its own.
+ * Writes {@code e2e-report.md}. The process exits 0 only when every row passes.
  */
 public final class E2eClientHarness {
     private static final String WORLD_NAME = "flags-e2e";
@@ -56,6 +57,8 @@ public final class E2eClientHarness {
     private static final boolean EMI = ModList.get().isLoaded("emi");
     /** Takes the pictures of the store pages instead of testing. */
     private static final boolean GALLERY = Boolean.getBoolean("chapters.e2e.gallery");
+    /** Times the recipe viewer on the pack of {@code generateE2eLargePack} instead of testing. */
+    private static final boolean LARGE = Boolean.getBoolean("chapters.e2e.large");
     private static final Pattern RUNTIME_COUNT = Pattern.compile("at runtime: (\\d+)");
     private static final Pattern REFRESH_MS = Pattern.compile("(\\d+) ms");
 
@@ -226,6 +229,10 @@ public final class E2eClientHarness {
     private static void buildScript() {
         if (GALLERY) {
             GalleryScript.build(EMI);
+            return;
+        }
+        if (LARGE) {
+            LargePackScript.build(EMI);
             return;
         }
         if (ModList.get().isLoaded("mekanism")) {

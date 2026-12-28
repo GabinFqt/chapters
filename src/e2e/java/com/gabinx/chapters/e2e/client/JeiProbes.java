@@ -62,6 +62,10 @@ public final class JeiProbes {
         return recipeVisible(RecipeTypes.CRAFTING, recipeId, output);
     }
 
+    public static boolean smithingRecipeVisible(ResourceLocation recipeId, Item output) {
+        return recipeVisible(RecipeTypes.SMITHING, recipeId, output);
+    }
+
     public static boolean spyglassRecipeVisible() {
         return craftingRecipeVisible(ResourceLocation.fromNamespaceAndPath("minecraft", "spyglass"), Items.SPYGLASS);
     }

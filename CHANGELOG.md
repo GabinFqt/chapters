@@ -36,6 +36,7 @@ Client and server need this same version: the lock list is sent in a new way.
 ## Just Enough Items
 - **No more freeze at login**: on a pack with 20 000 locked items, they leave JEI over several frames. Before, one frame took 0.2 to 0.5 s.
 - **One potion, one enchanted book**: a lock on some stacks of an item now hides these stacks and their recipes in JEI too, like in REI.
+- When a new version of JEI or EMI changes inside, Chapters hides the same content in a slower way, and says so in chat and in `/chapters problems`.
 
 ## Closed ways around a lock
 - **Mekanism machines**: they refuse a locked recipe, or one that makes a locked item, fluid or chemical, for the player who placed them. Factories, the Thermal Evaporation Plant, the Robit and the Formulaic Assemblicator too. Machines from before this version follow their Mekanism owner, so they are locked as well.
@@ -49,6 +50,8 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Campfire and brewing stand**: craft locks now cover them. A campfire follows the player who cooks, a brewing stand the player who placed it. Brewing stands placed before this version are not locked.
 
 ## Changed
+- **NeoForge 21.1.166** or later is enough. Chapters asked for 21.1.264 before.
+- **Versions of other mods**: the game now warns at startup when JEI, EMI, REI, Jade, KubeJS, an FTB mod, Mekanism, Create, AE2 or Curios has a version that Chapters does not support. It starts all the same, and Chapters leaves that mod alone. The versions are in [Limits](https://github.com/GabinFqt/chapters/wiki/Limits#versions-of-other-mods).
 - **Creative**: no lock applies to a player in creative or spectator any more. Before, only the use, wearing and menu locks were off.
 - **Leaving a party**: `keepPartyStagesOnLeave` is now off by default. A player who leaves an FTB party keeps their own stages, not a copy of what the others earned. A config file that already has the option keeps its value.
 
@@ -74,7 +77,8 @@ Client and server need this same version: the lock list is sent in a new way.
 - `LockKind.ENTITY`, and four new `LockFlag`s: `PREVENT_ATTACK`, `PREVENT_INTERACT`, `PREVENT_SPAWN`, `PREVENT_LOOT`.
 - **New kinds of content**: a mod can add its own with `LockKind`, and packs lock it like items.
 - **Machines**: `MachineGate` tells a mod whether the player who placed a machine may craft a recipe or an output. `coversRecipeTypes` takes its recipe types out of the report of open recipes.
-- `ChaptersAPI.getStage` describes a stage with a type of the API. `getDefinition` still works and is deprecated.
+- **Extensions**: with `ChaptersExtensions`, a mod adds player slots, stages, its own teams, or something to do after a change.
+- `ChaptersAPI.getStage` describes a stage with a type of the API. The deprecated `getDefinition`, `syncAll`, `syncStages`, `syncStageIndicesToPlayer` and `broadcastStageIndices` are gone: every change syncs by itself.
 - Lock queries take an `ItemStack`, and see locks on components.
 
 ## Under the hood

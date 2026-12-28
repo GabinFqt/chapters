@@ -2,9 +2,9 @@
 
 Other mods can grant stages, react to stage changes, and ask what is locked.
 
-Only `com.gabinx.chapters.api` and `com.gabinx.chapters.api.event` are stable. They keep their signatures for the whole **1.x** line. Everything else is internal and can change in any release. Methods marked `@Deprecated` still work, but you do not need them.
+Only `com.gabinx.chapters.api`, `api.event` and `api.extension` are stable. They keep their signatures for the whole **1.x** line. Everything else is internal and can change in any release.
 
-The events, the lock queries, `addTeamStage`, and `ChaptersClientAPI` need version **1.8** or later. `getStage`, `LockKind`, `MachineGate` and the queries that take an `ItemStack` need **1.10**.
+The events, the lock queries, `addTeamStage`, and `ChaptersClientAPI` need version **1.8** or later. `getStage`, `LockKind`, `MachineGate`, `ChaptersExtensions` and the queries that take an `ItemStack` need **1.10**.
 
 ## Dependency
 
@@ -40,7 +40,7 @@ Use a **1.x** version for Minecraft 1.21. If Chapters is optional for your mod, 
 
 They sync the clients and check inventories and dimensions themselves. With FTB Teams, they read and write the team. See [[FTB-integration]].
 
-`getStage` returns a `StageInfo`: its `id()`, what it `requires()`, and its `entries(LockKind.ITEM)`, with for each the text, the active `LockFlag`s, `withStages`, and the components. It is a read-only copy of what the pack wrote. Tags are not resolved in it: to know what is locked, use the queries below. It replaces `getDefinition`, which is deprecated because it returns an internal type.
+`getStage` returns a `StageInfo`: its `id()`, what it `requires()`, and its `entries(LockKind.ITEM)`, with for each the text, the active `LockFlag`s, `withStages`, and the components. It is a read-only copy of what the pack wrote. Tags are not resolved in it: to know what is locked, use the queries below. It replaces `getDefinition`, which showed an internal type and is gone in 1.10, with `syncAll`, `syncStages`, `syncStageIndicesToPlayer` and `broadcastStageIndices`: every change syncs by itself.
 
 `addTeamStage` returns `ADDED`, `ALREADY_PRESENT`, or `UNAVAILABLE` when nothing could be stored, so you can try again later. That is also the answer while the team lacks a stage that this one `requires`: `getStage(id)` tells which ones it names, and the log says which one is missing. A player's personal team has the player's id, also while they are in a party: pass the party's id to reach the party. Without FTB Teams, or with `syncWithFtbTeams` off, pass the id of an online player.
 
@@ -192,3 +192,20 @@ if (refused) {
 ```
 
 Do not take the input of a refused recipe. Do not store the answer in a cache that several machines share: it is only true for one owner.
+
+## Plug in teams, slots or stages
+
+`ChaptersExtensions` takes what your mod adds to the game. Call it in the **constructor of your mod**, on both sides: later it throws. The types are in `api.extension`.
+
+| Call | Use |
+| --- | --- |
+| `registerSlots(player -> handlers)` | Slots your mod gives to players. Chapters throws a locked item out of them, at login and when stages or locks change |
+| `registerStages(source)` | Stages from your mod, such as from its config. `stages()` gives the JSON of each, as in a stage file. Change `revision()` when they change: Chapters asks for that number once a tick |
+| `registerEffects(effects)` | Something to do at once when a player's stages change, or when the locks change. To only hear about stages, use the events |
+| `registerOwnership(ownership)` | Whose stages count for a player, for a mod with its own teams. There can only be one: it throws when another mod, such as FTB Teams, already does it |
+
+```java
+ChaptersExtensions.registerSlots(player -> List.of(MyMod.beltOf(player)));
+```
+
+With `registerOwnership`, your mod stores the stages of its teams. After a change that you make yourself, such as a player who joins a team, call `publishChanges(players)`: clients, inventories and events follow. `view(player)` is read before every lock check, so it must not copy anything.

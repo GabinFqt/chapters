@@ -330,3 +330,29 @@ Everybody: the **server** and **every client**, in the same version. **1.x** on 
 The server decides every lock (pickup, drop, use, craft, travel, player fluid transfer). The client jar hides the content in JEI, EMI and REI, and refuses a locked use at once instead of a moment later.
 
 NeoForge refuses the connection when one side has Chapters and the other does not, or when the two versions do not talk the same way.
+
+## Versions of other mods
+
+On Minecraft **1.21**. Every mod but NeoForge is optional. The whole test suite of Chapters runs on the oldest and on the newest version of this table at each change.
+
+| Mod | Oldest that works | Newest tested | Not from |
+| --- | --- | --- | --- |
+| NeoForge | 21.1.166 | 21.1.264 | |
+| KubeJS | 2101.7.2 (build 193) | 2101.7.2 (build 286) | 2102 |
+| JEI | 19.19 | 19.76.1 | 20 |
+| EMI | 1.1.13 | 1.1.24 | 2 |
+| REI | 16.0.754 | 16.0.799 | 17 |
+| Jade | 15.10.0 | 15.10.6 | 16 |
+| FTB Library | 2101.1.25 | 2101.1.31 | 2102 |
+| FTB Teams | 2101.1.8 | 2101.1.10 | 2102 |
+| FTB Quests | 2101.1.17 | 2101.1.24 | 2102 |
+| Mekanism | 10.7.15 | 10.7.19 | 10.8 |
+| Create | 6.0.8 | 6.0.10 | 6.1 |
+| Applied Energistics 2 | 19.2.4 | 19.2.20 | 20 |
+| Curios | 9.2.0 | 9.5.1 | 10 |
+
+A mod can need a newer NeoForge than Chapters does: Mekanism 10.7.15 needs 21.1.194, and Create 6.0.8 needs 21.1.200.
+
+With a version outside the table, the game warns at startup and starts. Chapters then **leaves that mod alone**: JEI hides nothing, or the machines of Mekanism follow no lock. The locks of the game itself still work. The operators read it in chat at login, and in `/chapters problems`.
+
+Sophisticated Backpacks was tested in version 3.26. Chapters has no code for it, so any version should do.

@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Exact count, so a test that silently stops registering fails CI. Bump it with every GameTest you add or remove.
-      EXPECTED_GAMETESTS: "144"
+      EXPECTED_GAMETESTS: "145"
     steps:
       - uses: actions/checkout@v5
 
@@ -53,6 +53,65 @@ jobs:
           task: runBareGameTestServer
           dir: run-bare
           expected: ${{ env.EXPECTED_BARE_GAMETESTS }}
+
+  # The oldest version of NeoForge and of each other mod that the jar says it works with, from lowest-versions.properties.
+  # Three mods ask for a newer NeoForge than Chapters does.
+  lowest-versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - task: runBareGameTestServer
+            dir: run-bare
+            expected: 3
+          - task: runGameTestServer
+            dir: run-gametest
+            expected: 145
+          - task: runAe2GameTestServer
+            dir: run-ae2
+            expected: 3
+          - task: runMekanismGameTestServer -Pneo=21.1.194
+            dir: run-mek
+            expected: 24
+          - task: runCreateGameTestServer -Pneo=21.1.200
+            dir: run-create
+            expected: 16
+          - task: runCuriosGameTestServer -Pneo=21.1.229
+            dir: run-curios
+            expected: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/gametest
+        with:
+          task: ${{ matrix.task }} -Plowest
+          dir: ${{ matrix.dir }}
+          expected: ${{ matrix.expected }}
+
+  # The recipe viewers on their oldest versions.
+  client-e2e-lowest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - task: runClientE2e
+            dir: run-e2e
+          - task: runClientE2eEmi
+            dir: run-e2e-emi
+          - task: runClientE2eRei
+            dir: run-e2e-rei
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/client
+        with:
+          run: ./gradlew ${{ matrix.task }} -Plowest --no-daemon
+          dir: ${{ matrix.dir }}
+          name: ${{ matrix.dir }}-lowest
 
   client-e2e:
     runs-on: ubuntu-latest

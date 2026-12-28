@@ -6,7 +6,7 @@ A stage is an id you choose, like `mypack:iron_age`. `/chapters`, KubeJS, and th
 
 | Minecraft | Jar | Java |
 | --- | --- | --- |
-| **1.21.1** (NeoForge 21.1.264 or later) | **1.x** | 21 |
+| **1.21.1** (NeoForge 21.1.166 or later) | **1.x** | 21 |
 | **26** (NeoForge 26.1) | **2.x** | 25 |
 
 The jar ships **no** stages. You write them.

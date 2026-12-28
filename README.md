@@ -29,9 +29,9 @@ This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 
 
 You can soften a lock (keep it visible in JEI, EMI and REI, or let the player hold the item). See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
 
-The server and every client need the same version of Chapters, on NeoForge 21.1.264 or later.
+The server and every client need the same version of Chapters, on NeoForge 21.1.166 or later.
 
-Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) works if you do not want scripts. JEI, EMI, REI, FTB Quests, FTB Teams, and Mekanism are optional.
+Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) works if you do not want scripts. JEI, EMI, REI, FTB Quests, FTB Teams, Mekanism, Create, AE2, and Curios are optional: see the [versions that work](https://github.com/GabinFqt/chapters/wiki/Limits#versions-of-other-mods).
 
 ## Example
 
@@ -104,7 +104,7 @@ Depend on the jar from Modrinth Maven (`https://api.modrinth.com/maven`): `maven
 
 ### Development
 
-Requirements: Java 21, NeoForge 21.1.264 or later.
+Requirements: Java 21. Gradle downloads NeoForge and the other mods, in the versions of [`gradle.properties`](gradle.properties).
 
 ```bash
 ./gradlew build
@@ -113,6 +113,10 @@ Requirements: Java 21, NeoForge 21.1.264 or later.
 Wiki sources live in [`wiki/`](wiki/). Keep `wiki/` and [`DESCRIPTION.md`](DESCRIPTION.md) identical on `main` and `26`. Publish with `./scripts/publish-wiki.sh` (needs [`gh`](https://cli.github.com/) auth). Create the wiki's first page on GitHub if `*.wiki.git` is missing.
 
 The rule for which package may use which is in [`stage/package-info.java`](src/main/java/com/gabinx/chapters/stage/package-info.java), and `PackageRulesTest` checks it: the core (`logic`, `stage`) never uses the packages above it.
+
+A warning of the compiler stops the build of the mod (`-Xlint:all -Werror`). The tests and the harness may have some.
+
+The lowest versions of NeoForge and of the other mods are in [`lowest-versions.properties`](lowest-versions.properties). `-Plowest` runs any task with them, and the jobs `lowest-versions` and `client-e2e-lowest` do it on every push. A mod that needs a newer NeoForge gets it with `-Pneo=<version>`. To raise or lower one, change that file and the range in `neoforge.mods.toml`: `VersionRangesTest` compares them.
 
 No mixin may stop the game, or fail in silence. `MixinRulesTest` reads the sources and checks these rules:
 

@@ -38,7 +38,9 @@ To let every player run the first form about themselves, set `playersCanAskWhy =
 
 Run `/chapters problems`, or search `logs/latest.log` for `Lock not enforced`. Another mod can change the same part of the game as Chapters. The game then starts without that lock, and the line says which one it is, such as `locked recipes in the smithing table`. Every other lock still works. Operators are told in chat at login too. Report it with the line and your mod list.
 
-Two more lines can come up in chat. `Could not connect to` names a mod whose version Chapters does not know: what the line says between brackets is off. `Machines of other mods still make locked recipes` is not a failure: see [Machines that still craft](Limits#machines-that-still-craft).
+More lines can come up in chat. `Could not connect to` names a mod whose version Chapters does not know, or does not support: see [the versions that work](Limits#versions-of-other-mods). What the line says is off, and the rest of Chapters works.
+
+`Mods that Chapters can only follow in a slower way` is not a failure either: the same content is hidden, and it takes longer. JEI has no official way to list the add-ons that contribute recipes, and EMI none to hide something while the game runs. When a new version of one of them has changed inside, Chapters does the same work with the official part only. Report it, with the version. `Machines of other mods still make locked recipes` is not a failure: see [Machines that still craft](Limits#machines-that-still-craft).
 
 ## I want the server to refuse to start with a lock missing
 

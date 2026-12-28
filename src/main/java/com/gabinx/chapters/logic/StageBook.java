@@ -115,6 +115,18 @@ public final class StageBook {
         return merged;
     }
 
+    /** Stages that a file defines and that the other kind of definition, from a script or a mod, has changed. */
+    Set<ResourceLocation> replacedFiles() {
+        Set<ResourceLocation> replaced = new LinkedHashSet<>();
+        datapackDefinitions.forEach((id, file) -> {
+            StageDefinition runtime = runtimeDefinitions.get(id);
+            if (runtime != null && !runtime.equals(file)) {
+                replaced.add(id);
+            }
+        });
+        return replaced;
+    }
+
     public synchronized Optional<StageDefinition> get(ResourceLocation stageId) {
         StageDefinition runtime = runtimeDefinitions.get(stageId);
         if (runtime != null) {

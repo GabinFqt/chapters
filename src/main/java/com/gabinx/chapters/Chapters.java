@@ -35,6 +35,7 @@ import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.logging.LogUtils;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
@@ -81,8 +82,10 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onCrafted);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onServerTick);
         NeoForge.EVENT_BUS.addListener(LoadingProblems::onServerAboutToStart);
+        NeoForge.EVENT_BUS.addListener(LoadingProblems::onServerStarted);
         NeoForge.EVENT_BUS.addListener(LoadingProblems::onLogin);
         NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlaced);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, MachineOwnerHandler::onUsed);
         NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlayerSaved);
         NeoForge.EVENT_BUS.addListener(InventoryAuditor::onTick);
         NeoForge.EVENT_BUS.addListener(InventoryAuditor::onGameModeChange);

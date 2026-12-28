@@ -21,7 +21,7 @@ import java.util.stream.Stream;
  * flags that are not booleans. A key that starts with {@code _} is a comment. A list key with another shape is an error for the whole file, because nothing in it can be read.
  */
 public final class StageJsonCheck {
-    private static final List<String> FLAGS = 
+    private static final List<String> FLAGS =
             Arrays.stream(Restriction.values()).flatMap(restriction -> restriction.keys().stream()).toList();
 
     /** These three are public for the test that compares them with {@code schema/chapters-stage.schema.json}. */

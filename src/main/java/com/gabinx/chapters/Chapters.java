@@ -1,6 +1,5 @@
 package com.gabinx.chapters;
 
-import com.mojang.logging.LogUtils;
 import com.gabinx.chapters.command.ChaptersCommand;
 import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
@@ -23,6 +22,7 @@ import com.gabinx.chapters.message.ChaptersMessages;
 import com.gabinx.chapters.message.client.LockTooltip;
 import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
+import com.mojang.logging.LogUtils;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;

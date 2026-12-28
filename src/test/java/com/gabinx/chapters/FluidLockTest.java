@@ -2,8 +2,8 @@ package com.gabinx.chapters;
 
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
-import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.logic.StageBook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

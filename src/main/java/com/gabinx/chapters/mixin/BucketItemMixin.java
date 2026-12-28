@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -48,6 +49,7 @@ public abstract class BucketItemMixin {
             Operation<ItemStack> original
     ) {
         if (LockResolver.isFluidLocked(player, state.getFluidState().getType())) {
+            LockMessages.fluid(player, state.getFluidState().getType());
             return ItemStack.EMPTY;
         }
         return original.call(block, player, level, pos, state);
@@ -67,6 +69,7 @@ public abstract class BucketItemMixin {
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (LockResolver.isFluidLocked(player, this.content)) {
+            LockMessages.fluid(player, this.content);
             cir.setReturnValue(false);
         }
     }

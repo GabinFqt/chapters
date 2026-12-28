@@ -1,9 +1,5 @@
 package com.gabinx.chapters.stage;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParseException;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageBook;
@@ -11,6 +7,10 @@ import com.gabinx.chapters.logic.StageContentCheck;
 import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParseException;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;

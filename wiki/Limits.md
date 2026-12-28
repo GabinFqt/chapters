@@ -89,7 +89,7 @@ With JEI installed, the client uses what the server sends to every player:
 1. The stages this player has
 2. The lock lists from the server (datapack + KubeJS)
 
-Hidden when `hideInJei` is on and the player has none of the stages that list the content:
+Hidden when `hideInViewers` is on and the player has none of the stages that list the content:
 
 - The item, fluid, or chemical
 - The filled bucket of a hidden fluid, when Chapters can resolve that bucket
@@ -100,9 +100,9 @@ The items disappear at once. Their recipes follow over the next client ticks, so
 
 Some mods give JEI a recipe only when it is asked about one precise item, and not in the list of their category. When thousands of items are locked at once, as at login, such a recipe is not hidden. The locked item is, so a player only finds that recipe from a stack they see elsewhere. An older JEI, which cannot list the ingredients of a recipe, is asked about each item instead: slower, and without this gap.
 
-When the player gains a stage that lists the content, JEI shows it again. A recipe with several hidden outputs comes back when the last one is unlocked. Chapters only shows again what it hid itself: a recipe or an item removed from JEI by KubeJS or by another mod stays hidden. Chapters does not keep something hidden after that unlock, even if the stage was defined with `hideInJei: false`.
+When the player gains a stage that lists the content, JEI shows it again. A recipe with several hidden outputs comes back when the last one is unlocked. Chapters only shows again what it hid itself: a recipe or an item removed from JEI by KubeJS or by another mod stays hidden. Chapters does not keep something hidden after that unlock, even if the stage was defined with `hideInViewers: false`.
 
-While still locked, JEI hides the content if **at least one** of its stages has `hideInJei: true`. A stage with `hideInJei: false` leaves it on screen and can still block pickup or crafting.
+While still locked, JEI hides the content if **at least one** of its stages has `hideInViewers: true`. A stage with `hideInViewers: false` leaves it on screen and can still block pickup or crafting.
 
 If JEI shows a locked item, or the reverse, after a `/chapters reload`, reconnect, or toggle `/chapters add` and `remove` once. See [[Troubleshooting]].
 
@@ -110,7 +110,7 @@ On **1.21**, with JEI, Chapters, and Mekanism together, chemical recipes are inc
 
 ## EMI
 
-EMI works the same way on Minecraft **1.21**, from EMI 1.1.13. It is optional too. The flag is the same one, `hideInJei`: there is no separate flag for EMI.
+EMI works the same way on Minecraft **1.21**, from EMI 1.1.13. It is optional too. The flag is the same one, `hideInViewers`: there is no separate flag for EMI.
 
 A recipe is hidden when **any** of its outputs is locked, machine recipes included, or when its id is locked. A gained or lost stage shows in EMI at once. Chapters filters EMI's lists in place and does not reload EMI.
 

@@ -21,11 +21,13 @@ import java.util.stream.Stream;
  * flags that are not booleans. A key that starts with {@code _} is a comment. A list key with another shape is an error for the whole file, because nothing in it can be read.
  */
 public final class StageJsonCheck {
-    private static final List<String> FLAGS = Arrays.stream(Restriction.values()).map(Restriction::key).toList();
+    private static final List<String> FLAGS =
+            Arrays.stream(Restriction.values()).flatMap(restriction -> restriction.keys().stream()).toList();
 
-    private static final Set<String> FILE_KEYS = with(listKeys(), "restrictions");
-    private static final Set<String> FLAG_KEYS = Set.copyOf(FLAGS);
-    private static final Set<String> ENTRY_KEYS = with(FLAGS, "id", "item");
+    /** These three are public for the test that compares them with {@code schema/chapters-stage.schema.json}. */
+    public static final Set<String> FILE_KEYS = with(listKeys(), "restrictions", "name", "hidden", "$schema");
+    public static final Set<String> FLAG_KEYS = Set.copyOf(FLAGS);
+    public static final Set<String> ENTRY_KEYS = with(FLAGS, "id", "item");
 
     private StageJsonCheck() {
     }
@@ -60,6 +62,7 @@ public final class StageJsonCheck {
                 checkList(kind.namespaceListKey(), json, StageJsonCheck::isNamespace, problems);
             }
         }
+        StageDisplay.check(json, problems);
         JsonElement restrictions = json.get("restrictions");
         if (restrictions == null) {
             return;
@@ -168,7 +171,7 @@ public final class StageJsonCheck {
         }
     }
 
-    private static String shapeOf(JsonElement element) {
+    static String shapeOf(JsonElement element) {
         if (element.isJsonObject()) {
             return "an object";
         }

@@ -44,6 +44,8 @@ Omit any key you do not use.
 
 | Key | What you put in it |
 | --- | --- |
+| `name` | What players read for this stage: a text, a translation key, or a text component. See [below](#a-name-for-players) |
+| `hidden` | `true`: players are never told which stage they need |
 | `items` | Item ids (`minecraft:diamond`), item tags (`#minecraft:swords`), or a mod (`@create`). `@` also locks that mod's fluids and Mekanism chemicals |
 | `fluids` | Fluid ids, `#` fluid tags, or `@` for every fluid from a mod |
 | `chemicals` | Mekanism chemical ids, tags, or `@mod`. On **1.21**, indexed when Mekanism is installed. On **26**, accepted and ignored |
@@ -67,7 +69,7 @@ Omit any key you do not use.
 ```json
 {
   "restrictions": {
-    "hideInJei": false
+    "hideInViewers": false
   },
   "items": [
     "minecraft:diamond",
@@ -78,9 +80,50 @@ Omit any key you do not use.
 
 Both stay visible in JEI. Diamond is fully locked otherwise. Emerald is visible, stays in the inventory, and still cannot be picked up or crafted on the vanilla grid. Flag rules: [[Restriction-flags]].
 
+## A name for players
+
+When a lock refuses something, the player reads which stage is needed: `You cannot use this item yet: Iron Pickaxe (needs Iron Age)`. The tooltip of a locked item says it too, and Jade for a block.
+
+```json
+{
+  "name": "The Age of Iron",
+  "items": ["#minecraft:swords"]
+}
+```
+
+- `"name": "The Age of Iron"` is shown as it is. If it is a translation key of a resource pack, players read the translation.
+- `"name": {"text": "Iron", "color": "gold"}` is a text component.
+- Without `name`, the key `chapters.stage.<namespace>.<path>` is used if a resource pack has it, such as `chapters.stage.mypack.iron_age`. Otherwise the id in plain words: `mypack:iron_age` is `Iron Age`.
+- `"hidden": true` keeps the stage secret: the message has no name, and the tooltip only says `Locked`.
+
+With KubeJS, write them with the flags: `ChaptersEvents.defineStage('mypack:iron_age', [...], { name: 'The Age of Iron' })`.
+
+To turn names off for the whole pack, see [[Troubleshooting]].
+
+## Completion in your editor
+
+The repository has a [JSON schema](https://github.com/GabinFqt/chapters/blob/main/schema/chapters-stage.schema.json) of these files. An editor that knows it completes the keys, explains them, and underlines a mistake before the game starts.
+
+VS Code, in `.vscode/settings.json` of the pack:
+
+```json
+{
+  "json.schemas": [
+    {
+      "fileMatch": ["**/chapters/stages/*.json", "**/chapters/stages/**/*.json"],
+      "url": "https://raw.githubusercontent.com/GabinFqt/chapters/main/schema/chapters-stage.schema.json"
+    }
+  ]
+}
+```
+
+IntelliJ: Settings, Languages & Frameworks, Schemas and DTDs, JSON Schema Mappings, with the same address and the folder `chapters/stages`.
+
+You can also name it in one file, with `"$schema"` and that address. Chapters ignores this key.
+
 ## Mistakes in the log
 
-Every start and every `/reload` checks the stages and writes what it found in `logs/latest.log`:
+Every start and every `/reload` checks the stages and writes what it found in `logs/latest.log`. `/chapters problems` shows the same in chat:
 
 - A file that is not valid JSON or not an object, or a key that should be a list and is not, is skipped as a whole. The other files still load. The line starts with `Skipped stage file` and names the file and the key. On a `/reload`, a stage that was already loaded keeps its previous definition until the file is fixed, so a typo does not open its locks. At a server start there is nothing to keep: the stage is missing and what it locks is open. Every operator is then told in chat at login, once, with the name of the file. To refuse to start instead, see [[Troubleshooting]].
 - Everything else is listed once, stage by stage, under `Stage definitions: N problems`: an entry that is not a valid id, an item, fluid, recipe or dimension that does not exist, an empty tag, an `@mod` that matches nothing, a flag that is not `true` or `false`, a key that Chapters does not know, such as `hideInJEI`. The rest of the stage still locks.

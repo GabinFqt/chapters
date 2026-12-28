@@ -1,0 +1,204 @@
+package com.gabinx.chapters.e2e.gametest;
+
+import com.gabinx.chapters.ChaptersConfig;
+import com.gabinx.chapters.compat.ftb.ChaptersStageProvider;
+import com.gabinx.chapters.e2e.E2ePlayers;
+import com.gabinx.chapters.e2e.E2eStages;
+import com.gabinx.chapters.e2e.E2eSupport;
+import com.gabinx.chapters.message.ClientboundStageNamesPayload;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** What players and operators read: refusals that name the stage, and the commands that explain a lock. */
+@GameTestHolder("chapters")
+@PrefixGameTestTemplate(false)
+public class MessageGameTests {
+    /** {@code e2e_use} has a name and {@code e2e_arrows} is hidden. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void refusal_namesTheStageOnce(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        E2ePlayers.Joined joined = E2ePlayers.join(helper, false);
+        actionBar(joined);
+        E2eSupport.offerPickup(helper, joined.player(), Items.SPONGE);
+        E2eSupport.offerPickup(helper, joined.player(), Items.SPONGE);
+        assertSaid(helper, List.of("You cannot pick this up yet: Sponge (needs Tool Age)"), actionBar(joined));
+
+        E2ePlayers.Joined other = E2ePlayers.join(helper, false);
+        actionBar(other);
+        E2eSupport.offerPickup(helper, other.player(), Items.ARROW);
+        assertSaid(helper, List.of("You cannot pick this up yet: Arrow"), actionBar(other));
+        helper.succeed();
+    }
+
+    /** The client gets the name of a stage, and only the fact for a hidden one. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void login_sendsStageNames(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        List<ClientboundStageNamesPayload> sent = E2ePlayers.join(helper).drainPayloads().stream()
+                .filter(ClientboundStageNamesPayload.class::isInstance)
+                .map(ClientboundStageNamesPayload.class::cast)
+                .toList();
+        helper.assertTrue(sent.size() == 1, "the login should send the names once, sent " + sent.size());
+        var displays = sent.getFirst().displays();
+        helper.assertTrue(displays.get(E2eStages.USE).name().getString().equals("Tool Age"), "found " + displays);
+        helper.assertTrue(displays.get(E2eStages.ARROWS).hidden(), "found " + displays);
+        helper.assertFalse(displays.containsKey(E2eStages.PLANKS), "a stage without a name needs nothing");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void why_explainsTheLock(GameTestHelper helper) throws CommandSyntaxException {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        String name = player.getGameProfile().getName();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SPONGE));
+
+        Answer locked = asOperator(player, "chapters why held " + name);
+        helper.assertTrue(locked.result == 1, "a locked item should answer 1");
+        assertSaid(helper, List.of(
+                "The item Sponge is locked for " + name + ". Any one of these stages opens it:",
+                "- Tool Age (chapters:e2e_use): missing",
+                "While it is locked, these flags apply: preventPickup, preventCraft, preventUse, preventStationCraft"),
+                locked.lines);
+        E2eSupport.grant(player, E2eStages.USE);
+        Answer open = asOperator(player, "chapters why item minecraft:sponge " + name);
+        helper.assertTrue(open.result == 0, "an open item should answer 0");
+        helper.assertTrue(open.lines.get(1).equals("- Tool Age (chapters:e2e_use): has it"), "said " + open.lines);
+
+        // The bucket is in no stage: its fluid is what locks it.
+        helper.assertTrue(asOperator(player, "chapters why item minecraft:lava_bucket " + name).result == 1, "the fluid counts");
+        helper.assertTrue(asOperator(player, "chapters why fluid minecraft:flowing_lava " + name).result == 1, "flowing lava is lava");
+        helper.assertTrue(asOperator(player, "chapters why dimension minecraft:the_end " + name).result == 1, "the End is locked");
+        assertSaid(helper, List.of("No stage locks minecraft:stick."), asOperator(player, "chapters why item minecraft:stick").lines);
+        assertSaid(helper, List.of("No item has the id 'minecraft:stik'."), asOperator(player, "chapters why item minecraft:stik").lines);
+        helper.succeed();
+    }
+
+    /** Own batch: the option would open the command to the players of other tests. */
+    @GameTest(template = "empty", batch = "chapterswhyoption", timeoutTicks = 40)
+    public static void why_isForOperatorsUnlessTheOptionIsOn(GameTestHelper helper) throws CommandSyntaxException {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.ARROW));
+        helper.assertTrue(isRefused(player, "chapters why"), "a player should not have the command");
+        ChaptersConfig.PLAYERS_CAN_ASK_WHY.set(true);
+        try {
+            assertSaid(helper, List.of(
+                    "The item Arrow is locked for " + player.getGameProfile().getName() + ". Any one of these stages opens it:",
+                    "- A secret stage: missing"), run(player, 0, "chapters why").lines);
+            for (String command : List.of("why item minecraft:arrow", "list", "problems", "add @s chapters:e2e_arrows")) {
+                helper.assertTrue(isRefused(player, "chapters " + command), "a player should not run /chapters " + command);
+            }
+        } finally {
+            ChaptersConfig.PLAYERS_CAN_ASK_WHY.set(false);
+        }
+        helper.succeed();
+    }
+
+    /** The namespace that a quest author forgets. Own batch: the count of problems is that of the whole server. */
+    @GameTest(template = "empty", batch = "chaptersunknowngrant", timeoutTicks = 40)
+    public static void unknownStage_isAProblem(GameTestHelper helper) throws CommandSyntaxException {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        int before = asOperator(player, "chapters problems").result;
+        new ChaptersStageProvider().add(player, "e2e_planks");
+        Answer problems = asOperator(player, "chapters problems");
+        helper.assertTrue(problems.result == before + 1, "one more problem, said " + problems.lines);
+        helper.assertTrue(problems.lines.stream().anyMatch(line -> line.contains("'minecraft:e2e_planks'")
+                && line.contains("FTB Quests") && line.contains("Did you mean 'chapters:e2e_planks'?")), "said " + problems.lines);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void listAndInfo_describeTheStages(GameTestHelper helper) throws CommandSyntaxException {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        E2eSupport.grant(player, E2eStages.USE);
+        helper.assertTrue(asOperator(player, "chapters list").lines.stream()
+                .anyMatch(line -> line.startsWith("- Tool Age (chapters:e2e_use), online players who have it: ")), "the stage is listed");
+        List<String> info = asOperator(player, "chapters info chapters:e2e_use").lines;
+        assertSaid(helper, List.of(
+                "Tool Age (chapters:e2e_use)",
+                "Defined in data/chapters/chapters/stages/e2e_use.json",
+                "Locks: items: 5"), info.subList(0, 3));
+        helper.assertTrue(info.get(3).contains(player.getGameProfile().getName()), "said " + info);
+        helper.succeed();
+    }
+
+    private record Answer(int result, List<String> lines) {
+    }
+
+    private static Answer asOperator(ServerPlayer player, String command) throws CommandSyntaxException {
+        return run(player, 2, command);
+    }
+
+    private static Answer run(ServerPlayer player, int permission, String command) throws CommandSyntaxException {
+        List<String> lines = new ArrayList<>();
+        int result = player.server.getCommands().getDispatcher().execute(command, source(player, permission, lines));
+        return new Answer(result, lines);
+    }
+
+    private static boolean isRefused(ServerPlayer player, String command) {
+        try {
+            run(player, 0, command);
+            return false;
+        } catch (CommandSyntaxException refused) {
+            return true;
+        }
+    }
+
+    private static CommandSourceStack source(ServerPlayer player, int permission, List<String> lines) {
+        return player.createCommandSourceStack().withPermission(permission).withSource(new CommandSource() {
+            @Override
+            public void sendSystemMessage(Component message) {
+                lines.add(message.getString());
+            }
+
+            @Override
+            public boolean acceptsSuccess() {
+                return true;
+            }
+
+            @Override
+            public boolean acceptsFailure() {
+                return true;
+            }
+
+            @Override
+            public boolean shouldInformAdmins() {
+                return false;
+            }
+        });
+    }
+
+    /** The messages above the hotbar since the last call. */
+    private static List<String> actionBar(E2ePlayers.Joined joined) {
+        joined.channel().runPendingTasks();
+        List<String> lines = new ArrayList<>();
+        Object message;
+        while ((message = joined.channel().readOutbound()) != null) {
+            if (message instanceof ClientboundSystemChatPacket chat && chat.overlay()) {
+                lines.add(chat.content().getString());
+            }
+        }
+        return lines;
+    }
+
+    private static void assertSaid(GameTestHelper helper, List<String> expected, List<String> said) {
+        helper.assertTrue(said.equals(expected), "expected " + expected + ", said " + said);
+    }
+}

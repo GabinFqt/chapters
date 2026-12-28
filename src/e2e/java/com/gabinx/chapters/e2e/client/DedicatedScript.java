@@ -58,96 +58,96 @@ final class DedicatedScript {
     static void build() {
         // 1. A client that has never been here gets the whole list.
         join("1.1-join");
-        E2eClientHarness.check("1.2-sent", () -> loggedOnce(ASKED) && loggedOnce(RECEIVED) && !logged(OWN_COPY),
+        HarnessSteps.check("1.2-sent", () -> loggedOnce(ASKED) && loggedOnce(RECEIVED) && !logged(OWN_COPY),
                 "a client without a copy should ask once and receive the index once");
-        E2eClientHarness.until("1.3-hidden", () -> !seaVisible() && tradeHidden(),
+        HarnessSteps.until("1.3-hidden", () -> !seaVisible() && tradeHidden(),
                 "every locked item, fluid and recipe should be hidden in JEI");
-        E2eClientHarness.until("1.4-saved", DedicatedScript::savedCopyMatches,
+        HarnessSteps.until("1.4-saved", DedicatedScript::savedCopyMatches,
                 "the client should save the bytes it got, under their hash");
-        E2eClientHarness.step(() -> firstHash = shownHash());
+        HarnessSteps.step(() -> firstHash = shownHash());
 
         // 2. A stage granted while the player is connected.
-        E2eClientHarness.step(() -> console("chapters add E2E " + SEA));
-        E2eClientHarness.until("2.1-granted", () -> seaVisible() && JeiProbes.itemListed(Items.PRISMARINE_SHARD),
+        HarnessSteps.step(() -> console("chapters add E2E " + SEA));
+        HarnessSteps.until("2.1-granted", () -> seaVisible() && JeiProbes.itemListed(Items.PRISMARINE_SHARD),
                 "the granted item should show");
-        E2eClientHarness.check("2.2-others", DedicatedScript::tradeHidden, "the locks of the other stage should stay");
+        HarnessSteps.check("2.2-others", DedicatedScript::tradeHidden, "the locks of the other stage should stay");
 
         // 3. Back again: only the hash is sent, and the client reads its own copy.
         leave("3.1-leave");
         join("3.2-join");
-        E2eClientHarness.check("3.3-hash-only", () -> loggedOnce(OWN_COPY) && !logged(ASKED) && !logged(RECEIVED),
+        HarnessSteps.check("3.3-hash-only", () -> loggedOnce(OWN_COPY) && !logged(ASKED) && !logged(RECEIVED),
                 "the client should use its copy and the server should not send the index");
-        E2eClientHarness.check("3.4-same", () -> shownHash().equals(firstHash), "the locks should be the same as before");
-        E2eClientHarness.until("3.5-hidden", () -> seaVisible() && tradeHidden(),
+        HarnessSteps.check("3.4-same", () -> shownHash().equals(firstHash), "the locks should be the same as before");
+        HarnessSteps.until("3.5-hidden", () -> seaVisible() && tradeHidden(),
                 "the stage should still be owned, and the rest hidden");
-        E2eClientHarness.step(() -> console("chapters remove E2E " + SEA));
-        E2eClientHarness.until("3.6-removed", () -> !seaVisible(), "locks read from the copy should follow a lost stage");
+        HarnessSteps.step(() -> console("chapters remove E2E " + SEA));
+        HarnessSteps.until("3.6-removed", () -> !seaVisible(), "locks read from the copy should follow a lost stage");
 
         // 4. The copy was cut short, for example by a full disk.
         leave("4.1-leave");
-        E2eClientHarness.step(DedicatedScript::truncateCopy);
-        E2eClientHarness.check("4.2-damaged", () -> !fileMatches(firstHash), "the copy should be damaged by now");
+        HarnessSteps.step(DedicatedScript::truncateCopy);
+        HarnessSteps.check("4.2-damaged", () -> !fileMatches(firstHash), "the copy should be damaged by now");
         join("4.3-join");
-        E2eClientHarness.check("4.4-sent", () -> loggedOnce(ASKED) && loggedOnce(RECEIVED) && !logged(OWN_COPY),
+        HarnessSteps.check("4.4-sent", () -> loggedOnce(ASKED) && loggedOnce(RECEIVED) && !logged(OWN_COPY),
                 "a damaged copy should not be used, and the index should be sent once");
-        E2eClientHarness.check("4.5-same", () -> shownHash().equals(firstHash), "the locks should be the same as before");
-        E2eClientHarness.until("4.6-hidden", () -> !seaVisible() && tradeHidden(), "locked content should be hidden");
-        E2eClientHarness.until("4.7-repaired", DedicatedScript::savedCopyMatches, "the copy should be good again");
+        HarnessSteps.check("4.5-same", () -> shownHash().equals(firstHash), "the locks should be the same as before");
+        HarnessSteps.until("4.6-hidden", () -> !seaVisible() && tradeHidden(), "locked content should be hidden");
+        HarnessSteps.until("4.7-repaired", DedicatedScript::savedCopyMatches, "the copy should be good again");
 
         // 5. The server stops, and another one with other locks starts at the same address.
-        E2eClientHarness.step(() -> console("stop"));
-        E2eClientHarness.until("5.1-stopped", () -> Minecraft.getInstance().player == null
+        HarnessSteps.step(() -> console("stop"));
+        HarnessSteps.until("5.1-stopped", () -> Minecraft.getInstance().player == null
                 && Minecraft.getInstance().screen instanceof DisconnectedScreen, "the server should disconnect the client");
-        E2eClientHarness.checkForgot("5.1");
+        WorldTrips.checkForgot("5.1");
         join("5.2-join");
-        E2eClientHarness.check("5.3-sent", () -> loggedOnce(ASKED) && loggedOnce(RECEIVED) && !logged(OWN_COPY),
+        HarnessSteps.check("5.3-sent", () -> loggedOnce(ASKED) && loggedOnce(RECEIVED) && !logged(OWN_COPY),
                 "the copy of the first server should not be used for the second");
-        E2eClientHarness.until("5.4-other-locks", () -> !JeiProbes.itemVisible(Items.GOLD_INGOT)
+        HarnessSteps.until("5.4-other-locks", () -> !JeiProbes.itemVisible(Items.GOLD_INGOT)
                         && seaVisible() && JeiProbes.itemVisible(Items.EMERALD) && JeiProbes.itemVisible(Items.OAK_PLANKS)
                         && JeiProbes.fluidVisible(Fluids.LAVA) && JeiProbes.spyglassRecipeVisible(),
                 "only the locks of the second server should show");
-        E2eClientHarness.check("5.5-hash", () -> !shownHash().equals(firstHash), "other locks should have another hash");
-        E2eClientHarness.until("5.6-both-saved", () -> savedCopyMatches() && fileMatches(firstHash),
+        HarnessSteps.check("5.5-hash", () -> !shownHash().equals(firstHash), "other locks should have another hash");
+        HarnessSteps.until("5.6-both-saved", () -> savedCopyMatches() && fileMatches(firstHash),
                 "the client should keep the copy of each server");
 
         // 6. A client with another version of Chapters is refused, and told which mod it is.
         leave("6.1-leave");
-        E2eClientHarness.step(DedicatedScript::pretendOtherVersion);
-        E2eClientHarness.mark();
-        E2eClientHarness.step(DedicatedScript::connect);
-        E2eClientHarness.until("6.2-refused", () -> Minecraft.getInstance().screen instanceof ModMismatchDisconnectedScreen,
+        HarnessSteps.step(DedicatedScript::pretendOtherVersion);
+        HarnessSteps.mark();
+        HarnessSteps.step(DedicatedScript::connect);
+        HarnessSteps.until("6.2-refused", () -> Minecraft.getInstance().screen instanceof ModMismatchDisconnectedScreen,
                 "a client with another version should get the mod mismatch screen");
-        E2eClientHarness.check("6.3-message", () -> LogTap.sinceMark().stream()
+        HarnessSteps.check("6.3-message", () -> LogTap.sinceMark().stream()
                         .anyMatch(line -> line.contains("[chapters:") && line.contains("mod \"Chapters\"")),
                 "the message should name Chapters");
     }
 
     private static void join(String id) {
-        E2eClientHarness.mark();
-        E2eClientHarness.step(() -> {
+        HarnessSteps.mark();
+        HarnessSteps.step(() -> {
             ticksOnDisconnectScreen = 0;
             connect();
         });
         // Long enough for the second server to start: until it listens, every try ends on the disconnect screen.
-        E2eClientHarness.until(id, DedicatedScript::joinedOrTriedAgain, 7200, "should join the server");
-        E2eClientHarness.until(id + "-index", () -> !ClientStageIndices.stages(ContentKind.ITEM).isEmpty(),
+        HarnessSteps.until(id, DedicatedScript::joinedOrTriedAgain, 7200, "should join the server");
+        HarnessSteps.until(id + "-index", () -> !ClientStageIndices.stages(ContentKind.ITEM).isEmpty(),
                 "the locks should arrive with the login");
         // A payload too many would come now.
-        E2eClientHarness.settle();
+        HarnessSteps.settle();
     }
 
     private static void leave(String id) {
-        E2eClientHarness.step(() -> E2eClientHarness.quitToTitle(Minecraft.getInstance()));
-        E2eClientHarness.until(id, () -> Minecraft.getInstance().player == null
+        HarnessSteps.step(() -> WorldTrips.quitToTitle(Minecraft.getInstance()));
+        HarnessSteps.until(id, () -> Minecraft.getInstance().player == null
                 && Minecraft.getInstance().screen instanceof TitleScreen, "should reach the title screen");
-        E2eClientHarness.checkForgot(id);
+        WorldTrips.checkForgot(id);
     }
 
     private static boolean joinedOrTriedAgain() {
         if (Minecraft.getInstance().screen instanceof DisconnectedScreen && ++ticksOnDisconnectScreen % 100 == 0) {
             connect();
         }
-        return E2eClientHarness.settledInWorld();
+        return WorldTrips.settledInWorld();
     }
 
     private static void connect() {

@@ -3,9 +3,11 @@ package com.gabinx.chapters.compat.kubejs;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.RestrictionFlags;
+import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.logic.StageDisplay;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
-import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.message.StageNames;
 import com.gabinx.chapters.stage.StageManager;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -26,6 +28,7 @@ public final class ChaptersKubeJSBridge {
     private static final Gson GSON = new Gson();
     private static final Map<ResourceLocation, List<Object>> RAW = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, RestrictionFlags> STAGE_DEFAULTS = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, StageDisplay> DISPLAYS = new ConcurrentHashMap<>();
     /** Stages defined while the server scripts themselves were running, so the next load defines them again. */
     private static final Set<ResourceLocation> FROM_SCRIPT_BODY = ConcurrentHashMap.newKeySet();
     /** What {@link #FROM_SCRIPT_BODY} held before the load in progress, or {@code null} between loads. */
@@ -41,7 +44,13 @@ public final class ChaptersKubeJSBridge {
     }
 
     public static void defineStage(ResourceLocation id, Collection<?> entries, RestrictionFlags defaults) {
+        defineStage(id, entries, defaults, StageDisplay.DEFAULT);
+    }
+
+    public static void defineStage(
+            ResourceLocation id, Collection<?> entries, RestrictionFlags defaults, StageDisplay display) {
         RAW.put(id, new ArrayList<>(entries));
+        DISPLAYS.put(id, display);
         if (defaults == null || defaults.equals(RestrictionFlags.ALL)) {
             STAGE_DEFAULTS.remove(id);
         } else {
@@ -53,6 +62,11 @@ public final class ChaptersKubeJSBridge {
             FROM_SCRIPT_BODY.remove(id);
         }
         flushScheduled = true;
+    }
+
+    /** Whether a script defines this stage, also before the end of the tick, when the lock checks learn about it. */
+    public static boolean defines(ResourceLocation id) {
+        return RAW.containsKey(id);
     }
 
     /** Called before the server scripts are loaded, at start and on every reload. */
@@ -89,6 +103,7 @@ public final class ChaptersKubeJSBridge {
     /** The next world, or the same one opened again, loads the scripts and fires {@code ServerEvents.loaded} anew. */
     public static void forgetServer() {
         RAW.clear();
+        DISPLAYS.clear();
         STAGE_DEFAULTS.clear();
         FROM_SCRIPT_BODY.clear();
         previousScriptBody = null;
@@ -97,6 +112,7 @@ public final class ChaptersKubeJSBridge {
 
     public static void clearStage(ResourceLocation id) {
         RAW.remove(id);
+        DISPLAYS.remove(id);
         FROM_SCRIPT_BODY.remove(id);
         STAGE_DEFAULTS.remove(id);
         flushScheduled = true;
@@ -110,6 +126,7 @@ public final class ChaptersKubeJSBridge {
         StageManager.RuntimeStages scheduled = takeScheduled();
         if (scheduled != null) {
             StageManager.get().setRuntimeDefinitions(scheduled.definitions(), scheduled.problems());
+            StageNames.sendChanges(event.getServer());
         }
     }
 
@@ -135,7 +152,7 @@ public final class ChaptersKubeJSBridge {
 
     private static StageDefinition buildDefinition(
             ResourceLocation id, Collection<?> entries, RestrictionFlags defaults, Consumer<String> problems) {
-        var definition = new StageDefinition.Builder(id);
+        var definition = new StageDefinition.Builder(id).display(DISPLAYS.getOrDefault(id, StageDisplay.DEFAULT));
         for (Object lock : entries) {
             if (lock == null) {
                 continue;

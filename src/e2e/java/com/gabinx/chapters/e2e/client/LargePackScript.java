@@ -16,13 +16,13 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.check;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.command;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.id;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.rejoin;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.row;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.step;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.until;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.check;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.command;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.id;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.row;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.step;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.until;
+import static com.gabinx.chapters.e2e.client.WorldTrips.rejoin;
 
 /**
  * How long the recipe viewer takes to follow the locks of a pack that locks 20 000 items and more: every item and fluid

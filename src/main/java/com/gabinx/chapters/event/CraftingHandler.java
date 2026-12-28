@@ -2,12 +2,13 @@ package com.gabinx.chapters.event;
 
 import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
 import com.gabinx.chapters.stage.StationGate;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -16,7 +17,6 @@ import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -127,8 +127,11 @@ public final class CraftingHandler {
     }
 
     private static void tellBlocked(ServerPlayer player, ItemStack stack, boolean itemLocked) {
-        String key = itemLocked ? "commands.chapters.craft.blocked" : "commands.chapters.craft.blocked_recipe";
-        player.displayClientMessage(Component.translatable(key, stack.getHoverName()), true);
+        if (itemLocked) {
+            LockMessages.craft(player, stack);
+        } else {
+            LockMessages.recipe(player, stack);
+        }
     }
 
     private static boolean isCraftingRecipeLocked(ServerPlayer player, Container craftMatrix, ItemStack crafted) {

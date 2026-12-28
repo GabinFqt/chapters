@@ -1,5 +1,6 @@
 package com.gabinx.chapters.event;
 
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionResult;
@@ -32,6 +33,7 @@ public final class CauldronHandler {
         }
         Fluid fluid = movedFluid(event.getItemStack(), state);
         if (fluid != null && LockResolver.isFluidLocked(event.getEntity(), fluid)) {
+            LockMessages.fluid(event.getEntity(), fluid);
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.FAIL);
         }

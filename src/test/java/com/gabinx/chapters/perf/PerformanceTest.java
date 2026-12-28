@@ -14,8 +14,18 @@ import com.gabinx.chapters.network.EncodedLockIndex;
 import com.gabinx.chapters.network.LockIndexCache;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.JsonOps;
 import com.sun.management.ThreadMXBean;
+import net.minecraft.advancements.critereon.ItemPredicate;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -34,6 +44,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -111,6 +122,48 @@ class PerformanceTest {
         }) / LOCKED_ITEMS;
         assertEquals(0, locked[0], "the player owns all five stages");
         atMost("One lock check of an item that needs five stages", nanos, 2_000, "ns");
+    }
+
+    /**
+     * What a pack pays for a potion that has locks on its components, with the game's own item predicates. None of the
+     * ten matches and the player has none of their stages, so all of them are compared with the stack.
+     */
+    @Test
+    void lockCheckOnComponents() {
+        var json = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY).createSerializationContext(JsonOps.INSTANCE);
+        StageBook book = new StageBook(new FixedContentCatalog() {
+            @Override
+            public DataResult<Predicate<ItemStack>> itemVariant(String components) {
+                return ItemPredicate.CODEC.parse(json, JsonParser.parseString(components)).map(predicate -> predicate);
+            }
+        });
+        ResourceLocation potion = ResourceLocation.withDefaultNamespace("potion");
+        JsonArray items = new JsonArray();
+        for (String name : List.of("strength", "swiftness", "leaping", "healing", "harming", "poison", "regeneration",
+                "weakness", "luck", "turtle_master")) {
+            items.add(JsonParser.parseString("{\"id\": \"minecraft:potion\", \"components\": "
+                    + "{\"minecraft:potion_contents\": {\"potion\": \"minecraft:" + name + "\"}}}"));
+        }
+        JsonObject stage = new JsonObject();
+        stage.add("items", items);
+        ResourceLocation id = id("pack", "brewing");
+        book.replaceDatapack(Map.of(id, StageDefinition.fromJson(id, stage)));
+        assertEquals(10, book.variants(potion).size());
+        ItemStack locked = PotionContents.createItemStack(Items.POTION, Potions.STRENGTH);
+        assertTrue(book.isStackRestricted(potion, null, locked, OWNED, Restriction.PICKUP));
+
+        ItemStack water = PotionContents.createItemStack(Items.POTION, Potions.WATER);
+        int[] blocked = new int[1];
+        int checks = 1_000;
+        double nanos = medianNanos(() -> {
+            for (int i = 0; i < checks; i++) {
+                if (book.isStackRestricted(potion, null, water, OWNED, Restriction.PICKUP)) {
+                    blocked[0]++;
+                }
+            }
+        }) / checks;
+        assertEquals(0, blocked[0], "water is free");
+        atMost("One lock check of a potion with ten locks on components", nanos, 5_000, "ns");
     }
 
     /** One stage in four locks a whole mod, one a tag, and two list their items one by one. */

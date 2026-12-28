@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** In-memory catalog: a game that has the content the test gives it. */
-public final class FixedContentCatalog implements ContentCatalog {
+public class FixedContentCatalog implements ContentCatalog {
     private final Map<ContentKind, Map<ResourceLocation, Set<ResourceLocation>>> tags = new HashMap<>();
     private final Map<ContentKind, Map<String, Set<ResourceLocation>>> namespaces = new HashMap<>();
     private final Map<ResourceLocation, ResourceLocation> fluidToBucket = new HashMap<>();

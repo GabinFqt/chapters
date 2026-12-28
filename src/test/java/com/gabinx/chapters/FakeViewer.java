@@ -116,6 +116,11 @@ public final class FakeViewer implements RecipeHider.Viewer<String, String, Fake
     }
 
     @Override
+    public void lookUpUnlisted(String lock, RecipeHider.Finds<String, String, FakeRecipe> finds) {
+        lookUp(lock, finds);
+    }
+
+    @Override
     public boolean mayHaveUnlistedRecipes() {
         return mayHaveUnlistedRecipes;
     }

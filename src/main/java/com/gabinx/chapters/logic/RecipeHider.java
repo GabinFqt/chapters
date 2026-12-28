@@ -68,6 +68,9 @@ public final class RecipeHider<L, T, R> {
         /** False when every recipe is in the list of its category, so that a pass misses none. */
         boolean mayHaveUnlistedRecipes();
 
+        /** Like {@link #lookUp}, and may leave out the recipes that are in the list of their category. */
+        void lookUpUnlisted(L lock, Finds<L, T, R> finds);
+
         /**
          * The locks whose recipes a pass is known to find all, for the recipes that the viewer has now. The hider adds
          * those it learns. {@code null} while the viewer still works out whether what it knew is true for these recipes:
@@ -192,7 +195,7 @@ public final class RecipeHider<L, T, R> {
             return;
         }
         boolean[] foundMore = new boolean[1];
-        viewer.lookUp(lock, (type, recipes, visible, lockOf) -> {
+        viewer.lookUpUnlisted(lock, (type, recipes, visible, lockOf) -> {
             for (R recipe : recipes) {
                 foundMore[0] |= !ledger.holds(lock, new Entry<>(type, recipe));
             }

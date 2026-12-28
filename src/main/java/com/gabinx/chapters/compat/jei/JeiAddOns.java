@@ -1,55 +1,84 @@
 package com.gabinx.chapters.compat.jei;
 
 import com.gabinx.chapters.Chapters;
-import mezz.jei.api.IModPlugin;
-import mezz.jei.api.JeiPlugin;
-import mezz.jei.api.registration.IAdvancedRegistration;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforgespi.language.ModFileScanData;
-import org.objectweb.asm.Type;
+import mezz.jei.api.recipe.IFocus;
+import mezz.jei.api.recipe.IRecipeManager;
+import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.advanced.IRecipeManagerPlugin;
+import org.jetbrains.annotations.Nullable;
 
-/** What the JEI plugins of the other mods do. */
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The recipe manager plugins that other mods gave JEI. Only they may know recipes for one ingredient that are not in
+ * the list of their category: JEI lists all of its own.
+ * <p>
+ * JEI has no call for them, so they are read from its fields. Through JEI, each question also goes to its plugin for
+ * firework stars, which walks through every item of the game to answer.
+ */
 final class JeiAddOns {
-    private static final Type JEI_PLUGIN = Type.getType(JeiPlugin.class);
+    private final List<IRecipeManagerPlugin> plugins;
 
-    private JeiAddOns() {
+    private JeiAddOns(List<IRecipeManagerPlugin> plugins) {
+        this.plugins = plugins;
     }
 
-    /**
-     * Whether a mod may give JEI recipes for one ingredient that are not in the list of their category. The only way is
-     * a recipe manager plugin, and the only place to add one is {@link IModPlugin#registerAdvanced}. The plugins of JEI
-     * itself add some too, for fireworks, and list what they give.
-     */
-    static boolean mayHaveUnlistedRecipes() {
-        return Found.UNLISTED_RECIPES;
-    }
-
-    /** Searched once, when a pass first needs it. The mods do not change while the game runs. */
-    private static final class Found {
-        private static final boolean UNLISTED_RECIPES = search();
-    }
-
-    private static boolean search() {
-        for (ModFileScanData scan : ModList.get().getAllScanData()) {
-            for (ModFileScanData.AnnotationData annotation : scan.getAnnotations()) {
-                String plugin = annotation.memberName();
-                if (JEI_PLUGIN.equals(annotation.annotationType()) && !plugin.startsWith("mezz.jei.") && isAdvanced(plugin)) {
-                    Chapters.LOGGER.debug("{} may give JEI recipes that are in no category", plugin);
-                    return true;
+    /** {@code null} when this JEI is built in another way. Then JEI itself has to be asked, which is slower. */
+    @Nullable
+    static JeiAddOns of(IRecipeManager manager) {
+        try {
+            List<IRecipeManagerPlugin> found = new ArrayList<>();
+            for (Object plugin : (List<?>) read(read(read(manager, "internal"), "pluginManager"), "plugins")) {
+                // JEI wraps the simple kind of plugin.
+                Object owner = plugin.getClass().getSimpleName().equals("TypedRecipeManagerPluginAdapter")
+                        ? read(plugin, "plugin")
+                        : plugin;
+                if (!owner.getClass().getName().startsWith("mezz.jei.")) {
+                    Chapters.LOGGER.debug("{} may give JEI recipes that are in no category", owner.getClass().getName());
+                    found.add((IRecipeManagerPlugin) plugin);
                 }
             }
+            return new JeiAddOns(found);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            Chapters.LOGGER.debug("Could not read the plugins of this JEI. Its recipes take longer to hide", e);
+            return null;
         }
-        return false;
     }
 
-    private static boolean isAdvanced(String plugin) {
-        try {
-            return Class.forName(plugin, false, JeiAddOns.class.getClassLoader())
-                    .getMethod("registerAdvanced", IAdvancedRegistration.class)
-                    .getDeclaringClass() != IModPlugin.class;
-        } catch (ReflectiveOperationException | LinkageError e) {
-            // JEI could not start it either, or we cannot tell: then look.
-            return true;
+    private static Object read(Object owner, String name) throws ReflectiveOperationException {
+        Field field = owner.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(owner);
+    }
+
+    boolean isEmpty() {
+        return plugins.isEmpty();
+    }
+
+    /** What the plugins give for these outputs, by category. */
+    Map<RecipeType<?>, List<Object>> recipes(IRecipeManager manager, List<IFocus<?>> foci) {
+        Map<RecipeType<?>, List<Object>> found = new LinkedHashMap<>();
+        for (IRecipeManagerPlugin plugin : List.copyOf(plugins)) {
+            try {
+                for (IFocus<?> focus : foci) {
+                    for (RecipeType<?> type : plugin.getRecipeTypes(focus)) {
+                        List<?> recipes = plugin.getRecipes(manager.getRecipeCategory(type), focus);
+                        if (!recipes.isEmpty()) {
+                            found.computeIfAbsent(type, key -> new ArrayList<>()).addAll(recipes);
+                        }
+                    }
+                }
+            } catch (RuntimeException | LinkageError e) {
+                // JEI also stops asking a plugin that fails.
+                Chapters.LOGGER.warn("A JEI plugin failed: {}. The recipes that only it gives are not hidden",
+                        plugin.getClass().getName(), e);
+                plugins.remove(plugin);
+            }
         }
+        return found;
     }
 }

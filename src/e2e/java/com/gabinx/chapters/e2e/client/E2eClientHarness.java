@@ -1,6 +1,7 @@
 package com.gabinx.chapters.e2e.client;
 
 import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
+import com.gabinx.chapters.stage.LockResolver;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.DeathScreen;
@@ -217,6 +218,21 @@ public final class E2eClientHarness {
                 && !JeiProbes.itemVisible(Items.LAVA_BUCKET), "lava and lava bucket should be hidden");
         check("7A.1", () -> !JeiProbes.fluidVisible(net.minecraft.world.level.material.Fluids.WATER)
                 && !JeiProbes.itemVisible(Items.WATER_BUCKET), "water and water bucket should be hidden");
+
+        // The client predicts preventUse from the synced index. Creative is exempt, so check it in survival.
+        command("item replace entity @s weapon.mainhand with minecraft:sponge");
+        settle();
+        check("13.1", () -> !heldItemUseLocked(), "creative should not predict a locked use");
+        command("gamemode survival");
+        settle();
+        check("13.2", E2eClientHarness::heldItemUseLocked, "the client should predict that the locked item is refused");
+        command("chapters add @s chapters:e2e_use");
+        settle();
+        check("13.3", () -> !heldItemUseLocked(), "the unlocked item should be usable on the client");
+        command("chapters remove @s chapters:e2e_use");
+        command("gamemode creative");
+        command("item replace entity @s weapon.mainhand with minecraft:air");
+        settle();
 
         mark();
         command("chapters add @s chapters:e2e_full_prismarine");
@@ -634,6 +650,12 @@ public final class E2eClientHarness {
                 && minecraft.level != null
                 && minecraft.level.dimension() == Level.OVERWORLD
                 && minecraft.screen == null;
+    }
+
+    private static boolean heldItemUseLocked() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && player.getMainHandItem().is(Items.SPONGE)
+                && LockResolver.isUseLocked(player, player.getMainHandItem());
     }
 
     private static void command(String command) {

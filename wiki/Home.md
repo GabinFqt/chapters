@@ -43,7 +43,7 @@ Reload server scripts (`/kubejs reload server-scripts`, or restart). `ServerEven
 
 Steve does not have the stage, so:
 
-- Create items are hidden in JEI, cannot be picked up, and are dropped from the inventory (about once a second)
+- Create items are hidden in JEI, cannot be picked up, and are dropped from the inventory (about once a second). Until then they cannot be used, worn, or placed
 - Create fluids cannot be placed or moved by the player with buckets and tanks
 - The Nether cannot be entered. A player already inside is sent back to the Overworld
 
@@ -63,7 +63,7 @@ With **FTB Quests**, add a Stage Reward and type `mypack:iron_age`. No extra scr
 
 ### 4. Leave the defaults alone unless you mean to soften
 
-Every lock is full until the stage is granted: hidden in JEI, no pickup, dropped from the inventory, no vanilla crafting. To keep an item visible, or let the player hold it, see [[Restriction-flags]].
+Every lock is full until the stage is granted: hidden in JEI, no pickup, dropped from the inventory, no use, no vanilla crafting. To keep an item visible, or let the player hold or use it, see [[Restriction-flags]].
 
 ## What a line means
 

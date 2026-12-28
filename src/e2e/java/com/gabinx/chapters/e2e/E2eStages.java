@@ -14,6 +14,7 @@ public final class E2eStages {
     public static final Identifier END_TRAVEL = id("e2e_end_travel");
     public static final Identifier OR_A = id("e2e_or_a");
     public static final Identifier OR_B = id("e2e_or_b");
+    public static final Identifier USE = id("e2e_use");
     public static final Identifier BIG = id("e2e_big");
 
     private E2eStages() {

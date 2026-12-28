@@ -242,7 +242,8 @@ class PerfBenchmarkTest {
                 book.chemicalJeiStagesIndexView(),
                 book.recipeJeiStagesIndexView(),
                 book.fluidTransferStagesIndexView(),
-                book.chemicalTransferStagesIndexView());
+                book.chemicalTransferStagesIndexView(),
+                book.itemUseStagesIndexView());
     }
 
     static byte[] encode(ClientboundStageIndicesPayload payload) {
@@ -284,7 +285,8 @@ class PerfBenchmarkTest {
                 p.chemicalJeiStages(),
                 p.recipeJeiStages(),
                 p.fluidTransferStages(),
-                p.chemicalTransferStages());
+                p.chemicalTransferStages(),
+                p.itemUseStages());
     }
 
     /** Same work as {@code RecipeViewerCompat.applyNow} before it hands the sets to JEI. */

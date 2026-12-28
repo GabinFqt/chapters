@@ -228,7 +228,8 @@ public class PerfGameTests {
                 mgr.book().chemicalJeiStagesIndexView(),
                 mgr.book().recipeJeiStagesIndexView(),
                 mgr.book().fluidTransferStagesIndexView(),
-                mgr.book().chemicalTransferStagesIndexView());
+                mgr.book().chemicalTransferStagesIndexView(),
+                mgr.book().itemUseStagesIndexView());
     }
 
     private static byte[] encode(ClientboundStageIndicesPayload payload) {

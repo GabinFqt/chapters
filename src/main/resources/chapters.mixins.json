@@ -9,7 +9,8 @@
     "BucketItemMixin",
     "CauldronInteractionsMixin",
     "CraftingMenuMixin",
-    "FluidUtilMixin"
+    "FluidUtilMixin",
+    "PiercingWeaponMixin"
   ],
   "injectors": {
     "defaultRequire": 1

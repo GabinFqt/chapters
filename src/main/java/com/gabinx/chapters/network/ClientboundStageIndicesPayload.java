@@ -19,7 +19,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Server-to-client payload carrying lock indices, JEI-filtered indices, and transfer-filtered fluid/chemical indices.
+ * Server-to-client payload carrying lock indices, JEI-filtered indices, transfer-filtered fluid/chemical indices, and
+ * the use-filtered item index.
  */
 public record ClientboundStageIndicesPayload(
         Map<Identifier, Set<Identifier>> itemStages,
@@ -31,7 +32,8 @@ public record ClientboundStageIndicesPayload(
         Map<Identifier, Set<Identifier>> chemicalJeiStages,
         Map<Identifier, Set<Identifier>> recipeJeiStages,
         Map<Identifier, Set<Identifier>> fluidTransferStages,
-        Map<Identifier, Set<Identifier>> chemicalTransferStages
+        Map<Identifier, Set<Identifier>> chemicalTransferStages,
+        Map<Identifier, Set<Identifier>> itemUseStages
 ) implements CustomPacketPayload {
 
     /**
@@ -49,10 +51,12 @@ public record ClientboundStageIndicesPayload(
         recipeJeiStages = Collections.unmodifiableMap(recipeJeiStages);
         fluidTransferStages = Collections.unmodifiableMap(fluidTransferStages);
         chemicalTransferStages = Collections.unmodifiableMap(chemicalTransferStages);
+        itemUseStages = Collections.unmodifiableMap(itemUseStages);
     }
 
     private static final int FLAG_JEI = 1;
-    private static final int FLAG_TRANSFER = 2;
+    /** Second bit: {@code preventTransfer} for fluids and chemicals, {@code preventUse} for items. */
+    private static final int FLAG_ACTION = 2;
     private static final int FLAG_BITS = 2;
 
     public static final Type<ClientboundStageIndicesPayload> TYPE =
@@ -68,7 +72,7 @@ public record ClientboundStageIndicesPayload(
 
     /**
      * Wire layout: stage id palette, then one section per content kind (items, fluids, chemicals, recipes). A section
-     * groups ids by namespace; each defining stage is a palette index carrying the JEI / transfer bits of the flag
+     * groups ids by namespace; each defining stage is a palette index carrying the JEI / action bits of the flag
      * indices, so those indices cost no extra ids on the wire.
      */
     private static void write(RegistryFriendlyByteBuf buf, ClientboundStageIndicesPayload payload) {
@@ -88,7 +92,7 @@ public record ClientboundStageIndicesPayload(
         for (Identifier stage : palette) {
             Identifier.STREAM_CODEC.encode(buf, stage);
         }
-        writeSection(buf, paletteIndex, payload.itemStages, payload.itemJeiStages, Map.of());
+        writeSection(buf, paletteIndex, payload.itemStages, payload.itemJeiStages, payload.itemUseStages);
         writeSection(buf, paletteIndex, payload.fluidStages, payload.fluidJeiStages, payload.fluidTransferStages);
         writeSection(buf, paletteIndex, payload.chemicalStages, payload.chemicalJeiStages, payload.chemicalTransferStages);
         writeSection(buf, paletteIndex, payload.recipeStages, payload.recipeJeiStages, Map.of());
@@ -113,8 +117,9 @@ public record ClientboundStageIndicesPayload(
                 fluids.jei(),
                 chemicals.jei(),
                 recipes.jei(),
-                fluids.transfer(),
-                chemicals.transfer());
+                fluids.action(),
+                chemicals.action(),
+                items.action());
     }
 
     /** Flag indices must be subsets of {@code lock} (as {@code StageBook} builds them); other entries are not sent. */
@@ -123,7 +128,7 @@ public record ClientboundStageIndicesPayload(
             Map<Identifier, Integer> paletteIndex,
             Map<Identifier, Set<Identifier>> lock,
             Map<Identifier, Set<Identifier>> jei,
-            Map<Identifier, Set<Identifier>> transfer
+            Map<Identifier, Set<Identifier>> action
     ) {
         Map<String, List<Map.Entry<Identifier, Set<Identifier>>>> byNamespace = new LinkedHashMap<>();
         for (Map.Entry<Identifier, Set<Identifier>> e : lock.entrySet()) {
@@ -136,12 +141,12 @@ public record ClientboundStageIndicesPayload(
             for (Map.Entry<Identifier, Set<Identifier>> e : group.getValue()) {
                 Identifier id = e.getKey();
                 Set<Identifier> jeiStages = jei.getOrDefault(id, Set.of());
-                Set<Identifier> transferStages = transfer.getOrDefault(id, Set.of());
+                Set<Identifier> actionStages = action.getOrDefault(id, Set.of());
                 buf.writeUtf(id.getPath());
                 buf.writeVarInt(e.getValue().size());
                 for (Identifier stage : e.getValue()) {
                     int flags = (jeiStages.contains(stage) ? FLAG_JEI : 0)
-                            | (transferStages.contains(stage) ? FLAG_TRANSFER : 0);
+                            | (actionStages.contains(stage) ? FLAG_ACTION : 0);
                     buf.writeVarInt(paletteIndex.get(stage) << FLAG_BITS | flags);
                 }
             }
@@ -151,7 +156,7 @@ public record ClientboundStageIndicesPayload(
     private static Section readSection(RegistryFriendlyByteBuf buf, List<Identifier> palette) {
         Map<Identifier, Set<Identifier>> lock = new LinkedHashMap<>();
         Map<Identifier, Set<Identifier>> jei = new LinkedHashMap<>();
-        Map<Identifier, Set<Identifier>> transfer = new LinkedHashMap<>();
+        Map<Identifier, Set<Identifier>> action = new LinkedHashMap<>();
         int namespaces = buf.readVarInt();
         for (int n = 0; n < namespaces; n++) {
             String namespace = buf.readUtf();
@@ -161,7 +166,7 @@ public record ClientboundStageIndicesPayload(
                 int stageCount = buf.readVarInt();
                 Set<Identifier> stages = new LinkedHashSet<>(Math.max(stageCount, 1));
                 Set<Identifier> jeiStages = new LinkedHashSet<>();
-                Set<Identifier> transferStages = new LinkedHashSet<>();
+                Set<Identifier> actionStages = new LinkedHashSet<>();
                 for (int j = 0; j < stageCount; j++) {
                     int ref = buf.readVarInt();
                     Identifier stage = palette.get(ref >>> FLAG_BITS);
@@ -169,26 +174,26 @@ public record ClientboundStageIndicesPayload(
                     if ((ref & FLAG_JEI) != 0) {
                         jeiStages.add(stage);
                     }
-                    if ((ref & FLAG_TRANSFER) != 0) {
-                        transferStages.add(stage);
+                    if ((ref & FLAG_ACTION) != 0) {
+                        actionStages.add(stage);
                     }
                 }
                 lock.put(id, stages);
                 if (!jeiStages.isEmpty()) {
                     jei.put(id, jeiStages);
                 }
-                if (!transferStages.isEmpty()) {
-                    transfer.put(id, transferStages);
+                if (!actionStages.isEmpty()) {
+                    action.put(id, actionStages);
                 }
             }
         }
-        return new Section(lock, jei, transfer);
+        return new Section(lock, jei, action);
     }
 
     private record Section(
             Map<Identifier, Set<Identifier>> lock,
             Map<Identifier, Set<Identifier>> jei,
-            Map<Identifier, Set<Identifier>> transfer) {
+            Map<Identifier, Set<Identifier>> action) {
     }
 
     public static void handle(ClientboundStageIndicesPayload payload, IPayloadContext context) {
@@ -203,7 +208,8 @@ public record ClientboundStageIndicesPayload(
                     payload.chemicalJeiStages,
                     payload.recipeJeiStages,
                     payload.fluidTransferStages,
-                    payload.chemicalTransferStages
+                    payload.chemicalTransferStages,
+                    payload.itemUseStages
             );
             RecipeViewerCompat.refresh();
         });

@@ -1,6 +1,8 @@
 package com.gabinx.chapters.logic;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.inventory.ContainerInput;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -49,5 +51,38 @@ public final class InventoryPlan {
             }
         }
         return slots;
+    }
+
+    /**
+     * First locked stack a menu click would move, or {@code null} when the click may go on. {@code THROW} and a click
+     * outside the menu only put the stack on the ground, so they are always allowed.
+     *
+     * @param onSlot       whether the click targets a slot, not the outside of the menu
+     * @param lockedInSlot stack of the clicked slot when it is locked, else {@code null}
+     * @param lockedCarried stack on the cursor when it is locked, else {@code null}
+     * @param lockedInHotbar stack a {@code SWAP} would exchange with the slot when it is locked, else {@code null}
+     */
+    @Nullable
+    public static <T> T lockedStackMoved(
+            ContainerInput containerInput,
+            boolean onSlot,
+            @Nullable T lockedInSlot,
+            @Nullable T lockedCarried,
+            @Nullable T lockedInHotbar
+    ) {
+        return switch (containerInput) {
+            case PICKUP -> onSlot ? firstOf(lockedInSlot, lockedCarried) : null;
+            case QUICK_MOVE -> lockedInSlot;
+            case SWAP -> firstOf(lockedInSlot, lockedInHotbar);
+            // A drag starts and ends outside any slot, with the stack on the cursor.
+            case QUICK_CRAFT -> lockedCarried;
+            case PICKUP_ALL -> firstOf(lockedCarried, lockedInSlot);
+            case THROW, CLONE -> null;
+        };
+    }
+
+    @Nullable
+    private static <T> T firstOf(@Nullable T first, @Nullable T second) {
+        return first != null ? first : second;
     }
 }

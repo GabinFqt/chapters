@@ -65,6 +65,13 @@ public final class E2eGameTests {
         instance(event, normal, "craft_inventory_grid", 40, CraftGameTests::inventoryGrid_hidesLockedPlanks);
         instance(event, normal, "craft_alt_spyglass", 40, CraftGameTests::altSpyglass_craftsWhileVanillaRecipeLocked);
         instance(event, normal, "craft_planks_tag", 40, CraftGameTests::planksTag_blocksOakAndBirchOutputs);
+        instance(event, normal, "use_refused", 40, ItemUseGameTests::lockedItem_isNotUsed);
+        instance(event, normal, "use_hit_and_break", 40, ItemUseGameTests::lockedItem_doesNotHitOrBreak);
+        instance(event, normal, "use_spear", 40, ItemUseGameTests::lockedSpear_doesNotStab);
+        instance(event, normal, "use_worn", 40, ItemUseGameTests::lockedArmourAndOffhand_goBackToInventory);
+        instance(event, normal, "use_exempt", 40, ItemUseGameTests::useLock_skipsCreativeAndFakePlayers);
+        instance(event, normal, "use_chest_cursor", 40, ItemUseGameTests::lockedStack_doesNotLeaveChestOnCursor);
+        instance(event, normal, "use_no_pickup_loop", 40, ItemUseGameTests::droppedByLock_isNotPickedUpAgain);
         instance(event, normal, "end_travel", 40, TravelGameTests::endTravel_blockedUntilStage);
         instance(event, normal, "respawn_stages", 40, TravelGameTests::respawn_keepsStagesAndSyncsThem);
         instance(event, normal, "player_file_stages", 40, TravelGameTests::savedPlayerFile_keepsAddedAndRemovedStages);

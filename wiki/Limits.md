@@ -17,6 +17,17 @@ JEI can hide the vanilla recipe while a machine still performs it. If the machin
 
 A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe that happens to output the same item.
 
+## Holding and using an item
+
+A locked item cannot be used, worn, or used to hit or break, from the first click. The inventory drop runs about once a second and covers the inventory, the armour, the offhand, and the stack on the cursor. A player cannot take a locked stack out of a chest or a machine. They can throw it out with the drop key, so it does not block a machine.
+
+These are not checked:
+
+- Slots added by other mods, such as Curios or backpacks
+- Items already inside a machine or a crafting grid
+- Blocks of a locked item that already stand in the world. Chapters locks the item, not the block
+- Machines that act as a player (fake players), for the use of an item
+
 ## Pipes and automation
 
 A player placing or filling a vanilla bucket, filling a tank, or moving a fluid or chemical through a GUI is blocked when `preventTransfer` is on (the default).
@@ -68,6 +79,6 @@ Tubes follow the pipe rule above.
 
 ## Who needs the mod installed
 
-Server locks (pickup, drop, craft, travel, player fluid transfer) come from the **server** jar.
+Server locks (pickup, drop, use, craft, travel, player fluid transfer) come from the **server** jar.
 
 JEI hiding needs Chapters on the **client**, same major line as the server: **1.x** on Minecraft 1.21, **2.x** on Minecraft 26.

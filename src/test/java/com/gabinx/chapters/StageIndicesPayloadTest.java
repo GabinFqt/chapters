@@ -47,6 +47,7 @@ class StageIndicesPayloadTest {
         JsonObject restrictions = new JsonObject();
         restrictions.addProperty("hideInJei", false);
         restrictions.addProperty("preventTransfer", false);
+        restrictions.addProperty("preventUse", false);
         softJson.add("restrictions", restrictions);
         softJson.add("items", array(DIAMOND.toString()));
         softJson.add("fluids", array(WATER.toString(), LAVA.toString()));
@@ -62,6 +63,7 @@ class StageIndicesPayloadTest {
         ClientboundStageIndicesPayload decoded = assertRoundTrip(book);
         assertEquals(Set.of(hard, soft), decoded.itemStages().get(DIAMOND));
         assertEquals(Set.of(hard), decoded.itemJeiStages().get(DIAMOND));
+        assertEquals(Set.of(hard), decoded.itemUseStages().get(DIAMOND));
         assertEquals(Set.of(hard), decoded.fluidTransferStages().get(WATER));
         assertFalse(decoded.fluidJeiStages().containsKey(LAVA));
         assertFalse(decoded.fluidTransferStages().containsKey(LAVA));
@@ -79,7 +81,8 @@ class StageIndicesPayloadTest {
                 book.chemicalJeiStagesIndexView(),
                 book.recipeJeiStagesIndexView(),
                 book.fluidTransferStagesIndexView(),
-                book.chemicalTransferStagesIndexView());
+                book.chemicalTransferStagesIndexView(),
+                book.itemUseStagesIndexView());
         RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
         ClientboundStageIndicesPayload.STREAM_CODEC.encode(buf, payload);
         ClientboundStageIndicesPayload decoded = ClientboundStageIndicesPayload.STREAM_CODEC.decode(buf);

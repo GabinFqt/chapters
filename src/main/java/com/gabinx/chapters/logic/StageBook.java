@@ -47,13 +47,14 @@ public final class StageBook {
             Map<Identifier, Set<Identifier>> chemicalJeiStages,
             Map<Identifier, Set<Identifier>> recipeJeiStages,
             Map<Identifier, Set<Identifier>> fluidTransferStages,
-            Map<Identifier, Set<Identifier>> chemicalTransferStages
+            Map<Identifier, Set<Identifier>> chemicalTransferStages,
+            Map<Identifier, Set<Identifier>> itemUseStages
     ) {
         static final Indices EMPTY = new Indices(
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), Map.of(), Map.of(), Map.of(),
-                Map.of(), Map.of());
+                Map.of(), Map.of(), Map.of());
     }
 
     public StageBook(ContentCatalog catalog) {
@@ -185,7 +186,8 @@ public final class StageBook {
                 flagIndexFrom(chemicalEdges, Restriction.JEI),
                 flagIndexFrom(recipeEdges, Restriction.JEI),
                 flagIndexFrom(fluidEdges, Restriction.TRANSFER),
-                flagIndexFrom(chemicalEdges, Restriction.TRANSFER));
+                flagIndexFrom(chemicalEdges, Restriction.TRANSFER),
+                flagIndexFrom(itemEdges, Restriction.USE));
     }
 
     /** OR-merge flags for the same stage (tag / namespace expansions). */
@@ -252,6 +254,10 @@ public final class StageBook {
 
     public Map<Identifier, Set<Identifier>> chemicalTransferStagesIndexView() {
         return indices.chemicalTransferStages();
+    }
+
+    public Map<Identifier, Set<Identifier>> itemUseStagesIndexView() {
+        return indices.itemUseStages();
     }
 
     public synchronized Map<Identifier, StageDefinition> allDefinitions() {

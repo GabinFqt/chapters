@@ -1,6 +1,7 @@
 {
   "commands.chapters.craft.blocked": "You cannot craft locked items: %s",
   "commands.chapters.craft.blocked_recipe": "You cannot use this recipe yet: %s",
+  "chapters.item.locked": "You cannot use this item yet: %s",
   "commands.chapters.dimension.blocked": "You cannot enter this dimension yet: %s",
   "commands.chapters.dimension.ejected": "You were returned to the Overworld; this dimension is locked: %s",
   "commands.chapters.add.success": "Added stage '%s' to %s.",

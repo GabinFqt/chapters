@@ -25,7 +25,8 @@ public final class ClientStageIndices {
             Map<Identifier, Set<Identifier>> nextChemicalJei,
             Map<Identifier, Set<Identifier>> nextRecipeJei,
             Map<Identifier, Set<Identifier>> nextFluidTransfer,
-            Map<Identifier, Set<Identifier>> nextChemicalTransfer
+            Map<Identifier, Set<Identifier>> nextChemicalTransfer,
+            Map<Identifier, Set<Identifier>> nextItemUse
     ) {
         ClientStageMirror.VIEW.replaceIndices(
                 nextItems,
@@ -37,7 +38,8 @@ public final class ClientStageIndices {
                 nextChemicalJei,
                 nextRecipeJei,
                 nextFluidTransfer,
-                nextChemicalTransfer);
+                nextChemicalTransfer,
+                nextItemUse);
     }
 
     /** What the recipe viewer hides for the mirrored stages; see {@link ClientStageView#hidden}. */
@@ -83,5 +85,9 @@ public final class ClientStageIndices {
 
     public static Map<Identifier, Set<Identifier>> chemicalTransferView() {
         return ClientStageMirror.VIEW.chemicalTransferView();
+    }
+
+    public static Map<Identifier, Set<Identifier>> itemUseView() {
+        return ClientStageMirror.VIEW.itemUseView();
     }
 }

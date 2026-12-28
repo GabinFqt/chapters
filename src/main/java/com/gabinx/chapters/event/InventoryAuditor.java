@@ -2,20 +2,31 @@ package com.gabinx.chapters.event;
 
 import com.gabinx.chapters.compat.ftb.EffectiveStages;
 import com.gabinx.chapters.logic.InventoryPlan;
+import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 public final class InventoryAuditor {
+    /** Mark in the entity data of a stack this class has dropped. */
+    private static final String DROPPED_BY_LOCK = "chapters:dropped_by_lock";
+
     private InventoryAuditor() {
     }
 
@@ -38,24 +49,87 @@ public final class InventoryAuditor {
             return;
         }
         Inventory inventory = player.getInventory();
-        List<ResourceLocation> slotIds = new ArrayList<>(inventory.getContainerSize());
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            slotIds.add(stack.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        // The stack on the cursor is in no inventory slot: it goes last, at index carriedIndex.
+        int carriedIndex = inventory.getContainerSize();
+        List<ResourceLocation> slotIds = new ArrayList<>(carriedIndex + 1);
+        for (int slot = 0; slot < carriedIndex; slot++) {
+            slotIds.add(itemId(inventory.getItem(slot)));
         }
+        slotIds.add(itemId(player.containerMenu.getCarried()));
         List<Integer> toDrop = InventoryPlan.slotsToDrop(
                 slotIds,
                 book,
                 EffectiveStages.view(player),
                 itemId -> LockResolver.bucketFluidId(BuiltInRegistries.ITEM.get(itemId)));
         for (int slot : toDrop) {
-            ItemStack stack = inventory.getItem(slot);
+            boolean carried = slot == carriedIndex;
+            ItemStack stack = carried ? player.containerMenu.getCarried() : inventory.getItem(slot);
             if (stack.isEmpty()) {
                 continue;
             }
             ItemStack drop = stack.copy();
-            inventory.setItem(slot, ItemStack.EMPTY);
-            player.drop(drop, false);
+            if (carried) {
+                player.containerMenu.setCarried(ItemStack.EMPTY);
+            } else {
+                inventory.setItem(slot, ItemStack.EMPTY);
+            }
+            dropLocked(player, drop);
         }
+        // An item the player may keep can still be worn when its stage is removed: no equipment event tells us.
+        ItemUseHandler.takeOffLocked(player);
+    }
+
+    /** Throws a locked stack on the ground, marked so the pickup handler does not hand it back while it is locked. */
+    static void dropLocked(ServerPlayer player, ItemStack stack) {
+        ItemEntity entity = player.drop(stack, false);
+        if (entity != null) {
+            entity.getPersistentData().putBoolean(DROPPED_BY_LOCK, true);
+        }
+    }
+
+    static boolean wasDroppedByLock(ItemEntity entity) {
+        return entity.getPersistentData().getBoolean(DROPPED_BY_LOCK);
+    }
+
+    /**
+     * Whether a click would move a stack that {@code dropFromInventory} forces out: without this, a locked item could
+     * go from a chest to a machine slot between two audits. Throwing it out of the menu stays possible, so a locked
+     * item cannot clog a machine. Server only: the menu sync puts the client right after a refused click.
+     */
+    public static boolean refusesClick(
+            AbstractContainerMenu menu, int slotId, int button, ClickType clickType, Player clicker) {
+        if (!(clicker instanceof ServerPlayer player)
+                || StageManager.get().book().hasNoItemOrFluidLocks()
+                || LockResolver.isExemptFromActionLocks(player)) {
+            return false;
+        }
+        Set<ResourceLocation> owned = EffectiveStages.view(player);
+        Slot slot = slotId >= 0 && slotId < menu.slots.size() ? menu.getSlot(slotId) : null;
+        ItemStack inSlot = slot != null ? slot.getItem() : ItemStack.EMPTY;
+        ItemStack inHotbar = clickType == ClickType.SWAP
+                && (Inventory.isHotbarSlot(button) || button == Inventory.SLOT_OFFHAND)
+                ? player.getInventory().getItem(button)
+                : ItemStack.EMPTY;
+        ItemStack carried = menu.getCarried();
+        ItemStack locked = InventoryPlan.lockedStackMoved(
+                clickType,
+                slot != null,
+                // A slot that never gives its item (ghost or filter slot) only shows it.
+                isForcedOut(inSlot, owned) && slot.mayPickup(player) ? inSlot : null,
+                isForcedOut(carried, owned) ? carried : null,
+                isForcedOut(inHotbar, owned) ? inHotbar : null);
+        if (locked == null) {
+            return false;
+        }
+        player.displayClientMessage(Component.translatable("chapters.item.locked", locked.getHoverName()), true);
+        return true;
+    }
+
+    private static boolean isForcedOut(ItemStack stack, Set<ResourceLocation> owned) {
+        return !stack.isEmpty() && LockResolver.isItemRestricted(stack.getItem(), owned, Restriction.INVENTORY);
+    }
+
+    private static ResourceLocation itemId(ItemStack stack) {
+        return stack.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(stack.getItem());
     }
 }

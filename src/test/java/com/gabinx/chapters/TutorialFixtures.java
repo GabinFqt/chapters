@@ -65,7 +65,8 @@ public final class TutorialFixtures {
                 book.chemicalJeiStagesIndexView(),
                 book.recipeJeiStagesIndexView(),
                 book.fluidTransferStagesIndexView(),
-                book.chemicalTransferStagesIndexView());
+                book.chemicalTransferStagesIndexView(),
+                book.itemUseStagesIndexView());
         return view;
     }
 

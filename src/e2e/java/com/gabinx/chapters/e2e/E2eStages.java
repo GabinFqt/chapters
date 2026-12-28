@@ -15,6 +15,7 @@ public final class E2eStages {
     public static final ResourceLocation END_TAG = id("e2e_end_tag");
     public static final ResourceLocation OR_A = id("e2e_or_a");
     public static final ResourceLocation OR_B = id("e2e_or_b");
+    public static final ResourceLocation USE = id("e2e_use");
     public static final ResourceLocation BIG = id("e2e_big");
 
     private E2eStages() {

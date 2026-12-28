@@ -1,0 +1,16 @@
+{
+  "restrictions": {
+    "dropFromInventory": false,
+    "hideInJei": false
+  },
+  "items": [
+    "minecraft:honey_bottle",
+    "minecraft:sponge",
+    "minecraft:iron_helmet",
+    "minecraft:shield",
+    {
+      "id": "minecraft:golden_helmet",
+      "preventUse": false
+    }
+  ]
+}

@@ -3,6 +3,7 @@ package com.gabinx.chapters.stage;
 import com.gabinx.chapters.compat.ftb.EffectiveStages;
 import com.gabinx.chapters.logic.LockRules;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.logic.StageBook;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -36,6 +37,38 @@ public final class LockResolver {
     public static boolean isItemRestricted(Item item, Set<ResourceLocation> owned, Restriction restriction) {
         return StageManager.get().book().isItemOrFluidBucketRestricted(
                 BuiltInRegistries.ITEM.getKey(item), bucketFluidId(item), owned, restriction);
+    }
+
+    /**
+     * Whether {@code player} may not use, wear or hit with {@code stack} ({@code preventUse}). Only the item's own lock
+     * counts: what a filled bucket may do follows {@code preventTransfer} of its fluid. The client predicts from the
+     * mirrored indices, like {@link #isFluidLocked}.
+     */
+    public static boolean isUseLocked(Player player, ItemStack stack) {
+        if (player == null || stack.isEmpty()) {
+            return false;
+        }
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (player instanceof ServerPlayer serverPlayer) {
+            StageBook book = StageManager.get().book();
+            // Most items are in no stage: answer those before reading the player's stages.
+            return book.itemUseStagesIndexView().containsKey(itemId)
+                    && !isExemptFromActionLocks(player)
+                    && book.isItemRestricted(itemId, EffectiveStages.view(serverPlayer), Restriction.USE);
+        }
+        return player.level().isClientSide()
+                && player.isLocalPlayer()
+                && ClientStageIndices.itemUseView().containsKey(itemId)
+                && !isExemptFromActionLocks(player)
+                && LockRules.isLocked(ClientStageIndices.itemsView().get(itemId), ClientStageCache.snapshot());
+    }
+
+    /**
+     * Players the use, equip and menu-click locks skip. Creative and spectator players build and test the pack. A fake
+     * player is a machine: it owns no stage, so a lock would still stop it after its owner has unlocked the item.
+     */
+    public static boolean isExemptFromActionLocks(Player player) {
+        return player.isCreative() || player.isSpectator() || player.isFakePlayer();
     }
 
     /** Fluid kind held by a filled bucket item, else {@code null}. */

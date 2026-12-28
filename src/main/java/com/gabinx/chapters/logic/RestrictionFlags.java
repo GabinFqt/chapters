@@ -9,7 +9,7 @@ import com.google.gson.JsonObject;
  * <p>
  * JSON / KubeJS keys describe what is <em>activated</em> while the content stays locked:
  * {@code preventPickup}, {@code dropFromInventory}, {@code preventCraft}, {@code hideInJei},
- * {@code preventTransfer}, {@code preventTravel}.
+ * {@code preventTransfer}, {@code preventTravel}, {@code preventUse}.
  */
 public record RestrictionFlags(
         boolean preventPickup,
@@ -17,10 +17,11 @@ public record RestrictionFlags(
         boolean preventCraft,
         boolean hideInJei,
         boolean preventTransfer,
-        boolean preventTravel
+        boolean preventTravel,
+        boolean preventUse
 ) {
     public static final RestrictionFlags ALL =
-            new RestrictionFlags(true, true, true, true, true, true);
+            new RestrictionFlags(true, true, true, true, true, true, true);
 
     public boolean allows(Restriction restriction) {
         return switch (restriction) {
@@ -30,6 +31,7 @@ public record RestrictionFlags(
             case JEI -> hideInJei;
             case TRANSFER -> preventTransfer;
             case TRAVEL -> preventTravel;
+            case USE -> preventUse;
         };
     }
 
@@ -44,7 +46,8 @@ public record RestrictionFlags(
                 preventCraft || other.preventCraft,
                 hideInJei || other.hideInJei,
                 preventTransfer || other.preventTransfer,
-                preventTravel || other.preventTravel
+                preventTravel || other.preventTravel,
+                preventUse || other.preventUse
         );
     }
 
@@ -62,7 +65,8 @@ public record RestrictionFlags(
                 boolOr(json, "preventCraft", preventCraft),
                 boolOr(json, "hideInJei", hideInJei),
                 boolOr(json, "preventTransfer", preventTransfer),
-                boolOr(json, "preventTravel", preventTravel)
+                boolOr(json, "preventTravel", preventTravel),
+                boolOr(json, "preventUse", preventUse)
         );
     }
 

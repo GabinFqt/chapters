@@ -36,6 +36,7 @@ public record ClientboundStageIndicesPayload(EncodedLockIndex encoded) implement
     public static void handle(ClientboundStageIndicesPayload payload, IPayloadContext context) {
         // A single-player world hands over the index itself: nothing was sent, so there is nothing to save.
         if (!context.connection().isMemoryConnection()) {
+            Chapters.LOGGER.debug("Lock index received from the server: {} bytes", payload.encoded.bytes().length);
             LockIndexCache.inGameDirectory().saveLater(payload.encoded);
         }
         context.enqueueWork(() -> apply(payload.index()));

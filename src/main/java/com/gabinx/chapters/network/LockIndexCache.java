@@ -33,8 +33,14 @@ public final class LockIndexCache {
         this.directory = directory;
     }
 
+    /** One for the whole game, so that two saves in a row wait for each other. */
     public static LockIndexCache inGameDirectory() {
-        return new LockIndexCache(FMLPaths.GAMEDIR.get().resolve("chapters").resolve("lock-index-cache"));
+        return InGameDirectory.CACHE;
+    }
+
+    private static final class InGameDirectory {
+        private static final LockIndexCache CACHE =
+                new LockIndexCache(FMLPaths.GAMEDIR.get().resolve("chapters").resolve("lock-index-cache"));
     }
 
     /** The index with this hash, or empty when it is missing or damaged. Never throws. */
@@ -50,12 +56,20 @@ public final class LockIndexCache {
                 return Optional.empty();
             }
             EncodedLockIndex index = EncodedLockIndex.decode(bytes);
-            // The oldest files are deleted first, so this one counts as new again.
-            Files.setLastModifiedTime(file, FileTime.from(Instant.now()));
+            countAsNew(file);
             return Optional.of(index);
         } catch (IOException | RuntimeException e) {
             Chapters.LOGGER.warn("Could not read the saved lock index {}. Asking the server for it", file, e);
             return Optional.empty();
+        }
+    }
+
+    /** The oldest files are deleted first. In a folder that cannot be written nothing is deleted, and the copy is good. */
+    private static void countAsNew(Path file) {
+        try {
+            Files.setLastModifiedTime(file, FileTime.from(Instant.now()));
+        } catch (IOException | RuntimeException e) {
+            Chapters.LOGGER.debug("Could not mark the saved lock index {} as used", file, e);
         }
     }
 
@@ -70,8 +84,13 @@ public final class LockIndexCache {
             Files.createDirectories(directory);
             // Written beside it and moved, so that a crash leaves no half file under a good name.
             Path unfinished = Files.createTempFile(directory, "new", ".tmp");
-            Files.write(unfinished, index.bytes());
-            Files.move(unfinished, file, StandardCopyOption.REPLACE_EXISTING);
+            try {
+                Files.write(unfinished, index.bytes());
+                Files.move(unfinished, file, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                // Still there only after a failure. Left behind, it would count as the newest copy and push out a good one.
+                Files.deleteIfExists(unfinished);
+            }
             deleteOldest();
         } catch (IOException | RuntimeException e) {
             Chapters.LOGGER.warn("Could not save the lock index to {}", file, e);

@@ -9,11 +9,12 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Leave something out**: `!create:wrench` next to `@create` or a `#tag` keeps that item free.
 - **Blocks**: `block:minecraft:anvil`, or `blocks` in a stage file. A player cannot place, break or click a locked block. Flags choose which: `preventPlace`, `preventBreak`, `preventInteract`. The item stays free unless you lock it too.
 - **Screens**: `screen:mekanism:enrichment_chamber`, or `screens` in a stage file. The container screen does not open, whatever opens it. This locks a machine of any mod, for the player. New flag `preventOpen`. `/chapters why screen` completes the ids.
+- **Structures**: `structure:minecraft:desert_pyramid`, or `structures` in a stage file, with `#tags`, `@mod` and `!`. Nothing inside is broken, placed, clicked or opened, and with `preventLoot` its chests give nothing. Players can still walk in.
 - **Recipes by mod or type**: `recipe:@create` and `recipe_type:create:crushing`, or `recipe_types` in a stage file.
 - All of this works in stage files and in KubeJS. The log names the mistakes, and messages, tooltips, `/chapters why` and `/chapters info` explain the result.
 
 ## Mobs and loot
-- **Entities**: `entity:minecraft:villager` in a script, or `entities` in a stage file, with `#tags`, `@mod` and `!`. Until the stage is there, the player cannot hurt the mob (`preventAttack`, projectiles and pets included) or right click it (`preventInteract`), and it does not spawn naturally while the nearest player lacks the stage (`preventSpawn`). An item `@mod` line does not cover the mobs of the mod.
+- **Entities**: `entity:minecraft:villager` in a script, or `entities` in a stage file, with `#tags`, `@mod` and `!`. Until the stage is there, the player cannot hurt the mob (`preventAttack`, projectiles and pets included) or right click it (`preventInteract`), and it does not spawn while the nearest player lacks the stage (`preventSpawn`): naturally, from a spawner or a trial spawner, or with new terrain and its structures. An item `@mod` line does not cover the mobs of the mod.
 - **Loot**: `preventLoot: true` on a stage or an entry takes a locked item out of chests, mob drops, fishing and ores. It is off by default, because the item is lost: packs that do not write it keep the loot they had.
 - **Loot tables and advancements** can ask for a stage: `{"condition": "chapters:has_stage", "stage": "mypack:iron_age"}`.
 
@@ -36,6 +37,8 @@ Client and server need this same version: the lock list is sent in a new way.
 ## Closed ways around a lock
 - **Mekanism machines**: they refuse a locked recipe, or one that makes a locked item, fluid or chemical, for the player who placed them. Factories, the Thermal Evaporation Plant, the Robit and the Formulaic Assemblicator too. Machines from before this version follow their Mekanism owner, so they are locked as well.
 - **Create machines**: the same for mixing, compacting, pressing, crushing, milling, cutting, deploying, filling, emptying, the fan, mechanical crafting and sequenced assembly, and for casings and sandpaper by hand. Create machines placed before this version are not locked. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits) for what stays open.
+- **Machines of other mods**: most of them now refuse a locked recipe too, for the player who placed them, without an integration for each mod. Tried with Farmer's Delight and Energized Power. Option `lockMachinesOfOtherMods`, on by default, and block tag `chapters:unchecked_machines` for machines to leave alone. Machines placed before this version are not locked. Which ones still craft is in [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
+- **Machines that nobody placed by hand**: with `machinesWithoutOwner = "NEAREST_PLAYER"`, the nearest player becomes their owner. By default they still craft everything.
 - To keep the old behaviour for an entry, set `preventStationCraft: false` on it.
 - **AE2**: the crafting terminals no longer craft a locked item or recipe, and a refused craft costs nothing.
 - **Containers**: a locked item inside a shulker box, a bundle or a backpack that a player carries is thrown out too. New option `checkCarriedContainers`, on by default, and item tag `chapters:unchecked_containers` for containers to leave alone.
@@ -50,7 +53,7 @@ Client and server need this same version: the lock list is sent in a new way.
 
 ## Safer
 - **Thrown items**: hoppers and most item magnets leave what a lock threw out. What falls into the void is kept, and returned when the player may hold it.
-- **Machines of other mods**: the log, the operators at login and `/chapters problems` tell which recipe types still make locked recipes.
+- **Machines that still craft**: the log, the operators at login and `/chapters problems` tell which recipe types may still make locked recipes. A type leaves the list when a machine that Chapters can stop has asked for it.
 - **FTB mods and Curios**: operators are told in chat when Chapters could not connect to one of them.
 
 ## Fixes
@@ -67,7 +70,7 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Measured on every push**: three new client runs time JEI, EMI and REI with 20 000 locked items, and a server benchmark times a real server. They fail when a limit is passed. The numbers are on the wiki page [Performance](https://github.com/GabinFqt/chapters/wiki/Performance).
 
 ## For mods
-- `LockKind.ENTITY`, and four new `LockFlag`s: `PREVENT_ATTACK`, `PREVENT_INTERACT`, `PREVENT_SPAWN`, `PREVENT_LOOT`.
+- `LockKind.STRUCTURE`, `LockKind.ENTITY`, and four new `LockFlag`s: `PREVENT_ATTACK`, `PREVENT_INTERACT`, `PREVENT_SPAWN`, `PREVENT_LOOT`.
 - **New kinds of content**: a mod can add its own with `LockKind`, and packs lock it like items.
 - **Machines**: `MachineGate` tells a mod whether the player who placed a machine may craft a recipe or an output. `coversRecipeTypes` takes its recipe types out of the report of open recipes.
 - `ChaptersAPI.getStage` describes a stage with a type of the API. `getDefinition` still works and is deprecated.

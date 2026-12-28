@@ -58,15 +58,17 @@ Several `defineStage` calls in the same load are applied together.
 | `'dimension:minecraft:the_nether'` | One dimension |
 | `'dimension:#namespace:tag'` | Dimension tag |
 | `'dimension:@modid'` | Every loaded dimension from that namespace |
-| `'entity:minecraft:villager'` | One entity type: no attack, no right click, no natural spawn. From 1.10 |
+| `'entity:minecraft:villager'` | One entity type: no attack, no right click, no spawn. From 1.10 |
 | `'entity:#minecraft:raiders'`, `'entity:@modid'` | Entity tag, or every entity of a mod |
 | `'block:minecraft:anvil'` | One block: no placing, breaking or clicking it. Its item stays free |
 | `'block:#namespace:tag'`, `'block:@modid'` | Block tag, or every block of a mod |
 | `'screen:minecraft:anvil'` | One container screen, by the id of its menu type |
 | `'screen:@modid'` | Every container screen of a mod |
+| `'structure:minecraft:desert_pyramid'` | One structure: nothing inside is broken, placed, clicked or opened. Players can walk in. From 1.10 |
+| `'structure:#minecraft:village'`, `'structure:@modid'` | Structure tag, or every structure of a mod |
 | `'!create:wrench'`, `'fluid:!create:honey'` | Not this one. Takes it out of the `#` and `@` lines of the same kind in this stage |
 
-An item `'@mod'` line does **not** lock dimensions, entities, blocks, or screens.
+An item `'@mod'` line does **not** lock dimensions, entities, blocks, screens, or structures.
 
 Object form, when one entry needs different flags:
 
@@ -131,7 +133,7 @@ With **FTB Teams** and `syncWithFtbTeams` left on (the default), these calls rea
 | `PlayerStages.of(player).isLocked(content)` | `true` while the player's stages do not unlock it |
 | `PlayerStages.of(player).unlockedBy(content)` | Stage ids of which **any one** unlocks it, or with `withStages`, those the player still lacks. Empty when it is not locked for the player |
 
-`content` is one id, written as in `defineStage`: `'minecraft:diamond'`, `'fluid:minecraft:lava'`, `'recipe:minecraft:diamond_pickaxe'`, `'dimension:minecraft:the_nether'`. `chemical:`, `entity:`, `block:`, `screen:` and the prefixes that other mods add work too. Tags and `@mod` are not accepted. An unknown item or fluid is a script error. A lock on some stacks of an item does not count here.
+`content` is one id, written as in `defineStage`: `'minecraft:diamond'`, `'fluid:minecraft:lava'`, `'recipe:minecraft:diamond_pickaxe'`, `'dimension:minecraft:the_nether'`. `chemical:`, `entity:`, `block:`, `screen:`, `structure:` and the prefixes that other mods add work too. Tags and `@mod` are not accepted. An unknown item or fluid is a script error. A lock on some stacks of an item does not count here.
 
 A restriction flag can still allow some uses of locked content. See [[Restriction-flags]].
 

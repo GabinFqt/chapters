@@ -4,7 +4,7 @@
   <img src="src/main/resources/chapters_logo.png" alt="Chapters logo" width="384">
 </p>
 
-Chapters locks items, fluids, recipes, dimensions, entities, blocks, and screens behind **stages** until you grant them.
+Chapters locks items, fluids, recipes, dimensions, entities, blocks, screens, and structures behind **stages** until you grant them.
 
 A stage is an id you choose, like `mypack:iron_age`. The `/chapters` commands, KubeJS, and the FTB Quests Stage fields all use that same id.
 
@@ -20,11 +20,13 @@ This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 
 - **Fluids.** The player cannot place them or move them with buckets and tanks. JEI, EMI and REI hide them.
 - **One recipe.** That recipe id will not craft on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter, and JEI, EMI and REI hide it. The output item stays free unless you also lock the item.
 - **Dimensions.** Travel is cancelled (portals, `/tp`). Players already inside are sent back to the Overworld.
-- **Entities.** The player cannot hurt them or right click them, and they do not spawn naturally next to a player without the stage.
+- **Entities.** The player cannot hurt them or right click them, and they do not spawn next to a player without the stage.
 - **Blocks.** The player cannot place, break, or use them. Their items are a separate line.
-- **Screens.** A container screen does not open, whatever opens it. This is how you lock a machine of another mod.
+- **Screens.** A container screen does not open, whatever opens it. This closes a machine of any mod.
+- **Structures.** Nothing inside is broken, placed, or opened. Players can still walk in.
+- **Machines.** A furnace, a machine of Mekanism or Create, and most machines of other mods refuse a locked recipe for the player who placed them.
 - **Loot.** `preventLoot` takes a locked item out of chests, mob drops, and fishing. It is off by default. Loot tables can also ask for a stage.
-- **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions, entities, blocks, or screens. Add a `dimension:`, `entity:`, `block:` or `screen:` line for those.
+- **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions, entities, blocks, screens, or structures. Add a `dimension:`, `entity:`, `block:`, `screen:` or `structure:` line for those.
 - **Mekanism chemicals**, when Mekanism is installed. The player cannot move them by hand. JEI and EMI hide them. This exists on the 1.21 line only.
 
 You can soften a lock (keep it visible in JEI, EMI and REI, or let the player hold the item). See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
@@ -145,6 +147,8 @@ Platforms with an empty project id are skipped.
 ./gradlew runAe2GameTestServer
 ./gradlew runCuriosGameTestServer
 ./gradlew runCreateGameTestServer
+./gradlew runFarmersGameTestServer
+./gradlew runEnergizedGameTestServer
 ./gradlew runClientE2e
 ./gradlew runClientE2eEmi
 ./gradlew runClientE2eEmiJei
@@ -165,7 +169,7 @@ Platforms with an empty project id are skipped.
 
 `runMekanismGameTestServer` starts Chapters with Mekanism, on the stages and tests of `src/e2emek`. It moves chemicals the way a player does (machine slots, Gauge Dropper), runs its machines on locked recipes, and checks the lock index and what Chapters expects of Mekanism's JEI and EMI ingredients. Its count is `EXPECTED_MEK_GAMETESTS`.
 
-`runAe2GameTestServer` starts Chapters with Applied Energistics 2 (`src/e2eae2`) and crafts in a real terminal. `runCuriosGameTestServer` starts it with Curios and Sophisticated Backpacks (`src/e2ecurios`). `runCreateGameTestServer` starts it with Create (`src/e2ecreate`) and runs each of its machines on a locked recipe. Their counts are `EXPECTED_AE2_GAMETESTS`, `EXPECTED_CURIOS_GAMETESTS` and `EXPECTED_CREATE_GAMETESTS`.
+`runAe2GameTestServer` starts Chapters with Applied Energistics 2 (`src/e2eae2`) and crafts in a real terminal. `runCuriosGameTestServer` starts it with Curios and Sophisticated Backpacks (`src/e2ecurios`). `runCreateGameTestServer` starts it with Create (`src/e2ecreate`) and runs each of its machines on a locked recipe. `runFarmersGameTestServer` (`src/e2efarmers`) and `runEnergizedGameTestServer` (`src/e2eenergized`) start it with Farmer's Delight and Energized Power, two mods that Chapters has no code for, and run their machines on a locked recipe. Their counts are `EXPECTED_AE2_GAMETESTS`, `EXPECTED_CURIOS_GAMETESTS`, `EXPECTED_CREATE_GAMETESTS`, `EXPECTED_FARMERS_GAMETESTS` and `EXPECTED_ENERGIZED_GAMETESTS`.
 
 `runClientE2e` opens a flat creative world and checks JEI, the recipe-viewer log lines, respawn, and rejoin. It writes `run-e2e/e2e-report.md`, with the time JEI takes to hide and show every vanilla item (`timing` rows, never a failure). It needs a display. GitHub Actions runs it under `xvfb`.
 

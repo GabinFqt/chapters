@@ -51,6 +51,7 @@ Chapters has no editor in the game.
 | A mob | `'entity:minecraft:villager'` |
 | A block | `'block:minecraft:anvil'` |
 | A machine or container screen | `'screen:minecraft:anvil'` |
+| What is inside a structure | `'structure:minecraft:desert_pyramid'`, from 1.10. Players can walk in |
 | A fluid | `'fluid:minecraft:lava'`, and included in `'@create'` |
 | Hidden in the recipe viewer | On by default, in JEI, EMI and, from 1.10, REI. `hideInViewers: false` shows it |
 | Stages from FTB Quests | The Stage fields of FTB Quests, with the full id. See [[FTB-integration]] |
@@ -62,8 +63,8 @@ Chapters has no editor in the game.
 - **A lock is complete by default.** The item is hidden, cannot be picked up, used or crafted, and leaves the inventory. History Stages lets the player keep a locked item in the main hand, and ProgressiveStages does not drop locked items unless you turn that on. For the same result, turn flags off for a stage or for one entry: [[Restriction-flags]].
 - **Fluids are locked in the game too.** AStages and Decursio Stages only hide them in recipe viewers. In Chapters, a player cannot fill, place or move a locked fluid by hand either, unless you write `preventTransfer: false`.
 - **Several stages on one item mean "any one of them"**, unless you ask for all of them. Another Stages and Stagelock can do that too. Here, write `withStages` on the entry, from 1.10: `{ id: 'minecraft:beacon', withStages: ['mypack:nether'] }`. See [[Stages-datapack]].
-- **Most machines of other mods still craft a locked recipe.** Vanilla furnaces, the Crafter and the machines of Mekanism and Create follow the player who placed them. Another Stages also locks recipes in the machines of many mods, and History Stages does it for its server-wide stages. Here, lock the item as well for the others. See [[Limits]].
-- **Mobs** are locked with `'entity:…'`, from 1.10: attacks, right clicks, and natural spawns next to a player without the stage. Spawners and mobs that come with a chunk or a structure are free.
+- **Machines follow the player who placed them.** Vanilla furnaces, the Crafter, the machines of Mekanism and Create and, from 1.10, most machines of other mods refuse a locked recipe for that player or their team. Some mods find their recipes in their own way and still craft: `/chapters problems` lists them, and there you lock the item as well. See [[Limits]].
+- **Mobs** are locked with `'entity:…'`, from 1.10: attacks, right clicks, and spawns next to a player without the stage, from spawners and in new terrain too.
 - **Loot** keeps a locked item, which the player cannot take, unless you write `preventLoot: true`. A loot table can ask for a stage with the condition `chapters:has_stage`, from 1.10. See [[Stages-datapack]].
 - **Players read the name of the stage** when something is refused, and in the tooltip. Set it with `name`, or keep it secret with `hidden`: [[Stages-datapack]].
 
@@ -75,7 +76,7 @@ The last column says which of the mods above have something for it. How far each
 | --- | --- |
 | Ores and blocks that look like another block | AStages, History Stages, ProgressiveStages, Decursio Stages, Another Stages, Stagelock |
 | Using or breaking a block that already stands in the world | All of them in part, except Game Stages Reborn |
-| Structures | AStages, History Stages, ProgressiveStages, Decursio Stages |
+| Keeping players out of a structure | AStages, History Stages, ProgressiveStages, Decursio Stages |
 | Opening a menu | AStages, History Stages, ProgressiveStages, Another Stages |
 | Enchantments | AStages, History Stages, ProgressiveStages, Stagelock |
 | Stages for the whole server | AStages, History Stages, Another Stages, Stagelock |
@@ -84,7 +85,7 @@ The last column says which of the mods above have something for it. How far each
 Two more things:
 
 - **Chapters does not decide when a stage is earned.** A quest, an advancement function, a script or a command does.
-- **Pipes, machines and fake players are not stopped.** See [[Limits]].
+- **Pipes and fake players are not stopped.** See [[Limits]].
 
 If the pack depends on one of these, keep the mod that does it, for that part only. Do not lock the same item in two mods: the player would need a stage in each.
 

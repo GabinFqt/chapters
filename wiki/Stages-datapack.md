@@ -29,7 +29,7 @@ This is the datapack form of the KubeJS iron-age stage: all of Create, and the N
 }
 ```
 
-`@create` inside `items` also locks that mod's fluids and, on 1.21, its Mekanism chemicals. Dimensions, entities, blocks and screens are only locked by their own lists. Check and grant:
+`@create` inside `items` also locks that mod's fluids and, on 1.21, its Mekanism chemicals. Dimensions, entities, blocks, screens and structures are only locked by their own lists. Check and grant:
 
 ```
 /chapters check Steve mypack:iron_age
@@ -55,6 +55,7 @@ Omit any key you do not use.
 | `entities` | Entity types (`minecraft:villager`), `#` entity tags (`#minecraft:raiders`), or `@` for every entity of a mod. From 1.10. See [[Restriction-flags]] |
 | `blocks` | Block ids (`minecraft:anvil`), `#` block tags, or `@` for every block of a mod: no placing, breaking or clicking them. Their items stay free. See [[Limits]] |
 | `screens` | Menu type ids (`minecraft:anvil`, `mekanism:enrichment_chamber`), or `@` for every container screen of a mod. See [[Limits]] |
+| `structures` | Structure ids (`minecraft:desert_pyramid`), `#` structure tags (`#minecraft:village`), or `@` for every structure of a mod: nothing inside is broken, placed, clicked or opened. See [[Limits]] |
 | `namespaces` | Mod ids. Same as writing `@mod` under items: items, fluids, and chemicals |
 | `fluid_namespaces` | Extra mod ids, fluids only |
 | `chemical_namespaces` | Extra mod ids, chemicals only |
@@ -226,7 +227,7 @@ An id from a mod that is not installed is listed too. You can ignore it. Chemica
 
 ## Same id in two files
 
-If several stages list the same item, fluid, recipe, dimension, entity, block, or screen:
+If several stages list the same item, fluid, recipe, dimension, entity, block, screen, or structure:
 
 - Owning **any one** of them unlocks it completely, unless an entry says `withStages`.
 - While the player has none, a behaviour is blocked if **any** listing has that flag on.

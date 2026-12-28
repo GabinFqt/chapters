@@ -57,17 +57,17 @@ Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse
 | `dropFromInventory` | Items, and filled buckets of a locked fluid | Dropped from the inventory, about once a second, and again when the stage is removed. The stack on the cursor and the content of carried containers count too, and a locked stack cannot be moved in a menu |
 | `preventUse` | Items | The player cannot use it, place it, hit or break with it, wear it, or keep it in the offhand |
 | `preventCraft` | Items, recipe ids | The vanilla crafting grid will not produce it |
-| `preventStationCraft` | Items, recipe ids, fluids, chemicals | The smithing table, stonecutter, furnaces, campfire, brewing stand, Crafter, and the [machines of Mekanism and Create](Limits#machines-of-mekanism-and-create) will not produce it. Only while `preventCraft` is on too |
+| `preventStationCraft` | Items, recipe ids, fluids, chemicals | The smithing table, stonecutter, furnaces, campfire, brewing stand, Crafter, the [machines of Mekanism and Create](Limits#machines-of-mekanism-and-create), and most [machines of other mods](Limits#machines-of-other-mods) will not produce it. Only while `preventCraft` is on too |
 | `hideInViewers` | Items, fluids, chemicals, recipes | Hidden in JEI, EMI and REI. Its first name, `hideInJei`, still works |
 | `preventTransfer` | Fluids, chemicals | The player cannot place, fill, or transfer it (buckets, glass bottles, cauldrons, and tanks) |
 | `preventTravel` | Dimensions | Travel is cancelled, and a player already inside is sent back to the Overworld |
 | `preventAttack` | Entities | The player deals no damage to it: by hand, with a projectile or an explosion of theirs, or through their pet |
-| `preventInteract` | Entities, blocks | No right click on it. Entities: no trading, taming, riding, feeding, shearing, or milking. Blocks: no answer to a click, so no screen, and no tool or other item works on it. Another block can still be put against it |
-| `preventSpawn` | Entities | It does not spawn naturally while the nearest player lacks the stage |
-| `preventLoot` | Items, and filled buckets of a locked fluid | **Off by default.** Taken out of the loot the player causes: chests, mob drops, fishing, ores |
-| `preventPlace` | Blocks | The player cannot place the block, from either hand, or make it with a tool |
-| `preventBreak` | Blocks | The player cannot break it, by hand or with a tool |
-| `preventOpen` | Screens | The screen does not open, whatever opens it. One that is open closes when the player loses the stage |
+| `preventInteract` | Entities, blocks, structures | No right click on it. Entities: no trading, taming, riding, feeding, shearing, or milking. Blocks: no answer to a click, so no screen, and no tool or other item works on it. Another block can still be put against it. Structures: the same for each block inside |
+| `preventSpawn` | Entities | It does not spawn while the nearest player lacks the stage: naturally, from a spawner, or with new terrain and structures |
+| `preventLoot` | Items, filled buckets of a locked fluid, structures | **Off by default.** Taken out of the loot the player causes: chests, mob drops, fishing, ores. On a structure: its chests, pots and suspicious blocks give nothing |
+| `preventPlace` | Blocks, structures | The player cannot place the block, from either hand, or make it with a tool. Structures: no block and no bucket inside |
+| `preventBreak` | Blocks, structures | The player cannot break it, by hand or with a tool. Structures: nothing inside |
+| `preventOpen` | Screens, structures | The screen does not open, whatever opens it. One that is open closes when the player loses the stage. Structures: no container inside opens by a click |
 
 Who a furnace or a Crafter answers to, other machines, and pipes: [[Limits]].
 
@@ -88,9 +88,9 @@ A filled bucket of a locked **fluid** is not covered here: `preventTransfer` on 
 
 ### What `preventSpawn` looks at
 
-One player decides: the one **nearest** to the place, which the game has already looked for. Their stages count, and with FTB Teams those of their team. A player with the stage who stands further away changes nothing. In creative, the nearest player lets everything spawn.
+One player decides: the one **nearest** to the place. Their stages count, and with FTB Teams those of their team. A player with the stage who stands further away changes nothing. In creative, the nearest player lets everything spawn.
 
-Only natural spawns ask. A mob that already stands there stays. Spawners, spawn eggs, commands, and the other ways a mob appears are in [[Limits]].
+It is asked once, when the mob would appear: naturally, from a spawner, or with new terrain and its structures. A mob that already stands there stays. Spawn eggs, commands, and the other ways a mob appears are free: see [[Limits]].
 
 ### What `preventLoot` does
 
@@ -117,7 +117,7 @@ ChaptersEvents.defineStage('mypack:nether_loot', [
 
 A player in creative builds and tests the pack: they can hold, use, craft, and move everything, and enter every dimension. Back in survival, every lock holds again, and what they may not hold is thrown out within a second. To test a lock, use survival.
 
-Two things follow the stages and not the game mode. JEI, EMI and REI still hide locked content in creative. A furnace, a brewing stand or a Crafter that a builder placed follows the stages of that builder.
+Two things follow the stages and not the game mode. JEI, EMI and REI still hide locked content in creative. A machine that a builder placed follows the stages of that builder.
 
 No lock applies to a fake player: not for items, fluids, pickup, or crafting. It owns no stage, so a lock would still stop the machine after everybody has unlocked the content. Pipes are free for the same reason. To keep a player away from such a machine, lock the machine's item.
 
@@ -125,7 +125,7 @@ No lock applies to a fake player: not for items, fluids, pickup, or crafting. It
 
 ## Read this once
 
-A lock is a list of stages that mention a given item, fluid, recipe, dimension, entity, block, or screen.
+A lock is a list of stages that mention a given item, fluid, recipe, dimension, entity, block, screen, or structure.
 
 While the player has **none** of those stages, a behaviour is blocked if **any** of the stages has that flag on.
 
@@ -174,6 +174,7 @@ Every entry accepts every flag name. Handlers ignore the ones that are not their
 | Entity (`'entity:…'`) | `preventAttack`, `preventInteract`, `preventSpawn` |
 | Block (`'block:…'`) | `preventPlace`, `preventBreak`, `preventInteract` |
 | Screen (`'screen:…'`) | `preventOpen` |
+| Structure (`'structure:…'`) | `preventBreak`, `preventPlace`, `preventInteract`, `preventOpen`, `preventLoot` |
 
 `preventTravel` on an item does nothing. `preventPickup` on a dimension does nothing. A dimension with `preventTravel: false` is still an unlock key, and travel stays allowed.
 
@@ -240,7 +241,7 @@ Pipes are outside this flag. See [[Limits]].
 
 ---
 
-## Blocks and screens
+## Blocks, screens and structures
 
 ```js
 ChaptersEvents.defineStage('mypack:enchanting', [
@@ -250,6 +251,16 @@ ChaptersEvents.defineStage('mypack:enchanting', [
   { id: 'block:minecraft:anvil', preventPlace: false, preventBreak: false },
   // The machine stands there and runs, and the player cannot open it.
   'screen:mekanism:enrichment_chamber'
+])
+```
+
+A structure is locked by its id. Nobody is kept from walking in:
+
+```js
+ChaptersEvents.defineStage('mypack:temples', [
+  // Nothing inside is broken, placed or opened, and its chests give nothing.
+  { id: 'structure:minecraft:desert_pyramid', preventLoot: true },
+  'structure:#minecraft:village'
 ])
 ```
 

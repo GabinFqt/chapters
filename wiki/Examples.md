@@ -117,7 +117,7 @@ ChaptersEvents.defineStage('mypack:trade_age', [
 ])
 ```
 
-Villagers cannot be hurt or traded with, and those of a village are still there. Creepers do not spawn naturally next to a player without the stage, and a player who meets one can still fight it. See [[Limits]].
+Villagers cannot be hurt or traded with, and those of a village are still there. Creepers do not spawn next to a player without the stage, and a player who meets one can still fight it. See [[Limits]].
 
 ---
 

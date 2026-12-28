@@ -137,6 +137,7 @@ Platforms with an empty project id are skipped.
 ./gradlew runClientE2eEmiJei
 ./gradlew runClientE2eMek
 ./gradlew runClientE2eMekEmi
+./scripts/dedicated-e2e.sh
 ```
 
 `runGameTestServer` is headless. It checks pickup, drops, crafting, fluids, the End, respawn, and `/reload`. Success is the log line `All N required tests passed`. CI also checks that N equals `EXPECTED_GAMETESTS` in `.github/workflows/build.yml`, so bump that value whenever you add or remove a GameTest.
@@ -151,7 +152,9 @@ Platforms with an empty project id are skipped.
 
 `runClientE2eMek` (JEI) and `runClientE2eMekEmi` (EMI) check that a locked Mekanism chemical and its recipes are hidden, and come back with the stage. Their reports are in `run-e2e-mek/` and `run-e2e-mek-emi/`.
 
-LAN with a second player and a dedicated server stay manual.
+`scripts/dedicated-e2e.sh` starts a dedicated server with the locks of `src/e2e/dedicated/first`, then a client that joins it over the network. The client checks the first login, a stage granted from the server console, a login that sends only the hash of the lock list, a damaged copy of that list, a second server with other locks at the same address, and the refusal of another version of Chapters. The report is `run-e2e-dedicated/e2e-report.md`. It needs a display. With `--server-only` it opens no window and only checks that both servers start, load their locks and listen.
+
+LAN with a second player stays manual.
 
 #### Pictures for the store pages
 

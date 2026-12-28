@@ -256,6 +256,27 @@ neoForge {
             logLevel.set(org.slf4j.event.Level.DEBUG)
             loadedMods.set(withE2e)
         }
+        // A client that joins a dedicated server over a real connection. scripts/dedicated-e2e.sh starts both. The server
+        // has Chapters without the e2e mod: its locks come from the datapacks of src/e2e/dedicated.
+        val dedicatedPort = "25599"
+        val dedicatedServerDir = file("run-e2e-dedicated-server")
+        create("dedicatedE2eServer") {
+            server()
+            gameDirectory = dedicatedServerDir
+            programArguments.addAll("--nogui", "--port", dedicatedPort)
+            jvmArgument("-Xmx2G")
+            loadedMods.set(chaptersOnly)
+        }
+        create("clientE2eDedicated") {
+            client()
+            gameDirectory = file("run-e2e-dedicated")
+            programArguments.addAll("--username", "E2E")
+            systemProperty("chapters.e2e", "true")
+            systemProperty("chapters.e2e.server", "127.0.0.1:$dedicatedPort")
+            systemProperty("chapters.e2e.console", dedicatedServerDir.resolve("console").absolutePath)
+            logLevel.set(org.slf4j.event.Level.DEBUG)
+            loadedMods.set(withE2e)
+        }
         // Same server as gameTestServer, but only the perf namespace and the big pack.
         create("perfGameTestServer") {
             server()

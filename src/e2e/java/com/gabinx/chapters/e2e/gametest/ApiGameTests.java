@@ -7,6 +7,7 @@ import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.e2e.StageEventLog;
+import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.stage.ClientStageCache;
 import com.gabinx.chapters.stage.ClientStageIndices;
 import com.gabinx.chapters.stage.StageManager;
@@ -169,7 +170,8 @@ public class ApiGameTests {
      */
     public static void kubejs_eventsQueriesAndReload(GameTestHelper helper) {
         E2eSupport.prepare(helper);
-        ServerPlayer player = E2ePlayers.join(helper).player();
+        E2ePlayers.Joined joined = E2ePlayers.join(helper);
+        ServerPlayer player = joined.player();
         String listeners = """
                 ChaptersEvents.stageAdded('chapters:e2e_planks', event => {
                   const stages = PlayerStages.of(event.player)
@@ -214,11 +216,16 @@ public class ApiGameTests {
                 .thenExecuteAfter(2, () -> {
                     helper.assertFalse(isDefined(BODY), "a stage deleted from the script should go on a script reload");
                     writeScript(stages);
+                    joined.drainPayloads();
                     resourceReload.set(reloadResources(helper));
                 })
                 .thenWaitUntil(() -> helper.assertTrue(resourceReload.get().isDone(), "the resource reload should end"))
                 .thenExecuteAfter(2, () -> {
                     helper.assertTrue(isDefined(BODY), "/reload should run the script body too");
+                    long sent = joined.drainPayloads().stream()
+                            .filter(ClientboundStageIndicesPayload.class::isInstance)
+                            .count();
+                    helper.assertTrue(sent == 1, "a reload with script stages should send the lock index once, sent " + sent);
                     deleteScript();
                     // Must stay the last reload: after a script reload alone, this KubeJS build sends null to the next login.
                     resourceReload.set(reloadResources(helper));

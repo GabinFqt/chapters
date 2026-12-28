@@ -61,6 +61,19 @@ class StageProblemsTest {
     }
 
     @Test
+    void unknownKeysAreReported() {
+        assertEquals(List.of(
+                "unknown key \"item\", so it is ignored",
+                "unknown key \"hideInJei\", so it is ignored",
+                "items 'a:b': unknown key \"preventCrafting\", so it is ignored",
+                "restrictions: unknown key \"hideInJEI\", so it is ignored"
+        ), check("""
+                {'item': ['a:b'], 'hideInJei': false, '_comment': 'why',
+                 'items': [{'id': 'a:b', 'preventCrafting': true, '_why': 1}, {'item': 'a:c', 'preventUse': false}],
+                 'restrictions': {'hideInJEI': false, 'preventCraft': true}}"""));
+    }
+
+    @Test
     void contentTheGameDoesNotHaveIsReported() {
         JsonObject json = JsonParser.parseString("""
                 {'items': ['minecraft:diamond', 'minecraft:dimaond', '#test:none', '@absent', '@minecraft'],

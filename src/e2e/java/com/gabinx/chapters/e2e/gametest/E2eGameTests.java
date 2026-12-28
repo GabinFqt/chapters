@@ -48,6 +48,9 @@ public final class E2eGameTests {
         Holder<TestEnvironmentDefinition<?>> reloadSync = event.registerEnvironment(
                 Identifier.fromNamespaceAndPath("chapters", "e2e_reload_sync"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> brokenFile = event.registerEnvironment(
+                Identifier.fromNamespaceAndPath("chapters", "e2e_broken_file"),
+                new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> teams = event.registerEnvironment(
                 Identifier.fromNamespaceAndPath("chapters", "e2e_teams"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
@@ -71,6 +74,8 @@ public final class E2eGameTests {
         instance(event, normal, "water_cauldron", 40, CraftAndFluidGameTests::waterCauldron_blockedUntilStage);
         instance(event, normal, "craft_pickup", 40, CraftGameTests::lockedResult_pickupClearsCursor);
         instance(event, normal, "craft_quick_move", 40, CraftGameTests::lockedResult_quickMoveDoesNotEnterInventory);
+        instance(event, normal, "craft_stale_result", 40, CraftGameTests::staleResult_isRefusedAndCostsNothing);
+        instance(event, normal, "craft_event_output", 40, CraftGameTests::craftedEvent_removesOnlyItsOutput);
         instance(event, normal, "craft_inventory_grid", 40, CraftGameTests::inventoryGrid_hidesLockedPlanks);
         instance(event, normal, "craft_alt_spyglass", 40, CraftGameTests::altSpyglass_craftsWhileVanillaRecipeLocked);
         instance(event, normal, "craft_planks_tag", 40, CraftGameTests::planksTag_blocksOakAndBirchOutputs);
@@ -79,6 +84,9 @@ public final class E2eGameTests {
         instance(event, normal, "use_spear", 40, ItemUseGameTests::lockedSpear_doesNotStab);
         instance(event, normal, "use_worn", 40, ItemUseGameTests::lockedArmourAndOffhand_goBackToInventory);
         instance(event, normal, "use_exempt", 40, ItemUseGameTests::useLock_skipsCreativeAndFakePlayers);
+        instance(event, normal, "fake_player_exempt", 40, ItemUseGameTests::fakePlayer_skipsFluidPickupAndCraftLocks);
+        instance(event, normal, "refused_throw", 40, ItemUseGameTests::refusedThrow_doesNotDeleteTheStack);
+        instance(event, normal, "click_that_throws", 40, ItemUseGameTests::clickThatThrows_releasesTheChemicalActor);
         instance(event, normal, "use_chest_cursor", 40, ItemUseGameTests::lockedStack_doesNotLeaveChestOnCursor);
         instance(event, normal, "use_no_pickup_loop", 40, ItemUseGameTests::droppedByLock_isNotPickedUpAgain);
         instance(event, normal, "station_smithing", 40, StationGameTests::smithing_lockedRecipeHasNoResult);
@@ -88,6 +96,7 @@ public final class E2eGameTests {
         instance(event, normal, "station_crafter", 40, StationGameTests::crafter_followsTheStagesOfItsOwner);
         instance(event, normal, "commands_report", 40, StageLoadingGameTests::commands_reportWhatChanged);
         instance(event, reloadSync, "reload_syncs_once", 400, StageLoadingGameTests::reload_syncsIndicesOnce);
+        instance(event, brokenFile, "broken_file", 1200, StageLoadingGameTests::brokenFile_keepsItsStageOnReload);
         instance(event, normal, "end_travel", 40, TravelGameTests::endTravel_blockedUntilStage);
         instance(event, normal, "respawn_stages", 40, TravelGameTests::respawn_keepsStagesAndSyncsThem);
         instance(event, normal, "respawn_index", 40, TravelGameTests::respawn_keepsTheLockIndexWithoutResendingIt);

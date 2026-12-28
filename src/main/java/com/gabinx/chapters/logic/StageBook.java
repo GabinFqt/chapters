@@ -66,11 +66,32 @@ public final class StageBook {
     }
 
     public synchronized void replaceDatapack(Map<Identifier, StageDefinition> next) {
+        setDatapackLocked(next);
+        rebuildLocked();
+    }
+
+    /** Replaces both kinds of stages with a single rebuild. */
+    public synchronized void replaceAll(
+            Map<Identifier, StageDefinition> datapack, Collection<StageDefinition> runtime) {
+        setDatapackLocked(datapack);
+        setRuntimeLocked(runtime);
+        rebuildLocked();
+    }
+
+    private void setDatapackLocked(Map<Identifier, StageDefinition> next) {
         datapackDefinitions.clear();
         if (next != null) {
             datapackDefinitions.putAll(next);
         }
-        rebuildLocked();
+    }
+
+    private void setRuntimeLocked(Collection<StageDefinition> runtime) {
+        runtimeDefinitions.clear();
+        if (runtime != null) {
+            for (StageDefinition definition : runtime) {
+                runtimeDefinitions.put(definition.id(), definition);
+            }
+        }
     }
 
     public synchronized void replaceDatapackFromJson(Map<Identifier, JsonObject> objects) {
@@ -82,12 +103,7 @@ public final class StageBook {
     }
 
     public synchronized void setRuntimeDefinitions(Collection<StageDefinition> runtime) {
-        runtimeDefinitions.clear();
-        if (runtime != null) {
-            for (StageDefinition definition : runtime) {
-                runtimeDefinitions.put(definition.id(), definition);
-            }
-        }
+        setRuntimeLocked(runtime);
         rebuildLocked();
     }
 
@@ -275,6 +291,11 @@ public final class StageBook {
         if (runtime != null) {
             return Optional.of(runtime);
         }
+        return Optional.ofNullable(datapackDefinitions.get(stageId));
+    }
+
+    /** The definition from the datapacks alone, even while a script replaces it. */
+    public synchronized Optional<StageDefinition> getDatapack(Identifier stageId) {
         return Optional.ofNullable(datapackDefinitions.get(stageId));
     }
 

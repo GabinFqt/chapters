@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
 import com.gabinx.chapters.event.DimensionHandler;
 import com.gabinx.chapters.event.InventoryAuditor;
 import com.gabinx.chapters.logic.RegistryContentCatalog;
@@ -27,6 +28,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.io.Reader;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -37,7 +39,7 @@ import java.util.Set;
 /**
  * NeoForge reload listener that owns the live {@link StageBook} singleton used by the game.
  */
-public final class StageManager extends SimplePreparableReloadListener<Map<Identifier, JsonElement>> {
+public final class StageManager extends SimplePreparableReloadListener<StageManager.Files> {
     private static final FileToIdConverter LISTER = FileToIdConverter.json("chapters/stages");
     private static final StageManager INSTANCE = new StageManager();
 
@@ -48,6 +50,14 @@ public final class StageManager extends SimplePreparableReloadListener<Map<Ident
     /** In the book, waiting for a running server to be checked against its recipes and dimensions. */
     @Nullable
     private Loaded unchecked;
+
+    /** Stages from scripts, with the mistakes found while reading them. */
+    public record RuntimeStages(Collection<StageDefinition> definitions, StageProblems problems) {
+    }
+
+    /** Files that are valid JSON, and for each of the others the reason why it is not. */
+    protected record Files(Map<Identifier, JsonElement> read, Map<Identifier, String> unreadable) {
+    }
 
     private record Loaded(Map<Identifier, StageDefinition> definitions, StageProblems problems) {
     }
@@ -65,36 +75,53 @@ public final class StageManager extends SimplePreparableReloadListener<Map<Ident
     }
 
     @Override
-    protected Map<Identifier, JsonElement> prepare(ResourceManager resourceManager, ProfilerFiller profiler) {
-        Map<Identifier, JsonElement> next = new LinkedHashMap<>();
-        for (var entry : LISTER.listMatchingResources(resourceManager).entrySet()) {
-            Identifier id = LISTER.fileToId(entry.getKey());
-            try (Reader reader = entry.getValue().openAsReader()) {
-                next.put(id, JsonParser.parseReader(reader));
-            } catch (Exception e) {
-                Chapters.LOGGER.error("Skipped stage file {}: {}", fileOf(id), e.getMessage());
+    protected Files prepare(ResourceManager resourceManager, ProfilerFiller profiler) {
+        Files files = new Files(new LinkedHashMap<>(), new LinkedHashMap<>());
+        LISTER.listMatchingResources(resourceManager).forEach((file, resource) -> {
+            Identifier id = LISTER.fileToId(file);
+            try (Reader reader = resource.openAsReader()) {
+                files.read().put(id, JsonParser.parseReader(reader));
+            } catch (IOException | RuntimeException e) {
+                files.unreadable().put(id, String.valueOf(e.getMessage()));
             }
-        }
-        return next;
+        });
+        return files;
     }
 
     @Override
-    protected void apply(Map<Identifier, JsonElement> objects, ResourceManager resourceManager, ProfilerFiller profiler) {
+    protected void apply(Files files, ResourceManager resourceManager, ProfilerFiller profiler) {
         Map<Identifier, StageDefinition> next = new LinkedHashMap<>();
         StageProblems problems = new StageProblems();
-        objects.forEach((id, json) -> {
+        files.unreadable().forEach((id, reason) -> skipFile(id, reason, next));
+        files.read().forEach((id, json) -> {
             // One bad file must not take the other stages, or the whole server reload, down with it.
             try {
                 StageJsonCheck.check(json, problems.forStage(id));
                 next.put(id, StageDefinition.fromJson(id, json.getAsJsonObject()));
             } catch (JsonParseException e) {
-                Chapters.LOGGER.error("Skipped stage file {}: {}", fileOf(id), e.getMessage());
+                skipFile(id, e.getMessage(), next);
             } catch (RuntimeException e) {
-                Chapters.LOGGER.error("Skipped stage file {}", fileOf(id), e);
+                Chapters.LOGGER.error("Unexpected error in stage file {}", fileOf(id), e);
+                skipFile(id, e.toString(), next);
             }
         });
         pending = new Loaded(next, problems);
         Chapters.LOGGER.info("Loaded {} datapack stage definitions", next.size());
+    }
+
+    /**
+     * On a running server the stage keeps the definition it had, so that a typo followed by {@code /reload} does not
+     * open its locks. At the first load there is no server yet: the book is empty, or still holds the last world.
+     */
+    private void skipFile(Identifier id, String reason, Map<Identifier, StageDefinition> next) {
+        Optional<StageDefinition> previous =
+                ServerLifecycleHooks.getCurrentServer() == null ? Optional.empty() : book.getDatapack(id);
+        if (previous.isPresent()) {
+            next.put(id, previous.get());
+            Chapters.LOGGER.error("Skipped stage file {}: {}. The stage keeps its previous definition", fileOf(id), reason);
+        } else {
+            Chapters.LOGGER.error("Skipped stage file {}: {}", fileOf(id), reason);
+        }
     }
 
     private static String fileOf(Identifier stageId) {
@@ -112,13 +139,24 @@ public final class StageManager extends SimplePreparableReloadListener<Map<Ident
         }
         pending = null;
         unchecked = loaded;
-        book.replaceDatapack(loaded.definitions());
         // Null on the first start: the server does not exist yet, and onServerStarted does the rest.
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server != null) {
-            auditLoadedPlayersAfterReload();
-            StageSync.broadcastIndices();
-            reportDatapackProblems(server);
+        if (server == null) {
+            book.replaceDatapack(loaded.definitions());
+            return;
+        }
+        // The scripts of this reload have already run. Taking their stages now spares a second rebuild and broadcast.
+        RuntimeStages scripted = ChaptersKubeJSBridge.takeScheduled();
+        if (scripted == null) {
+            book.replaceDatapack(loaded.definitions());
+        } else {
+            book.replaceAll(loaded.definitions(), scripted.definitions());
+        }
+        auditLoadedPlayersAfterReload();
+        StageSync.broadcastIndices();
+        reportDatapackProblems(server);
+        if (scripted != null) {
+            report(scripted.definitions(), scripted.problems(), server);
         }
     }
 

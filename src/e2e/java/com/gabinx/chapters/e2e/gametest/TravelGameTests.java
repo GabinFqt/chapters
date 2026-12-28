@@ -5,6 +5,9 @@ import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
+import com.gabinx.chapters.logic.ClientStageView;
+import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
+import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -40,6 +43,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @PrefixGameTestTemplate(false)
 public class TravelGameTests {
     private static final ResourceLocation PRISMARINE = BuiltInRegistries.ITEM.getKey(Items.PRISMARINE_SHARD);
+    private static final ResourceLocation DIAMOND = BuiltInRegistries.ITEM.getKey(Items.DIAMOND);
 
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
     public static void endTravel_blockedUntilStage(GameTestHelper helper) {
@@ -97,6 +101,53 @@ public class TravelGameTests {
         }
         helper.assertTrue(sawStages, "respawn should send a stage sync");
         helper.succeed();
+    }
+
+    /** The lock index is large and stays valid for the whole connection: login sends it, a respawn does not. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void respawn_keepsTheLockIndexWithoutResendingIt(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        E2ePlayers.Joined joined = E2ePlayers.join(helper);
+        ClientStageView client = new ClientStageView();
+        helper.assertTrue(applyToClient(joined, client) == 1, "login should send the lock index once");
+        E2eSupport.grant(joined.player(), E2eStages.FULL_PRISMARINE);
+
+        ServerPlayer respawned = joined.player().server.getPlayerList().respawn(joined.player(), false, Entity.RemovalReason.KILLED);
+        helper.assertTrue(applyToClient(joined, client) == 0, "respawn should not send the lock index again");
+        helper.assertFalse(client.hidden(null).items().contains(PRISMARINE), "the owned item should stay visible after respawn");
+        helper.assertTrue(client.hidden(null).items().contains(DIAMOND), "a locked item should stay hidden after respawn");
+        E2eSupport.revoke(respawned, E2eStages.FULL_PRISMARINE);
+        helper.assertTrue(applyToClient(joined, client) == 0, "losing a stage should not send the lock index");
+        helper.assertTrue(client.hidden(null).items().contains(PRISMARINE), "losing the stage after respawn should hide the item");
+
+        // Definitions rebuilt while the player is dead: the broadcast must reach the old entity's connection.
+        respawned.setHealth(0.0F);
+        ChaptersAPI.broadcastStageIndices();
+        helper.assertTrue(applyToClient(joined, client) == 1, "a dead player should receive a rebuilt lock index");
+        helper.succeed();
+    }
+
+    /** Applies the sent payloads the way the client handlers do. Returns how many carried the lock index. */
+    private static int applyToClient(E2ePlayers.Joined joined, ClientStageView client) {
+        int indexPayloads = 0;
+        for (CustomPacketPayload payload : joined.drainPayloads()) {
+            if (payload instanceof ClientboundStageIndicesPayload index) {
+                indexPayloads++;
+                client.replaceIndices(
+                        index.itemStages(), index.fluidStages(), index.chemicalStages(), index.recipeStages(),
+                        index.itemJeiStages(), index.fluidJeiStages(), index.chemicalJeiStages(), index.recipeJeiStages(),
+                        index.fluidTransferStages(), index.chemicalTransferStages());
+            } else if (payload instanceof ClientboundStagesPayload stages) {
+                client.setStages(stages.stages());
+            } else if (payload instanceof ClientboundStageDeltaPayload delta) {
+                if (delta.added()) {
+                    client.addStage(delta.stage());
+                } else {
+                    client.removeStage(delta.stage());
+                }
+            }
+        }
+        return indexPayloads;
     }
 
     /**

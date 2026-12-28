@@ -13,6 +13,8 @@
 
 Search `logs/latest.log` for `Lock not enforced`. Another mod can change the same part of the game as Chapters. The game then starts without that lock, and the line says which one it is, such as `locked recipes in the smithing table`. Every other lock still works. Operators are told in chat at login too. Report it with the line and your mod list.
 
+Two more lines can come up in chat. `Could not connect to` names a mod whose version Chapters does not know: what the line says between brackets is off. `Machines of other mods still make locked recipes` is not a failure: see [Machines that still craft](Limits#machines-that-still-craft).
+
 ## I want the server to refuse to start with a lock missing
 
 By default a broken stage file or a lock that is not enforced does not stop the server, and the operators read it in chat at login. To stop it instead, set this in `config/chapters-common.toml`:
@@ -22,7 +24,7 @@ By default a broken stage file or a lock that is not enforced does not stop the 
 	strictLoading = true
 ```
 
-The crash report names the files and the locks. In single player the world does not open and the game stops. This covers broken files, not wrong ids inside a good file, and not KubeJS scripts that fail: KubeJS reports those itself.
+The crash report names the files and the locks. In single player the world does not open and the game stops. This covers broken files and mods that Chapters could not connect to, not wrong ids inside a good file, and not KubeJS scripts that fail: KubeJS reports those itself.
 
 ## It worked, then an edit did nothing
 
@@ -50,7 +52,7 @@ Chapters must be on the server and on every client, in the same version. NeoForg
 
 ## A dropped item is gone
 
-What a lock throws out of the inventory stays on the ground where the player stood, without despawning, until the player or a member of their FTB team can pick it up. It is gone if a hopper or a machine collected it, or if it fell into the void. Before you take a stage away from a player, or lock something new on a running server, tell players to put those items in a chest. See [[Limits]].
+What a lock throws out of the inventory stays on the ground where the player stood, without despawning, until the player or a member of their FTB team can pick it up. What fell into the void comes back when the player may hold it. An item is gone if a machine that ignores the marks of the item collected it, or if a command or a mod cleared the items on the ground. Before you take a stage away from a player, or lock something new on a running server, tell players to put those items in a chest. See [[Limits]].
 
 ## `/give` keeps a locked item
 
@@ -62,7 +64,7 @@ What a lock throws out of the inventory stays on the ground where the player sto
 
 ## A lock does nothing for me
 
-Creative and spectator players can use and wear locked items. Test in survival.
+No lock applies to a player in creative or spectator. Test in survival.
 
 ## A locked fluid can still be placed
 
@@ -79,7 +81,7 @@ If the player is already inside and also locked out of the Overworld, Chapters d
 ## Party stages look wrong
 
 - `syncWithFtbTeams` in `config/chapters-common.toml` defaults to `true`.
-- Joining a party **unions** stages onto the party. Leaving copies the party stages onto the player, then the two sides diverge. With `keepPartyStagesOnLeave = false`, only the player's own stages. See [[FTB-integration]].
+- Joining a party **unions** stages onto the party. A player who leaves keeps only their own stages, unless `keepPartyStagesOnLeave = true`. See [[FTB-integration]].
 - `/chapters reload` does not wipe team stages.
 
 ## Mekanism chemicals do nothing

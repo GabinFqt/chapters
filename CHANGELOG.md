@@ -1,3 +1,27 @@
+# Chapters 1.10
+
+## Closed ways around a lock
+- **AE2**: the crafting terminals no longer craft a locked item or recipe, and a refused craft costs nothing.
+- **Containers**: a locked item inside a shulker box, a bundle or a backpack that a player carries is thrown out too. New option `checkCarriedContainers`, on by default, and item tag `chapters:unchecked_containers` for containers to leave alone.
+- **Curios**: a locked item no longer goes into a Curios slot, and one that is there is taken off.
+- **Sophisticated Backpacks**: the pickup upgrade leaves a locked item on the ground.
+- **Campfire and brewing stand**: craft locks now cover them. A campfire follows the player who cooks, a brewing stand the player who placed it. Brewing stands placed before this version are not locked.
+
+## Changed
+- **Creative**: no lock applies to a player in creative or spectator any more. Before, only the use, wearing and menu locks were off.
+- **Leaving a party**: `keepPartyStagesOnLeave` is now off by default. A player who leaves an FTB party keeps their own stages, not a copy of what the others earned. A config file that already has the option keeps its value.
+
+## Safer
+- **Thrown items**: hoppers and most item magnets leave what a lock threw out. What falls into the void is kept, and returned when the player may hold it.
+- **Machines of other mods**: the log and the operators are told which recipe types still make locked recipes.
+- **FTB mods and Curios**: operators are told in chat when Chapters could not connect to one of them.
+
+## Fixes
+- **FTB Quests**: a Stage Barrier stayed closed for a player who had the stage when `syncWithFtbTeams` was off.
+- **End portal**: a player whose respawn point is in a locked dimension is no longer stuck in the End.
+
+---
+
 # Chapters 1.9
 
 Client and server need this same version: the lock list is sent in a new way.

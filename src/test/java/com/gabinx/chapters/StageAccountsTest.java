@@ -4,6 +4,7 @@ import com.gabinx.chapters.logic.StageAccounts;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
+import java.util.Map;
 import java.util.Set;
 
 import static com.gabinx.chapters.TutorialFixtures.INTRO_NETHER;
@@ -50,5 +51,28 @@ class StageAccountsTest {
         assertTrue(StageAccounts.shouldMigrateLegacy(false, false));
         assertFalse(StageAccounts.shouldMigrateLegacy(true, false), "never leak personal stages into a party");
         assertFalse(StageAccounts.shouldMigrateLegacy(false, true), "nothing to migrate");
+    }
+
+    /** A stage stays when it was there before or came with what it requires, and goes when what it requires was refused. */
+    @Test
+    void aWriteOfAnotherModFollowsRequires() {
+        Identifier stone = stage("stone");
+        Identifier iron = stage("iron");
+        Identifier gold = stage("gold");
+        Identifier steel = stage("steel");
+        Map<Identifier, Set<Identifier>> requires = Map.of(
+                iron, Set.of(stone), steel, Set.of(iron), gold, Set.of(stone));
+        assertEquals(
+                Map.of(iron, Set.of(stone), steel, Set.of(iron)),
+                StageAccounts.refusedOnTeam(
+                        Set.of(gold), Set.of(gold, iron, steel), id -> requires.getOrDefault(id, Set.of())));
+        assertEquals(
+                Map.of(),
+                StageAccounts.refusedOnTeam(
+                        Set.of(), Set.of(steel, iron, stone), id -> requires.getOrDefault(id, Set.of())));
+    }
+
+    private static Identifier stage(String path) {
+        return Identifier.fromNamespaceAndPath("test", path);
     }
 }

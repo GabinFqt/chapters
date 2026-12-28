@@ -15,11 +15,17 @@
  *   <li>{@link com.gabinx.chapters.stage.StageEffects}: client sync and lock checks after a change;</li>
  *   <li>{@link com.gabinx.chapters.stage.StageManager#useScriptedStages}: stages that scripts define (KubeJS);</li>
  *   <li>{@link com.gabinx.chapters.logic.ChemicalCatalog}: the chemicals that exist. Nothing plugs it in on
- *   Minecraft 26, which has no Mekanism yet.</li>
+ *   Minecraft 26, which has no Mekanism yet;</li>
+ *   <li>{@link com.gabinx.chapters.logic.KindLookup}: the content of any other kind that a mod adds;</li>
+ *   <li>{@link com.gabinx.chapters.stage.MachineOwners#track}: the machines whose owner counts.</li>
  * </ul>
  * These are set once and stay for the whole run of the game.
  * <p>
- * <b>What belongs to one server</b> is emptied when it stops, by {@code event.ServerStopHandler}, and what belongs to one
- * player when they leave, by {@code event.PlayerJoinHandler}. A new static field that holds either goes there too.
+ * <b>What belongs to one server</b> is held by {@link com.gabinx.chapters.stage.ServerState}, which
+ * {@code event.ServerStopHandler} drops as a whole. A class above the core keeps its part there with
+ * {@link com.gabinx.chapters.stage.ServerState#part}, never in a static field: {@code StaticStateTest} fails on one it
+ * does not know. What the client knows about its server is held the same way by
+ * {@link com.gabinx.chapters.stage.ClientState}. What belongs to one
+ * player goes when they leave, in {@code event.PlayerJoinHandler}.
  */
 package com.gabinx.chapters.stage;

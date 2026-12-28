@@ -1,7 +1,6 @@
 package com.gabinx.chapters.logic;
 
-import net.minecraft.resources.Identifier;
-
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -42,23 +41,38 @@ public final class StageContentCheck {
                     namespaces(def, List.of(kind), catalog, out);
                 }
             }
+            def.content().forEach((kind, entries) -> {
+                exclusions(kind, entries, out);
+                components(kind, entries, catalog, out);
+            });
         }
     }
 
     private static void ids(StageDefinition def, ContentKind kind, ContentCatalog catalog, Consumer<String> out) {
-        for (Identifier id : def.entries(kind).ids().keySet()) {
-            if (!catalog.exists(kind, id)) {
-                out.accept("unknown " + kind.noun() + " '" + id + "'");
+        for (ContentEntry entry : both(def.entries(kind))) {
+            if (entry.by() == ContentEntry.Selector.ID && !catalog.exists(kind, entry.id())) {
+                out.accept("unknown " + kind.noun() + " '" + entry.id() + "'");
             }
         }
     }
 
     private static void tags(StageDefinition def, ContentKind kind, ContentCatalog catalog, Consumer<String> out) {
-        for (Identifier tagId : def.entries(kind).tags().keySet()) {
-            if (catalog.inTag(kind, tagId).isEmpty()) {
-                out.accept(kind.noun() + " tag '#" + tagId + "' is empty or unknown");
+        for (ContentEntry entry : both(def.entries(kind))) {
+            if (entry.by() == ContentEntry.Selector.TAG && catalog.inTag(kind, entry.id()).isEmpty()) {
+                out.accept(kind.tagNoun() == null
+                        ? kind.noun() + " tag '#" + entry.id() + "' is empty or unknown"
+                        : kind.tagNoun() + " '" + entry.id() + "' is unknown or matches no " + kind.noun());
             }
         }
+    }
+
+    private static List<ContentEntry> both(ContentEntries entries) {
+        if (entries.excluded().isEmpty()) {
+            return entries.listed();
+        }
+        List<ContentEntry> all = new ArrayList<>(entries.listed());
+        all.addAll(entries.excluded());
+        return all;
     }
 
     /** One line can fill the lists of a whole family, so it is wrong only when it matches nothing in any of them. */
@@ -67,14 +81,53 @@ public final class StageContentCheck {
         List<ContentKind> checked = family.stream().filter(CHECKED::contains).toList();
         Set<String> written = new LinkedHashSet<>();
         for (ContentKind kind : checked) {
-            written.addAll(def.entries(kind).namespaces().keySet());
+            written.addAll(modsOf(def, kind));
         }
         for (String namespace : written) {
-            boolean found = family.stream().anyMatch(kind -> def.entries(kind).namespaces().containsKey(namespace)
+            boolean found = family.stream().anyMatch(kind -> modsOf(def, kind).contains(namespace)
                     && !catalog.inNamespace(kind, namespace).isEmpty());
             if (!found) {
                 out.accept("'@" + namespace + "' matches no "
                         + checked.stream().map(ContentKind::noun).collect(Collectors.joining(" or ")));
+            }
+        }
+    }
+
+    private static Set<String> modsOf(StageDefinition def, ContentKind kind) {
+        return def.entries(kind).listed().stream()
+                .filter(entry -> entry.by() == ContentEntry.Selector.MOD)
+                .map(ContentEntry::namespace)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    /** An exclusion only does something next to a group. An id that is also listed by itself stays locked. */
+    private static void exclusions(ContentKind kind, ContentEntries entries, Consumer<String> out) {
+        if (entries.excluded().isEmpty()) {
+            return;
+        }
+        if (entries.listed().stream().allMatch(entry -> entry.by() == ContentEntry.Selector.ID)) {
+            out.accept("the " + kind.noun() + " entries have a '!' but no #tag or @mod to take it out of");
+        }
+        Set<String> listed = entries.listed().stream().map(ContentEntry::text).collect(Collectors.toSet());
+        for (ContentEntry entry : entries.excluded()) {
+            if (listed.contains(entry.text())) {
+                out.accept("'" + entry.text() + "' is listed with and without '!'");
+            }
+        }
+    }
+
+    private static void components(
+            ContentKind kind, ContentEntries entries, ContentCatalog catalog, Consumer<String> out) {
+        for (ContentEntry entry : entries.listed()) {
+            String components = entry.options().components();
+            if (components == null) {
+                continue;
+            }
+            if (kind != ContentKind.ITEM) {
+                out.accept("'" + entry.text() + "' has components, which only items have, so it locks nothing");
+            } else {
+                catalog.itemVariant(components).error().ifPresent(error -> out.accept(
+                        "the components of '" + entry.text() + "' cannot be read, so it locks nothing: " + error.message()));
             }
         }
     }

@@ -12,7 +12,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -24,7 +24,7 @@ final class JeiContents {
     }
 
     static Map<ContentKind, JeiContent<?>> of(IJeiRuntime jei) {
-        Map<ContentKind, JeiContent<?>> contents = new EnumMap<>(ContentKind.class);
+        Map<ContentKind, JeiContent<?>> contents = new LinkedHashMap<>();
         contents.put(ContentKind.ITEM, new JeiContent<>(jei, new Items()));
         jei.getIngredientManager().getIngredientTypeChecked(FluidStack.class)
                 .ifPresent(type -> contents.put(ContentKind.FLUID, new JeiContent<>(jei, new FluidStacks(type))));

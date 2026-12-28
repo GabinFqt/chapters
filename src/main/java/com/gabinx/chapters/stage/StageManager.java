@@ -7,6 +7,7 @@ import com.gabinx.chapters.logic.StageContentCheck;
 import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
+import com.gabinx.chapters.logic.StageRuleCheck;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
@@ -19,6 +20,7 @@ import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,11 +36,13 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * NeoForge reload listener that owns the live {@link StageBook} singleton used by the game.
+ * Reads the stages of one server and owns the live {@link StageBook}. NeoForge gets it as the reload listener of each
+ * load, and {@link ServerState} holds it: see {@link #get}.
  */
 public final class StageManager extends SimplePreparableReloadListener<StageManager.Files> {
     private static final FileToIdConverter LISTER = FileToIdConverter.json("chapters/stages");
-    private static final StageManager INSTANCE = new StageManager();
+    /** Gives the stages that scripts changed since it was last asked, or {@code null}. */
+    private static Supplier<RuntimeStages> scriptedStages = () -> null;
 
     private final StageBook book = new StageBook(RegistryContentCatalog.INSTANCE);
     /** Read from the datapacks, waiting for the game to bind the tags of the same load. */
@@ -51,8 +55,9 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     private List<SkippedFile> skippedFiles = List.of();
     private int datapackProblems;
     private int scriptProblems;
-    /** Gives the stages that scripts changed since it was last asked, or {@code null}. */
-    private Supplier<RuntimeStages> scriptedStages = () -> null;
+    private int ruleProblems;
+    /** Whether the rules between stages wait for the first tick: scripts can define stages until then. */
+    private boolean rulesUnchecked;
 
     /** Stages from scripts, with the mistakes found while reading them. */
     public record RuntimeStages(Collection<StageDefinition> definitions, StageProblems problems) {
@@ -70,15 +75,16 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
             Map<Identifier, StageDefinition> definitions, StageProblems problems, List<SkippedFile> skipped) {
     }
 
-    private StageManager() {
+    StageManager() {
     }
 
+    /** The one of the current server. Runs on every lock check. */
     public static StageManager get() {
-        return INSTANCE;
+        return ServerState.current().stages();
     }
 
     /** Called once while the mod is constructed, by the bridge of a mod whose scripts define stages. */
-    public void useScriptedStages(Supplier<RuntimeStages> source) {
+    public static void useScriptedStages(Supplier<RuntimeStages> source) {
         scriptedStages = source;
     }
 
@@ -98,7 +104,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
 
     /** Mistakes in the files and scripts that did load. The log lists them. */
     public int problemCount() {
-        return datapackProblems + scriptProblems;
+        return datapackProblems + scriptProblems + ruleProblems;
     }
 
     @Override
@@ -188,6 +194,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         if (scripted != null) {
             scriptProblems = report(scripted.definitions(), scripted.problems());
         }
+        checkRules();
     }
 
     /** @param problems what the caller has already found while reading the entries */
@@ -197,6 +204,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         StageChanges.effects().broadcastLocks();
         if (ServerLifecycleHooks.getCurrentServer() != null) {
             scriptProblems = report(runtime, problems);
+            checkRules();
         }
     }
 
@@ -215,6 +223,25 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
      */
     private int report(Collection<StageDefinition> definitions, StageProblems problems) {
         StageContentCheck.check(definitions, book.catalog(), problems);
+        return log(problems);
+    }
+
+    /** Once the stages of files and scripts are all there: they can name each other. */
+    private void checkRules() {
+        rulesUnchecked = false;
+        StageProblems problems = new StageProblems();
+        StageRuleCheck.check(book.allDefinitions(), problems);
+        ruleProblems = log(problems);
+    }
+
+    /** One field to look at. {@code ServerEvents.loaded} of KubeJS has run before the first tick ends. */
+    public void onServerTick(ServerTickEvent.Post event) {
+        if (rulesUnchecked) {
+            checkRules();
+        }
+    }
+
+    private static int log(StageProblems problems) {
         if (!problems.isEmpty()) {
             Chapters.LOGGER.warn(String.join("\n", problems.lines()));
         }
@@ -222,25 +249,17 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     }
 
     /**
-     * The first datapack load runs before the server exists, so dimension tags and namespaces resolve to nothing
-     * then. Rebuild once the levels are loaded so those entries lock from the first login, not only after /reload.
+     * The first datapack load runs before the server exists, so dimension tags, recipe types and item components
+     * resolve to nothing then. Rebuild once the server runs so those entries lock from the first login, not only after
+     * /reload.
      */
     public void onServerStarted(ServerStartedEvent event) {
         if (book.needsRunningServer()) {
             book.rebuild();
-            Chapters.LOGGER.info("Rebuilt stage indices now that dimensions are loaded");
+            Chapters.LOGGER.info("Rebuilt stage indices now that the server runs");
         }
         reportDatapackProblems();
-    }
-
-    /** The next world reads its own stages. Tells nobody: the players of this one have left. */
-    public void forgetServer() {
-        pending = null;
-        unchecked = null;
-        skippedFiles = List.of();
-        datapackProblems = 0;
-        scriptProblems = 0;
-        book.replaceAll(Map.of(), List.of());
+        rulesUnchecked = true;
     }
 
     private static void auditLoadedPlayersAfterReload() {

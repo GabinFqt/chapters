@@ -74,6 +74,11 @@ final class TeamStageOwnership extends PlayerStageOwnership {
     }
 
     @Override
+    public Set<Identifier> teamStages(UUID teamId) {
+        return FtbTeamsBridge.stagesOf(teamId);
+    }
+
+    @Override
     public boolean addToTeam(UUID teamId, Identifier stage) {
         return FtbTeamsBridge.addStage(teamId, stage);
     }

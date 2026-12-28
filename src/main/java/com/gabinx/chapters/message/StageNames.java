@@ -1,8 +1,11 @@
 package com.gabinx.chapters.message;
 
 import com.gabinx.chapters.ChaptersConfig;
+import com.gabinx.chapters.logic.LockRules;
 import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageDisplay;
+import com.gabinx.chapters.stage.ClientState;
+import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -14,12 +17,15 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -34,9 +40,13 @@ public final class StageNames {
     private static final int MAX_NAMED = 3;
 
     /** What every player on the server knows. */
-    private static Map<Identifier, StageDisplay> sent = Map.of();
+    private static final ServerState.Part<Known> SENT = ServerState.part(Known::new);
     /** What this client was told by the server it is on. */
-    private static volatile Map<Identifier, StageDisplay> received = Map.of();
+    private static final ServerState.Part<Known> RECEIVED = ClientState.part(Known::new);
+
+    private static final class Known {
+        volatile Map<Identifier, StageDisplay> displays = Map.of();
+    }
 
     private StageNames() {
     }
@@ -52,7 +62,7 @@ public final class StageNames {
     /** Fires for one player at login, and for everybody at the end of a reload, when the stages are the new ones. */
     static void onDatapackSync(OnDatapackSyncEvent event) {
         sendChanges(event.getPlayerList().getServer());
-        if (event.getPlayer() != null && !sent.isEmpty()) {
+        if (event.getPlayer() != null && !SENT.get().displays.isEmpty()) {
             send(event.getPlayer());
         }
     }
@@ -60,15 +70,16 @@ public final class StageNames {
     /** To every player, when a name has changed since the last time. */
     public static void sendChanges(MinecraftServer server) {
         Map<Identifier, StageDisplay> now = displays();
-        if (!now.equals(sent)) {
-            sent = now;
+        Known sent = SENT.get();
+        if (!now.equals(sent.displays)) {
+            sent.displays = now;
             server.getPlayerList().getPlayers().forEach(StageNames::send);
         }
     }
 
     private static void send(ServerPlayer player) {
         if (player.connection.hasChannel(ClientboundStageNamesPayload.TYPE)) {
-            PacketDistributor.sendToPlayer(player, new ClientboundStageNamesPayload(sent));
+            PacketDistributor.sendToPlayer(player, new ClientboundStageNamesPayload(SENT.get().displays));
         }
     }
 
@@ -87,16 +98,7 @@ public final class StageNames {
     }
 
     static void receive(Map<Identifier, StageDisplay> displays) {
-        received = displays;
-    }
-
-    /** The client leaves the server. */
-    public static void forgetReceived() {
-        received = Map.of();
-    }
-
-    static void forgetServer() {
-        sent = Map.of();
+        RECEIVED.get().displays = displays;
     }
 
     /** For operators, whatever the options and the stage say. */
@@ -105,8 +107,10 @@ public final class StageNames {
     }
 
     /**
-     * What a player may read about the stages of which any one opens something, such as {@code Iron Age or Steel Age}.
+     * What a player may read about the stages that open something, such as {@code Iron Age or Steel Age}, or
+     * {@code Iron Age, or Nether and Ocean} when some only open it together.
      *
+     * @param stages as the lock queries give them: {@link LockRules#waysToUnlock} knows which go together
      * @param client whether to ask what the server told this client, instead of the stages of the server itself
      * @return {@code null} when there is nothing to say: all of them are hidden, or the option is off
      */
@@ -115,12 +119,39 @@ public final class StageNames {
         if (stages.isEmpty() || !ChaptersConfig.showStageNames()) {
             return null;
         }
-        Map<Identifier, StageDisplay> known = received;
-        return join(stages.stream()
-                .sorted()
-                .map(stage -> forPlayers(stage, client ? known.getOrDefault(stage, StageDisplay.DEFAULT) : onServer(stage)))
+        Map<Identifier, StageDisplay> known = RECEIVED.get().displays;
+        List<Set<Identifier>> ways = LockRules.waysToUnlock(stages).stream()
+                .sorted(Comparator.comparing(way -> way.iterator().next()))
+                .toList();
+        return ofWays(ways,
+                stage -> client ? known.getOrDefault(stage, StageDisplay.DEFAULT) : onServer(stage));
+    }
+
+    @Nullable
+    static Component ofWays(List<Set<Identifier>> ways, Function<Identifier, StageDisplay> displays) {
+        boolean together = false;
+        List<Component> names = new ArrayList<>();
+        for (Set<Identifier> way : ways) {
+            Component name = allOf(way, displays);
+            if (name != null) {
+                names.add(name);
+                together |= way.size() > 1;
+            }
+        }
+        return join(names, together ? "or_together" : "or");
+    }
+
+    /** Says that a secret stage is needed too, or the player would think that the others are enough. */
+    @Nullable
+    private static Component allOf(Set<Identifier> way, Function<Identifier, StageDisplay> displays) {
+        List<Component> names = way.stream()
+                .map(stage -> forPlayers(stage, displays.apply(stage)))
                 .filter(Objects::nonNull)
-                .toList());
+                .collect(Collectors.toCollection(ArrayList::new));
+        if (!names.isEmpty() && names.size() < way.size()) {
+            names.add(Math.min(names.size(), MAX_NAMED - 1), Component.translatable("chapters.stages.secret"));
+        }
+        return join(names, "and");
     }
 
     private static StageDisplay onServer(Identifier stage) {
@@ -146,8 +177,9 @@ public final class StageNames {
                 .collect(Collectors.joining(" "));
     }
 
+    /** @param word the last part of the translation key that goes before the last name */
     @Nullable
-    static Component join(List<Component> names) {
+    static Component join(List<Component> names, String word) {
         if (names.isEmpty()) {
             return null;
         }
@@ -155,9 +187,9 @@ public final class StageNames {
         Component joined = names.getFirst();
         for (int i = 1; i < named; i++) {
             boolean last = i == names.size() - 1;
-            joined = Component.translatable(last ? "chapters.stages.or" : "chapters.stages.and_next", joined, names.get(i));
+            joined = Component.translatable(last ? "chapters.stages." + word : "chapters.stages.and_next", joined, names.get(i));
         }
         int left = names.size() - named;
-        return left == 0 ? joined : Component.translatable("chapters.stages.or_others", joined, left);
+        return left == 0 ? joined : Component.translatable("chapters.stages." + word + "_others", joined, left);
     }
 }

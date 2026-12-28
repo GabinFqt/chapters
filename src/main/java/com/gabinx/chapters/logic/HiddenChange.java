@@ -2,8 +2,10 @@ package com.gabinx.chapters.logic;
 
 import net.minecraft.resources.Identifier;
 
-import java.util.EnumMap;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -14,12 +16,20 @@ public record HiddenChange(ClientStageView.Hidden toHide, ClientStageView.Hidden
     }
 
     private static ClientStageView.Hidden without(ClientStageView.Hidden from, ClientStageView.Hidden other) {
-        Map<ContentKind, Set<Identifier>> left = new EnumMap<>(ContentKind.class);
+        Map<ContentKind, Set<Identifier>> left = new LinkedHashMap<>();
         from.ids().forEach((kind, ids) -> {
             Set<Identifier> kept = new LinkedHashSet<>(ids);
             kept.removeIf(other.of(kind)::contains);
             left.put(kind, kept);
         });
-        return new ClientStageView.Hidden(left);
+        Map<Identifier, List<ItemVariant>> variants = new LinkedHashMap<>();
+        from.variants().forEach((itemId, locks) -> {
+            List<ItemVariant> kept = new ArrayList<>(locks);
+            kept.removeAll(other.variants().getOrDefault(itemId, List.of()));
+            if (!kept.isEmpty()) {
+                variants.put(itemId, kept);
+            }
+        });
+        return new ClientStageView.Hidden(left, variants);
     }
 }

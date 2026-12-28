@@ -15,7 +15,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** {@code /chapters add}, {@code remove} and {@code check}. */
 final class StageChangeCommand {
@@ -89,7 +91,9 @@ final class StageChangeCommand {
             }
         }
         int changed = 0;
+        Set<ServerPlayer> waiting = new HashSet<>();
         for (ServerPlayer player : expected) {
+            Set<Identifier> missing = add ? ChaptersAPI.getMissingRequirements(player, stage) : Set.of();
             if (ChaptersAPI.hasStage(player, stage) == add) {
                 changed++;
                 source.sendSuccess(
@@ -97,10 +101,18 @@ final class StageChangeCommand {
                                 add ? "commands.chapters.add.success" : "commands.chapters.remove.success",
                                 stage.toString(), player.getGameProfile().name()),
                         true);
+            } else if (!missing.isEmpty()) {
+                // Also when others got the stage: the player who did not is easy to miss in a long list.
+                waiting.add(player);
+                source.sendFailure(Component.translatable("commands.chapters.error.requires",
+                        player.getGameProfile().name(), stage.toString(), StageListCommand.listed(missing)));
             }
         }
         if (changed == 0) {
             for (ServerPlayer player : players) {
+                if (waiting.contains(player)) {
+                    continue;
+                }
                 // A player who was expected to change did not: a StageEvent listener refused it.
                 String key = expected.contains(player) ? "commands.chapters.error.refused"
                         : add ? "commands.chapters.add.already" : "commands.chapters.check.false";

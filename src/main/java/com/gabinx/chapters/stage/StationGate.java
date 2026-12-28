@@ -1,10 +1,13 @@
 package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.ChaptersConfig;
-import com.gabinx.chapters.ChaptersRegistries;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.CraftGate;
+import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.logic.StageBook;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -18,6 +21,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.Set;
@@ -83,22 +87,57 @@ public final class StationGate {
         return isLockedForOwner(level, crafter, recipe.id().identifier(), result) ? Optional.empty() : found;
     }
 
+    /** Whether the machine may craft this for its owner. The question that machines of other mods ask. */
+    public static boolean mayCraft(BlockEntity machine, @Nullable Identifier recipeId, ItemStack result) {
+        return StageManager.get().book().hasNoCraftLocks()
+                || !(machine.getLevel() instanceof ServerLevel level)
+                || !isLockedForOwner(level, machine, recipeId, result);
+    }
+
+    /** @param owner {@code null} when nobody knows: the craft is then allowed */
+    public static boolean mayCraft(
+            MinecraftServer server, @Nullable UUID owner, @Nullable Identifier recipeId, ItemStack result) {
+        return owner == null
+                || !ChaptersConfig.lockMachinesByOwner()
+                || !blocks(recipeId, result, () -> EffectiveStages.view(server, owner));
+    }
+
+    public static boolean mayCraft(ServerPlayer player, @Nullable Identifier recipeId, ItemStack result) {
+        return LockResolver.isMachine(player) || !blocks(recipeId, result, () -> EffectiveStages.view(player));
+    }
+
+    /** Same as {@link #mayCraft} for an output that is not an item. */
+    public static boolean mayProduce(BlockEntity machine, ContentKind kind, Identifier id) {
+        StageBook book = StageManager.get().book();
+        if (!book.isRestricted(kind, id, Set.of(), Restriction.STATION)
+                || !ChaptersConfig.lockMachinesByOwner()
+                || !(machine.getLevel() instanceof ServerLevel level)) {
+            return true;
+        }
+        Set<Identifier> owned = stagesOfOwner(level, machine);
+        return owned == null || !book.isRestricted(kind, id, owned, Restriction.STATION);
+    }
+
     private static boolean isLockedForOwner(
-            ServerLevel level, BlockEntity machine, Identifier recipeId, ItemStack result) {
-        return ChaptersConfig.lockMachinesByOwner() && blocks(recipeId, result, () -> {
-            UUID owner = machine.getExistingDataOrNull(ChaptersRegistries.MACHINE_OWNER);
-            return owner == null ? null : EffectiveStages.view(level.getServer(), owner);
-        });
+            ServerLevel level, BlockEntity machine, @Nullable Identifier recipeId, ItemStack result) {
+        return ChaptersConfig.lockMachinesByOwner() && blocks(recipeId, result, () -> stagesOfOwner(level, machine));
+    }
+
+    @Nullable
+    private static Set<Identifier> stagesOfOwner(ServerLevel level, BlockEntity machine) {
+        UUID owner = MachineOwners.ownerOf(machine);
+        return owner == null ? null : EffectiveStages.view(level.getServer(), owner);
     }
 
     private static boolean blocks(
-            Identifier recipeId, ItemStack result, Supplier<Set<Identifier>> crafterStages) {
+            @Nullable Identifier recipeId, ItemStack result, Supplier<Set<Identifier>> crafterStages) {
         boolean noResult = result.isEmpty();
         return CraftGate.blocksStation(
                 StageManager.get().book(),
                 recipeId,
                 noResult ? null : BuiltInRegistries.ITEM.getKey(result.getItem()),
                 noResult ? null : LockResolver.bucketFluidId(result.getItem()),
+                noResult ? null : result,
                 crafterStages);
     }
 }

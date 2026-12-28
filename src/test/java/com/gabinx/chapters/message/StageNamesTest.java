@@ -2,14 +2,17 @@ package com.gabinx.chapters.message;
 
 import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageDisplay;
+import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import static com.gabinx.chapters.TutorialFixtures.id;
@@ -22,8 +25,7 @@ class StageNamesTest {
 
     @AfterEach
     void forget() {
-        StageManager.get().forgetServer();
-        ChaptersMessages.forgetServer();
+        ServerState.drop();
     }
 
     @Test
@@ -42,18 +44,39 @@ class StageNamesTest {
     /** Checks which names are there: the words between them come from the language file. */
     @Test
     void manyStagesAreCounted() {
-        assertNull(StageNames.join(List.of()));
-        assertEquals("S0", StageNames.join(names(1)).getString());
+        assertNull(StageNames.join(List.of(), "or"));
+        assertEquals("S0", StageNames.join(names(1), "or").getString());
         assertEquals(Component.translatable("chapters.stages.or",
                         Component.translatable("chapters.stages.and_next", Component.literal("S0"), Component.literal("S1")),
                         Component.literal("S2")),
-                StageNames.join(names(3)));
+                StageNames.join(names(3), "or"));
         assertEquals(Component.translatable("chapters.stages.or_others",
                         Component.translatable("chapters.stages.and_next",
                                 Component.translatable("chapters.stages.and_next", Component.literal("S0"), Component.literal("S1")),
                                 Component.literal("S2")),
                         2),
-                StageNames.join(names(5)));
+                StageNames.join(names(5), "or"));
+    }
+
+    /** A player who reads "Iron Age" alone would think that it is enough. */
+    @Test
+    void stagesThatGoTogetherAreNamedTogether() {
+        Identifier nether = id("mypack:nether");
+        Identifier ocean = id("mypack:ocean");
+        Component netherAndOcean = Component.translatable("chapters.stages.and", name("nether", "Nether"), name("ocean", "Ocean"));
+        assertEquals(
+                Component.translatable("chapters.stages.or_together", name("iron_age", "Iron Age"), netherAndOcean),
+                StageNames.ofWays(List.of(Set.of(IRON), new LinkedHashSet<>(List.of(nether, ocean))), stage -> StageDisplay.DEFAULT));
+
+        StageDisplay hidden = new StageDisplay(null, true);
+        assertEquals(
+                Component.translatable("chapters.stages.and", name("nether", "Nether"), Component.translatable("chapters.stages.secret")),
+                StageNames.ofWays(List.of(Set.of(nether, ocean)), stage -> stage.equals(ocean) ? hidden : StageDisplay.DEFAULT));
+        assertNull(StageNames.ofWays(List.of(Set.of(nether, ocean)), stage -> hidden));
+    }
+
+    private static Component name(String path, String words) {
+        return Component.translatableWithFallback("chapters.stage.mypack." + path, words);
     }
 
     private static List<Component> names(int count) {

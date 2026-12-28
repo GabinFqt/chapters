@@ -2,6 +2,9 @@ package com.gabinx.chapters.e2e.gametest;
 
 import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.api.ChaptersClientAPI;
+import com.gabinx.chapters.api.LockFlag;
+import com.gabinx.chapters.api.LockKind;
+import com.gabinx.chapters.api.StageInfo;
 import com.gabinx.chapters.api.TeamStageResult;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
@@ -26,6 +29,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
@@ -183,7 +187,12 @@ public class ApiGameTests {
                 })
                 """;
         String stages = """
-                ChaptersEvents.defineStage('chapters:e2e_script_body', ['minecraft:bedrock'])
+                ChaptersEvents.defineStage('chapters:e2e_script_body', [
+                  'minecraft:bedrock',
+                  '#minecraft:coals', '!minecraft:coal',
+                  { id: 'minecraft:goat_horn', predicates: { 'minecraft:damage': { durability: { min: 5 } } },
+                    withStages: ['chapters:e2e_planks'] }
+                ], { hideInJei: false, requires: ['chapters:e2e_planks'] })
                 ServerEvents.loaded(() => ChaptersEvents.defineStage('chapters:e2e_script_loaded', ['minecraft:barrier']))
                 """;
         AtomicReference<CompletableFuture<Void>> resourceReload = new AtomicReference<>();
@@ -200,6 +209,17 @@ public class ApiGameTests {
                 })
                 .thenExecuteAfter(2, () -> {
                     helper.assertTrue(isDefined(BODY), "a stage in the script body should apply on a script reload");
+                    StageInfo body = ChaptersAPI.getStage(BODY).orElseThrow();
+                    helper.assertTrue(body.requires().equals(Set.of(E2eStages.PLANKS)), "a script should set what a stage requires");
+                    StageInfo.Entry horn = body.entries(LockKind.ITEM).get(2);
+                    helper.assertTrue(
+                            horn.components().equals(Optional.of(
+                                    "{\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":5}}}}"))
+                                    && horn.withStages().equals(Set.of(E2eStages.PLANKS))
+                                    && !horn.flags().contains(LockFlag.HIDE_IN_RECIPE_VIEWERS),
+                            "a script entry should keep its options, found " + horn);
+                    helper.assertTrue(ChaptersAPI.isItemLocked(player, Items.CHARCOAL), "a script tag should lock");
+                    helper.assertFalse(ChaptersAPI.isItemLocked(player, Items.COAL), "a script exclusion should not lock");
                     helper.assertFalse(isDefined(LOADED), "KubeJS does not fire ServerEvents.loaded on a script reload");
                     reloadScripts(helper, "ChaptersEvents.notAThing()\n");
                 })

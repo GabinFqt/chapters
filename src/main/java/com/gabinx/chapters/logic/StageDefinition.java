@@ -7,24 +7,38 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BiConsumer;
 
-/** What one stage locks, kind by kind, as written: tags and namespaces are not resolved here. */
-public record StageDefinition(Identifier id, Map<ContentKind, ContentEntries> content, StageDisplay display) {
+/**
+ * What one stage locks, kind by kind, as written: tags and namespaces are not resolved here.
+ *
+ * @param requires stages a player must have before this one can be granted
+ */
+public record StageDefinition(
+        Identifier id,
+        Map<ContentKind, ContentEntries> content,
+        StageDisplay display,
+        Set<Identifier> requires) {
+    public static final String REQUIRES = "requires";
+
     public StageDefinition {
         Objects.requireNonNull(id, "id");
-        Map<ContentKind, ContentEntries> copy = new EnumMap<>(ContentKind.class);
-        content.forEach((kind, entries) -> copy.put(kind, entries.frozen()));
-        content = Collections.unmodifiableMap(copy);
+        content = Collections.unmodifiableMap(new LinkedHashMap<>(content));
+        requires = Collections.unmodifiableSet(new LinkedHashSet<>(requires));
     }
 
     public StageDefinition(Identifier id, Map<ContentKind, ContentEntries> content) {
-        this(id, content, StageDisplay.DEFAULT);
+        this(id, content, StageDisplay.DEFAULT, Set.of());
     }
 
     /** The entries of one kind, empty when the stage has none. */
@@ -37,16 +51,20 @@ public record StageDefinition(Identifier id, Map<ContentKind, ContentEntries> co
         if (json.has("restrictions") && json.get("restrictions").isJsonObject()) {
             stageDefaults = RestrictionFlags.fromJson(json.getAsJsonObject("restrictions"));
         }
-        Builder builder = new Builder(id).display(StageDisplay.fromJson(json));
+        Builder builder = new Builder(id).display(StageDisplay.fromJson(json)).requires(json.get(REQUIRES));
         for (ContentKind kind : ContentKind.values()) {
             if (kind.namespaceListKey() != null) {
                 forEachEntry(json.getAsJsonArray(kind.namespaceListKey()), stageDefaults,
-                        (raw, flags) -> builder.addNamespace(kind, raw, flags));
+                        (raw, options) -> builder.addNamespace(kind, raw, options));
             }
         }
         for (ContentKind kind : ContentKind.values()) {
             forEachEntry(json.getAsJsonArray(kind.listKey()), stageDefaults,
-                    (raw, flags) -> builder.add(kind, raw, flags));
+                    (raw, options) -> builder.add(kind, raw, options));
+            if (kind.tagListKey() != null) {
+                forEachEntry(json.getAsJsonArray(kind.tagListKey()), stageDefaults,
+                        (raw, options) -> builder.add(kind, ContentKind.asTag(raw), options));
+            }
         }
         return builder.build();
     }
@@ -56,18 +74,19 @@ public record StageDefinition(Identifier id, Map<ContentKind, ContentEntries> co
      * reported by {@link StageJsonCheck}.
      */
     private static void forEachEntry(
-            JsonArray list, RestrictionFlags stageDefaults, BiConsumer<String, RestrictionFlags> out) {
+            JsonArray list, RestrictionFlags stageDefaults, BiConsumer<String, EntryOptions> out) {
         if (list == null) {
             return;
         }
+        EntryOptions plain = EntryOptions.of(stageDefaults);
         for (JsonElement element : list) {
             if (element.isJsonPrimitive()) {
-                out.accept(element.getAsString(), stageDefaults);
+                out.accept(element.getAsString(), plain);
             } else if (element.isJsonObject()) {
                 JsonObject entry = element.getAsJsonObject();
                 JsonElement raw = isPrimitive(entry.get("id")) ? entry.get("id") : entry.get("item");
                 if (isPrimitive(raw)) {
-                    out.accept(raw.getAsString(), stageDefaults.withOverrides(entry));
+                    out.accept(raw.getAsString(), EntryOptions.fromJson(stageDefaults, entry));
                 }
             }
         }
@@ -92,8 +111,12 @@ public record StageDefinition(Identifier id, Map<ContentKind, ContentEntries> co
     /** Collects the entries of a stage file or script. An entry that is not a valid id is skipped. */
     public static final class Builder {
         private final Identifier id;
-        private final Map<ContentKind, ContentEntries> content = new EnumMap<>(ContentKind.class);
+        private final Map<ContentKind, Lists> content = new LinkedHashMap<>();
+        private final Set<Identifier> requires = new LinkedHashSet<>();
         private StageDisplay display = StageDisplay.DEFAULT;
+
+        private record Lists(List<ContentEntry> listed, List<ContentEntry> excluded) {
+        }
 
         public Builder(Identifier id) {
             this.id = id;
@@ -104,47 +127,90 @@ public record StageDefinition(Identifier id, Map<ContentKind, ContentEntries> co
             return this;
         }
 
-        /** Adds an id, or for the kinds that have groups a {@code #tag} or a whole {@code @mod}. */
+        /** The {@code requires} list of a stage, or {@code null}. Anything else is reported by {@link StageJsonCheck}. */
+        public Builder requires(@Nullable JsonElement stages) {
+            if (stages instanceof JsonArray list) {
+                for (JsonElement stage : list) {
+                    Identifier required =
+                            stage.isJsonPrimitive() ? Identifier.tryParse(stage.getAsString().trim()) : null;
+                    if (required != null) {
+                        requires.add(required);
+                    }
+                }
+            }
+            return this;
+        }
+
         public void add(ContentKind kind, String raw, RestrictionFlags flags) {
+            add(kind, raw, EntryOptions.of(flags));
+        }
+
+        /**
+         * Adds an id, or for the kinds that have groups a {@code #tag} or a whole {@code @mod}. There, a {@code !} in
+         * front takes the content out of the groups of the same kind.
+         */
+        public void add(ContentKind kind, String raw, EntryOptions options) {
             String entry = raw.trim();
-            if (kind.hasGroups() && entry.startsWith("@")) {
-                addNamespace(kind, entry.substring(1), flags);
-            } else if (kind.hasGroups() && entry.startsWith("#")) {
-                addId(entries(kind).tags(), entry.substring(1).trim(), flags);
-            } else if (!entry.isEmpty()) {
-                addId(entries(kind).ids(), entry, flags);
+            if (kind.hasGroups() && entry.startsWith("!")) {
+                String left = entry.substring(1).trim();
+                if (left.startsWith("@")) {
+                    String namespace = namespaceOf(left);
+                    if (namespace != null) {
+                        lists(kind).excluded.add(new ContentEntry(ContentEntry.Selector.MOD, null, namespace, options));
+                    }
+                } else {
+                    addId(lists(kind).excluded, left, options);
+                }
+            } else if (kind.hasGroups() && entry.startsWith("@")) {
+                addNamespace(kind, entry, options);
+            } else if (kind.hasGroups() || !entry.startsWith("#")) {
+                addId(lists(kind).listed, entry, options);
             }
         }
 
         /** Adds everything of a mod, with or without {@code @}. For items this covers the kinds that follow them. */
-        private void addNamespace(ContentKind kind, String raw, RestrictionFlags flags) {
-            String namespace = raw.trim();
-            if (namespace.startsWith("@")) {
-                namespace = namespace.substring(1).trim();
-            }
-            if (namespace.isEmpty() || !Identifier.isValidNamespace(namespace)) {
+        private void addNamespace(ContentKind kind, String raw, EntryOptions options) {
+            String namespace = namespaceOf(raw);
+            if (namespace == null) {
                 return;
             }
+            ContentEntry entry = new ContentEntry(ContentEntry.Selector.MOD, null, namespace, options);
             for (ContentKind covered : ContentKind.values()) {
-                if (covered == kind || kind == ContentKind.ITEM && covered.followsItemNamespaces()) {
-                    entries(covered).namespaces().merge(namespace, flags, RestrictionFlags::or);
+                // Components only say something about items.
+                boolean follows = kind == ContentKind.ITEM && covered.followsItemNamespaces() && options.components() == null;
+                if (covered == kind || follows) {
+                    lists(covered).listed.add(entry);
                 }
             }
         }
 
-        private static void addId(Map<Identifier, RestrictionFlags> out, String raw, RestrictionFlags flags) {
-            Identifier id = Identifier.tryParse(raw);
+        private static String namespaceOf(String raw) {
+            String entry = raw.trim();
+            String namespace = entry.startsWith("@") ? entry.substring(1).trim() : entry;
+            return namespace.isEmpty() || !Identifier.isValidNamespace(namespace) ? null : namespace;
+        }
+
+        private static void addId(List<ContentEntry> out, String entry, EntryOptions options) {
+            boolean tag = entry.startsWith("#");
+            String raw = tag ? entry.substring(1).trim() : entry;
+            Identifier id = raw.isEmpty() ? null : Identifier.tryParse(raw);
             if (id != null) {
-                out.merge(id, flags, RestrictionFlags::or);
+                out.add(new ContentEntry(tag ? ContentEntry.Selector.TAG : ContentEntry.Selector.ID, id, null, options));
             }
         }
 
-        private ContentEntries entries(ContentKind kind) {
-            return content.computeIfAbsent(kind, k -> ContentEntries.mutable());
+        private Lists lists(ContentKind kind) {
+            return content.computeIfAbsent(kind, k -> new Lists(new ArrayList<>(), new ArrayList<>()));
         }
 
         public StageDefinition build() {
-            return new StageDefinition(id, content, display);
+            Map<ContentKind, ContentEntries> entries = new LinkedHashMap<>();
+            content.forEach((kind, lists) -> {
+                if (!lists.listed.isEmpty() || !lists.excluded.isEmpty()) {
+                    entries.put(kind, new ContentEntries(lists.listed, lists.excluded));
+                }
+            });
+            return new StageDefinition(id, entries, display, requires);
         }
     }
 }

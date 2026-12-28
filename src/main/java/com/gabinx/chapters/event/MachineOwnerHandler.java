@@ -1,11 +1,10 @@
 package com.gabinx.chapters.event;
 
 import com.gabinx.chapters.ChaptersRegistries;
+import com.gabinx.chapters.stage.MachineOwners;
 import com.gabinx.chapters.stage.OwnerStages;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.CrafterBlockEntity;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -24,10 +23,8 @@ public final class MachineOwnerHandler {
             return;
         }
         BlockEntity placed = event.getLevel().getBlockEntity(event.getPos());
-        if (placed instanceof AbstractFurnaceBlockEntity || placed instanceof CrafterBlockEntity) {
-            placed.setData(ChaptersRegistries.MACHINE_OWNER, player.getUUID());
-            OwnerStages.get(player.level().getServer()).remember(
-                    player.getUUID(), player.getData(ChaptersRegistries.PLAYER_STAGES).view());
+        if (placed != null && MachineOwners.isTracked(placed)) {
+            MachineOwners.setOwner(placed, player);
         }
     }
 

@@ -61,6 +61,19 @@ class LockExplanationTest {
         assertEquals(diamond(Set.of()).stops(), lock.stops());
     }
 
+    /** Having the stage that lists it is not enough here. */
+    @Test
+    void aStageThatNeedsAnotherOneSaysSo() {
+        book.replaceDatapack(Map.of(
+                SOFT, stage(SOFT, "{'items': [{'id': 'minecraft:diamond', 'withStages': ['test:hard']}]}"),
+                HARD, stage(HARD, "{}")));
+        LockExplanation lock = diamond(Set.of(SOFT));
+        assertTrue(lock.isLocked());
+        assertEquals(Map.of(SOFT, true), lock.stages());
+        assertEquals(Map.of(SOFT, Map.of(HARD, false)), lock.with());
+        assertFalse(diamond(Set.of(SOFT, HARD)).isLocked());
+    }
+
     @Test
     void whatNoStageListsIsFree() {
         LockExplanation lock = LockExplanation.of(book, ContentKind.ITEM, TutorialFixtures.APPLE, Set.of());

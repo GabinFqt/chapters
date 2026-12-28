@@ -48,12 +48,6 @@ public final class FtbCompat {
         }
     }
 
-    public static void forgetServer() {
-        if (teamsActive) {
-            FtbTeamsBridge.forgetAllParsed();
-        }
-    }
-
     public static boolean isTeamsLoaded() {
         return teamsActive;
     }

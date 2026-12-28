@@ -65,7 +65,8 @@ public final class InventoryAuditor {
                 slotIds,
                 book,
                 EffectiveStages.view(player),
-                itemId -> LockResolver.bucketFluidId(BuiltInRegistries.ITEM.getValue(itemId)));
+                itemId -> LockResolver.bucketFluidId(BuiltInRegistries.ITEM.getValue(itemId)),
+                slot -> slot == carriedIndex ? player.containerMenu.getCarried() : inventory.getItem(slot));
         for (int slot : toDrop) {
             boolean carried = slot == carriedIndex;
             ItemStack stack = carried ? player.containerMenu.getCarried() : inventory.getItem(slot);
@@ -210,7 +211,7 @@ public final class InventoryAuditor {
     }
 
     private static boolean isForcedOut(ItemStack stack, Set<Identifier> owned) {
-        return !stack.isEmpty() && LockResolver.isItemRestricted(stack.getItem(), owned, Restriction.INVENTORY);
+        return !stack.isEmpty() && LockResolver.isItemRestricted(stack, owned, Restriction.INVENTORY);
     }
 
     private static Identifier itemId(ItemStack stack) {

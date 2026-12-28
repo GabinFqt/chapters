@@ -1,13 +1,13 @@
 package com.gabinx.chapters.logic;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -15,7 +15,7 @@ import java.util.Set;
 
 /**
  * Datapack + runtime stage definitions and the lock index built from them. Independent of the
- * {@link com.gabinx.chapters.stage.StageManager} singleton so unit tests can own an instance.
+ * {@link com.gabinx.chapters.stage.StageManager} so unit tests can own an instance.
  */
 public final class StageBook {
     private final ContentCatalog catalog;
@@ -25,10 +25,10 @@ public final class StageBook {
     /** Everything built from the merged definitions. Swapped whole, so lock checks never take a lock. */
     private volatile Built built;
 
-    /** @param edges by kind ordinal: contentId → (stageId → flags). A flat array, so a lookup costs one array read */
-    private record Built(Map<Identifier, Map<Identifier, RestrictionFlags>>[] edges, LockIndex index) {
-        Map<Identifier, Map<Identifier, RestrictionFlags>> edges(ContentKind kind) {
-            return edges[kind.ordinal()];
+    /** @param locks by kind ordinal: content id → lock. A flat array, so a lookup costs one array read */
+    private record Built(Map<Identifier, ContentLock>[] locks, LockIndex index) {
+        Map<Identifier, ContentLock> locks(ContentKind kind) {
+            return locks[kind.ordinal()];
         }
     }
 
@@ -79,64 +79,16 @@ public final class StageBook {
         Map<Identifier, StageDefinition> merged = allDefinitionsLocked();
         ContentCatalog catalog = new MemoizedCatalog(this.catalog);
 
+        ContentKind[] kinds = ContentKind.values();
         @SuppressWarnings("unchecked")
-        Map<Identifier, Map<Identifier, RestrictionFlags>>[] edgesByKind =
-                new Map[ContentKind.values().length];
+        Map<Identifier, ContentLock>[] locksByKind = new Map[kinds.length];
         LockIndex.Builder index = new LockIndex.Builder();
-        for (ContentKind kind : ContentKind.values()) {
-            Map<Identifier, Map<Identifier, RestrictionFlags>> collected = new HashMap<>();
-            for (StageDefinition def : merged.values()) {
-                collectEdges(kind, def, catalog, collected);
-            }
-            var edges = freezeEdges(collected);
-            edgesByKind[kind.ordinal()] = edges;
-            index.put(kind, stageIndexFrom(edges));
-            for (Restriction flag : kind.clientFlags()) {
-                index.put(kind, flag, flagIndexFrom(edges, flag));
-            }
+        for (ContentKind kind : kinds) {
+            LockCollector collected = new LockCollector(kind, catalog);
+            merged.values().forEach(collected::add);
+            locksByKind[kind.ordinal()] = collected.finish(index);
         }
-        built = new Built(edgesByKind, index.build());
-    }
-
-    /** Tags / namespaces first (OR within the stage), then explicit ids replace for that stage. */
-    private static void collectEdges(
-            ContentKind kind,
-            StageDefinition def,
-            ContentCatalog catalog,
-            Map<Identifier, Map<Identifier, RestrictionFlags>> out
-    ) {
-        ContentEntries entries = def.entries(kind);
-        entries.tags().forEach((tagId, flags) -> {
-            for (Identifier id : catalog.inTag(kind, tagId)) {
-                putEdgeOr(out, id, def.id(), flags);
-            }
-        });
-        entries.namespaces().forEach((namespace, flags) -> {
-            for (Identifier id : catalog.inNamespace(kind, namespace)) {
-                putEdgeOr(out, id, def.id(), flags);
-            }
-        });
-        entries.ids().forEach((id, flags) -> putEdgeReplace(out, id, def.id(), flags));
-    }
-
-    /** OR-merge flags for the same stage (tag / namespace expansions). */
-    private static void putEdgeOr(
-            Map<Identifier, Map<Identifier, RestrictionFlags>> map,
-            Identifier contentId,
-            Identifier stageId,
-            RestrictionFlags flags
-    ) {
-        map.computeIfAbsent(contentId, k -> new LinkedHashMap<>()).merge(stageId, flags, RestrictionFlags::or);
-    }
-
-    /** Explicit id replaces any prior flags for this stage (overrides tag / namespace). */
-    private static void putEdgeReplace(
-            Map<Identifier, Map<Identifier, RestrictionFlags>> map,
-            Identifier contentId,
-            Identifier stageId,
-            RestrictionFlags flags
-    ) {
-        map.computeIfAbsent(contentId, k -> new LinkedHashMap<>()).put(stageId, flags);
+        built = new Built(locksByKind, index.build());
     }
 
     /** The stages of every locked id, by kind. What clients mirror. */
@@ -173,17 +125,17 @@ public final class StageBook {
         return ids;
     }
 
-    /** Whether the player owns none of the stages that list {@code id}, whatever their flags. */
+    /** Whether none of the player's stages opens {@code id}, whatever their flags. */
     public boolean isLocked(ContentKind kind, @Nullable Identifier id, Set<Identifier> ownedStages) {
         return id != null && LockRules.isLocked(index().stages(kind).get(id), ownedStages);
     }
 
     /**
-     * Whether some stage lists {@code id}. Most content is in none: ask this before reading a player's stages, which
-     * another mod may own.
+     * Whether some stage lists {@code id}, or some stacks of it. Most content is in none: ask this before reading a
+     * player's stages, which another mod may own.
      */
     public boolean isListed(ContentKind kind, @Nullable Identifier id) {
-        return id != null && built.edges(kind).containsKey(id);
+        return id != null && built.locks(kind).containsKey(id);
     }
 
     /** Whether {@code id} is locked and one of its stages enables {@code restriction}. */
@@ -192,11 +144,12 @@ public final class StageBook {
             @Nullable Identifier id,
             Set<Identifier> ownedStages,
             Restriction restriction) {
-        return id != null && isRestricted(built.edges(kind).get(id), ownedStages, restriction);
+        return id != null && isRestricted(built.locks(kind).get(id), ownedStages, restriction);
     }
 
     /**
-     * Item restriction including the filled-bucket rule: a bucket counts as restricted while its fluid is.
+     * Item restriction including the filled-bucket rule: a bucket counts as restricted while its fluid is. Without the
+     * stack, a lock on some stacks of the item does not count.
      *
      * @param bucketFluidId fluid kind held by the item when it is a filled bucket, else {@code null}
      */
@@ -205,30 +158,71 @@ public final class StageBook {
             @Nullable Identifier bucketFluidId,
             Set<Identifier> ownedStages,
             Restriction restriction) {
+        return isStackRestricted(itemId, bucketFluidId, null, ownedStages, restriction);
+    }
+
+    /** Same for a stack, whose components can be locked. An item without such a lock costs nothing more. */
+    public boolean isStackRestricted(
+            Identifier itemId,
+            @Nullable Identifier bucketFluidId,
+            @Nullable ItemStack stack,
+            Set<Identifier> ownedStages,
+            Restriction restriction) {
         Built current = built;
-        return isRestricted(current.edges(ContentKind.ITEM).get(itemId), ownedStages, restriction)
-                || (bucketFluidId != null && isRestricted(
-                        current.edges(ContentKind.FLUID).get(bucketFluidId), ownedStages, restriction));
+        ContentLock lock = current.locks(ContentKind.ITEM).get(itemId);
+        if (lock != null && (lock.isRestricted(ownedStages, restriction)
+                || stack != null && lock.isVariantRestricted(stack, ownedStages, restriction))) {
+            return true;
+        }
+        return bucketFluidId != null
+                && isRestricted(current.locks(ContentKind.FLUID).get(bucketFluidId), ownedStages, restriction);
+    }
+
+    /** Whether any item has locks on some of its stacks. One question for a whole inventory, and nearly always no. */
+    public boolean hasAnyVariants() {
+        return !built.index().variants().isEmpty();
+    }
+
+    /** Whether some stacks of the item have a lock of their own, so that its id alone does not tell. */
+    public boolean hasVariants(Identifier itemId) {
+        ContentLock lock = built.locks(ContentKind.ITEM).get(itemId);
+        return lock != null && lock.hasVariants();
+    }
+
+    /** The locks on some stacks of the item. */
+    public List<ItemVariant> variants(Identifier itemId) {
+        ContentLock lock = built.locks(ContentKind.ITEM).get(itemId);
+        return lock == null ? List.of() : lock.variants();
     }
 
     /** True when no item and no fluid is gated, so inventory checks can stop early. */
     public boolean hasNoItemOrFluidLocks() {
         Built current = built;
-        return current.edges(ContentKind.ITEM).isEmpty() && current.edges(ContentKind.FLUID).isEmpty();
+        return current.locks(ContentKind.ITEM).isEmpty() && current.locks(ContentKind.FLUID).isEmpty();
     }
 
     /** True when no lock can stop a craft, so the station checks can stop early. Fluids count for filled buckets. */
     public boolean hasNoCraftLocks() {
-        return built.edges(ContentKind.RECIPE).isEmpty() && hasNoItemOrFluidLocks();
+        return hasNoLocks(ContentKind.RECIPE) && hasNoItemOrFluidLocks();
     }
 
-    /** Whether a stage has a tag or a namespace that only the running server can resolve, such as a dimension tag. */
+    /** True when no stage lists anything of this kind, so that its handler can stop at once. */
+    public boolean hasNoLocks(ContentKind kind) {
+        return built.locks(kind).isEmpty();
+    }
+
+    /**
+     * Whether a stage has something that only the running server can resolve: a dimension tag, the recipes of a mod, or
+     * the components of an item.
+     */
     public synchronized boolean needsRunningServer() {
         for (StageDefinition def : allDefinitionsLocked().values()) {
             for (ContentKind kind : ContentKind.values()) {
-                ContentEntries entries = def.entries(kind);
-                if (kind.needsServer() && !(entries.tags().isEmpty() && entries.namespaces().isEmpty())) {
-                    return true;
+                for (ContentEntry entry : def.entries(kind).listed()) {
+                    if (entry.options().components() != null
+                            || kind.needsServer() && entry.by() != ContentEntry.Selector.ID) {
+                        return true;
+                    }
                 }
             }
         }
@@ -241,69 +235,7 @@ public final class StageBook {
     }
 
     private static boolean isRestricted(
-            Map<Identifier, RestrictionFlags> edges,
-            Set<Identifier> ownedStages,
-            Restriction restriction
-    ) {
-        if (edges == null || edges.isEmpty()) {
-            return false;
-        }
-        if (!LockRules.isLocked(edges.keySet(), ownedStages)) {
-            return false;
-        }
-        for (RestrictionFlags flags : edges.values()) {
-            if (flags.allows(restriction)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static Map<Identifier, Set<Identifier>> stageIndexFrom(
-            Map<Identifier, Map<Identifier, RestrictionFlags>> edges
-    ) {
-        if (edges.isEmpty()) {
-            return Map.of();
-        }
-        Map<Identifier, Set<Identifier>> out = new LinkedHashMap<>(edges.size());
-        for (Map.Entry<Identifier, Map<Identifier, RestrictionFlags>> e : edges.entrySet()) {
-            out.put(e.getKey(), Set.copyOf(e.getValue().keySet()));
-        }
-        return Collections.unmodifiableMap(out);
-    }
-
-    private static Map<Identifier, Set<Identifier>> flagIndexFrom(
-            Map<Identifier, Map<Identifier, RestrictionFlags>> edges,
-            Restriction restriction
-    ) {
-        if (edges.isEmpty()) {
-            return Map.of();
-        }
-        Map<Identifier, Set<Identifier>> out = new LinkedHashMap<>();
-        for (Map.Entry<Identifier, Map<Identifier, RestrictionFlags>> e : edges.entrySet()) {
-            LinkedHashSet<Identifier> stages = new LinkedHashSet<>();
-            for (Map.Entry<Identifier, RestrictionFlags> edge : e.getValue().entrySet()) {
-                if (edge.getValue().allows(restriction)) {
-                    stages.add(edge.getKey());
-                }
-            }
-            if (!stages.isEmpty()) {
-                out.put(e.getKey(), Set.copyOf(stages));
-            }
-        }
-        return out.isEmpty() ? Map.of() : Collections.unmodifiableMap(out);
-    }
-
-    private static Map<Identifier, Map<Identifier, RestrictionFlags>> freezeEdges(
-            Map<Identifier, Map<Identifier, RestrictionFlags>> source
-    ) {
-        if (source.isEmpty()) {
-            return Map.of();
-        }
-        Map<Identifier, Map<Identifier, RestrictionFlags>> copy = new LinkedHashMap<>(source.size());
-        for (Map.Entry<Identifier, Map<Identifier, RestrictionFlags>> e : source.entrySet()) {
-            copy.put(e.getKey(), Map.copyOf(e.getValue()));
-        }
-        return Collections.unmodifiableMap(copy);
+            @Nullable ContentLock lock, Set<Identifier> ownedStages, Restriction restriction) {
+        return lock != null && lock.isRestricted(ownedStages, restriction);
     }
 }

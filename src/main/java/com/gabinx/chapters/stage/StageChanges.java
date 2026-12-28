@@ -1,7 +1,10 @@
 package com.gabinx.chapters.stage;
 
+import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.api.TeamStageResult;
 import com.gabinx.chapters.api.event.StageEvent;
+import com.gabinx.chapters.logic.StageAccounts;
+import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageDiff;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -10,7 +13,9 @@ import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -25,7 +30,7 @@ import java.util.UUID;
  */
 public final class StageChanges {
     /** Stages each online player had when they were last told about them. */
-    private static final Map<UUID, Set<Identifier>> KNOWN = new HashMap<>();
+    private static final ServerState.Part<Map<UUID, Set<Identifier>>> KNOWN = ServerState.part(HashMap::new);
     private static StageEffects effects = StageEffects.NONE;
 
     private StageChanges() {
@@ -40,11 +45,22 @@ public final class StageChanges {
         return effects;
     }
 
-    /** @return {@code true} if the stage was added; {@code false} if it was already there or a listener refused it */
+    /**
+     * A stage whose {@code requires} are not all there is refused, not kept for later: a player who reads "not yet" can
+     * act on it, and nothing has to be remembered. Taking a required stage away later leaves the stages after it.
+     *
+     * @return {@code true} if the stage was added; {@code false} if it was already there, it requires a stage that the
+     *         player lacks, or a listener refused it
+     */
     public static boolean add(ServerPlayer player, Identifier stage) {
         if (EffectiveStages.has(player, stage)) {
             // Changes nothing now, but in a party it records that this member earned the stage too.
             return EffectiveStages.add(player, stage);
+        }
+        Set<Identifier> missing = missingRequirements(stage, EffectiveStages.view(player));
+        if (!missing.isEmpty()) {
+            refuse(stage, player.getGameProfile().name(), missing);
+            return false;
         }
         boolean fromTeam = EffectiveStages.isSharedWithParty(player);
         if (NeoForge.EVENT_BUS.post(new StageEvent.Adding(player, stage, fromTeam)).isCanceled()) {
@@ -70,6 +86,12 @@ public final class StageChanges {
     public static TeamStageResult addToTeam(MinecraftServer server, UUID teamId, Identifier stage) {
         Set<UUID> members = EffectiveStages.teamMembers(teamId);
         if (members != null) {
+            Set<Identifier> owned = EffectiveStages.ofTeam(teamId);
+            Set<Identifier> missing = missingRequirements(stage, owned);
+            if (!owned.contains(stage) && !missing.isEmpty()) {
+                refuse(stage, "team " + teamId, missing);
+                return TeamStageResult.UNAVAILABLE;
+            }
             for (UUID memberId : members) {
                 ServerPlayer member = server.getPlayerList().getPlayer(memberId);
                 if (member != null) {
@@ -85,8 +107,52 @@ public final class StageChanges {
         if (add(player, stage)) {
             return TeamStageResult.ADDED;
         }
-        // A listener may have refused it: then the player still lacks it.
+        // Something may have refused it: then the player still lacks it.
         return EffectiveStages.has(player, stage) ? TeamStageResult.ALREADY_PRESENT : TeamStageResult.UNAVAILABLE;
+    }
+
+    /**
+     * The same rule for a mod that writes straight into a team, such as an FTB Quests Stage Reward set as a team reward:
+     * the stage is there already, so the caller takes it out again. What the team had before is known from its online
+     * members. Nobody online means nothing to compare with, and then nothing is refused.
+     *
+     * @param online players whose stages are those of this team
+     * @param now    the stages of the team
+     * @return the stages to take out
+     */
+    public static Set<Identifier> refusedOnTeam(
+            Collection<ServerPlayer> online, UUID teamId, Set<Identifier> now) {
+        Set<Identifier> before = null;
+        for (ServerPlayer player : online) {
+            Set<Identifier> known = KNOWN.get().get(player.getUUID());
+            if (known != null) {
+                before = before == null ? new HashSet<>() : before;
+                before.addAll(known);
+            }
+        }
+        if (before == null) {
+            return Set.of();
+        }
+        Map<Identifier, Set<Identifier>> refused =
+                StageAccounts.refusedOnTeam(before, now, StageChanges::requirements);
+        refused.forEach((stage, missing) -> refuse(stage, "team " + teamId, missing));
+        return refused.keySet();
+    }
+
+    /** What {@code stage} requires and is not in {@code owned}. Empty when it can be granted, or is not defined. */
+    public static Set<Identifier> missingRequirements(Identifier stage, Set<Identifier> owned) {
+        Set<Identifier> missing = new LinkedHashSet<>(requirements(stage));
+        missing.removeAll(owned);
+        return missing;
+    }
+
+    private static Set<Identifier> requirements(Identifier stage) {
+        return StageManager.get().get(stage).map(StageDefinition::requires).orElse(Set.of());
+    }
+
+    /** In the log, because a quest reward or a script that grants too early shows nothing by itself. */
+    private static void refuse(Identifier stage, String owner, Set<Identifier> missing) {
+        Chapters.LOGGER.warn("Stage {} was not given to {}: it requires {}", stage, owner, missing);
     }
 
     /** @return {@code true} if the stage was removed; {@code false} if it was not there or a listener refused it */
@@ -119,7 +185,7 @@ public final class StageChanges {
     public static void publish(Collection<ServerPlayer> players) {
         Map<ServerPlayer, StageDiff> changed = new LinkedHashMap<>();
         for (ServerPlayer player : players) {
-            Set<Identifier> before = KNOWN.get(player.getUUID());
+            Set<Identifier> before = KNOWN.get().get(player.getUUID());
             Set<Identifier> now = EffectiveStages.view(player);
             if (before != null && !before.equals(now)) {
                 changed.put(player, StageDiff.between(before, now));
@@ -142,23 +208,18 @@ public final class StageChanges {
     public static void remember(ServerPlayer player) {
         // A fake player can carry the id of a real one, whose entry must not be replaced.
         if (player.level().getServer().getPlayerList().getPlayer(player.getUUID()) == player) {
-            KNOWN.put(player.getUUID(), Set.copyOf(EffectiveStages.view(player)));
+            KNOWN.get().put(player.getUUID(), Set.copyOf(EffectiveStages.view(player)));
         }
     }
 
     /** For a script or mod that grants a stage from its own login listener, before ours has run. */
     private static void rememberIfUnknown(ServerPlayer player) {
-        if (!KNOWN.containsKey(player.getUUID())) {
+        if (!KNOWN.get().containsKey(player.getUUID())) {
             remember(player);
         }
     }
 
     public static void forget(ServerPlayer player) {
-        KNOWN.remove(player.getUUID());
-    }
-
-    /** Players leave one by one before a server stops. This is for one that crashed. */
-    public static void forgetServer() {
-        KNOWN.clear();
+        KNOWN.get().remove(player.getUUID());
     }
 }

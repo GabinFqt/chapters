@@ -2,6 +2,7 @@ package com.gabinx.chapters.network;
 
 import com.gabinx.chapters.logic.LockIndex;
 import com.gabinx.chapters.stage.EffectiveStages;
+import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,15 +19,32 @@ import java.util.concurrent.ConcurrentHashMap;
  * Sends stages and lock indices to clients. Internal: Chapters calls it after each change, so other mods never need to.
  */
 public final class StageSync {
-    /** Players who were offered the index and may still ask for it, once. */
-    private static final Set<UUID> OFFERED = ConcurrentHashMap.newKeySet();
+    private static final ServerState.Part<Sent> SENT = ServerState.part(Sent::new);
 
-    /** The index that each online player was last sent or offered, so a reload that locks the same content sends nothing. */
-    private static final Map<UUID, EncodedLockIndex> KNOWN = new ConcurrentHashMap<>();
+    /** What the clients of one server have. */
+    private static final class Sent {
+        /** Players who were offered the index and may still ask for it, once. */
+        final Set<UUID> offered = ConcurrentHashMap.newKeySet();
 
-    /** The index of the book, encoded at most once for each change of what clients get. */
-    private static LockIndex encodedFrom;
-    private static EncodedLockIndex encoded;
+        /** The index that each online player was last sent or offered, so a reload that locks the same content sends nothing. */
+        final Map<UUID, EncodedLockIndex> known = new ConcurrentHashMap<>();
+
+        /** The index of the book, encoded at most once for each change of what clients get. */
+        private LockIndex encodedFrom;
+        private EncodedLockIndex encoded;
+
+        synchronized EncodedLockIndex encoded(LockIndex current) {
+            if (encodedFrom != current) {
+                EncodedLockIndex next = EncodedLockIndex.of(current);
+                // Equal locks keep the same object, with the bytes and the hash it already has.
+                if (encoded == null || !encoded.index().equals(next.index())) {
+                    encoded = next;
+                }
+                encodedFrom = current;
+            }
+            return encoded;
+        }
+    }
 
     private StageSync() {
     }
@@ -43,28 +61,21 @@ public final class StageSync {
             return;
         }
         EncodedLockIndex index = currentIndex();
-        OFFERED.add(player.getUUID());
-        KNOWN.put(player.getUUID(), index);
+        SENT.get().offered.add(player.getUUID());
+        SENT.get().known.put(player.getUUID(), index);
         PacketDistributor.sendToPlayer(player, new ClientboundIndexOfferPayload(index.hash()));
     }
 
     /** One answer per offer, so that a client cannot make the server send the index over and over. */
     public static void answerIndexRequest(ServerPlayer player) {
-        if (OFFERED.remove(player.getUUID())) {
+        if (SENT.get().offered.remove(player.getUUID())) {
             sendIndices(player);
         }
     }
 
     public static void forget(ServerPlayer player) {
-        OFFERED.remove(player.getUUID());
-        KNOWN.remove(player.getUUID());
-    }
-
-    public static synchronized void forgetServer() {
-        OFFERED.clear();
-        KNOWN.clear();
-        encodedFrom = null;
-        encoded = null;
+        SENT.get().offered.remove(player.getUUID());
+        SENT.get().known.remove(player.getUUID());
     }
 
     /** Stages and the whole lock index. */
@@ -93,7 +104,7 @@ public final class StageSync {
      */
     public static void sendIndices(ServerPlayer player) {
         EncodedLockIndex index = currentIndex();
-        KNOWN.put(player.getUUID(), index);
+        SENT.get().known.put(player.getUUID(), index);
         PacketDistributor.sendToPlayer(player, new ClientboundStageIndicesPayload(index));
     }
 
@@ -116,25 +127,16 @@ public final class StageSync {
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (unlessKnown == null || KNOWN.get(player.getUUID()) != unlessKnown) {
+            if (unlessKnown == null || SENT.get().known.get(player.getUUID()) != unlessKnown) {
                 // A request still on its way has its answer.
-                OFFERED.remove(player.getUUID());
+                SENT.get().offered.remove(player.getUUID());
                 sendIndices(player);
             }
         }
     }
 
     /** What a player who joins now is offered. */
-    public static synchronized EncodedLockIndex currentIndex() {
-        LockIndex current = StageManager.get().book().index();
-        if (encodedFrom != current) {
-            EncodedLockIndex next = EncodedLockIndex.of(current);
-            // Equal locks keep the same object, with the bytes and the hash it already has.
-            if (encoded == null || !encoded.index().equals(next.index())) {
-                encoded = next;
-            }
-            encodedFrom = current;
-        }
-        return encoded;
+    public static EncodedLockIndex currentIndex() {
+        return SENT.get().encoded(StageManager.get().book().index());
     }
 }

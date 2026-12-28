@@ -2,6 +2,7 @@ package com.gabinx.chapters.logic;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 
 /**
  * Decides which inventory slots hold items that {@code dropFromInventory} forces out.
@@ -29,24 +31,39 @@ public final class InventoryPlan {
             Set<Identifier> ownedStages,
             Function<Identifier, Identifier> bucketFluidOf
     ) {
+        return slotsToDrop(slotItemIds, book, ownedStages, bucketFluidOf, slot -> null);
+    }
+
+    /** @param stackIn the stack of a slot, asked only for an item that has locks on some of its stacks */
+    public static List<Integer> slotsToDrop(
+            List<Identifier> slotItemIds,
+            StageBook book,
+            Set<Identifier> ownedStages,
+            Function<Identifier, Identifier> bucketFluidOf,
+            IntFunction<ItemStack> stackIn
+    ) {
         List<Integer> slots = new ArrayList<>();
         if (slotItemIds == null || book.hasNoItemOrFluidLocks()) {
             return slots;
         }
         // A full inventory repeats the same few items; check each distinct id once.
         Map<Identifier, Boolean> verdicts = new HashMap<>();
+        boolean anyVariants = book.hasAnyVariants();
         for (int i = 0; i < slotItemIds.size(); i++) {
             Identifier itemId = slotItemIds.get(i);
             if (itemId == null) {
                 continue;
             }
+            // The verdict on an id does not cover stacks that are locked by their components.
+            boolean hasVariants = anyVariants && book.hasVariants(itemId);
             Boolean drop = verdicts.get(itemId);
             if (drop == null) {
                 drop = book.isItemOrFluidBucketRestricted(
                         itemId, bucketFluidOf.apply(itemId), ownedStages, Restriction.INVENTORY);
                 verdicts.put(itemId, drop);
             }
-            if (drop) {
+            if (drop || hasVariants && book.isStackRestricted(
+                    itemId, null, stackIn.apply(i), ownedStages, Restriction.INVENTORY)) {
                 slots.add(i);
             }
         }

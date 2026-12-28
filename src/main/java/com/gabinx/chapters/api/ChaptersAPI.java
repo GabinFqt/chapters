@@ -11,8 +11,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 
+import java.util.Collections;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -29,7 +31,11 @@ import java.util.UUID;
  * <p>
  * <b>Locks.</b> Content is locked for a player who owns none of the stages that list it. The {@code getStagesUnlocking*}
  * methods return those stages, any <i>one</i> of which unlocks the content, or an empty set when it is not locked for
- * this player. A restriction flag can still allow some uses of locked content. Each call is a hash lookup.
+ * this player. When a stage opens the content only {@code withStages}, they return the stages of these groups that the
+ * player still lacks. A restriction flag can still allow some uses of locked content. Each call is a hash lookup.
+ * <p>
+ * <b>More.</b> {@link LockKind} asks about any kind of content by id and adds new kinds, and {@link MachineGate} is for
+ * machines that craft.
  * <p>
  * Lock queries that take a {@link Player} also work on the client, from the data the server sent. There they answer
  * for the local player, whichever player is passed. Dimension locks are not sent to clients. {@link ChaptersClientAPI}
@@ -42,7 +48,8 @@ public final class ChaptersAPI {
     /**
      * Adds a stage. The id does not have to be defined.
      *
-     * @return {@code false} when the player already had it or a {@code StageEvent.Adding} listener refused it
+     * @return {@code false} when the player already had it, when it {@code requires} a stage that the player lacks (see
+     *         {@link #getMissingRequirements}), or when a {@code StageEvent.Adding} listener refused it
      */
     public static boolean addStage(ServerPlayer player, Identifier stageId) {
         return StageChanges.add(player, stageId);
@@ -58,7 +65,8 @@ public final class ChaptersAPI {
      * Every online member whose stages change gets a {@code StageEvent.Added}. {@code StageEvent.Adding} is not posted
      * for a team, because the request names no player.
      *
-     * @return {@link TeamStageResult#UNAVAILABLE} when nothing could be stored, so the caller can try again later
+     * @return {@link TeamStageResult#UNAVAILABLE} when nothing could be stored, so the caller can try again later. Also
+     *         when the stage {@code requires} one that the team lacks
      */
     public static TeamStageResult addTeamStage(MinecraftServer server, UUID teamId, Identifier stageId) {
         return StageChanges.addToTeam(server, teamId, stageId);
@@ -82,7 +90,26 @@ public final class ChaptersAPI {
         return EffectiveStages.of(player);
     }
 
-    /** The definition from a datapack or KubeJS. {@link StageDefinition} itself is internal and may change. */
+    /** The ids of every stage that a file or a script defines. */
+    public static Set<Identifier> getStageIds() {
+        return Collections.unmodifiableSet(StageManager.get().allDefinitions().keySet());
+    }
+
+    /** What a file or a script says about this stage, or empty when none defines it. Server only. */
+    public static Optional<StageInfo> getStage(Identifier stageId) {
+        return StageManager.get().get(stageId).map(StageInfo::of);
+    }
+
+    /**
+     * The stages that this one {@code requires} and the player lacks. Until this is empty, {@link #addStage} refuses the
+     * stage.
+     */
+    public static Set<Identifier> getMissingRequirements(ServerPlayer player, Identifier stageId) {
+        return StageChanges.missingRequirements(stageId, EffectiveStages.view(player));
+    }
+
+    /** @deprecated {@link StageDefinition} is internal and changes between versions. Use {@link #getStage} */
+    @Deprecated
     public static Optional<StageDefinition> getDefinition(Identifier stageId) {
         return StageManager.get().get(stageId);
     }
@@ -90,6 +117,16 @@ public final class ChaptersAPI {
     /** Whether the item is locked. A filled bucket is also locked while its fluid is. */
     public static boolean isItemLocked(Player player, Item item) {
         return !getStagesUnlockingItem(player, item).isEmpty();
+    }
+
+    /** Same for a stack, whose components can be locked while other stacks of the item are free. */
+    public static boolean isItemLocked(Player player, ItemStack stack) {
+        return !getStagesUnlockingItem(player, stack).isEmpty();
+    }
+
+    /** Same as {@link #getStagesUnlockingItem(Player, Item)}, and for a lock on such stacks only, its stages. */
+    public static Set<Identifier> getStagesUnlockingItem(Player player, ItemStack stack) {
+        return LockResolver.stagesUnlockingItem(player, stack);
     }
 
     /**

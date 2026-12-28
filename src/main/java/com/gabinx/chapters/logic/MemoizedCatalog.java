@@ -1,12 +1,14 @@
 package com.gabinx.chapters.logic;
 
+import com.mojang.serialization.DataResult;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Remembers each tag and namespace lookup for the length of one index rebuild. Namespace lookups scan a whole
@@ -14,8 +16,8 @@ import java.util.function.Function;
  */
 final class MemoizedCatalog implements ContentCatalog {
     private final ContentCatalog source;
-    private final Map<ContentKind, Map<Identifier, Set<Identifier>>> tags = new EnumMap<>(ContentKind.class);
-    private final Map<ContentKind, Map<String, Set<Identifier>>> namespaces = new EnumMap<>(ContentKind.class);
+    private final Map<ContentKind, Map<Identifier, Set<Identifier>>> tags = new HashMap<>();
+    private final Map<ContentKind, Map<String, Set<Identifier>>> namespaces = new HashMap<>();
 
     MemoizedCatalog(ContentCatalog source) {
         this.source = source;
@@ -48,5 +50,10 @@ final class MemoizedCatalog implements ContentCatalog {
     @Override
     public Set<Identifier> bucketItemsForFluid(Identifier fluidKindId) {
         return source.bucketItemsForFluid(fluidKindId);
+    }
+
+    @Override
+    public DataResult<Predicate<ItemStack>> itemVariant(String components) {
+        return source.itemVariant(components);
     }
 }

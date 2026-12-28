@@ -1,6 +1,6 @@
 package com.gabinx.chapters.stage;
 
-import com.gabinx.chapters.logic.ClientStageView;
+import com.gabinx.chapters.logic.LockRules;
 import net.minecraft.resources.Identifier;
 
 import java.util.Set;
@@ -10,19 +10,19 @@ public final class ClientStageCache {
     }
 
     public static synchronized void set(Set<Identifier> stages) {
-        ClientStageMirror.VIEW.setStages(stages);
+        ClientState.view().setStages(stages);
     }
 
     public static synchronized void add(Identifier stage) {
-        ClientStageMirror.VIEW.addStage(stage);
+        ClientState.view().addStage(stage);
     }
 
     public static synchronized void remove(Identifier stage) {
-        ClientStageMirror.VIEW.removeStage(stage);
+        ClientState.view().removeStage(stage);
     }
 
     public static synchronized Set<Identifier> snapshot() {
-        return ClientStageMirror.VIEW.snapshotStages();
+        return ClientState.view().snapshotStages();
     }
 
     /**
@@ -30,11 +30,16 @@ public final class ClientStageCache {
      * after the world shows, and until then nothing may be locked by the rules of the last one.
      */
     public static synchronized void forgetServer() {
-        ClientStageMirror.VIEW = new ClientStageView();
+        ClientState.drop();
+    }
+
+    /** What to tell the local player who meets content of these stages: see {@link LockRules#stagesToGain}. */
+    public static Set<Identifier> stagesToGain(Set<Identifier> definingStages) {
+        return ClientState.view().stagesToGain(definingStages);
     }
 
     /** Lock rule for the local player, without the copy {@link #snapshot} makes. */
     public static boolean isLocked(Set<Identifier> definingStages) {
-        return ClientStageMirror.VIEW.isLocked(definingStages);
+        return ClientState.view().isLocked(definingStages);
     }
 }

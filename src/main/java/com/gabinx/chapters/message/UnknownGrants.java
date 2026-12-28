@@ -2,6 +2,7 @@ package com.gabinx.chapters.message;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.api.event.StageEvent;
+import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.resources.Identifier;
 
@@ -20,17 +21,18 @@ public final class UnknownGrants {
     private static final int MAX = 50;
 
     /** Stage → who first granted it. Server thread only. */
-    private static final Map<Identifier, String> SOURCES = new LinkedHashMap<>();
+    private static final ServerState.Part<Map<Identifier, String>> SOURCES = ServerState.part(LinkedHashMap::new);
 
     private UnknownGrants() {
     }
 
     /** Call it before the grant. @param source who grants the stage, as the start of a sentence */
     public static void check(String source, Identifier stage) {
-        if (SOURCES.size() >= MAX || SOURCES.containsKey(stage) || isDefined(stage)) {
+        Map<Identifier, String> sources = SOURCES.get();
+        if (sources.size() >= MAX || sources.containsKey(stage) || isDefined(stage)) {
             return;
         }
-        SOURCES.put(stage, source);
+        sources.put(stage, source);
         Chapters.LOGGER.warn("Unknown stage granted: {}", describe(stage, source));
     }
 
@@ -42,7 +44,7 @@ public final class UnknownGrants {
 
     /** One line for each stage that is still not defined. */
     public static List<String> lines() {
-        return SOURCES.entrySet().stream()
+        return SOURCES.get().entrySet().stream()
                 .filter(entry -> !isDefined(entry.getKey()))
                 .map(entry -> describe(entry.getKey(), entry.getValue()))
                 .toList();
@@ -63,9 +65,5 @@ public final class UnknownGrants {
                 .filter(stage -> stage.getPath().equals(unknown.getPath()))
                 .sorted()
                 .findFirst();
-    }
-
-    static void forgetServer() {
-        SOURCES.clear();
     }
 }

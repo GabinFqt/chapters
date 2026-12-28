@@ -39,11 +39,12 @@ public record ClientboundStageIndicesPayload(EncodedLockIndex encoded) implement
             Chapters.LOGGER.debug("Lock index received from the server: {} bytes", payload.encoded.bytes().length);
             LockIndexCache.inGameDirectory().saveLater(payload.encoded);
         }
-        context.enqueueWork(() -> apply(payload.index()));
+        context.enqueueWork(() -> apply(payload.index(), context));
     }
 
-    static void apply(LockIndex index) {
-        ClientStageIndices.replace(index);
+    /** On the client thread, where the local player exists: the server sends this after the login packet. */
+    static void apply(LockIndex index, IPayloadContext context) {
+        ClientStageIndices.replace(index, context.player().registryAccess());
         RecipeViewerCompat.refresh();
     }
 }

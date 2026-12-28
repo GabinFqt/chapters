@@ -18,6 +18,8 @@ import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -79,6 +81,44 @@ public class MessageGameTests {
         helper.assertTrue(asOperator(player, "chapters why dimension minecraft:the_end " + name).result == 1, "the End is locked");
         assertSaid(helper, List.of("No stage locks minecraft:stick."), asOperator(player, "chapters why item minecraft:stick").lines);
         assertSaid(helper, List.of("No item has the id 'minecraft:stik'."), asOperator(player, "chapters why item minecraft:stik").lines);
+        helper.succeed();
+    }
+
+    /** Stages that go together, a lock on some potions, and a stage given too early. */
+    public static void rules_areExplained(GameTestHelper helper) throws CommandSyntaxException {
+        E2eSupport.prepare(helper);
+        E2ePlayers.Joined joined = E2ePlayers.join(helper, false);
+        ServerPlayer player = joined.player();
+        String name = player.getGameProfile().name();
+        actionBar(joined);
+        E2eSupport.offerPickup(helper, player, Items.HEART_OF_THE_SEA);
+        assertSaid(helper, List.of("You cannot pick this up yet: Heart of the Sea (needs E2e Rules and E2e Rules First)"),
+                actionBar(joined));
+        List<String> heart = asOperator(player, "chapters why item minecraft:heart_of_the_sea " + name).lines;
+        assertSaid(helper, List.of(
+                "- E2e Rules (chapters:e2e_rules): missing",
+                "   and E2e Rules First (chapters:e2e_rules_first): missing"), heart.subList(1, 3));
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.POTION, Potions.STRENGTH));
+        Answer strength = asOperator(player, "chapters why held " + name);
+        helper.assertTrue(strength.result == 1, "the potion in the hand is locked");
+        helper.assertTrue(strength.lines.stream().anyMatch(line -> line.contains("minecraft:potion_contents")),
+                "the components should be shown, said " + strength.lines);
+        assertSaid(helper, List.of(
+                "No stage locks minecraft:potion.",
+                "Some stacks of minecraft:potion have a lock of their own. Hold one and run /chapters why."),
+                asOperator(player, "chapters why item minecraft:potion").lines);
+
+        Answer early = asOperator(player, "chapters add " + name + " chapters:e2e_rules");
+        helper.assertTrue(early.result == 0, "the stage should be refused");
+        assertSaid(helper, List.of(name
+                + " cannot have stage 'chapters:e2e_rules' yet. It requires: E2e Rules First (chapters:e2e_rules_first)"), early.lines);
+        List<String> info = asOperator(player, "chapters info chapters:e2e_rules").lines;
+        assertSaid(helper, List.of(
+                "Given only to players who have: E2e Rules First (chapters:e2e_rules_first)"), info.subList(2, 3));
+        helper.assertTrue(info.get(3).startsWith("Locks: items: 1, recipes: ")
+                && info.get(3).endsWith("items by their components: 2"), "said " + info);
+        helper.assertTrue(info.get(4).equals("Opens this many of them only together with other stages: 1"), "said " + info);
         helper.succeed();
     }
 

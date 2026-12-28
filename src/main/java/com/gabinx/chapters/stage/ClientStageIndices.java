@@ -3,10 +3,14 @@ package com.gabinx.chapters.stage;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentCatalog;
 import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.ItemVariant;
 import com.gabinx.chapters.logic.LockIndex;
 import com.gabinx.chapters.logic.Restriction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -18,22 +22,38 @@ public final class ClientStageIndices {
     private ClientStageIndices() {
     }
 
+    /** Without the locks on some stacks of an item. */
     public static void replace(LockIndex next) {
-        ClientStageMirror.VIEW.replaceIndex(next);
+        ClientState.view().replaceIndex(next);
+    }
+
+    /** @param registries of the connection, to read the locks on some stacks of an item */
+    public static void replace(LockIndex next, HolderLookup.Provider registries) {
+        ClientState.view().replaceIndex(next, components -> ItemComponents.read(components, registries));
+    }
+
+    /** The locks on some stacks of this item. Empty for nearly every item. */
+    public static List<ItemVariant> variants(Identifier itemId) {
+        return ClientState.view().variants(itemId);
+    }
+
+    /** See {@link ClientStageView#isVariantRestricted}. */
+    public static boolean isVariantRestricted(Identifier itemId, ItemStack stack, Restriction restriction) {
+        return ClientState.view().isVariantRestricted(itemId, stack, restriction);
     }
 
     /** What the recipe viewer hides for the mirrored stages; see {@link ClientStageView#hidden}. */
     public static ClientStageView.Hidden hidden(ContentCatalog catalog) {
-        return ClientStageMirror.VIEW.hidden(catalog);
+        return ClientState.view().hidden(catalog);
     }
 
     /** See {@link LockIndex#stages(ContentKind)}. Empty for a kind that is not sent to clients. */
     public static Map<Identifier, Set<Identifier>> stages(ContentKind kind) {
-        return ClientStageMirror.VIEW.index().stages(kind);
+        return ClientState.view().index().stages(kind);
     }
 
     /** See {@link LockIndex#stages(ContentKind, Restriction)}. */
     public static Map<Identifier, Set<Identifier>> stages(ContentKind kind, Restriction flag) {
-        return ClientStageMirror.VIEW.index().stages(kind, flag);
+        return ClientState.view().index().stages(kind, flag);
     }
 }

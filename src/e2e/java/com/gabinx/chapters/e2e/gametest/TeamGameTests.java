@@ -295,6 +295,33 @@ public class TeamGameTests {
         helper.succeed();
     }
 
+    /** A team reward of FTB Quests writes to the team itself. A stage that the party already had is not a new one. */
+    public static void team_writeFollowsRequires(GameTestHelper helper) {
+        Solo solo = solo(helper);
+        ServerPlayer player = solo.player();
+        MinecraftServer server = helper.getLevel().getServer();
+        try (StageEventLog log = new StageEventLog(player)) {
+            TeamStagesHelper.addTeamStage(solo.team(), E2eStages.RULES.toString());
+            helper.assertFalse(
+                    TeamStagesHelper.hasTeamStage(solo.team(), E2eStages.RULES.toString()), "the early stage should be taken out");
+            helper.assertTrue(
+                    ChaptersAPI.addTeamStage(server, solo.team().getId(), E2eStages.RULES) == TeamStageResult.UNAVAILABLE,
+                    "the API should refuse it too");
+            expect(helper, log);
+            TeamStagesHelper.addTeamStages(
+                    solo.team(), List.of(E2eStages.RULES.toString(), E2eStages.RULES_FIRST.toString()));
+            helper.assertTrue(ChaptersAPI.hasStage(player, E2eStages.RULES), "both together should be accepted");
+        }
+
+        TeamStagesHelper.removeTeamStage(solo.team(), E2eStages.RULES_FIRST.toString());
+        TeamStagesHelper.addTeamStage(solo.team(), E2eStages.PLANKS.toString());
+        helper.assertTrue(ChaptersAPI.hasStage(player, E2eStages.RULES), "a later write should leave what was there");
+        ServerPlayer owner = E2ePlayers.join(helper).player();
+        join(helper, createParty(owner), player);
+        helper.assertTrue(ChaptersAPI.hasStage(owner, E2eStages.RULES), "a new member should bring all their stages");
+        helper.succeed();
+    }
+
     /** A grant by team id: for a party, for a team with nobody online, and when there is no team to write to. */
     public static void addTeamStage_byId(GameTestHelper helper) {
         Party party = party(helper);

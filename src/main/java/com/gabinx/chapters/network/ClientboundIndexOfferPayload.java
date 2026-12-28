@@ -38,7 +38,7 @@ public record ClientboundIndexOfferPayload(HashCode hash) implements CustomPacke
         LockIndexCache.inGameDirectory().load(payload.hash).ifPresentOrElse(
                 saved -> {
                     Chapters.LOGGER.debug("Lock index {} read from the copy of an earlier login", payload.hash);
-                    context.enqueueWork(() -> ClientboundStageIndicesPayload.apply(saved.index()));
+                    context.enqueueWork(() -> ClientboundStageIndicesPayload.apply(saved.index(), context));
                 },
                 () -> {
                     Chapters.LOGGER.debug("No good copy of lock index {}: asking the server for it", payload.hash);

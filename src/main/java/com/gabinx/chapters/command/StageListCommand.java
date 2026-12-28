@@ -4,6 +4,8 @@ import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.logic.StageGroups;
+import com.gabinx.chapters.logic.VariantLock;
 import com.gabinx.chapters.message.StageNames;
 import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.StageManager;
@@ -14,17 +16,20 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** {@code /chapters list}, {@code list <player>} and {@code info <stage>}. */
 final class StageListCommand {
@@ -96,10 +101,17 @@ final class StageListCommand {
                 ? Component.translatable("commands.chapters.info.file",
                         "data/" + stage.getNamespace() + "/chapters/stages/" + stage.getPath() + ".json")
                 : Component.translatable("commands.chapters.info.script"), false);
+        if (!definition.requires().isEmpty()) {
+            source.sendSuccess(() -> Component.translatable("commands.chapters.info.requires", listed(definition.requires())), false);
+        }
         String counts = countsByKind(book, stage);
         source.sendSuccess(() -> counts.isEmpty()
                 ? Component.translatable("commands.chapters.info.empty")
                 : Component.translatable("commands.chapters.info.locks", counts), false);
+        long together = countTogether(book, stage);
+        if (together > 0) {
+            source.sendSuccess(() -> Component.translatable("commands.chapters.info.together", together), false);
+        }
         List<ServerPlayer> owners = source.getServer().getPlayerList().getPlayers().stream()
                 .filter(player -> ChaptersAPI.hasStage(player, stage))
                 .toList();
@@ -118,7 +130,30 @@ final class StageListCommand {
                 counts.add(kind.listKey() + ": " + count);
             }
         }
+        long ofStacks = variantLocks(book, stage).count();
+        if (ofStacks > 0) {
+            counts.add("items by their components: " + ofStacks);
+        }
         return String.join(", ", counts);
+    }
+
+    /** How much of it the stage opens only next to others. */
+    private static long countTogether(StageBook book, Identifier stage) {
+        Stream<Set<Identifier>> ofIds = Arrays.stream(ContentKind.values())
+                .flatMap(kind -> book.index().groups(kind).values().stream());
+        return Stream.concat(ofIds, variantLocks(book, stage).map(VariantLock::stages))
+                .filter(stages -> stages instanceof StageGroups groups && !groups.with(stage).isEmpty())
+                .count();
+    }
+
+    private static Stream<VariantLock> variantLocks(StageBook book, Identifier stage) {
+        return book.index().variants().values().stream()
+                .flatMap(List::stream)
+                .filter(lock -> lock.stages().contains(stage));
+    }
+
+    static Component listed(Set<Identifier> stages) {
+        return ComponentUtils.formatList(stages, StageListCommand::named);
     }
 
     private static Component names(List<ServerPlayer> players) {

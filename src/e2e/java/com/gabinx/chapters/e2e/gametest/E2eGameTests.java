@@ -156,6 +156,12 @@ public final class E2eGameTests {
         instance(event, alone(event, "unknowngrant"), "message_unknown_stage", 40, MessageGameTests::unknownStage_isAProblem);
         instance(event, normal, "message_list_and_info", 40, MessageGameTests::listAndInfo_describeTheStages);
         instance(event, normal, "recipe_hash_recipe_hash", 40, RecipeHashGameTests::recipeHash_followsTheContent);
+        instance(event, teams, "team_team", 80, TeamGameTests::team_writeFollowsRequires);
+        instance(event, normal, "rule_requires", 80, RuleGameTests::requires_refusesAnEarlyGrant);
+        instance(event, normal, "rule_components", 80, RuleGameTests::components_lockSomeStacksOnly);
+        instance(event, alone(event, "recipetype"), "rule_recipe_type", 1200, RuleGameTests::recipeType_followsAReload);
+        instance(event, normal, "rule_another_mod_adds_a_kind_and_a_machine", 80, RuleGameTests::anotherModAddsAKindAndAMachine);
+        instance(event, normal, "message_rules", 40, MessageGameTests::rules_areExplained);
     }
 
     /** A test that no other one may run next to. */

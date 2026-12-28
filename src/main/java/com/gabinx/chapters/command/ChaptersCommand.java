@@ -16,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.Collection;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -32,34 +33,43 @@ public final class ChaptersCommand {
         dispatcher.register(Commands.literal("chapters")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("add")
-                        .then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("player", EntityArgument.players())
                                 .then(Commands.argument("stage", ResourceLocationArgument.id())
                                         .suggests(STAGE_SUGGESTIONS)
                                         .executes(ctx -> {
-                                            ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
+                                            Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "player");
                                             ResourceLocation stage = ResourceLocationArgument.getId(ctx, "stage");
                                             requireStage(StageCommandActions.canAdd(StageManager.get().stageIds(), stage), stage);
-                                            ChaptersAPI.addStage(player, stage);
-                                            ctx.getSource().sendSuccess(
-                                                    () -> Component.translatable("commands.chapters.add.success", stage.toString(), player.getGameProfile().getName()),
-                                                    true
-                                            );
-                                            return 1;
+                                            for (ServerPlayer player : players) {
+                                                ChaptersAPI.addStage(player, stage);
+                                                ctx.getSource().sendSuccess(
+                                                        () -> Component.translatable("commands.chapters.add.success", stage.toString(), player.getGameProfile().getName()),
+                                                        true
+                                                );
+                                            }
+                                            return players.size();
                                         }))))
                 .then(Commands.literal("remove")
-                        .then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("player", EntityArgument.players())
                                 .then(Commands.argument("stage", ResourceLocationArgument.id())
                                         .suggests(STAGE_SUGGESTIONS)
                                         .executes(ctx -> {
-                                            ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
+                                            Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "player");
                                             ResourceLocation stage = ResourceLocationArgument.getId(ctx, "stage");
-                                            requireStage(StageCommandActions.canRemove(StageManager.get().stageIds(), ChaptersAPI.getStages(player), stage), stage);
-                                            ChaptersAPI.removeStage(player, stage);
-                                            ctx.getSource().sendSuccess(
-                                                    () -> Component.translatable("commands.chapters.remove.success", stage.toString(), player.getGameProfile().getName()),
-                                                    true
-                                            );
-                                            return 1;
+                                            // Checked for all before the first change. One of them still having the stage is enough.
+                                            boolean accepted = false;
+                                            for (ServerPlayer player : players) {
+                                                accepted |= StageCommandActions.canRemove(StageManager.get().stageIds(), ChaptersAPI.getStages(player), stage);
+                                            }
+                                            requireStage(accepted, stage);
+                                            for (ServerPlayer player : players) {
+                                                ChaptersAPI.removeStage(player, stage);
+                                                ctx.getSource().sendSuccess(
+                                                        () -> Component.translatable("commands.chapters.remove.success", stage.toString(), player.getGameProfile().getName()),
+                                                        true
+                                                );
+                                            }
+                                            return players.size();
                                         }))))
                 .then(Commands.literal("list")
                         .then(Commands.argument("player", EntityArgument.player())

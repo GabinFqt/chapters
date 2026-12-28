@@ -6,6 +6,8 @@ What Chapters actually stops, and what it leaves alone. Flag names are documente
 
 Chapters blocks locked recipe ids and craft-locked items on the **vanilla crafting grid** (the 2x2 inventory grid and the 3x3 table).
 
+The crafting grid of another mod can show a locked result and let the player take it. Chapters then removes the output and puts the ingredients back into the grid. They are lost in two cases: the recipe gives something back, like the buckets of a cake, or that mod fills its grid from a network.
+
 ## Vanilla stations
 
 On **1.21**, the same locks also apply to these blocks. On **26**, they all still craft.
@@ -49,7 +51,13 @@ A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe
 
 A locked item cannot be used, worn, or used to hit or break, from the first click. The inventory drop runs about once a second and covers the inventory, the armour, the offhand, and the stack on the cursor. A player cannot take a locked stack out of a chest or a machine. They can throw it out with the drop key, so it does not block a machine.
 
-An item that reaches the inventory without a pickup or a click (`/give`, a quest reward, an armor stand, a respawn with `keepInventory`, a login) can stay there for up to a second. The player cannot use it, pay a villager with it, or fill a crafting grid with it in the meantime.
+An item that reaches the inventory without a pickup or a click (`/give`, a quest reward, an armor stand, a respawn with `keepInventory`, a login) can stay there for up to a second. The player cannot use it, pay a villager with it, or fill a crafting grid with it in the meantime, whether from the recipe book or with the "+" button of JEI or EMI. The recipe transfer of another recipe viewer is not covered.
+
+### Items the lock throws out
+
+They wait on the ground for their owner. They do not despawn, fire, lava and explosions do not destroy them, and no other player can pick them up, not even one who has the stage. The owner can take them back once the item is unlocked.
+
+They can still be lost: a hopper or a machine can collect them, and the void destroys them. When 128 such stacks already lie around one place, the next ones are ordinary drops that despawn after 5 minutes. This is for a machine or a script that gives a locked item again and again.
 
 These are not checked:
 

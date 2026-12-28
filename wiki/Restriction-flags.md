@@ -77,7 +77,7 @@ A filled bucket of a locked **fluid** is not covered here: `preventTransfer` on 
 
 ### Picked up, then dropped
 
-`preventPickup: false` with `dropFromInventory: true` lets the player pick the item up, and the inventory drop throws it out again. It then stays on the ground until the player has the stage. If the player should keep it, set `dropFromInventory: false` too.
+`preventPickup: false` with `dropFromInventory: true` lets the player pick the item up, and the inventory drop throws it out again. It then stays on the ground, for this player only and without despawning, until they have the stage. If the player should keep it, set `dropFromInventory: false` too.
 
 ### Creative, spectator, and machines
 

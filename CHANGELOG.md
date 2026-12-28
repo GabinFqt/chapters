@@ -12,13 +12,24 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Arrows**: `preventPickup` now covers arrows and tridents stuck in the ground.
 - **Stations**: a smithing table or stonecutter result can no longer be taken after the stage is lost.
 - **Menus**: a locked item just received can no longer be spent through the recipe book or a villager's trade list, and a locked stack no longer leaves a bundle by right click.
+- **JEI and EMI**: the "+" button that fills a crafting grid can no longer spend a locked item just received.
 
 ## Performance
 - **Login**: a player who comes back no longer downloads the whole lock list. The client keeps a copy, and the server sends it again only when the locks have changed.
+- **`/reload`**: the lock list is sent only when a lock has changed.
+- **FTB Teams**: reading the stages of a team takes the same time whatever their number.
 - **Many players**: the server prepares the lock list once after a reload, instead of once for each player.
 - **Measured at every build**: the wiki has a new page, [Performance](https://github.com/GabinFqt/chapters/wiki/Performance), with the numbers for 20 000 locked items. The build fails when one of them gets out of hand.
 
+## Safer
+- **Thrown items**: an item that a lock throws out no longer despawns or burns, and only its owner can pick it up.
+- **Crafting grids of other mods**: when Chapters takes a locked output back, the ingredients return to the grid.
+- **Broken files**: operators are told in chat at login when a stage file is broken or a lock is not enforced. New option `strictLoading`, off by default, refuses to start the server instead.
+- **`/chapters reload`** reports what really happened: a failed reload, each broken file, the number of stages and problems.
+- **Leaving a party**: new option `keepPartyStagesOnLeave`, on by default. When off, a player who leaves an FTB party keeps only their own stages.
+
 ## Fixes
+- **Locked dimension**: a player sent back to the Overworld spawn no longer lands inside a block.
 - **Other mods**: another mod that changes the same game code no longer crashes the game because of Chapters. Only that lock is lost, and the log names it (`Lock not enforced`).
 - **Tanks**: a tank that fails in the middle of a transfer no longer leaves pipes judged against the player who used it.
 - **Changing servers**: the client forgets stages and locks when it leaves a server.

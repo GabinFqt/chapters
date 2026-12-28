@@ -11,7 +11,18 @@
 
 ## One kind of lock does nothing
 
-Search `logs/latest.log` for `Lock not enforced`. Another mod can change the same part of the game as Chapters. The game then starts without that lock, and the line says which one it is, such as `locked recipes in the smithing table`. Every other lock still works. Report it with the line and your mod list.
+Search `logs/latest.log` for `Lock not enforced`. Another mod can change the same part of the game as Chapters. The game then starts without that lock, and the line says which one it is, such as `locked recipes in the smithing table`. Every other lock still works. Operators are told in chat at login too. Report it with the line and your mod list.
+
+## I want the server to refuse to start with a lock missing
+
+By default a broken stage file or a lock that is not enforced does not stop the server, and the operators read it in chat at login. To stop it instead, set this in `config/chapters-common.toml`:
+
+```toml
+[loading]
+	strictLoading = true
+```
+
+The crash report names the files and the locks. In single player the world does not open and the game stops. This covers broken files, not wrong ids inside a good file, and not KubeJS scripts that fail: KubeJS reports those itself.
 
 ## It worked, then an edit did nothing
 
@@ -60,7 +71,7 @@ If the player is already inside and also locked out of the Overworld, Chapters d
 ## Party stages look wrong
 
 - `syncWithFtbTeams` in `config/chapters-common.toml` defaults to `true`.
-- Joining a party **unions** stages onto the party. Leaving copies the party stages onto the player, then the two sides diverge. See [[FTB-integration]].
+- Joining a party **unions** stages onto the party. Leaving copies the party stages onto the player, then the two sides diverge. With `keepPartyStagesOnLeave = false`, only the player's own stages. See [[FTB-integration]].
 - `/chapters reload` does not wipe team stages.
 
 ## Mekanism chemicals do nothing

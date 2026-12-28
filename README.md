@@ -67,7 +67,7 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 | `/chapters remove <players> <stage>` | Revokes it. `@a` works. Fails if no player has it |
 | `/chapters list <player>` | Stages that player has |
 | `/chapters check <player> <stage>` | `true` or `false` |
-| `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`) |
+| `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`), then reports broken files and problems |
 
 ## Wiki
 

@@ -1,9 +1,13 @@
 package com.gabinx.chapters.compat.kubejs.bindings;
 
 import com.gabinx.chapters.api.ChaptersAPI;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -33,5 +37,44 @@ public final class StagesWrapper {
         return ChaptersAPI.getStages(player).stream()
                 .map(ResourceLocation::toString)
                 .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+    }
+
+    /**
+     * Whether something is locked for the player. {@code content} is written as in {@code defineStage}, for one id at a
+     * time: {@code 'minecraft:diamond'}, {@code 'fluid:minecraft:lava'}, {@code 'recipe:...'}, {@code 'dimension:...'}.
+     */
+    public boolean isLocked(String content) {
+        return !stagesUnlocking(content).isEmpty();
+    }
+
+    /** Stage ids of which any one unlocks {@code content}, or an empty list when it is not locked for the player. */
+    public List<String> unlockedBy(String content) {
+        return stagesUnlocking(content).stream().map(ResourceLocation::toString).sorted().toList();
+    }
+
+    private Set<ResourceLocation> stagesUnlocking(String content) {
+        String[] parts = content.trim().split(":", 2);
+        String rest = parts.length < 2 ? "" : parts[1].trim();
+        return switch (parts[0].toLowerCase(Locale.ROOT)) {
+            case "fluid" -> ChaptersAPI.getStagesUnlockingFluid(player, known(BuiltInRegistries.FLUID, rest));
+            case "recipe" -> ChaptersAPI.getStagesUnlockingRecipe(player, idOf(rest));
+            case "dimension" -> ChaptersAPI.getStagesUnlockingDimension(player, idOf(rest));
+            default -> ChaptersAPI.getStagesUnlockingItem(player, known(BuiltInRegistries.ITEM, content.trim()));
+        };
+    }
+
+    /** A wrong id throws, so the script error shows it instead of "not locked". */
+    private static <T> T known(Registry<T> registry, String raw) {
+        ResourceLocation id = idOf(raw);
+        return registry.getOptional(id).orElseThrow(() -> new IllegalArgumentException(
+                "Chapters: no " + registry.key().location().getPath() + " has the id '" + id + "'"));
+    }
+
+    private static ResourceLocation idOf(String raw) {
+        ResourceLocation id = ResourceLocation.tryParse(raw);
+        if (id == null) {
+            throw new IllegalArgumentException("Chapters: '" + raw + "' is not a single id");
+        }
+        return id;
     }
 }

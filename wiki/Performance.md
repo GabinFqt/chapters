@@ -9,7 +9,11 @@ The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and
 | One lock check | Each pickup, craft, click, or use | 0.00003 ms (30 ns) | 0.001 ms |
 | The same for an item that needs five stages together (`withStages`) | Same | 0.0004 ms (360 ns) | 0.002 ms |
 | The same for a potion with ten locks on its `components`, none of which matches | Same | 0.0003 ms (270 ns) | 0.005 ms |
+| The same for a locked block | Each click or hit on a block, each block a player places or breaks | 0.00013 ms (130 ns) | 0.001 ms |
+| The same for a block in no stage | Same | 0.00004 ms (37 ns) | 0.0005 ms |
 | Memory taken by one lock check | Same | 0 bytes | 100 bytes |
+| One check of an entity, with 2 000 locked types | Each hit, right click, or place where a mob would spawn | 0.00003 ms (33 ns) | 0.001 ms |
+| One loot roll of 27 stacks, half of them removed by `preventLoot` | A chest is opened for the first time, a mob dies | 0.0025 ms | 0.05 ms |
 | Reading the stages of an FTB team that owns 10 000 | Before a check on content that some stage lists | 0.00003 ms (34 ns) | 0.001 ms |
 | One lit furnace, output in no stage | Every tick | 0.00006 ms (61 ns) | 0.001 ms |
 | One lit furnace, output locked by a stage its owner has | Every tick | 0.0001 ms (107 ns) | 0.001 ms |
@@ -34,7 +38,12 @@ What a pack can add in 1.10 costs this:
 - `components` and `predicates`: the check of that item compares the stack with each such entry of the item, only while the player lacks the stage. Items without such an entry cost nothing more. The comparison is the game's own item predicate: about 25 ns for each entry on a potion. Other components can take more or less.
 - `!`, `recipe:@mod` and `recipe_type:`: nothing in a check. They are resolved in the rebuild. `recipe:@mod` and `recipe_type:` read every recipe once for each mod or type named.
 - `requires`: only read when a stage is given or when another mod changes an FTB team.
+- Entities: nothing on a tick. `preventSpawn` is one lookup when the game has found a place where a mob fits, with the player it has already found: Chapters never looks for players. `preventAttack` runs each time something is about to be hurt, and stops at once when no living thing caused it. The owner of a pet is only looked for when the target is locked.
+- `preventLoot`: one lookup for each stack when loot is rolled. In a pack that never writes it, one variable is read.
+- `chapters:has_stage`: one lookup in the player's stages, when the loot table asks.
 - A kind of content or a machine that another mod adds: the same lookup as an item or a furnace, each time that mod asks.
+- `block:`: one or two checks when a player clicks, hits, places or breaks a block, on the server and on their client. Each is one table lookup, or two when the block shares the item of another one, such as a wall torch. Blocks that change without a player cost nothing.
+- `screen:`: one check when a screen opens. Nothing while it is open. When no stage locks a screen, it only looks at an empty table.
 
 The rebuild and the lines about the lock list grow with the number of locks. They run when the table says, never on a tick.
 
@@ -85,7 +94,7 @@ Before Chapters 1.10, JEI was asked about each locked item. The same workflow th
 
 ## On a running server
 
-`PerfGameTests` runs on every push too, on a real server with 2 000 items, 60 stages, 5 000 recipes and an FTB party. It covers what the table above leaves out: a whole login, a pickup, a stage change with what it sends, an inventory check with the slots read from the player. On an Apple M1 Max: 16 ms for a login, 0.002 ms for a pickup, 0.02 ms for an inventory check, 0.02 ms for a stage change, 0.14 ms for one in a party of two. The limits are at least ten times higher. The numbers of each push are on the page of the run, under `server-performance`.
+`PerfGameTests` runs on every push too, on a real server with 2 000 items, 60 stages, 5 000 recipes and an FTB party. It covers what the table above leaves out: a whole login, a pickup, a hit, a chest, a stage change with what it sends, an inventory check with the slots read from the player. On an Apple M1 Max: 16 ms for a login, 0.002 ms for a pickup, 0.02 ms for an inventory check, 0.02 ms for a stage change, 0.14 ms for one in a party of two. For the world: 0.0005 ms to ask whether a locked cow can be hurt by the player, of which 0.00035 ms is the game itself, 0.00007 ms for a spawn attempt, and 0.007 ms to take 27 locked stacks out of a chest. The limits are at least ten times higher. The numbers of each push are on the page of the run, under `server-performance`.
 
 Run it yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv`.
 

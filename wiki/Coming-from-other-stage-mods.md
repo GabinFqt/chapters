@@ -48,6 +48,9 @@ Chapters has no editor in the game.
 | A stage that comes after another | `requires`, from 1.10: [[Stages-datapack]] |
 | A recipe | `'recipe:minecraft:diamond_pickaxe'`, by recipe id. The recipe stays in the game for the others |
 | A dimension | `'dimension:minecraft:the_nether'` |
+| A mob | `'entity:minecraft:villager'` |
+| A block | `'block:minecraft:anvil'` |
+| A machine or container screen | `'screen:minecraft:anvil'` |
 | A fluid | `'fluid:minecraft:lava'`, and included in `'@create'` |
 | Hidden in the recipe viewer | On by default, in JEI, EMI and, from 1.10, REI. `hideInViewers: false` shows it |
 | Stages from FTB Quests | The Stage fields of FTB Quests, with the full id. See [[FTB-integration]] |
@@ -60,6 +63,8 @@ Chapters has no editor in the game.
 - **Fluids are locked in the game too.** AStages and Decursio Stages only hide them in recipe viewers. In Chapters, a player cannot fill, place or move a locked fluid by hand either, unless you write `preventTransfer: false`.
 - **Several stages on one item mean "any one of them"**, unless you ask for all of them. Another Stages and Stagelock can do that too. Here, write `withStages` on the entry, from 1.10: `{ id: 'minecraft:beacon', withStages: ['mypack:nether'] }`. See [[Stages-datapack]].
 - **Machines of other mods still craft a locked recipe.** Vanilla furnaces and the Crafter follow the player who placed them. Another Stages also locks recipes in the machines of many mods, and History Stages does it for its server-wide stages. Here, lock the item as well. See [[Limits]].
+- **Mobs** are locked with `'entity:…'`, from 1.10: attacks, right clicks, and natural spawns next to a player without the stage. Spawners and mobs that come with a chunk or a structure are free.
+- **Loot** keeps a locked item, which the player cannot take, unless you write `preventLoot: true`. A loot table can ask for a stage with the condition `chapters:has_stage`, from 1.10. See [[Stages-datapack]].
 - **Players read the name of the stage** when something is refused, and in the tooltip. Set it with `name`, or keep it secret with `hidden`: [[Stages-datapack]].
 
 ## What Chapters does not do
@@ -68,11 +73,9 @@ The last column says which of the mods above have something for it. How far each
 
 | Not in Chapters | Found in |
 | --- | --- |
-| Mobs: spawning, attacking, using them | AStages, History Stages, ProgressiveStages, Stagelock. Decursio Stages for spawning |
 | Ores and blocks that look like another block | AStages, History Stages, ProgressiveStages, Decursio Stages, Another Stages, Stagelock |
 | Using or breaking a block that already stands in the world | All of them in part, except Game Stages Reborn |
 | Structures | AStages, History Stages, ProgressiveStages, Decursio Stages |
-| Loot: a locked item in a chest stays there, and the player cannot take it | AStages, ProgressiveStages, and in part History Stages and Stagelock |
 | Opening a menu | AStages, History Stages, ProgressiveStages, Another Stages |
 | Enchantments | AStages, History Stages, ProgressiveStages, Stagelock |
 | Stages for the whole server | AStages, History Stages, Another Stages, Stagelock |

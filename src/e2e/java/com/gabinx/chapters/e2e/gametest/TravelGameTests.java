@@ -136,7 +136,7 @@ public class TravelGameTests {
                 client.replaceIndices(
                         index.itemStages(), index.fluidStages(), index.chemicalStages(), index.recipeStages(),
                         index.itemJeiStages(), index.fluidJeiStages(), index.chemicalJeiStages(), index.recipeJeiStages(),
-                        index.fluidTransferStages(), index.chemicalTransferStages());
+                        index.fluidTransferStages(), index.chemicalTransferStages(), index.itemUseStages());
             } else if (payload instanceof ClientboundStagesPayload stages) {
                 client.setStages(stages.stages());
             } else if (payload instanceof ClientboundStageDeltaPayload delta) {

@@ -27,7 +27,7 @@ Client and server need this same version: the lock list sent to the client has a
 - **FTB Teams**: joining or leaving a party no longer drops items the player had unlocked, and Stage Rewards set as team rewards now work.
 - Items with `preventPickup: false` no longer drop and come back forever.
 - The lock list is no longer sent again at each respawn.
-- The jar is 190 KB lighter.
+- The jar is lighter: the logo inside it went from 252 KB to 64 KB.
 
 ---
 

@@ -3,7 +3,9 @@ package com.gabinx.chapters.logic;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.AbstractSet;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -66,8 +68,11 @@ public final class StageGroups extends AbstractSet<ResourceLocation> {
         return i < 0 ? Set.of() : new LinkedHashSet<>(List.of(with[i]));
     }
 
-    /** Every group of stages that opens the content. */
+    /** Every group of stages that opens the content, or of those still to get for {@link #missing}. */
     static List<Set<ResourceLocation>> groups(Set<ResourceLocation> defining) {
+        if (defining instanceof Missing missing) {
+            return missing.ways;
+        }
         return defining.stream().map(stage -> {
             Set<ResourceLocation> group = new LinkedHashSet<>(Set.of(stage));
             if (defining instanceof StageGroups groups) {
@@ -77,12 +82,38 @@ public final class StageGroups extends AbstractSet<ResourceLocation> {
         }).toList();
     }
 
-    /** The stages of every group that the player still lacks. */
+    /** What the player still lacks of every group. A way that takes more than another one is left out. */
     Set<ResourceLocation> missing(Set<ResourceLocation> owned) {
-        Set<ResourceLocation> missing = new LinkedHashSet<>();
-        groups(this).forEach(missing::addAll);
-        missing.removeAll(owned);
-        return missing;
+        List<Set<ResourceLocation>> all = groups(this);
+        all.forEach(way -> way.removeAll(owned));
+        List<Set<ResourceLocation>> shortest = new ArrayList<>();
+        for (Set<ResourceLocation> way : all) {
+            if (!shortest.contains(way) && all.stream().noneMatch(less -> less.size() < way.size() && way.containsAll(less))) {
+                shortest.add(way);
+            }
+        }
+        return new Missing(shortest);
+    }
+
+    /** The stages to get, as one set for whoever only wants their ids, which still knows which of them go together. */
+    private static final class Missing extends AbstractSet<ResourceLocation> {
+        private final List<Set<ResourceLocation>> ways;
+        private final Set<ResourceLocation> stages = new LinkedHashSet<>();
+
+        private Missing(List<Set<ResourceLocation>> ways) {
+            this.ways = ways.stream().map(Collections::unmodifiableSet).toList();
+            ways.forEach(stages::addAll);
+        }
+
+        @Override
+        public Iterator<ResourceLocation> iterator() {
+            return Collections.unmodifiableSet(stages).iterator();
+        }
+
+        @Override
+        public int size() {
+            return stages.size();
+        }
     }
 
     /** Whether both sets lock for the same players. {@code equals} only compares the stages. */

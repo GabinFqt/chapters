@@ -46,7 +46,10 @@ public final class LockRules {
                 : definingStages;
     }
 
-    /** Each group of stages that opens the content, one stage in most of them. Empty for content in no stage. */
+    /**
+     * Each group of stages that opens the content, one stage in most of them. Empty for content in no stage. For the
+     * answer of {@link #stagesToGain}, what each group still takes.
+     */
     public static List<Set<ResourceLocation>> waysToUnlock(Set<ResourceLocation> definingStages) {
         return definingStages == null ? List.of() : StageGroups.groups(definingStages);
     }

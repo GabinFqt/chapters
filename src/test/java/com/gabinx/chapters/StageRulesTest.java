@@ -59,6 +59,17 @@ class StageRulesTest {
         assertEquals(Set.of(A, C), defining);
         assertEquals(Set.of(B, C), LockRules.stagesToGain(defining, Set.of(A)));
         assertEquals(Set.of(Set.of(A, B), Set.of(C)), Set.copyOf(LockRules.waysToUnlock(defining)));
+        assertEquals(
+                Set.of(Set.of(B), Set.of(C)), Set.copyOf(LockRules.waysToUnlock(LockRules.stagesToGain(defining, Set.of(A)))));
+    }
+
+    /** "B, or A and B" would only confuse. */
+    @Test
+    void aLongerWayToTheSameContentIsNotNamed() {
+        stage(A, "{'items': [{'id': 'mod:gem', 'withStages': ['test:b']}]}");
+        stage(B, "{'items': ['mod:gem']}");
+        Set<ResourceLocation> defining = book().index().stages(ContentKind.ITEM).get(GEM);
+        assertEquals(Set.of(B), LockRules.stagesToGain(defining, Set.of()));
     }
 
     @Test

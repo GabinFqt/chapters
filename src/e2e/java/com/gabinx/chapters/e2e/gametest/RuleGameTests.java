@@ -11,6 +11,7 @@ import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.LockIndex;
+import com.gabinx.chapters.message.LockLine;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.EncodedLockIndex;
 import com.gabinx.chapters.stage.ClientStageIndices;
@@ -104,6 +105,7 @@ public class RuleGameTests {
                     ChaptersClientAPI.getLockingStages(strength).equals(Set.of(E2eStages.RULES)),
                     "a client should know the locked stacks");
             helper.assertFalse(ChaptersClientAPI.isLocked(water), "a client should know the free stacks");
+            helper.assertTrue(LockLine.of(strength) != null && LockLine.of(water) == null, "the tooltip should follow the stack");
         } finally {
             ClientStageIndices.replace(LockIndex.EMPTY);
         }

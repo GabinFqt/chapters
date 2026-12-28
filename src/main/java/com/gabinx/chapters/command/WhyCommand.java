@@ -23,8 +23,8 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -66,7 +66,12 @@ final class WhyCommand {
             source.sendFailure(Component.translatable("commands.chapters.why.empty_hand", player.getGameProfile().getName()));
             return 0;
         }
-        return explain(source, player, ContentKind.ITEM, BuiltInRegistries.ITEM.getKey(stack.getItem()), stack.getHoverName());
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        List<LockExplanation> ofStack = StageManager.get().book().variants(id).stream()
+                .filter(variant -> variant.matches().test(stack))
+                .map(variant -> LockExplanation.of(id, variant.lock(), EffectiveStages.view(player)))
+                .toList();
+        return explain(source, player, ContentKind.ITEM, id, stack.getHoverName(), ofStack);
     }
 
     private static int named(
@@ -80,11 +85,21 @@ final class WhyCommand {
         ResourceLocation asked = kind == ContentKind.FLUID && BuiltInRegistries.FLUID.containsKey(id)
                 ? StageDefinition.fluidKindRegistryKey(BuiltInRegistries.FLUID.get(id))
                 : id;
-        return explain(source, player, kind, asked, Component.literal(asked.toString()));
+        int locked = explain(source, player, kind, asked, Component.literal(asked.toString()), List.of());
+        if (kind == ContentKind.ITEM && book.hasVariants(asked)) {
+            source.sendSuccess(() -> Component.translatable("commands.chapters.why.some_stacks", asked.toString()), false);
+        }
+        return locked;
     }
 
+    /** @param ofStack the locks on the components of the stack that is asked about */
     private static int explain(
-            CommandSourceStack source, @Nullable ServerPlayer player, ContentKind kind, ResourceLocation id, Component name) {
+            CommandSourceStack source,
+            @Nullable ServerPlayer player,
+            ContentKind kind,
+            ResourceLocation id,
+            Component name,
+            List<LockExplanation> ofStack) {
         StageBook book = StageManager.get().book();
         Set<ResourceLocation> owned = player == null ? Set.of() : EffectiveStages.view(player);
         List<LockExplanation> locks = new ArrayList<>();
@@ -95,6 +110,7 @@ final class WhyCommand {
         if (inBucket != null) {
             locks.add(LockExplanation.of(book, ContentKind.FLUID, inBucket, owned));
         }
+        locks.addAll(ofStack);
         locks.removeIf(lock -> !lock.isListed());
         if (locks.isEmpty()) {
             source.sendSuccess(() -> Component.translatable("commands.chapters.why.free", name), false);
@@ -116,17 +132,19 @@ final class WhyCommand {
     private static void tell(
             CommandSourceStack source, @Nullable ServerPlayer player, LockExplanation lock, Component name, boolean operator) {
         String noun = lock.kind().noun();
+        String rule = lock.with().isEmpty() ? "" : ".together";
         source.sendSuccess(() -> player == null
-                ? Component.translatable("commands.chapters.why.lock", noun, name)
+                ? Component.translatable("commands.chapters.why.lock" + rule, noun, name)
                 : Component.translatable(
-                        lock.isLocked() ? "commands.chapters.why.locked" : "commands.chapters.why.open",
+                        (lock.isLocked() ? "commands.chapters.why.locked" : "commands.chapters.why.open") + rule,
                         noun, name, player.getGameProfile().getName()), false);
-        for (Map.Entry<ResourceLocation, Boolean> stage : lock.stages().entrySet()) {
-            Component stageName = operator ? StageListCommand.named(stage.getKey()) : forPlayer(stage.getKey());
-            String state = player == null ? "" : !stage.getValue() ? ".missing"
-                    : EffectiveStages.isSharedWithParty(player) ? ".party" : ".own";
-            source.sendSuccess(() -> Component.translatable("commands.chapters.why.stage" + state, stageName)
-                    .withStyle(stage.getValue() ? ChatFormatting.GREEN : ChatFormatting.GRAY), false);
+        lock.stages().forEach((stage, has) -> {
+            tellStage(source, player, "commands.chapters.why.stage", stage, has, operator);
+            lock.with().getOrDefault(stage, Collections.emptySortedMap()).forEach((other, hasOther) ->
+                    tellStage(source, player, "commands.chapters.why.with", other, hasOther, operator));
+        });
+        if (operator && lock.components() != null) {
+            source.sendSuccess(() -> Component.translatable("commands.chapters.why.components", lock.components()), false);
         }
         if (operator) {
             String flags = lock.stops().stream().map(Restriction::key).collect(Collectors.joining(", "));
@@ -134,6 +152,20 @@ final class WhyCommand {
                     ? Component.translatable("commands.chapters.why.no_flags")
                     : Component.translatable("commands.chapters.why.flags", flags), false);
         }
+    }
+
+    private static void tellStage(
+            CommandSourceStack source,
+            @Nullable ServerPlayer player,
+            String key,
+            ResourceLocation stage,
+            boolean has,
+            boolean operator) {
+        Component name = operator ? StageListCommand.named(stage) : forPlayer(stage);
+        String state = player == null ? "" : !has ? ".missing"
+                : EffectiveStages.isSharedWithParty(player) ? ".party" : ".own";
+        source.sendSuccess(() -> Component.translatable(key + state, name)
+                .withStyle(has ? ChatFormatting.GREEN : ChatFormatting.GRAY), false);
     }
 
     private static Component forPlayer(ResourceLocation stage) {

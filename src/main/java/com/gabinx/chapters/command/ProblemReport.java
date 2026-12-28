@@ -5,6 +5,7 @@ import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageContentCheck;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
+import com.gabinx.chapters.logic.StageRuleCheck;
 import com.gabinx.chapters.message.UnknownGrants;
 import com.gabinx.chapters.stage.StageManager;
 import com.google.gson.JsonElement;
@@ -90,6 +91,7 @@ record ProblemReport(List<Section> sections) {
 
     private static void checkContent(StageBook book, StageProblems found) {
         StageContentCheck.check(book.allDefinitions().values(), book.catalog(), found);
+        StageRuleCheck.check(book.allDefinitions(), found);
     }
 
     /** @return the files that cannot be read as a stage, with the reason */

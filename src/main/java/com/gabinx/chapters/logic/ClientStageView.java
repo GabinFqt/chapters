@@ -135,7 +135,7 @@ public final class ClientStageView {
     }
 
     /**
-     * Content locked for the current stages whose locking stages enable {@code hideInJei}. Filled buckets follow
+     * Content locked for the current stages whose locking stages enable {@code hideInViewers}. Filled buckets follow
      * their fluid, so {@code catalog} maps each hidden fluid to its bucket item.
      */
     public synchronized Hidden hidden(ContentCatalog catalog) {

@@ -2,6 +2,7 @@ package com.gabinx.chapters.message;
 
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
+import com.gabinx.chapters.stage.ServerState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,7 +32,7 @@ public final class LockMessages {
     private static final int PICKUP_TICKS = 100;
 
     /** By player, server thread only. */
-    private static final Map<UUID, Told> LAST = new HashMap<>();
+    private static final ServerState.Part<Map<UUID, Told>> LAST = ServerState.part(HashMap::new);
 
     private record Told(String what, Object subject, int tick) {
     }
@@ -41,12 +42,12 @@ public final class LockMessages {
 
     /** The item cannot be used, worn or moved. */
     public static void use(Player player, ItemStack stack) {
-        tell(player, "use", stack.getItem(), stack.getHoverName(), LockResolver.stagesUnlockingItem(player, stack.getItem()));
+        tell(player, "use", stack.getItem(), stack.getHoverName(), LockResolver.stagesUnlockingItem(player, stack));
     }
 
     /** The item cannot be crafted. */
     public static void craft(ServerPlayer player, ItemStack stack) {
-        tell(player, "craft", stack.getItem(), stack.getHoverName(), LockResolver.stagesUnlockingItem(player, stack.getItem()));
+        tell(player, "craft", stack.getItem(), stack.getHoverName(), LockResolver.stagesUnlockingItem(player, stack));
     }
 
     /** The item is free, and the recipe that the open menu shows for it is not. */
@@ -73,7 +74,7 @@ public final class LockMessages {
         if (!event.canPickup().isFalse() || !(event.getPlayer() instanceof ServerPlayer player)) {
             return;
         }
-        Told last = LAST.get(player.getUUID());
+        Told last = LAST.get().get(player.getUUID());
         if (last != null && player.server.getTickCount() - last.tick < PICKUP_TICKS) {
             return;
         }
@@ -82,7 +83,7 @@ public final class LockMessages {
         if (LockResolver.isRestricted(player, stack, Restriction.PICKUP)
                 || LockResolver.isRestricted(player, stack, Restriction.INVENTORY)) {
             tell(player, "pickup", stack.getItem(), stack.getHoverName(),
-                    LockResolver.stagesUnlockingItem(player, stack.getItem()));
+                    LockResolver.stagesUnlockingItem(player, stack));
         }
     }
 
@@ -109,19 +110,15 @@ public final class LockMessages {
 
     private static boolean isNews(ServerPlayer player, String what, Object subject) {
         int now = player.server.getTickCount();
-        Told last = LAST.get(player.getUUID());
+        Told last = LAST.get().get(player.getUUID());
         if (last != null && last.what.equals(what) && last.subject.equals(subject) && now - last.tick < SAME_AGAIN_TICKS) {
             return false;
         }
-        LAST.put(player.getUUID(), new Told(what, subject, now));
+        LAST.get().put(player.getUUID(), new Told(what, subject, now));
         return true;
     }
 
     static void forget(UUID player) {
-        LAST.remove(player);
-    }
-
-    static void forgetServer() {
-        LAST.clear();
+        LAST.get().remove(player);
     }
 }

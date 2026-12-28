@@ -1,26 +1,30 @@
 package com.gabinx.chapters.compat.jei;
 
+import com.gabinx.chapters.logic.BatchSize;
+import com.gabinx.chapters.logic.ClientStageView;
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.HiddenChange;
+import com.gabinx.chapters.logic.ItemVariant;
+import com.gabinx.chapters.logic.ListedStacks;
 import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.runtime.IIngredientManager;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Hides and shows the ingredients of one kind in one JEI runtime. The kinds differ only by their {@link Stacks};
  * {@link JeiContents} has one for each.
+ * <p>
+ * JEI takes some microseconds for each ingredient that leaves or comes back, so {@link #work} hands them over in batches.
  */
 final class JeiContent<T> {
     /** What JEI's stacks of one kind are to Chapters. */
@@ -37,64 +41,76 @@ final class JeiContent<T> {
 
         /** Whether recipes that output {@code plain} are also found by looking for {@code listed}. */
         boolean standsFor(T listed, T plain);
+
+        /** Whether a lock on some stacks of an id, not on the id itself, is on this one. */
+        default boolean isVariantLocked(ClientStageView.Hidden locks, ResourceLocation id, T stack) {
+            return false;
+        }
+
+        /** Whether this lock on some stacks is on this one. */
+        default boolean matches(ItemVariant variant, T stack) {
+            return false;
+        }
     }
+
+    /** In one call to JEI, even when the budget is spent: a normal stage change is complete at once. */
+    private static final int SMALLEST_BATCH = 256;
+    /** A hash lookup each, so this many take less than a millisecond. */
+    private static final int SEARCHED_AT_ONCE = 1_000;
 
     private final IJeiRuntime jei;
+    private final ContentKind kind;
     private final Stacks<T> stacks;
-    /** Id → the stacks taken out of JEI, to put the same ones back. */
-    private final Map<ResourceLocation, List<T>> removed = new HashMap<>();
-    /** Unlocked, and still among {@link #removed}: {@link #showSome} puts them back. */
-    private final Set<ResourceLocation> toShow = new LinkedHashSet<>();
+    private final ListedStacks<ResourceLocation, T> listed;
+    private final BatchSize toRemove = new BatchSize(SMALLEST_BATCH);
+    private final BatchSize toAdd = new BatchSize(SMALLEST_BATCH);
 
-    JeiContent(IJeiRuntime jei, Stacks<T> stacks) {
+    JeiContent(IJeiRuntime jei, ContentKind kind, Stacks<T> stacks) {
         this.jei = jei;
+        this.kind = kind;
         this.stacks = stacks;
+        this.listed = new ListedStacks<>(stacks::idOf);
     }
 
-    /** At once, however many: until then the player sees locked content. */
-    void hide(Set<ResourceLocation> ids) {
-        if (ids.isEmpty()) {
+    /** Notes what has to leave JEI and what may come back. {@link #work} does it. */
+    void follow(HiddenChange change, ClientStageView.Hidden next) {
+        Set<ResourceLocation> ids = new HashSet<>(change.toHide().of(kind));
+        ids.addAll(change.toShow().of(kind));
+        if (kind == ContentKind.ITEM) {
+            ids.addAll(change.toHide().variants().keySet());
+            ids.addAll(change.toShow().variants().keySet());
+        }
+        Set<ResourceLocation> locked = next.of(kind);
+        listed.follow(ids, jei.getIngredientManager().getAllIngredients(stacks.type()),
+                (id, stack) -> locked.contains(id) || stacks.isVariantLocked(next, id, stack));
+    }
+
+    boolean isBusy() {
+        return !listed.isSettled();
+    }
+
+    /** One part of the search in JEI's list, or one call to JEI, about as long as the time that is left. */
+    void work(long nanosLeft) {
+        if (listed.isSearching()) {
+            listed.search(SEARCHED_AT_ONCE);
             return;
         }
-        toShow.removeAll(ids);
-        IIngredientManager ingredients = jei.getIngredientManager();
-        Map<ResourceLocation, List<T>> found = new LinkedHashMap<>();
-        for (T stack : ingredients.getAllIngredients(stacks.type())) {
-            ResourceLocation id = stacks.idOf(stack);
-            if (id != null && ids.contains(id)) {
-                found.computeIfAbsent(id, key -> new ArrayList<>()).add(stack);
-            }
+        // Locked content first: until it is gone, the player sees it.
+        List<T> leaving = listed.takeLeaving(toRemove.within(nanosLeft));
+        if (!leaving.isEmpty()) {
+            timed(toRemove, leaving, gone -> jei.getIngredientManager().removeIngredientsAtRuntime(stacks.type(), gone));
+            return;
         }
-        if (!found.isEmpty()) {
-            // One call for all of them: JEI rebuilds its list at each call.
-            ingredients.removeIngredientsAtRuntime(stacks.type(), found.values().stream().flatMap(List::stream).toList());
-            found.forEach((id, taken) -> removed.put(id, List.copyOf(taken)));
+        List<T> returning = listed.takeReturning(toAdd.within(nanosLeft));
+        if (!returning.isEmpty()) {
+            timed(toAdd, returning, back -> jei.getIngredientManager().addIngredientsAtRuntime(stacks.type(), back));
         }
     }
 
-    void show(Set<ResourceLocation> ids) {
-        for (ResourceLocation id : ids) {
-            if (removed.containsKey(id)) {
-                toShow.add(id);
-            }
-        }
-    }
-
-    boolean hasMoreToShow() {
-        return !toShow.isEmpty();
-    }
-
-    /** Puts back the stacks of up to {@code maxIds} ids, in one call. */
-    void showSome(int maxIds) {
-        List<T> back = new ArrayList<>();
-        Iterator<ResourceLocation> ids = toShow.iterator();
-        for (int i = 0; i < maxIds && ids.hasNext(); i++) {
-            back.addAll(removed.remove(ids.next()));
-            ids.remove();
-        }
-        if (!back.isEmpty()) {
-            jei.getIngredientManager().addIngredientsAtRuntime(stacks.type(), back);
-        }
+    private static <T> void timed(BatchSize size, List<T> batch, Consumer<List<T>> call) {
+        long started = System.nanoTime();
+        call.accept(batch);
+        size.took(batch.size(), System.nanoTime() - started);
     }
 
     /** The id that locks use, or {@code null} when the ingredient is of another kind. */
@@ -103,14 +119,21 @@ final class JeiContent<T> {
         return ingredient.getIngredient(stacks.type()).map(stacks::idOf).orElse(null);
     }
 
+    /** Whether the ingredient is of this kind, has this id, and is one of the stacks that the lock is on. */
+    boolean matches(ItemVariant variant, ResourceLocation id, ITypedIngredient<?> ingredient) {
+        return ingredient.getIngredient(stacks.type())
+                .filter(stack -> id.equals(stacks.idOf(stack)) && stacks.matches(variant, stack))
+                .isPresent();
+    }
+
     /**
      * What to look recipes up with, once the id is hidden: the stacks JEI listed, so that each variant (potions,
      * enchanted books) is found, and the plain stack when none of them stands for it.
      */
     List<IFocus<?>> outputFoci(ResourceLocation id) {
-        List<T> outputs = new ArrayList<>(removedStacks(id));
+        List<T> outputs = new ArrayList<>(listed.locked(id));
         T plain = stacks.plain(id);
-        if (plain != null && outputs.stream().noneMatch(listed -> stacks.standsFor(listed, plain))) {
+        if (plain != null && outputs.stream().noneMatch(stack -> stacks.standsFor(stack, plain))) {
             outputs.add(plain);
         }
         List<IFocus<?>> foci = new ArrayList<>(outputs.size());
@@ -118,9 +141,5 @@ final class JeiContent<T> {
             foci.add(jei.getJeiHelpers().getFocusFactory().createFocus(RecipeIngredientRole.OUTPUT, stacks.type(), output));
         }
         return foci;
-    }
-
-    private List<T> removedStacks(ResourceLocation id) {
-        return removed.getOrDefault(id, List.of());
     }
 }

@@ -309,8 +309,7 @@ class PerformanceTest {
             viewer.add("type_" + i % 50, ITEMS[i].toString(), ITEMS[(i + 1) % ITEMS.length].toString());
         }
         List<String> locks = Arrays.stream(ITEMS, 0, LOCKED_ITEMS).map(ResourceLocation::toString).toList();
-        long budget = 8_000_000L;
-        RecipeHider<String, String, FakeViewer.FakeRecipe> hider = new RecipeHider<>(viewer, budget, budget / 2, System::nanoTime);
+        RecipeHider<String, String, FakeViewer.FakeRecipe> hider = new RecipeHider<>(viewer, System::nanoTime);
         double[] longest = new double[1];
         long[] hideNanos = new long[15];
         long[] showNanos = new long[15];
@@ -346,7 +345,7 @@ class PerformanceTest {
         change.run();
         while (hider.isBusy()) {
             long slice = System.nanoTime();
-            hider.runSlice();
+            hider.runSlice(8_000_000L);
             longest[0] = Math.max(longest[0], System.nanoTime() - slice);
         }
         return System.nanoTime() - start;

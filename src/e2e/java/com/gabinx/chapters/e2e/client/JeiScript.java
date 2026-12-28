@@ -17,6 +17,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
@@ -97,6 +98,10 @@ final class JeiScript {
                 && !JeiProbes.itemVisible(Items.LAVA_BUCKET), "lava and lava bucket should be hidden");
         check("7A.1", () -> !JeiProbes.fluidVisible(Fluids.WATER)
                 && !JeiProbes.itemVisible(Items.WATER_BUCKET), "water and water bucket should be hidden");
+        check("8A.1", () -> !JeiProbes.potionVisible(Potions.STRENGTH) && JeiProbes.potionVisible(Potions.SWIFTNESS),
+                "only the potion that the stage names should be hidden");
+        check("8A.2", () -> !JeiProbes.brewingVisible(Potions.STRENGTH) && JeiProbes.brewingVisible(Potions.SWIFTNESS),
+                "only the brewing recipes of the locked potion should be hidden");
         // The server does not send the hand back after a refused use: a predicted success would leave a ghost bucket.
         check("7A.2-place", () -> clientRefusesBucket(Items.WATER_BUCKET, Blocks.STONE),
                 "the client should not predict that locked water is poured");
@@ -197,6 +202,17 @@ final class JeiScript {
         command("chapters remove @s chapters:e2e_recipe_spyglass");
         settle();
         check("5C.1", () -> !JeiProbes.spyglassRecipeVisible(), "spyglass recipe should hide again");
+
+        command("chapters add @s chapters:e2e_rules_first");
+        command("chapters add @s chapters:e2e_rules");
+        settle();
+        check("8B.1", () -> JeiProbes.potionVisible(Potions.STRENGTH) && JeiProbes.brewingVisible(Potions.STRENGTH),
+                "the potion and its brewing recipes should be back with the stage");
+        command("chapters remove @s chapters:e2e_rules");
+        command("chapters remove @s chapters:e2e_rules_first");
+        settle();
+        check("8C.1", () -> !JeiProbes.potionVisible(Potions.STRENGTH) && !JeiProbes.brewingVisible(Potions.STRENGTH)
+                && JeiProbes.potionVisible(Potions.SWIFTNESS), "the potion should hide again");
 
         // Two stages lock the same item. Hiding it must wait until both are gone.
         check("9.1", () -> !JeiProbes.itemVisible(Items.DIAMOND)

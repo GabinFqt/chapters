@@ -30,6 +30,8 @@ public final class FakeViewer implements RecipeHider.Viewer<String, String, Fake
     public Set<String> completeLocks = new HashSet<>();
     public boolean mayHaveUnlistedRecipes = true;
     private int stepsBeforeCompleteLocks = 3;
+    /** Locks that {@link #outputs} leaves out. */
+    public final Set<String> notFoundByPass = new HashSet<>();
     public int lookups;
     public int passes;
 
@@ -79,8 +81,8 @@ public final class FakeViewer implements RecipeHider.Viewer<String, String, Fake
     }
 
     @Override
-    public Collection<FakeRecipe> visibleRecipes(String type) {
-        return visible(recipes.get(type));
+    public Collection<FakeRecipe> visibleRecipes(String type, List<FakeRecipe> asked) {
+        return visible(asked);
     }
 
     private List<FakeRecipe> visible(List<FakeRecipe> all) {
@@ -89,7 +91,12 @@ public final class FakeViewer implements RecipeHider.Viewer<String, String, Fake
 
     @Override
     public Collection<String> outputs(String type, FakeRecipe recipe) {
-        return recipe.outputs();
+        return recipe.outputs().stream().filter(this::isFoundByPass).toList();
+    }
+
+    @Override
+    public boolean isFoundByPass(String lock) {
+        return !notFoundByPass.contains(lock);
     }
 
     @Override

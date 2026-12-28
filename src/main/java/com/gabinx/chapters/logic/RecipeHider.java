@@ -1,5 +1,6 @@
 package com.gabinx.chapters.logic;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -49,8 +50,12 @@ public final class RecipeHider<L, T, R> {
         /** Every recipe of the category, hidden ones too. */
         List<R> recipes(T type);
 
-        /** The recipes of the category that a player can see now. */
-        Collection<R> visibleRecipes(T type);
+        /**
+         * The recipes of the category that a player can see now.
+         *
+         * @param asked the recipes that matter, in the order of {@link #recipes}. Any other may be left out
+         */
+        Collection<R> visibleRecipes(T type, List<R> asked);
 
         /** The locks that would hide this recipe because of what it outputs. */
         Collection<L> outputs(T type, R recipe);
@@ -61,6 +66,9 @@ public final class RecipeHider<L, T, R> {
         void hide(T type, Collection<R> recipes);
 
         void show(T type, Collection<R> recipes);
+
+        /** False for a lock that {@link #outputs} never names: it is always looked up. */
+        boolean isFoundByPass(L lock);
 
         /** Every recipe has been read once. */
         void passDone();
@@ -90,8 +98,6 @@ public final class RecipeHider<L, T, R> {
     }
 
     private final Viewer<L, T, R> viewer;
-    private final long budgetNanos;
-    private final long checkBudgetNanos;
     private final LongSupplier clock;
 
     /** Every recipe Chapters hides, and why. Nothing else may be shown again. */
@@ -100,6 +106,8 @@ public final class RecipeHider<L, T, R> {
     private final Set<L> hidden = new HashSet<>();
     private final Set<L> toShow = new LinkedHashSet<>();
     private final Set<L> toHide = new LinkedHashSet<>();
+    /** The same for the locks that a pass does not find. */
+    private final Set<L> toLookUp = new LinkedHashSet<>();
     /** Hidden by a pass, and not looked up yet. */
     private final Set<L> toCheck = new LinkedHashSet<>();
     /** Locked again before their recipes were shown: what a lookup finds for them is not news, and proves nothing. */
@@ -114,11 +122,8 @@ public final class RecipeHider<L, T, R> {
     /** See {@link Viewer#completeLocks}. */
     private Set<L> complete;
 
-    /** @param checkBudgetNanos for the lookups after a pass, which can wait */
-    public RecipeHider(Viewer<L, T, R> viewer, long budgetNanos, long checkBudgetNanos, LongSupplier clock) {
+    public RecipeHider(Viewer<L, T, R> viewer, LongSupplier clock) {
         this.viewer = viewer;
-        this.budgetNanos = budgetNanos;
-        this.checkBudgetNanos = checkBudgetNanos;
         this.clock = clock;
     }
 
@@ -127,6 +132,7 @@ public final class RecipeHider<L, T, R> {
         for (L lock : locks) {
             hidden.remove(lock);
             toHide.remove(lock);
+            toLookUp.remove(lock);
             toCheck.remove(lock);
             toShow.add(lock);
         }
@@ -136,7 +142,7 @@ public final class RecipeHider<L, T, R> {
     public void hide(Collection<L> locks) {
         for (L lock : locks) {
             want(lock);
-            toHide.add(lock);
+            (viewer.isFoundByPass(lock) ? toHide : toLookUp).add(lock);
             if (ledger.knows(lock)) {
                 neverReleased.add(lock);
             } else {
@@ -159,7 +165,7 @@ public final class RecipeHider<L, T, R> {
 
     /** True while the categories of the viewer do not match the locks yet. */
     public boolean isBusy() {
-        return pass != null || !toShow.isEmpty() || !toHide.isEmpty();
+        return pass != null || !toShow.isEmpty() || !toHide.isEmpty() || !toLookUp.isEmpty();
     }
 
     /** True while recipes that no category lists may still have to be hidden. */
@@ -168,11 +174,16 @@ public final class RecipeHider<L, T, R> {
     }
 
     /** Works until the budget is spent. At least one step, so that slow work still comes to an end. */
-    public void runSlice() {
+    public void runSlice(long budgetNanos) {
         if (isBusy()) {
             runSlice(budgetNanos, this::isBusy, this::step);
-        } else if (isChecking()) {
-            runSlice(checkBudgetNanos, this::isChecking, this::check);
+        }
+    }
+
+    /** The same for the lookups after a pass, once {@link #isBusy} is over. They can wait. */
+    public void runCheckSlice(long budgetNanos) {
+        if (!isBusy() && isChecking()) {
+            runSlice(budgetNanos, this::isChecking, this::check);
         }
     }
 
@@ -225,13 +236,13 @@ public final class RecipeHider<L, T, R> {
             toHide.clear();
             pass = new Pass(viewer.types().iterator());
         } else {
-            L lock = poll(toHide);
+            L lock = poll(toHide.isEmpty() ? toLookUp : toHide);
             viewer.lookUp(lock, this::hold);
         }
     }
 
     private boolean worthAPass() {
-        if (!viewer.canReadOutputs()) {
+        if (toHide.isEmpty() || !viewer.canReadOutputs()) {
             return false;
         }
         if (recipeCount < 0) {
@@ -278,9 +289,6 @@ public final class RecipeHider<L, T, R> {
         }
         freed.forEach(viewer::show);
         freed.clear();
-        if (pass != null) {
-            pass.visible = null;
-        }
     }
 
     private void flushHeld() {
@@ -288,13 +296,16 @@ public final class RecipeHider<L, T, R> {
         held.clear();
     }
 
-    /** Reads the outputs of every recipe, one recipe per step. */
+    /**
+     * Reads the outputs of every recipe, one recipe per step. At the end of a category it asks once which of the recipes
+     * to hide are visible: that can be slow for a viewer.
+     */
     private final class Pass {
         private final Iterator<T> types;
         private Iterator<R> recipes = Collections.emptyIterator();
         private T type;
-        /** Of the current category. Asked again after recipes of it came back. */
-        private Set<R> visible;
+        /** Recipes of the category that make locked content and that no lock holds yet, with this content. */
+        private final Map<Entry<T, R>, List<L>> found = new LinkedHashMap<>();
 
         private Pass(Iterator<T> types) {
             this.types = types;
@@ -303,10 +314,11 @@ public final class RecipeHider<L, T, R> {
         private void step() {
             if (recipes.hasNext()) {
                 read(recipes.next());
+            } else if (!found.isEmpty()) {
+                holdFound();
             } else if (types.hasNext()) {
                 type = types.next();
                 recipes = viewer.recipes(type).iterator();
-                visible = null;
             } else {
                 pass = null;
                 passedOnce = true;
@@ -315,28 +327,44 @@ public final class RecipeHider<L, T, R> {
         }
 
         private void read(R recipe) {
-            Entry<T, R> entry = null;
+            List<L> locks = null;
             for (L lock : viewer.outputs(type, recipe)) {
-                // Asked now and not when the pass began: a stage may come while it runs.
-                if (!hidden.contains(lock)) {
-                    continue;
-                }
-                if (entry == null) {
-                    entry = new Entry<>(type, recipe);
-                    if (!ledger.holds(entry) && !isVisible(recipe)) {
-                        return;
+                if (hidden.contains(lock)) {
+                    if (locks == null) {
+                        locks = new ArrayList<>(1);
                     }
+                    locks.add(lock);
                 }
-                hold(lock, entry);
+            }
+            if (locks == null) {
+                return;
+            }
+            Entry<T, R> entry = new Entry<>(type, recipe);
+            if (ledger.holds(entry)) {
+                hold(locks, entry);
+            } else {
+                found.put(entry, locks);
             }
         }
 
-        private boolean isVisible(R recipe) {
-            if (visible == null) {
-                visible = identitySet();
-                visible.addAll(viewer.visibleRecipes(type));
+        private void holdFound() {
+            Set<R> visible = identitySet();
+            visible.addAll(viewer.visibleRecipes(type, found.keySet().stream().map(Entry::recipe).toList()));
+            found.forEach((entry, locks) -> {
+                if (visible.contains(entry.recipe)) {
+                    hold(locks, entry);
+                }
+            });
+            found.clear();
+        }
+
+        /** Asks each lock again: a stage may have come since the recipe was read. */
+        private void hold(List<L> locks, Entry<T, R> entry) {
+            for (L lock : locks) {
+                if (hidden.contains(lock)) {
+                    RecipeHider.this.hold(lock, entry);
+                }
             }
-            return visible.contains(recipe);
         }
     }
 

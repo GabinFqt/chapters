@@ -7,11 +7,14 @@ import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.FluidStack;
 
@@ -32,6 +35,23 @@ public final class JeiProbes {
             return false;
         }
         return runtime.getJeiHelpers().getIngredientVisibility().isIngredientVisible(VanillaTypes.ITEM_STACK, new ItemStack(item));
+    }
+
+    static boolean potionVisible(Holder<Potion> potion) {
+        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        return runtime != null && runtime.getJeiHelpers().getIngredientVisibility()
+                .isIngredientVisible(VanillaTypes.ITEM_STACK, PotionContents.createItemStack(Items.POTION, potion));
+    }
+
+    static boolean brewingVisible(Holder<Potion> potion) {
+        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        if (runtime == null) {
+            return false;
+        }
+        var focus = runtime.getJeiHelpers().getFocusFactory().createFocus(
+                RecipeIngredientRole.OUTPUT, VanillaTypes.ITEM_STACK, PotionContents.createItemStack(Items.POTION, potion));
+        return runtime.getRecipeManager().createRecipeLookup(RecipeTypes.BREWING).limitFocus(List.of(focus)).get()
+                .findAny().isPresent();
     }
 
     public static boolean fluidVisible(Fluid fluid) {

@@ -89,6 +89,21 @@ final class JeiOutputs {
                 .computeIfAbsent(recipe, key -> knownOrFromLayout(type, recipe));
     }
 
+    /** Whether the recipe outputs a stack that this lock on some stacks of an item is on. True when nobody can tell. */
+    boolean makes(RecipeType<?> type, Object recipe, Lock lock) {
+        if (!SUPPORTED || lock.variant() == null) {
+            return true;
+        }
+        JeiContent<?> content = contents.get(lock.kind());
+        try {
+            return ingredients(type, recipe).getIngredients(RecipeIngredientRole.OUTPUT).stream()
+                    .anyMatch(output -> content.matches(lock.variant(), lock.id(), output));
+        } catch (RuntimeException | LinkageError e) {
+            warn(type, e);
+            return false;
+        }
+    }
+
     void passDone() {
         // A later pass of this runtime finds everything in the map above and asks KNOWN for nothing.
         if (firstPass) {
@@ -125,12 +140,16 @@ final class JeiOutputs {
             }
             return List.copyOf(locks);
         } catch (RuntimeException | LinkageError e) {
-            if (!warned) {
-                warned = true;
-                Chapters.LOGGER.warn("Could not read the outputs of a recipe of {}. JEI may still show it while they are locked",
-                        type.getUid(), e);
-            }
+            warn(type, e);
             return List.of();
+        }
+    }
+
+    private void warn(RecipeType<?> type, Throwable e) {
+        if (!warned) {
+            warned = true;
+            Chapters.LOGGER.warn("Could not read the outputs of a recipe of {}. JEI may still show it while they are locked",
+                    type.getUid(), e);
         }
     }
 

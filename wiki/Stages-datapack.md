@@ -29,7 +29,7 @@ This is the datapack form of the KubeJS iron-age stage: all of Create, and the N
 }
 ```
 
-`@create` inside `items` also locks that mod's fluids and, on 1.21, its Mekanism chemicals. Dimensions are only locked by `dimensions`. Check and grant:
+`@create` inside `items` also locks that mod's fluids and, on 1.21, its Mekanism chemicals. Dimensions, blocks and screens are only locked by their own lists. Check and grant:
 
 ```
 /chapters check Steve mypack:iron_age
@@ -52,6 +52,8 @@ Omit any key you do not use.
 | `recipes` | Recipe ids (`minecraft:diamond_pickaxe`), or `@` for every recipe id of a mod. Vanilla grid, vanilla stations, JEI and EMI. See [[Limits]] |
 | `recipe_types` | Recipe types (`minecraft:smelting`, `create:crushing`): every recipe of that type, whatever mod adds it |
 | `dimensions` | Dimension ids (`minecraft:the_nether`), `#` dimension tags, or `@` for every loaded dimension from a mod |
+| `blocks` | Block ids (`minecraft:anvil`), `#` block tags, or `@` for every block of a mod: no placing, breaking or clicking them. Their items stay free. See [[Limits]] |
+| `screens` | Menu type ids (`minecraft:anvil`, `mekanism:enrichment_chamber`), or `@` for every container screen of a mod. See [[Limits]] |
 | `namespaces` | Mod ids. Same as writing `@mod` under items: items, fluids, and chemicals |
 | `fluid_namespaces` | Extra mod ids, fluids only |
 | `chemical_namespaces` | Extra mod ids, chemicals only |
@@ -195,7 +197,7 @@ You can also name it in one file, with `"$schema"` and that address. Chapters ig
 Every start and every `/reload` checks the stages and writes what it found in `logs/latest.log`. `/chapters problems` shows the same in chat:
 
 - A file that is not valid JSON or not an object, or a key that should be a list and is not, is skipped as a whole. The other files still load. The line starts with `Skipped stage file` and names the file and the key. On a `/reload`, a stage that was already loaded keeps its previous definition until the file is fixed, so a typo does not open its locks. At a server start there is nothing to keep: the stage is missing and what it locks is open. Every operator is then told in chat at login, once, with the name of the file. To refuse to start instead, see [[Troubleshooting]].
-- Everything else is listed once, stage by stage, under `Stage definitions: N problems`: an entry that is not a valid id, an item, fluid, recipe or dimension that does not exist, an empty tag, an `@mod` that matches nothing, a flag that is not `true` or `false`, a `requires` or `withStages` that names an unknown stage or goes round in a circle, a `!` with nothing to take it out of, components that cannot be read, a key that Chapters does not know, such as `hideInJEI`. The rest of the stage still locks.
+- Everything else is listed once, stage by stage, under `Stage definitions: N problems`: an entry that is not a valid id, an item, fluid, recipe, dimension, block or screen that does not exist, an empty tag, an `@mod` that matches nothing, a flag that is not `true` or `false`, a `requires` or `withStages` that names an unknown stage or goes round in a circle, a `!` with nothing to take it out of, components that cannot be read, a key that Chapters does not know, such as `hideInJEI`. The rest of the stage still locks.
 
 To leave a note in a file, start the key with `_`, as in `"_comment"`: those keys are not listed.
 
@@ -203,7 +205,7 @@ An id from a mod that is not installed is listed too. You can ignore it. Chemica
 
 ## Same id in two files
 
-If several stages list the same item, fluid, recipe, or dimension:
+If several stages list the same item, fluid, recipe, dimension, block, or screen:
 
 - Owning **any one** of them unlocks it completely, unless an entry says `withStages`.
 - While the player has none, a behaviour is blocked if **any** listing has that flag on.

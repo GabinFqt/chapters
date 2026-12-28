@@ -48,6 +48,8 @@ Chapters has no editor in the game.
 | A stage that comes after another | `requires`, from 1.10: [[Stages-datapack]] |
 | A recipe | `'recipe:minecraft:diamond_pickaxe'`, by recipe id. The recipe stays in the game for the others |
 | A dimension | `'dimension:minecraft:the_nether'` |
+| A block | `'block:minecraft:anvil'` |
+| A machine or container screen | `'screen:minecraft:anvil'` |
 | A fluid | `'fluid:minecraft:lava'`, and included in `'@create'` |
 | Hidden in the recipe viewer | On by default, in JEI and EMI. `hideInViewers: false` shows it. REI is not covered |
 | Stages from FTB Quests | The Stage fields of FTB Quests, with the full id. See [[FTB-integration]] |

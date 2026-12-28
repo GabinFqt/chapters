@@ -61,6 +61,10 @@ Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse
 | `hideInViewers` | Items, fluids, chemicals, recipes | Hidden in JEI and EMI. Its first name, `hideInJei`, still works |
 | `preventTransfer` | Fluids, chemicals | The player cannot place, fill, or transfer it (buckets, glass bottles, cauldrons, and tanks) |
 | `preventTravel` | Dimensions | Travel is cancelled, and a player already inside is sent back to the Overworld |
+| `preventPlace` | Blocks | The player cannot place the block, from either hand |
+| `preventBreak` | Blocks | The player cannot break it, by hand or with a tool |
+| `preventInteract` | Blocks | The block does not answer a click, so its screen does not open. Tools and other items do nothing on it. Another block can still be put against it |
+| `preventOpen` | Screens | The screen does not open, whatever opens it. One that is open closes when the player loses the stage |
 
 Who a furnace or a Crafter answers to, other machines, and pipes: [[Limits]].
 
@@ -97,7 +101,7 @@ No lock applies to a fake player: not for items, fluids, pickup, or crafting. It
 
 ## Read this once
 
-A lock is a list of stages that mention a given item, fluid, recipe, or dimension.
+A lock is a list of stages that mention a given item, fluid, recipe, dimension, block, or screen.
 
 While the player has **none** of those stages, a behaviour is blocked if **any** of the stages has that flag on.
 
@@ -143,6 +147,8 @@ Every entry accepts every flag name. Handlers ignore the ones that are not their
 | Chemical (`'chemical:…'`, 1.21 with Mekanism) | `preventTransfer`, `hideInViewers` |
 | Recipe (`'recipe:…'`) | `preventCraft`, `preventStationCraft`, `hideInViewers` |
 | Dimension (`'dimension:…'`) | `preventTravel` |
+| Block (`'block:…'`) | `preventPlace`, `preventBreak`, `preventInteract` |
+| Screen (`'screen:…'`) | `preventOpen` |
 
 `preventTravel` on an item does nothing. `preventPickup` on a dimension does nothing. A dimension with `preventTravel: false` is still an unlock key, and travel stays allowed.
 
@@ -206,6 +212,23 @@ ChaptersEvents.defineStage('mypack:fluids', [
 Lava, with the defaults: the player cannot place it or move it, and JEI hides it. Water, here: JEI hides it, and Chapters does not block buckets or tanks. Both are still unlock keys.
 
 Pipes are outside this flag. See [[Limits]].
+
+---
+
+## Blocks and screens
+
+```js
+ChaptersEvents.defineStage('mypack:enchanting', [
+  // Nobody without the stage places, breaks or opens it. The item stays free.
+  'block:minecraft:enchanting_table',
+  // It can be mined and moved, and does not work until then.
+  { id: 'block:minecraft:anvil', preventPlace: false, preventBreak: false },
+  // The machine stands there and runs, and the player cannot open it.
+  'screen:mekanism:enrichment_chamber'
+])
+```
+
+A block lock and an item lock do not include each other. To close both, write both lines. What they leave alone: [[Limits]].
 
 ---
 

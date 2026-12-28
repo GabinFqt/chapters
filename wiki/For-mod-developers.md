@@ -120,7 +120,7 @@ if (SPELL.isBlocked(player, spellId, LockFlag.PREVENT_USE)) {
 }
 ```
 
-It is one hash lookup, on both sides, and `false` for a player in creative or spectator. `getStagesUnlocking(player, id)` gives the stages for a message. The five kinds of Chapters are there too: `LockKind.ITEM`, `FLUID`, `CHEMICAL`, `RECIPE`, `DIMENSION`.
+It is one hash lookup, on both sides, and `false` for a player in creative or spectator. `getStagesUnlocking(player, id)` gives the stages for a message. The kinds of Chapters are there too: `LockKind.ITEM`, `FLUID`, `CHEMICAL`, `RECIPE`, `DIMENSION`, `BLOCK`, `SCREEN`. If your machine opens its screen with `player.openMenu`, a pack can already lock it with `screen:`.
 
 ## Lock your machines
 

@@ -49,7 +49,7 @@ These machines find their recipes in their own way, and many keep the answer in 
 
 When the stages load, Chapters looks for locked recipes of these machines. It writes one warning in the log for each recipe type, such as `ae2:inscriber`, with the number of recipes that stay open, and tells the operators in chat at login. `/chapters problems` lists them too. Set `preventStationCraft: false` on an entry to say that this is meant. A machine of another mod that uses the recipes of a vanilla block, such as an electric furnace, is not counted. One that asks `MachineGate` before it crafts is counted, because Chapters only sees its recipes.
 
-JEI and EMI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or keep the player out of the machine with a quest.
+JEI and EMI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or lock its **screen**: see [Screens](#screens).
 
 A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe that happens to output the same item. `recipe:@mod` and `recipe_type:` lock many ids at once, and reach the same places: a type that only a modded machine uses is hidden in JEI and EMI, and the machine still performs it unless its mod asks Chapters (see [[For-mod-developers]]).
 
@@ -63,7 +63,7 @@ These are not checked:
 
 - Slots added by other mods, except those of Curios: see below
 - Items already inside a machine or a crafting grid
-- Blocks of a locked item that already stand in the world. Chapters locks the item, not the block
+- Blocks of a locked item that already stand in the world. Lock the **block** as well: see [Blocks](#blocks)
 - Machines that act as a player (fake players). No lock applies to them, for items, fluids, pickup, or crafting. See [[Restriction-flags]]
 
 ### Curios slots
@@ -88,6 +88,43 @@ They wait on the ground for their owner. This includes items a player already ha
 Hoppers leave them, and so do the magnets and collectors that respect the pickup delay or the `PreventRemoteMovement` mark of an item. When they fall into the void, or when 128 such stacks already lie around one place, the world keeps up to 128 stacks for the player. They get them back as soon as they may hold them.
 
 They can still be lost: a machine that ignores both marks can collect them, and `/kill` or a mod that clears items on the ground deletes them. When the world already keeps 128 stacks for the player, the next ones are ordinary drops that despawn after 5 minutes. This is for a machine or a script that gives a locked item again and again.
+
+## Blocks
+
+A locked block (`block:` in KubeJS, `blocks` in a stage file) cannot be placed, broken or clicked by a player without the stage. The client refuses it too, so the block does not flash and no item is lost. When a tool makes a locked block out of another one, such as an axe on a log or flint and steel on the ground, only the server refuses it: the block can show for a moment.
+
+One entry covers the forms that share an item: `minecraft:torch` also locks the torch on a wall, and `minecraft:cauldron` the full ones. The block and its item are two things. The player can still pick up, hold and craft the item, and its tooltip says that the block is locked. Lock the item too if you want both.
+
+Only what a **player** does is stopped. These still work:
+
+- Explosions, pistons, endermen, and water that washes a torch away
+- A block that falls off because the player broke the one that held it
+- Dispensers, block placers and breakers, and every machine that acts as a player
+- Hoppers and pipes: they still fill and empty a locked chest
+- Another player who has the stage. What they place stays, and stays locked for the others
+- A bucket that places or takes a fluid. Lock the **fluid**
+- A block that changes on its own, such as a sapling that grows
+
+A mod that sets a block without telling NeoForge about it is not seen either.
+
+An `@mod` line for items does not lock the blocks of that mod. Write `block:@create`.
+
+## Screens
+
+A locked screen (`screen:` in KubeJS, `screens` in a stage file) does not open for a player without the stage. It does not matter whether a block, an item, an entity, a key or a command opens it.
+
+This is the way to lock a machine of another mod. For the Enrichment Chamber of Mekanism:
+
+```json
+{ "screens": ["mekanism:enrichment_chamber"] }
+```
+
+The id is that of the **menu type**, which is often the id of the block, but not always. Type `/chapters why screen` and a space: the game completes the ids of every mod.
+
+- The machine itself still runs. A player without the stage can feed it with hoppers and pipes, and take out what it makes. Lock its **block** or its item as well, so that they cannot place one.
+- One id can serve several blocks. `minecraft:generic_9x3` is the chest, the barrel, the ender chest and the chest minecart, and of many modded chests too. To close only one of them, lock the block.
+- The inventory of the player and that of a horse have no id. Neither do screens that hold no items, such as a book, a sign, or the settings screen of some machines. Lock the block or the item.
+- A tool that works on the machine without opening it, such as a wrench, is not stopped. A block lock stops it.
 
 ## Pipes and automation
 

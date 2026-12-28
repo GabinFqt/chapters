@@ -7,6 +7,8 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Several stages together**: `withStages` on an entry unlocks it only when the player has all of them, not any one.
 - **One potion, one enchanted book**: an entry with `components` or `predicates` locks only the stacks that match.
 - **Leave something out**: `!create:wrench` next to `@create` or a `#tag` keeps that item free.
+- **Blocks**: `block:minecraft:anvil`, or `blocks` in a stage file. A player cannot place, break or click a locked block. Three new flags choose which: `preventPlace`, `preventBreak`, `preventInteract`. The item stays free unless you lock it too.
+- **Screens**: `screen:mekanism:enrichment_chamber`, or `screens` in a stage file. The container screen does not open, whatever opens it. This locks a machine of any mod, for the player. New flag `preventOpen`. `/chapters why screen` completes the ids.
 - **Recipes by mod or type**: `recipe:@create` and `recipe_type:create:crushing`, or `recipe_types` in a stage file.
 - All of this works in stage files and in KubeJS. The log names the mistakes, and messages, tooltips, `/chapters why` and `/chapters info` explain the result.
 

@@ -4,7 +4,7 @@
   <img src="src/main/resources/chapters_logo.png" alt="Chapters logo" width="384">
 </p>
 
-Chapters locks items, fluids, recipes, and dimensions behind **stages** until you grant them.
+Chapters locks items, fluids, recipes, dimensions, blocks, and screens behind **stages** until you grant them.
 
 A stage is an id you choose, like `mypack:iron_age`. The `/chapters` commands, KubeJS, and the FTB Quests Stage fields all use that same id.
 
@@ -20,7 +20,9 @@ This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 
 - **Fluids.** The player cannot place them or move them with buckets and tanks. JEI and EMI hide them.
 - **One recipe.** That recipe id will not craft on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter, and JEI and EMI hide it. The output item stays free unless you also lock the item.
 - **Dimensions.** Travel is cancelled (portals, `/tp`). Players already inside are sent back to the Overworld.
-- **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions. Add a `dimension:` line for those.
+- **Blocks.** The player cannot place, break, or use them. Their items are a separate line.
+- **Screens.** A container screen does not open, whatever opens it. This is how you lock a machine of another mod.
+- **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions, blocks, or screens. Add a `dimension:`, `block:` or `screen:` line for those.
 - **Mekanism chemicals**, when Mekanism is installed. The player cannot move them by hand. JEI and EMI hide them. This exists on the 1.21 line only.
 
 You can soften a lock (keep it visible in JEI and EMI, or let the player hold the item). See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
@@ -67,7 +69,7 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 | --- | --- |
 | `/chapters add <players> <stage>` | Grants the stage. `@a` works. Fails if every player already has it |
 | `/chapters remove <players> <stage>` | Revokes it. `@a` works. Fails if no player has it |
-| `/chapters why` | Why the item in your hand is locked. Also `why item <id> [player]`, and `fluid`, `chemical`, `recipe`, `dimension` |
+| `/chapters why` | Why the item in your hand is locked. Also `why item <id> [player]`, and `fluid`, `chemical`, `recipe`, `dimension`, `block`, `screen` |
 | `/chapters problems` | What is wrong with the stages: broken files, wrong ids, locks that do not work. Click to copy |
 | `/chapters list` | Every stage, and how many online players have it |
 | `/chapters list <player>` | Stages that player has |

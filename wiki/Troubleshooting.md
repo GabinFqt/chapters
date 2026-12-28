@@ -63,7 +63,8 @@ If the player is already inside and also locked out of the Overworld, Chapters d
 
 - Mekanism is not installed: the lines are kept, and nothing is indexed.
 - Minecraft **26** (Chapters **2.x**): chemical gating is not in the jar. Items, fluids, recipes, and dimensions still lock.
-- A tube can move a chemical that the player cannot. `preventTransfer: false` also turns the player gate off.
+- A tube or a machine can move a chemical that the player cannot. `preventTransfer: false` also turns the player gate off. [[Limits]] lists what is stopped and what is not.
+- The entry is a tag that Mekanism does not have. Unknown chemicals and chemical tags are not listed in the log.
 
 ## JEI is stale
 

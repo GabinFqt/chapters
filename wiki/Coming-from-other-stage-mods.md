@@ -49,7 +49,7 @@ Chapters has no editor in the game.
 | A recipe | `'recipe:minecraft:diamond_pickaxe'`, by recipe id. The recipe stays in the game for the others |
 | A dimension | `'dimension:minecraft:the_nether'` |
 | A fluid | `'fluid:minecraft:lava'`, and included in `'@create'` |
-| Hidden in the recipe viewer | On by default, in JEI and EMI. `hideInViewers: false` shows it. REI is not covered |
+| Hidden in the recipe viewer | On by default, in JEI, EMI and, from 1.10, REI. `hideInViewers: false` shows it |
 | Stages from FTB Quests | The Stage fields of FTB Quests, with the full id. See [[FTB-integration]] |
 | Stages for a team | FTB Teams, built in: the party owns the stages, so a player who joins later has them too |
 | Another mod that adds or reads stages | The API and its events: [[For-mod-developers]] |

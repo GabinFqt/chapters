@@ -19,7 +19,7 @@ The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and
 | Size of the lock list | See below | 317 KiB | 320 KiB |
 | Reading the lock list | On the client, when it arrives | 7 ms | 100 ms |
 | Reading the client's own copy | On the client, at login | 7 ms | 100 ms |
-| Finding what JEI and EMI must hide | On the client, at each stage change | 1.4 ms | 25 ms |
+| Finding what JEI, EMI and REI must hide | On the client, at each stage change | 1.4 ms | 25 ms |
 | Chapters' part of hiding the recipes of 20 000 items in JEI | On the client, at login, spread over ticks | 12 to 24 ms | 500 ms |
 | Chapters' part of showing them again | On the client, when all of them are unlocked, spread over ticks | 7 to 10 ms | 500 ms |
 | Same, one item unlocked and locked again | On the client, at a stage change | 0.001 ms | 10 ms |
@@ -64,6 +64,8 @@ At the **next login**, JEI has forgotten everything too, so the recipes must be 
 
 **EMI** needs no search: Chapters filters its lists when EMI reads them, with one table lookup per output.
 
+**REI** asks Chapters about a recipe when the player opens a page: one table lookup per output, and nothing to do at a stage change. Locked items leave REI's list in one call, and unlocked ones come back in one call, with the visible items that belong after them, so that the order stays. On the machine of GitHub, with the 1 332 vanilla items: 5 ms to hide them all, 8 ms to show them again.
+
 ### Measured in the game
 
 Two client runs do this on every push, one with JEI and one with EMI. Their pack locks every item and fluid of the game and of the mods in the run: 20 000 items of a test mod and all the vanilla ones. It has 20 000 recipes that make them, half crafting and half smithing, and 2 000 locked recipe ids. The run fails when one of these limits is passed.
@@ -96,7 +98,8 @@ Run it yourself with `./gradlew test --tests '*PerformanceTest'`. The table is w
 ## What is not measured here
 
 - **JEI and EMI in a real pack of 400 mods.** The large client runs have one test mod and simple recipes. The pages of some mods are slower to build.
-- **Recipe pages while many recipes are hidden**: how fast JEI or EMI opens them.
+- **REI with 20 000 locked items.** Its client runs only have the vanilla items.
+- **Recipe pages while many recipes are hidden**: how fast JEI, EMI or REI opens them.
 - **The first run after the game starts.** Java is slower until it has run the code a few times. In a larger test pack, the first search for what to hide took about 10 ms, and the next ones 3 to 5 ms.
 - **What surrounds a check in the game**: finding the player's team in FTB Teams, reading the slots, finding the owner of a furnace, and the time that Minecraft and other mods take in the same action. The table at the top is about the decision alone. The server run includes part of this, with one or two players.
 - **The network itself.** The size is before Minecraft compresses it.

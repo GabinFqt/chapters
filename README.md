@@ -16,18 +16,18 @@ This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 
 
 ## What you can lock
 
-- **Items.** Hidden in JEI and EMI, no ground pickup, dropped from the inventory (about once a second), no use, no wearing, no crafting on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter.
-- **Fluids.** The player cannot place them or move them with buckets and tanks. JEI and EMI hide them.
-- **One recipe.** That recipe id will not craft on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter, and JEI and EMI hide it. The output item stays free unless you also lock the item.
+- **Items.** Hidden in JEI, EMI and REI, no ground pickup, dropped from the inventory (about once a second), no use, no wearing, no crafting on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter.
+- **Fluids.** The player cannot place them or move them with buckets and tanks. JEI, EMI and REI hide them.
+- **One recipe.** That recipe id will not craft on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter, and JEI, EMI and REI hide it. The output item stays free unless you also lock the item.
 - **Dimensions.** Travel is cancelled (portals, `/tp`). Players already inside are sent back to the Overworld.
 - **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions. Add a `dimension:` line for those.
 - **Mekanism chemicals**, when Mekanism is installed. The player cannot move them by hand. JEI and EMI hide them. This exists on the 1.21 line only.
 
-You can soften a lock (keep it visible in JEI and EMI, or let the player hold the item). See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
+You can soften a lock (keep it visible in JEI, EMI and REI, or let the player hold the item). See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
 
 The server and every client need the same version of Chapters, on NeoForge 21.1.264 or later.
 
-Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) works if you do not want scripts. JEI, EMI, FTB Quests, FTB Teams, and Mekanism are optional.
+Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) works if you do not want scripts. JEI, EMI, REI, FTB Quests, FTB Teams, and Mekanism are optional.
 
 ## Example
 
@@ -143,6 +143,8 @@ Platforms with an empty project id are skipped.
 ./gradlew runClientE2e
 ./gradlew runClientE2eEmi
 ./gradlew runClientE2eEmiJei
+./gradlew runClientE2eRei
+./gradlew runClientE2eReiJei
 ./gradlew runClientE2eMek
 ./gradlew runClientE2eMekEmi
 ./gradlew runPerfGameTestServer
@@ -162,6 +164,8 @@ Platforms with an empty project id are skipped.
 `runClientE2e` opens a flat creative world and checks JEI, the recipe-viewer log lines, respawn, and rejoin. It writes `run-e2e/e2e-report.md`, with the time JEI takes to hide and show every vanilla item (`timing` rows, never a failure). It needs a display. GitHub Actions runs it under `xvfb`.
 
 `runClientE2eEmi` (EMI, no JEI) and `runClientE2eEmiJei` (both) do the same for EMI, with a shorter list of checks. Their reports are in `run-e2e-emi/` and `run-e2e-emi-jei/`.
+
+`runClientE2eRei` (REI, no JEI) and `runClientE2eReiJei` (both) do it for REI. Their reports are in `run-e2e-rei/` and `run-e2e-rei-jei/`.
 
 `runClientE2eMek` (JEI) and `runClientE2eMekEmi` (EMI) check that a locked Mekanism chemical and its recipes are hidden, and come back with the stage. Their reports are in `run-e2e-mek/` and `run-e2e-mek-emi/`.
 

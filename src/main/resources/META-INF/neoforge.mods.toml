@@ -48,7 +48,7 @@ side="CLIENT"
 [[dependencies.${mod_id}]]
 modId="roughlyenoughitems"
 type="optional"
-versionRange="[16.0.744,)"
+versionRange="[16.0.754,)"
 ordering="NONE"
 side="CLIENT"
 

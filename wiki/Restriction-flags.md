@@ -58,7 +58,7 @@ Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse
 | `preventUse` | Items | The player cannot use it, place it, hit or break with it, wear it, or keep it in the offhand |
 | `preventCraft` | Items, recipe ids | The vanilla crafting grid will not produce it |
 | `preventStationCraft` | Items, recipe ids | The smithing table, stonecutter, furnaces, campfire, brewing stand, and Crafter will not produce it. Only while `preventCraft` is on too |
-| `hideInViewers` | Items, fluids, chemicals, recipes | Hidden in JEI and EMI. Its first name, `hideInJei`, still works |
+| `hideInViewers` | Items, fluids, chemicals, recipes | Hidden in JEI, EMI and REI. Its first name, `hideInJei`, still works |
 | `preventTransfer` | Fluids, chemicals | The player cannot place, fill, or transfer it (buckets, glass bottles, cauldrons, and tanks) |
 | `preventTravel` | Dimensions | Travel is cancelled, and a player already inside is sent back to the Overworld |
 
@@ -89,7 +89,7 @@ A filled bucket of a locked **fluid** is not covered here: `preventTransfer` on 
 
 A player in creative builds and tests the pack: they can hold, use, craft, and move everything, and enter every dimension. Back in survival, every lock holds again, and what they may not hold is thrown out within a second. To test a lock, use survival.
 
-Two things follow the stages and not the game mode. JEI and EMI still hide locked content in creative. A furnace, a brewing stand or a Crafter that a builder placed follows the stages of that builder.
+Two things follow the stages and not the game mode. JEI, EMI and REI still hide locked content in creative. A furnace, a brewing stand or a Crafter that a builder placed follows the stages of that builder.
 
 No lock applies to a fake player: not for items, fluids, pickup, or crafting. It owns no stage, so a lock would still stop the machine after everybody has unlocked the content. Pipes are free for the same reason. To keep a player away from such a machine, lock the machine's item.
 

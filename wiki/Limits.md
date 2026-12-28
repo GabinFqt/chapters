@@ -49,15 +49,15 @@ These machines find their recipes in their own way, and many keep the answer in 
 
 When the stages load, Chapters looks for locked recipes of these machines. It writes one warning in the log for each recipe type, such as `ae2:inscriber`, with the number of recipes that stay open, and tells the operators in chat at login. `/chapters problems` lists them too. Set `preventStationCraft: false` on an entry to say that this is meant. A machine of another mod that uses the recipes of a vanilla block, such as an electric furnace, is not counted. One that asks `MachineGate` before it crafts is counted, because Chapters only sees its recipes.
 
-JEI and EMI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or keep the player out of the machine with a quest.
+JEI, EMI and REI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or keep the player out of the machine with a quest.
 
-A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe that happens to output the same item. `recipe:@mod` and `recipe_type:` lock many ids at once, and reach the same places: a type that only a modded machine uses is hidden in JEI and EMI, and the machine still performs it unless its mod asks Chapters (see [[For-mod-developers]]).
+A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe that happens to output the same item. `recipe:@mod` and `recipe_type:` lock many ids at once, and reach the same places: a type that only a modded machine uses is hidden in JEI, EMI and REI, and the machine still performs it unless its mod asks Chapters (see [[For-mod-developers]]).
 
 ## Holding and using an item
 
 A locked item cannot be used, worn, or used to hit or break, from the first click. The inventory drop runs about once a second and covers the inventory, the armour, the offhand, and the stack on the cursor. A player cannot take a locked stack out of a chest or a machine. They can throw it out with the drop key, so it does not block a machine.
 
-An item that reaches the inventory without a pickup or a click (`/give`, a quest reward, an armor stand, a respawn with `keepInventory`, a login) can stay there for up to a second. The player cannot use it, pay a villager with it, or fill a crafting grid with it in the meantime, whether from the recipe book or with the "+" button of JEI or EMI. The recipe transfer of another recipe viewer is not covered.
+An item that reaches the inventory without a pickup or a click (`/give`, a quest reward, an armor stand, a respawn with `keepInventory`, a login) can stay there for up to a second. The player cannot use it, pay a villager with it, or fill a crafting grid with it in the meantime, whether from the recipe book or with the "+" button of JEI, EMI or REI. The recipe transfer of another recipe viewer is not covered.
 
 These are not checked:
 
@@ -126,7 +126,7 @@ When the player gains a stage that lists the content, JEI shows it again. A reci
 
 While still locked, JEI hides the content if **at least one** of its stages has `hideInViewers: true`. A stage with `hideInViewers: false` leaves it on screen and can still block pickup or crafting.
 
-A lock on **some stacks** of an item (`components`, `predicates`) does not hide them in JEI. EMI hides the stacks, and keeps the recipes that make them. The player still cannot pick them up, keep them or use them.
+A lock on **some stacks** of an item (`components`, `predicates`) does not hide them in JEI. EMI hides the stacks, and keeps the recipes that make them. REI hides both. The player still cannot pick them up, keep them or use them.
 
 If JEI shows a locked item, or the reverse, after a `/chapters reload`, reconnect, or toggle `/chapters add` and `remove` once. See [[Troubleshooting]].
 
@@ -148,6 +148,22 @@ With **JEI and EMI** together, EMI draws the lists and also shows the recipes of
 
 EMI has no official way to hide something while the game runs: its plugin API only does it while EMI loads. Chapters therefore changes EMI's own lists. It checks once, when the game starts, that this EMI version still has them. If not, or if a change fails later, Chapters writes one warning in the log and reloads EMI at each stage change instead. That hides the same content through the plugin API, but EMI is empty for a few seconds each time, longer in a big pack.
 
+## REI
+
+Roughly Enough Items works the same way on Minecraft **1.21**, from Chapters 1.10 and REI 16.0.754. It is optional too, and follows the same flag, `hideInViewers`.
+
+Locked items and fluids leave the list and the search. A recipe is hidden when **any** of its outputs is locked, or when its id is locked. With a lock on **some stacks** of an item, those stacks and the recipes that make them are hidden, and the others stay. A gained or lost stage shows at once, without a REI reload, and an unlocked item comes back to its place in the list.
+
+Chapters uses only the official API of REI. What the player, the pack or another mod hides in REI stays hidden.
+
+These can still show locked content:
+
+- The list, while REI loads its recipes after a login or a `/reload`. Chapters hides the items when REI is done.
+- Favorites. REI keeps what the player saved.
+- Ingredient slots. A visible recipe still shows its locked ingredients.
+
+With **JEI and REI** together, each draws its own list, and Chapters hides the content in both. The add-on REI Plugin Compatibilities, which shows JEI plugins in REI, has not been tested.
+
 ## Dimensions
 
 Travel into a locked dimension is cancelled: portals, `/tp`, ender pearls, vehicles, and other vanilla teleports.
@@ -166,7 +182,7 @@ On **26**, prefer dimension ids over dimension tags for vanilla dimensions. Mine
 
 ## Mekanism
 
-On Minecraft **1.21** (Chapters **1.x**), with Mekanism installed, `chemical:` entries gate player transfers, JEI, and EMI. Without Mekanism, the lines are accepted and index nothing.
+On Minecraft **1.21** (Chapters **1.x**), with Mekanism installed, `chemical:` entries gate player transfers, JEI, and EMI. Mekanism does not show its chemicals in REI. Without Mekanism, the lines are accepted and index nothing.
 
 While a chemical is locked with `preventTransfer`, the player cannot:
 
@@ -192,6 +208,6 @@ On Minecraft **26** (Chapters **2.x**), chemical gating is not compiled in. `che
 
 Everybody: the **server** and **every client**, in the same version. **1.x** on Minecraft 1.21, **2.x** on Minecraft 26.
 
-The server decides every lock (pickup, drop, use, craft, travel, player fluid transfer). The client jar hides the content in JEI and EMI, and refuses a locked use at once instead of a moment later.
+The server decides every lock (pickup, drop, use, craft, travel, player fluid transfer). The client jar hides the content in JEI, EMI and REI, and refuses a locked use at once instead of a moment later.
 
 NeoForge refuses the connection when one side has Chapters and the other does not, or when the two versions do not talk the same way.

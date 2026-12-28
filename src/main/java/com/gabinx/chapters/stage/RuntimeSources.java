@@ -4,7 +4,6 @@ import com.gabinx.chapters.api.extension.StageSource;
 import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
-import com.google.gson.JsonParseException;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -57,12 +56,12 @@ final class RuntimeSources {
         List<StageDefinition> definitions = new ArrayList<>();
         StageProblems problems = new StageProblems();
         source.stages().forEach((id, json) -> {
-            // One bad stage must not take the others down with it.
+            // One bad stage must not take the others down with it, nor the server: this runs in a tick.
             try {
                 StageJsonCheck.check(json, problems.forStage(id));
                 definitions.add(StageDefinition.fromJson(id, json));
-            } catch (JsonParseException e) {
-                problems.add(id, "is left out: " + e.getMessage());
+            } catch (RuntimeException e) {
+                problems.add(id, "is left out: " + e);
             }
         });
         return new StageManager.RuntimeStages(definitions, problems);

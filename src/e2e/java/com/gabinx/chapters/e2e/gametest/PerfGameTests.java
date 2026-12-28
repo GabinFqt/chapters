@@ -39,16 +39,10 @@ import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -67,53 +61,52 @@ public class PerfGameTests {
         helper.assertTrue(StageManager.get().get(BULK).isPresent(), "perf pack stage was not loaded");
         helper.assertTrue(BuiltInRegistries.ITEM.containsKey(PROBE), "perf items were not registered");
         E2ePlayers.Joined solo = E2ePlayers.join(helper);
-        StringBuilder report = new StringBuilder();
-        report.append("login_ms\t").append(fmt(ms(time(() -> E2ePlayers.join(helper))))).append("\n");
+        PerfRows report = new PerfRows(LIMITS);
+        report.add("login_ms", median(9, () -> E2ePlayers.join(helper)));
 
         ClientboundStageIndicesPayload payload = indices();
         byte[] encoded = encode(payload);
-        report.append("index_bytes\t").append(encoded.length).append("\n");
-        report.append("index_encode_ms\t").append(fmt(median(5, () -> encode(indices())))).append("\n");
+        report.add("index_bytes", encoded.length);
+        report.add("index_encode_ms", median(5, () -> encode(indices())));
 
         ItemStack locked = new ItemStack(BuiltInRegistries.ITEM.get(PROBE));
         ItemEntity entity = new ItemEntity(helper.getLevel(), 0, 0, 0, locked);
         int pickupOps = 2_000;
-        report.append("pickup_ns\t").append(fmt(nsPer(time(() -> {
+        report.add("pickup_ns", nsPer(time(() -> {
             for (int i = 0; i < pickupOps; i++) {
                 PickupHandler.onPickup(new ItemEntityPickupEvent.Pre(solo.player(), entity));
             }
-        }), pickupOps))).append("\n");
+        }), pickupOps));
 
         for (int slot = 0; slot < solo.player().getInventory().getContainerSize(); slot++) {
             solo.player().getInventory().setItem(slot, new ItemStack(Items.STONE));
         }
         int audits = 200;
-        report.append("audit_us\t").append(fmt(usPer(time(() -> {
+        report.add("audit_us", usPer(time(() -> {
             for (int i = 0; i < audits; i++) {
                 InventoryAuditor.auditNow(solo.player());
             }
-        }), audits))).append("\n");
+        }), audits));
         solo.player().getInventory().clearContent();
 
-        report.append("craft_miss_us\t").append(fmt(usPer(time(() -> {
+        report.add("craft_miss_us", usPer(time(() -> {
             for (int i = 0; i < 20; i++) {
                 E2eSupport.craft(solo.player(), E2eSupport.grid(new ItemStack(Items.STICK), new ItemStack(Items.STONE)));
             }
-        }), 20))).append("\n");
+        }), 20));
 
-        report.append("add_stage_ms\t").append(fmt(ms(time(() -> ChaptersAPI.addStage(solo.player(), BULK))))).append("\n");
-        report.append("remove_stage_ms\t").append(fmt(ms(time(() -> ChaptersAPI.removeStage(solo.player(), BULK))))).append("\n");
+        addAndRemove(solo.player(), report, "add_stage_ms", "remove_stage_ms");
 
         // Rebuild of every lock index from the loaded definitions (part of /reload and of every KubeJS flush).
         var definitions = new java.util.LinkedHashMap<>(StageManager.get().book().allDefinitions());
-        report.append("rebuild_ms\t").append(fmt(median(7, () -> StageManager.get().book().replaceDatapack(definitions)))).append("\n");
+        report.add("rebuild_ms", median(7, () -> StageManager.get().book().replaceDatapack(definitions)));
 
         // What a client does at a login for each recipe whose outputs it must not work out again.
         var recipes = helper.getLevel().getRecipeManager().getRecipes();
-        report.append("recipe_hash_us\t").append(fmt(median(5, () -> {
+        report.add("recipe_hash_us", median(5, () -> {
             RecipeHash hash = new RecipeHash(helper.getLevel().registryAccess());
             recipes.forEach(recipe -> sink = hash.of(recipe.value()));
-        }) * 1_000.0 / recipes.size())).append("\n");
+        }) * 1_000.0 / recipes.size());
 
         measureWorld(helper, solo.player(), report);
 
@@ -124,19 +117,19 @@ public class PerfGameTests {
         }
 
         int soloChanges = 2 * PERF_STAGES;
-        report.append("stage_change_ms\t").append(fmt(ms(time(() -> {
+        report.add("stage_change_ms", ms(time(() -> {
             for (int s = 0; s < PERF_STAGES; s++) {
                 ChaptersAPI.addStage(solo.player(), perfStage(s));
             }
             for (int s = 0; s < PERF_STAGES; s++) {
                 ChaptersAPI.removeStage(solo.player(), perfStage(s));
             }
-        })) / soloChanges)).append("\n");
+        })) / soloChanges);
         ResourceLocation[] ids = new ResourceLocation[64];
         for (int i = 0; i < ids.length; i++) {
             ids[i] = ResourceLocation.fromNamespaceAndPath("chapters_e2e", "perf_" + (i * 31 % 2000));
         }
-        report.append("lookup_ns\t").append(fmt(median(5, () -> {
+        report.add("lookup_ns", median(5, () -> {
             int hits = 0;
             for (int i = 0; i < lookups; i++) {
                 if (StageManager.get().book().isRestricted(ContentKind.ITEM, ids[i & 63], owned, Restriction.PICKUP)) {
@@ -144,7 +137,7 @@ public class PerfGameTests {
                 }
             }
             sink = hits;
-        }) * 1_000_000.0 / lookups)).append("\n");
+        }) * 1_000_000.0 / lookups);
 
         if (FTBTeamsAPI.api().isManagerLoaded()) {
             ChaptersConfig.SYNC_WITH_FTB_TEAMS.set(true);
@@ -152,8 +145,7 @@ public class PerfGameTests {
                 Team team = FTBTeamsAPI.api().getManager().createPartyTeam(solo.player(), "perf", null, null);
                 E2ePlayers.Joined other = E2ePlayers.join(helper);
                 team.getClass().getMethod("join", ServerPlayer.class).invoke(team, other.player());
-                report.append("party_add_ms\t").append(fmt(ms(time(() -> ChaptersAPI.addStage(solo.player(), BULK))))).append("\n");
-                report.append("party_remove_ms\t").append(fmt(ms(time(() -> ChaptersAPI.removeStage(solo.player(), BULK))))).append("\n");
+                addAndRemove(solo.player(), report, "party_add_ms", "party_remove_ms");
 
                 // 40 adds then 40 removes on a 2-player party: time and bytes sent to both clients per change.
                 solo.drainPayloads();
@@ -168,10 +160,10 @@ public class PerfGameTests {
                     }
                 });
                 long[] sent = sentTotals(solo, other);
-                report.append("party_change_ms\t").append(fmt(ms(partyNanos) / changes)).append("\n");
-                report.append("party_change_payloads\t").append(fmt((double) sent[0] / changes)).append("\n");
-                report.append("party_change_index_payloads\t").append(fmt((double) sent[1] / changes)).append("\n");
-                report.append("party_change_kib\t").append(fmt(sent[2] / 1024.0 / changes)).append("\n");
+                report.add("party_change_ms", ms(partyNanos) / changes);
+                report.add("party_change_payloads", (double) sent[0] / changes);
+                report.add("party_change_index_payloads", (double) sent[1] / changes);
+                report.add("party_change_kib", sent[2] / 1024.0 / changes);
 
                 // First login after FTB Teams is added: 40 stages in the player file move onto the personal team.
                 E2ePlayers.Joined legacy = E2ePlayers.join(helper);
@@ -189,9 +181,9 @@ public class PerfGameTests {
                 long[] migrateSent = sentTotals(legacy);
                 helper.assertTrue(
                         ChaptersAPI.getStages(legacy.player()).size() == PERF_STAGES, "migration should move every stage");
-                report.append("migrate40_ms\t").append(fmt(ms(migrateNanos))).append("\n");
-                report.append("migrate40_index_payloads\t").append(migrateSent[1]).append("\n");
-                report.append("migrate40_kib\t").append(fmt(migrateSent[2] / 1024.0)).append("\n");
+                report.add("migrate40_ms", ms(migrateNanos));
+                report.add("migrate40_index_payloads", migrateSent[1]);
+                report.add("migrate40_kib", migrateSent[2] / 1024.0);
             } catch (ReflectiveOperationException | com.mojang.brigadier.exceptions.CommandSyntaxException e) {
                 throw new IllegalStateException("perf party setup failed", e);
             }
@@ -201,20 +193,14 @@ public class PerfGameTests {
         long reloadStart = System.nanoTime();
         // Read on a tick of the test: a failure thrown inside the reload's callback would be lost until the timeout.
         AtomicReference<String> outcome = new AtomicReference<>();
-        String soFar = report.toString();
         server.reloadResources(server.getPackRepository().getSelectedIds()).whenCompleteAsync((ignored, error) -> {
             if (error != null) {
                 outcome.set("reload failed: " + error.getMessage());
                 return;
             }
-            String measured = soFar + "reload_ms\t" + fmt(ms(System.nanoTime() - reloadStart)) + "\n";
-            try {
-                // Before the limits: the numbers matter most when one of them is too high.
-                Files.writeString(server.getServerDirectory().resolve("perf-server.tsv"), measured);
-                outcome.set(tooSlow(measured));
-            } catch (IOException e) {
-                outcome.set(e.toString());
-            }
+            report.add("reload_ms", ms(System.nanoTime() - reloadStart));
+            report.write(server, "perf-server.tsv");
+            outcome.set(report.tooSlow());
         }, server);
         helper.onEachTick(() -> {
             String failure = outcome.get();
@@ -230,18 +216,18 @@ public class PerfGameTests {
     }
 
     /** Hits and spawn attempts on a locked entity, and a chest of 27 locked stacks. */
-    private static void measureWorld(GameTestHelper helper, ServerPlayer player, StringBuilder report) {
+    private static void measureWorld(GameTestHelper helper, ServerPlayer player, PerfRows report) {
         Cow cow = helper.spawnWithNoFreeWill(EntityType.COW, 3, 1, 3);
         DamageSource hit = helper.getLevel().damageSources().playerAttack(player);
         DamageSource fall = helper.getLevel().damageSources().fall();
         helper.assertTrue(cow.isInvulnerableTo(hit) && !cow.isInvulnerableTo(fall), "the cow is locked for the player alone");
         int asked = 20_000;
-        report.append("damage_check_ns\t").append(fmt(median(5, () -> repeat(asked, () -> sink = cow.isInvulnerableTo(hit)))
-                * 1_000_000.0 / asked)).append("\n");
-        report.append("damage_without_player_ns\t").append(fmt(median(5, () -> repeat(asked, () -> sink = cow.isInvulnerableTo(fall)))
-                * 1_000_000.0 / asked)).append("\n");
-        report.append("spawn_check_ns\t").append(fmt(median(5, () -> repeat(asked,
-                () -> sink = EntityHandler.refusesSpawn(player, EntityType.COW))) * 1_000_000.0 / asked)).append("\n");
+        report.add("damage_check_ns", median(5, () -> repeat(asked, () -> sink = cow.isInvulnerableTo(hit)))
+                * 1_000_000.0 / asked);
+        report.add("damage_without_player_ns", median(5, () -> repeat(asked, () -> sink = cow.isInvulnerableTo(fall)))
+                * 1_000_000.0 / asked);
+        report.add("spawn_check_ns", median(5, () -> repeat(asked,
+                () -> sink = EntityHandler.refusesSpawn(player, EntityType.COW))) * 1_000_000.0 / asked);
 
         LootContext context = new LootContext.Builder(new LootParams.Builder(helper.getLevel())
                 .withParameter(LootContextParams.ORIGIN, player.position())
@@ -250,12 +236,12 @@ public class PerfGameTests {
         LockedLootModifier modifier = new LockedLootModifier(new LootItemCondition[0]);
         ItemStack locked = new ItemStack(BuiltInRegistries.ITEM.get(PROBE));
         int rolls = 2_000;
-        report.append("loot_roll_us\t").append(fmt(median(5, () -> repeat(rolls, () -> {
+        report.add("loot_roll_us", median(5, () -> repeat(rolls, () -> {
             ObjectArrayList<ItemStack> loot = new ObjectArrayList<>(Collections.nCopies(27, locked));
             if (!modifier.apply(loot, context).isEmpty()) {
                 throw new IllegalStateException("a locked stack stayed in the loot");
             }
-        })) * 1_000.0 / rolls)).append("\n");
+        })) * 1_000.0 / rolls);
         cow.discard();
     }
 
@@ -266,47 +252,44 @@ public class PerfGameTests {
     }
 
     /**
-     * Milliseconds, microseconds, nanoseconds or KiB, as the name says. At least ten times what a laptop needs, for
-     * the slow and busy machines of CI: these catch work that explodes, not work that doubles. {@code craft_miss_us} and
-     * {@code reload_ms} have none, because they are mostly the game's own work.
+     * Times: 2.5 times the slowest of three runs, see {@link PerfRows}. {@code craft_miss_us} and {@code reload_ms}
+     * have none, because they are mostly the game's own work.
      */
     private static final Map<String, Double> LIMITS = Map.ofEntries(
-            Map.entry("login_ms", 2_000.0),
-            Map.entry("index_encode_ms", 500.0),
-            Map.entry("pickup_ns", 200_000.0),
-            Map.entry("audit_us", 1_000.0),
-            Map.entry("add_stage_ms", 100.0),
-            Map.entry("remove_stage_ms", 100.0),
-            Map.entry("rebuild_ms", 1_000.0),
-            Map.entry("recipe_hash_us", 50.0),
-            Map.entry("stage_change_ms", 10.0),
-            Map.entry("lookup_ns", 10_000.0),
-            Map.entry("damage_check_ns", 50_000.0),
-            Map.entry("damage_without_player_ns", 10_000.0),
-            Map.entry("spawn_check_ns", 20_000.0),
-            Map.entry("loot_roll_us", 500.0),
-            Map.entry("party_add_ms", 100.0),
-            Map.entry("party_remove_ms", 100.0),
-            Map.entry("party_change_ms", 20.0),
+            Map.entry("login_ms", 38.0),
+            Map.entry("index_encode_ms", 19.0),
+            Map.entry("pickup_ns", 6_000.0),
+            Map.entry("audit_us", 50.0),
+            Map.entry("add_stage_ms", 0.03),
+            Map.entry("remove_stage_ms", 0.08),
+            Map.entry("rebuild_ms", 31.0),
+            Map.entry("recipe_hash_us", 3.8),
+            Map.entry("stage_change_ms", 0.08),
+            Map.entry("lookup_ns", 420.0),
+            Map.entry("damage_check_ns", 1_700.0),
+            Map.entry("damage_without_player_ns", 800.0),
+            Map.entry("spawn_check_ns", 240.0),
+            Map.entry("loot_roll_us", 25.0),
+            Map.entry("party_add_ms", 0.22),
+            Map.entry("party_remove_ms", 0.18),
+            Map.entry("party_change_ms", 1.2),
             // These do not depend on the machine: a stage change never sends the lock list.
             Map.entry("party_change_index_payloads", 0.0),
-            Map.entry("party_change_kib", 2.0),
+            Map.entry("party_change_kib", 1.0),
             Map.entry("migrate40_index_payloads", 0.0));
 
-    /** Empty when every number is under its limit. */
-    private static String tooSlow(String measured) {
-        List<String> slow = new ArrayList<>();
-        Set<String> missing = new HashSet<>(LIMITS.keySet());
-        for (String line : measured.lines().toList()) {
-            String name = line.substring(0, line.indexOf('\t'));
-            double value = Double.parseDouble(line.substring(name.length() + 1));
-            missing.remove(name);
-            if (LIMITS.containsKey(name) && value > LIMITS.get(name)) {
-                slow.add(name + " " + value + " > " + LIMITS.get(name));
-            }
+    /** A stage that locks 1 500 items. The median of some times each way. */
+    private static void addAndRemove(ServerPlayer player, PerfRows report, String add, String remove) {
+        double[] added = new double[9];
+        double[] removed = new double[added.length];
+        for (int i = 0; i < added.length; i++) {
+            added[i] = ms(time(() -> ChaptersAPI.addStage(player, BULK)));
+            removed[i] = ms(time(() -> ChaptersAPI.removeStage(player, BULK)));
         }
-        missing.forEach(name -> slow.add(name + " was not measured"));
-        return slow.isEmpty() ? "" : "over the limit: " + String.join(", ", slow);
+        Arrays.sort(added);
+        Arrays.sort(removed);
+        report.add(add, added[added.length / 2]);
+        report.add(remove, removed[removed.length / 2]);
     }
 
     private static final int PERF_STAGES = 40;
@@ -380,9 +363,5 @@ public class PerfGameTests {
 
     private static double usPer(long nanos, int ops) {
         return nanos / 1_000.0 / ops;
-    }
-
-    private static String fmt(double value) {
-        return String.format(java.util.Locale.ROOT, "%.3f", value);
     }
 }

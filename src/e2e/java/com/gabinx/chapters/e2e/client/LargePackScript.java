@@ -6,12 +6,14 @@ import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
 import com.gabinx.chapters.compat.rei.ChaptersReiView;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.perf.MachineSpeed;
 import com.gabinx.chapters.stage.ClientStageIndices;
 import com.gabinx.chapters.stage.RegistryContentCatalog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.function.BiPredicate;
@@ -29,9 +31,8 @@ import static com.gabinx.chapters.e2e.client.WorldTrips.rejoin;
 
 /**
  * How long the recipe viewer takes to follow the locks of a pack that locks 20 000 items and more: every item and fluid
- * of the game and of the mods in the run. The times are {@code timing.large} rows. Each has a limit that fails the run,
- * several times what a CI machine without a graphics card should need: it catches work that grows with items × recipes,
- * not one that doubles.
+ * of the game and of the mods in the run. The times are {@code timing.large} rows. Each has limits that fail the run: 2.5
+ * times the slowest of three runs, and more on a slower machine. {@code wiki/Performance.md} explains it.
  */
 final class LargePackScript {
     private static final int TIMEOUT_TICKS = 6000;
@@ -41,14 +42,24 @@ final class LargePackScript {
      *
      * @param crafting      whether a crafting recipe with this output shows. Its result is read from the recipe
      * @param smithing      the same for a smithing recipe. JEI has to build its layout to know the result
-     * @param oneCallLimit  the limit of every row, in milliseconds, for a viewer that does it all in one call whatever
-     *                      changed; 0 for JEI, which has its own for each row
+     * @param oneCall       the limit of every row for a viewer that does it all in one call whatever changed; {@code null}
+     *                      for JEI, which has its own for each row
      */
     private record Viewer(String name, Predicate<Item> visible, BooleanSupplier settled, Supplier<ViewerWork> lastWork,
-            BiPredicate<ResourceLocation, Item> crafting, BiPredicate<ResourceLocation, Item> smithing, int oneCallLimit) {
+            BiPredicate<ResourceLocation, Item> crafting, BiPredicate<ResourceLocation, Item> smithing, @Nullable Limit oneCall) {
         boolean isJei() {
-            return oneCallLimit == 0;
+            return oneCall == null;
         }
+    }
+
+    /**
+     * In milliseconds, on the machine of {@link MachineSpeed}.
+     *
+     * @param work    of the render thread
+     * @param longest of it in one go: the freeze that a player could feel
+     * @param total   until everything shows
+     */
+    private record Limit(int work, int longest, int total) {
     }
 
     /** The last work of the viewer before the change that is being timed. */
@@ -59,17 +70,17 @@ final class LargePackScript {
 
     private static Viewer emi() {
         return new Viewer("emi", EmiProbes::itemVisible, EmiProbes::ready, ChaptersEmiView::lastWork,
-                EmiProbes::recipeVisible, EmiProbes::recipeVisible, 250);
+                EmiProbes::recipeVisible, EmiProbes::recipeVisible, new Limit(40, 40, 40));
     }
 
     private static Viewer rei() {
         return new Viewer("rei", ReiProbes::itemVisible, ReiProbes::ready, ChaptersReiView::lastWork,
-                ReiProbes::recipeVisible, ReiProbes::recipeVisible, 500);
+                ReiProbes::recipeVisible, ReiProbes::recipeVisible, new Limit(120, 120, 120));
     }
 
     private static Viewer jei() {
         return new Viewer("jei", JeiProbes::itemVisible, () -> !ChaptersJeiModPlugin.hasPendingOutputs(),
-                ChaptersJeiModPlugin::lastWork, JeiProbes::craftingRecipeVisible, JeiProbes::smithingRecipeVisible, 0);
+                ChaptersJeiModPlugin::lastWork, JeiProbes::craftingRecipeVisible, JeiProbes::smithingRecipeVisible, null);
     }
 
     static void build(boolean emi, boolean rei) {
@@ -81,73 +92,76 @@ final class LargePackScript {
         until(prefix + ".ready", () -> viewer.settled.getAsBoolean() && viewer.lastWork.get() != null, TIMEOUT_TICKS,
                 "the viewer should follow the locks after the first login");
         step(() -> content(prefix));
-        limits(viewer, prefix + ".first-login", 5_000, 12_000);
+        step(() -> ViewerTiming.report(prefix + ".machine", String.format(Locale.ROOT,
+                "The limits are multiplied by %.2f, the speed of this machine", MachineSpeed.factor())));
+        limits(viewer, prefix + ".first-login", new Limit(1_300, 110, 4_300));
         if (viewer.isJei()) {
-            jeiChecks(prefix + ".first-login-checks", 800, 8_000);
+            jeiChecks(prefix + ".first-login-checks", new Limit(300, 45, 3_800));
         }
         check(prefix + ".hidden", () -> !viewer.visible.test(one) && !viewer.visible.test(other),
                 "locked items should be hidden");
         check(prefix + ".recipes-hidden", () -> recipesHidden(viewer, one, other), "recipes of locked items should be hidden");
 
         change(viewer, prefix + ".one-unlock", "chapters add @s chapters:e2e_large_one",
-                () -> viewer.visible.test(one), 100, 100);
+                () -> viewer.visible.test(one), new Limit(13, 13, 13));
         check(prefix + ".one-shown", () -> !viewer.visible.test(other), "the other items should stay hidden");
         change(viewer, prefix + ".one-relock", "chapters remove @s chapters:e2e_large_one",
-                () -> !viewer.visible.test(one), 100, 100);
+                () -> !viewer.visible.test(one), new Limit(26, 26, 26));
 
         change(viewer, prefix + ".all-unlock", "chapters add @s chapters:e2e_large",
-                () -> viewer.visible.test(one) && viewer.visible.test(other), 1_000, 5_000);
+                () -> viewer.visible.test(one) && viewer.visible.test(other), new Limit(410, 40, 1_900));
         check(prefix + ".recipes-shown", () -> recipesShown(viewer, one, other), "recipes of unlocked items should be back");
         change(viewer, prefix + ".all-relock", "chapters remove @s chapters:e2e_large",
-                () -> !viewer.visible.test(one) && !viewer.visible.test(other), 1_600, 2_000);
+                () -> !viewer.visible.test(one) && !viewer.visible.test(other), new Limit(450, 48, 2_000));
 
         step(() -> before = viewer.lastWork.get());
         rejoin(prefix + ".rejoin");
         until(prefix + ".second-login-done", () -> viewer.settled.getAsBoolean() && viewer.lastWork.get() != null
                 && viewer.lastWork.get() != before && !viewer.visible.test(one), TIMEOUT_TICKS,
                 "the viewer should follow the locks after the second login");
-        limits(viewer, prefix + ".second-login", 4_000, 6_500);
+        limits(viewer, prefix + ".second-login", new Limit(520, 67, 1_200));
         if (viewer.isJei()) {
-            jeiChecks(prefix + ".second-login-checks", 250, 2_600);
+            jeiChecks(prefix + ".second-login-checks", new Limit(80, 45, 880));
         }
         check(prefix + ".recipes-hidden-again", () -> recipesHidden(viewer, one, other),
                 "recipes of locked items should be hidden after the second login");
     }
 
-    private static void change(Viewer viewer, String id, String command, BooleanSupplier done, int workLimit, int totalLimit) {
+    private static void change(Viewer viewer, String id, String command, BooleanSupplier done, Limit jei) {
         step(() -> before = viewer.lastWork.get());
         command(command);
         until(id + "-done", () -> done.getAsBoolean() && viewer.settled.getAsBoolean() && viewer.lastWork.get() != before,
                 TIMEOUT_TICKS, "the viewer should follow the change");
-        limits(viewer, id, workLimit, totalLimit);
+        limits(viewer, id, jei);
     }
 
-    /** Both times must stay under their limit, in milliseconds. The two given are for JEI. */
-    private static void limits(Viewer viewer, String id, int workLimit, int totalLimit) {
-        step(() -> limits(viewer.lastWork.get(), id, viewer.isJei() ? workLimit : viewer.oneCallLimit,
-                viewer.isJei() ? totalLimit : viewer.oneCallLimit));
+    private static void limits(Viewer viewer, String id, Limit jei) {
+        step(() -> limits(viewer.lastWork.get(), id, viewer.isJei() ? jei : viewer.oneCall));
     }
 
     /** The recipes that no JEI category lists, searched item by item after the pass. */
-    private static void jeiChecks(String id, int workLimit, int totalLimit) {
+    private static void jeiChecks(String id, Limit limit) {
         until(id + "-done", () -> !ChaptersJeiModPlugin.hasPendingChecks() && ChaptersJeiModPlugin.lastCheck() != null,
                 TIMEOUT_TICKS, "JEI should have been asked about every locked item");
         step(() -> {
             ViewerWork work = ChaptersJeiModPlugin.lastCheck();
             if (work != null) {
-                limits(work, id, workLimit, totalLimit);
+                limits(work, id, limit);
             }
         });
     }
 
-    private static void limits(ViewerWork work, String id, int workLimit, int totalLimit) {
+    private static void limits(ViewerWork work, String id, Limit limit) {
+        double factor = MachineSpeed.factor();
         double workMillis = work.workNanos() / 1e6;
+        double longestMillis = work.longestNanos() / 1e6;
         double totalMillis = work.totalNanos() / 1e6;
         ViewerTiming.report(id, String.format(Locale.ROOT,
-                "%.1f ms of work (limit %d), at most %.1f ms in one go, %.1f ms in all (limit %d)",
-                workMillis, workLimit, work.longestNanos() / 1e6, totalMillis, totalLimit));
-        row(id + ".limit", workMillis <= workLimit && totalMillis <= totalLimit,
-                workMillis <= workLimit && totalMillis <= totalLimit ? "" : "slower than the limit");
+                "%.1f ms of work (limit %.0f), at most %.1f ms in one go (limit %.0f), %.1f ms in all (limit %.0f)",
+                workMillis, factor * limit.work, longestMillis, factor * limit.longest, totalMillis, factor * limit.total));
+        boolean met = workMillis <= factor * limit.work && longestMillis <= factor * limit.longest
+                && totalMillis <= factor * limit.total;
+        row(id + ".limit", met, met ? "" : "slower than the limit");
     }
 
     /** How large the pack is: read here, so that the wiki does not have to guess. */

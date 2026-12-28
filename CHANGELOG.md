@@ -33,6 +33,10 @@ Client and server need this same version: the lock list is sent in a new way.
 ## Roughly Enough Items
 - **REI is the third recipe viewer**, next to JEI and EMI: locked items, fluids and recipes are hidden, and come back with the stage, without a REI reload. A lock on one potion or one enchanted book hides that stack only. It needs REI 16.0.754 or later. What can still show is in [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 
+## Just Enough Items
+- **No more freeze at login**: on a pack with 20 000 locked items, they leave JEI over several frames. Before, one frame took 0.2 to 0.5 s.
+- **One potion, one enchanted book**: a lock on some stacks of an item now hides these stacks and their recipes in JEI too, like in REI.
+
 ## Closed ways around a lock
 - **Mekanism machines**: they refuse a locked recipe, or one that makes a locked item, fluid or chemical, for the player who placed them. Factories, the Thermal Evaporation Plant, the Robit and the Formulaic Assemblicator too. Machines from before this version follow their Mekanism owner, so they are locked as well.
 - **Create machines**: the same for mixing, compacting, pressing, crushing, milling, cutting, deploying, filling, emptying, the fan, mechanical crafting and sequenced assembly, and for casings and sandpaper by hand. Create machines placed before this version are not locked. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits) for what stays open.

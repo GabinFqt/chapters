@@ -73,11 +73,6 @@ repositories {
             includeGroup("dev.architectury")
         }
     }
-    maven("https://api.modrinth.com/maven") {
-        content {
-            includeGroup("maven.modrinth")
-        }
-    }
     maven("https://maven.ftb.dev/releases") {
         content {
             includeGroup("dev.ftb.mods")
@@ -92,6 +87,9 @@ val e2eSourceSet = sourceSets.create("e2e") {
     compileClasspath += sourceSets.main.get().output
     runtimeClasspath += sourceSets.main.get().output
 }
+
+// MachineSpeed, by which the time limits of the unit benchmark and of the game benchmarks follow the machine.
+listOf(sourceSets.test.get(), e2eSourceSet).forEach { it.java.srcDir("src/speed/java") }
 
 // Big datapack used only by the perf runs. Kept out of the normal GameTest and client runs.
 val generateE2ePerfPack = tasks.register("generateE2ePerfPack") {

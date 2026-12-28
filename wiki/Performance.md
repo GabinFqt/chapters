@@ -4,29 +4,31 @@ What Chapters costs on a large pack, and how it is measured. These numbers are f
 
 The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and 2 000 recipes, by 200 stages. The player owns half of the stages.
 
-| What | When it runs | Measured | The build fails above |
+| What | When it runs | Measured | The build fails above* |
 | --- | --- | --- | --- |
-| One lock check | Each pickup, craft, click, or use | 0.00003 ms (30 ns) | 0.001 ms |
-| The same for an item that needs five stages together (`withStages`) | Same | 0.0004 ms (360 ns) | 0.002 ms |
-| The same for a potion with ten locks on its `components`, none of which matches | Same | 0.0003 ms (270 ns) | 0.005 ms |
-| The same for a locked block | Each click or hit on a block, each block a player places or breaks | 0.00013 ms (130 ns) | 0.001 ms |
-| The same for a block in no stage | Same | 0.00004 ms (37 ns) | 0.0005 ms |
+| One lock check | Each pickup, craft, click, or use | 0.00003 ms (30 ns) | 0.000075 ms (75 ns) |
+| The same for an item that needs five stages together (`withStages`) | Same | 0.0002 to 0.0004 ms | 0.00095 ms |
+| The same for a potion with ten locks on its `components`, none of which matches | Same | 0.0003 ms (270 ns) | 0.00075 ms |
+| The same for a locked block | Each click or hit on a block, each block a player places or breaks | 0.00013 ms (130 ns) | 0.00023 ms |
+| The same for a block in no stage | Same | 0.00004 ms (37 ns) | 0.00009 ms |
 | Memory taken by one lock check | Same | 0 bytes | 100 bytes |
-| One check of an entity, with 2 000 locked types | Each hit, right click, or place where a mob would spawn | 0.00003 ms (33 ns) | 0.001 ms |
-| One loot roll of 27 stacks, half of them removed by `preventLoot` | A chest is opened for the first time, a mob dies | 0.0025 ms | 0.05 ms |
-| Reading the stages of an FTB team that owns 10 000 | Before a check on content that some stage lists | 0.00003 ms (34 ns) | 0.001 ms |
-| One lit furnace, output in no stage | Every tick | 0.00006 ms (61 ns) | 0.001 ms |
-| One lit furnace, output locked by a stage its owner has | Every tick | 0.0001 ms (107 ns) | 0.001 ms |
-| Inventory check, all 42 slots | Once per second for each player | 0.0012 ms | 0.1 ms |
-| Rebuild of all the locks | Server start, `/reload`, new script stages | 11 ms | 250 ms |
-| Preparing the lock list for clients | Once after each rebuild, on a server | 13 ms | 150 ms |
+| One check of an entity, with 2 000 locked types | Each hit, right click, or place where a mob would spawn | 0.00003 ms (33 ns) | 0.000075 ms |
+| One loot roll of 27 stacks, half of them removed by `preventLoot` | A chest is opened for the first time, a mob dies | 0.0025 ms | 0.005 ms |
+| Reading the stages of an FTB team that owns 10 000 | Before a check on content that some stage lists | 0.00003 ms (34 ns) | 0.000085 ms |
+| One lit furnace, output in no stage | Every tick | 0.00006 ms (61 ns) | 0.00016 ms |
+| One lit furnace, output locked by a stage its owner has | Every tick | 0.00006 ms (60 ns) | 0.00016 ms |
+| Inventory check, all 42 slots | Once per second for each player | 0.0012 ms | 0.0035 ms |
+| Rebuild of all the locks | Server start, `/reload`, new script stages | 11 ms | 28 ms |
+| Preparing the lock list for clients | Once after each rebuild, on a server | 13 ms | 33 ms |
 | Size of the lock list | See below | 317 KiB | 320 KiB |
-| Reading the lock list | On the client, when it arrives | 7 ms | 100 ms |
-| Reading the client's own copy | On the client, at login | 7 ms | 100 ms |
-| Finding what JEI, EMI and REI must hide | On the client, at each stage change | 1.4 ms | 25 ms |
-| Chapters' part of hiding the recipes of 20 000 items in JEI | On the client, at login, spread over ticks | 12 to 24 ms | 500 ms |
-| Chapters' part of showing them again | On the client, when all of them are unlocked, spread over ticks | 7 to 10 ms | 500 ms |
-| Same, one item unlocked and locked again | On the client, at a stage change | 0.001 ms | 10 ms |
+| Reading the lock list | On the client, when it arrives | 7 ms | 17 ms |
+| Reading the client's own copy | On the client, at login | 7 ms | 18 ms |
+| Finding what JEI, EMI and REI must hide | On the client, at each stage change | 1.4 ms | 3.7 ms |
+| Chapters' part of hiding the recipes of 20 000 items in JEI | On the client, at login, spread over ticks | 12 to 24 ms | 60 ms |
+| Chapters' part of showing them again | On the client, when all of them are unlocked, spread over ticks | 7 to 10 ms | 25 ms |
+| Same, one item unlocked and locked again | On the client, at a stage change | 0.001 ms | 0.02 ms |
+
+\* On the machine of the measures. The limits of the times grow on a slower one: see [How it is measured](#how-it-is-measured).
 
 A server tick lasts 50 ms. A lock check, a team read and a furnace tick are a few lookups in tables, so they do not get slower with more locks or more stages.
 
@@ -63,9 +65,9 @@ The client keeps its last 8 lists in `chapters/lock-index-cache` in the game fol
 
 ## Recipe viewers on a large pack
 
-**Items** leave JEI at once, in one call. Unlocked items come back 1 000 per tick.
+**Items and recipes** leave JEI and come back in slices of 8 ms per client tick, so the game does not freeze. A tick lasts 50 ms: 100 ms of work takes about 0.6 s to show. Items go first, 256 or more in one call: Chapters times each call and makes the next one as long as the time that is left.
 
-**Recipes** are hidden and shown in slices of 8 ms per client tick, so the game does not freeze. A tick lasts 50 ms: 100 ms of work takes about 0.6 s to show. How they are found depends on how many locks changed:
+**Recipes**: how they are found depends on how many locks changed:
 
 - **A few**, as in a normal stage change: Chapters asks JEI for the recipes of each item.
 - **Many**, as at login: Chapters reads the outputs of every recipe once. The time follows the number of recipes, not items × lookups. Crafting, smelting and stonecutting recipes tell their result at once. For any other recipe, JEI has to build its page, which is the slow part.
@@ -84,22 +86,24 @@ At the **next login**, JEI has forgotten everything too, so the recipes must be 
 
 Three client runs do this on every push, one with each recipe viewer. Their pack locks every item and fluid of the game and of the mods in the run: 20 000 items of a test mod and all the vanilla ones. It has 20 000 recipes that make them, half crafting and half smithing, and 2 000 locked recipe ids. The run fails when one of these limits is passed.
 
-Each cell has the measured time, then the limit. *Work* is the time taken from the render thread, *in all* is until everything shows.
+Each cell has the slowest of three runs, then the limit. *Work* is the time taken from the render thread, *longest* is the most of it in one frame, *in all* is until everything shows.
 
-| Row of the report | What happens | JEI, work | JEI, in all | EMI, in one call | REI, in one call |
-| --- | --- | --- | --- | --- | --- |
-| `first-login` | A new world | 1 017 ms (5 s) | 2.3 s (12 s) | 20 ms (250 ms) | 42 ms (500 ms) |
-| `first-login-checks` | The recipes that are in no category, after `first-login` | 164 ms (0.8 s) | 1.7 s (8 s) | | |
-| `second-login` | The same world again | 806 ms (4 s) | 1.3 s (6.5 s) | 13 ms (250 ms) | 38 ms (500 ms) |
-| `second-login-checks` | The same after `second-login` | 48 ms (0.25 s) | 0.5 s (2.6 s) | | |
-| `one-unlock` | A stage with one item | 3 ms (100 ms) | 3 ms (100 ms) | 14 ms (250 ms) | 42 ms (500 ms) |
-| `one-relock` | The same stage taken back | 14 ms (100 ms) | 14 ms (100 ms) | 13 ms (250 ms) | 25 ms (500 ms) |
-| `all-unlock` | A stage with everything | 205 ms (1 s) | 1.0 s (5 s) | 30 ms (250 ms) | 94 ms (500 ms) |
-| `all-relock` | The same stage taken back | 317 ms (1.6 s) | 0.4 s (2 s) | 14 ms (250 ms) | 37 ms (500 ms) |
+| Row of the report | What happens | JEI, work | JEI, longest | JEI, in all |
+| --- | --- | --- | --- | --- |
+| `first-login` | A new world | 512 ms (1 300) | 43 ms (110) | 1.7 s (4.3) |
+| `first-login-checks` | The recipes that are in no category, after `first-login` | 122 ms (300) | 18 ms (45) | 1.5 s (3.8) |
+| `second-login` | The same world again | 206 ms (520) | 27 ms (67) | 0.5 s (1.2) |
+| `second-login-checks` | The same after `second-login` | 32 ms (80) | 5 ms (45) | 0.35 s (0.88) |
+| `one-unlock` | A stage with one item | 5 ms (13) | 5 ms (13) | 5 ms (13) |
+| `one-relock` | The same stage taken back | 10 ms (26) | 10 ms (26) | 10 ms (26) |
+| `all-unlock` | A stage with everything | 165 ms (410) | 16 ms (40) | 0.8 s (1.9) |
+| `all-relock` | The same stage taken back | 179 ms (450) | 19 ms (48) | 0.8 s (2.0) |
 
-In JEI, one frame is longer than the others: the one where all 21 347 items leave its list. It took 417 ms at the first login, 318 ms at the second one and 272 ms for `all-relock`.
+EMI and REI do it all in one call, so they have one limit for every row: 40 ms for EMI, whose slowest row took 16 ms, and 120 ms for REI, whose slowest took 48 ms.
 
-These are the times of one run for each viewer, on December 28, 2026, with 21 347 locked items, 21 299 recipes and 2 001 locked recipe ids. The machine is the standard `ubuntu-latest` runner of GitHub: 4 virtual CPUs and no graphics card, so expect better on a player's computer. The limits are about five times higher, because the time of these machines changes from one run to the next.
+A frame is longer than 8 ms when JEI needs that long to answer one question, mostly at the first login, before Java has optimized the code. Before items left in slices, all of them went in one frame: 190 ms on this machine, 0.3 to 0.5 s on the machines of GitHub.
+
+These are the times of an Apple M1 Max on December 28, 2026, with 21 347 locked items, 21 299 recipes and 2 001 locked recipe ids, while other builds ran on it.
 
 To read the times of the last push, open a run of the **Build** workflow on GitHub: they are on its page, under `client-large`. The full names are `timing.large.jei.first-login`, `timing.large.emi.first-login`, `timing.large.rei.first-login` and so on.
 
@@ -107,13 +111,32 @@ Before Chapters 1.10, JEI was asked about each locked item. The same workflow th
 
 ## On a running server
 
-`PerfGameTests` runs on every push too, on a real server with 2 000 items, 60 stages, 5 000 recipes and an FTB party. It covers what the table above leaves out: a whole login, a pickup, a hit, a chest, a stage change with what it sends, an inventory check with the slots read from the player. On an Apple M1 Max: 16 ms for a login, 0.002 ms for a pickup, 0.02 ms for an inventory check, 0.02 ms for a stage change, 0.14 ms for one in a party of two. For the world: 0.0005 ms to ask whether a locked cow can be hurt by the player, of which 0.00035 ms is the game itself, 0.00007 ms for a spawn attempt, and 0.007 ms to take 27 locked stacks out of a chest. The limits are at least ten times higher. The numbers of each push are on the page of the run, under `server-performance`.
+`PerfGameTests` runs on every push too, on a real server with 2 000 items, 60 stages, 5 000 recipes and an FTB party. It covers what the table above leaves out: a whole login, a pickup, a hit, a chest, a stage change with what it sends, an inventory check with the slots read from the player. The slowest of three runs on an Apple M1 Max: 15 ms for a login, 0.0024 ms for a pickup, 0.02 ms for an inventory check, 0.03 ms for a stage change, 0.1 to 0.5 ms for one in a party of two. For the world: 0.0007 ms to ask whether a locked cow can be hurt by the player, of which half is the game itself, 0.0001 ms for a spawn attempt, and 0.01 ms to take 27 locked stacks out of a chest.
 
-Run it yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv`.
+`ManyPlayersPerfGameTests` puts **100 players** on that server, all in one FTB party, with full inventories of items that a stage locks and that they have unlocked:
+
+| What | Measured | Limit |
+| --- | --- | --- |
+| Asking whether a player has a stage | 0.0002 ms | 0.0005 ms |
+| Everything Chapters does for the 100 players in the 20 ticks of a second, the inventory checks included | 1.2 ms | 2.9 ms |
+| Giving a stage to the party of 100: saving it, telling everybody, checking every inventory | 1.4 ms | 3.6 ms |
+| Messages sent for that | 100, one for each player | 100 |
+
+So 100 players cost about 0.06 ms per tick, 0.1 % of a tick. The players are simulated: nothing crosses a network, and they do not move.
+
+Run both yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv` and `run-perf/perf-players.tsv`, and those of each push are on the page of the run, under `server-performance`.
 
 ## How it is measured
 
-`PerformanceTest` runs in every build, on every push. Each time is the median of 25 runs, after 25 runs to warm up. The numbers above come from an Apple M1 Max with Java 21, on December 28, 2026. The time limits are far above them because the machines that build the mod are slower and busy. They catch a cost that explodes, not one that doubles. Size and memory do not depend on the machine, so their limits are close.
+`PerformanceTest` runs in every build, on every push. Each time is the median of 25 runs after a warm-up, and the best of three such medians. The numbers above come from an Apple M1 Max with Java 21, on December 28, 2026.
+
+**How a limit is chosen**, for all the benchmarks of this page:
+
+1. Run the benchmark three times on that machine, and take the slowest.
+2. The limit is 2.5 times that. Size, memory and messages do not depend on the machine, so their limits are close to what was measured.
+3. A slower machine gets a higher limit. `MachineSpeed` times a fixed piece of work that Chapters cannot slow down (a table of 20 000 ids, looked up and sorted) before the limits are checked. When that takes twice as long as on the machine of the measures, the limits of the times are twice as high. They are never lower.
+
+A cost that triples fails everywhere, and one that doubles fails wherever the runs are close to the slowest one. To change a limit after a change that costs more on purpose, do the three steps again.
 
 Run it yourself with `./gradlew test --tests '*PerformanceTest'`. The table is written to `build/perf/performance.md`.
 
@@ -122,5 +145,5 @@ Run it yourself with `./gradlew test --tests '*PerformanceTest'`. The table is w
 - **JEI, EMI and REI in a real pack of 400 mods.** The large client runs have one test mod and simple recipes. The pages of some mods are slower to build.
 - **Recipe pages while many recipes are hidden**: how fast JEI, EMI or REI opens them.
 - **The first run after the game starts.** Java is slower until it has run the code a few times. In a larger test pack, the first search for what to hide took about 10 ms, and the next ones 3 to 5 ms.
-- **What surrounds a check in the game**: finding the player's team in FTB Teams, reading the slots, finding the owner of a furnace, and the time that Minecraft and other mods take in the same action. The table at the top is about the decision alone. The server run includes part of this, with one or two players.
+- **What surrounds a check in the game**: finding the player's team in FTB Teams, reading the slots, finding the owner of a furnace, and the time that Minecraft and other mods take in the same action. The table at the top is about the decision alone. The server runs include part of this.
 - **The network itself.** The size is before Minecraft compresses it.

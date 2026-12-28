@@ -121,7 +121,7 @@ From 1.10. Add `components` or `predicates` to an entry, and it locks only the s
 
 Both are written as in the item predicate of a vanilla advancement or loot table. `components` asks for exactly that value. `predicates` asks for a part of it, such as one enchantment at any level. With both, a stack must match both. The `id` can be a `#tag` or an `@mod`.
 
-An entry without them, in any stage, still locks the whole item. JEI does not hide such stacks: see [[Limits]].
+An entry without them, in any stage, still locks the whole item. JEI, EMI and REI hide these stacks only: see [[Limits]].
 
 ### Several stages together
 

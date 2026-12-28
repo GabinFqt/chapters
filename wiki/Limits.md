@@ -196,15 +196,15 @@ Hidden when `hideInViewers` is on and the player has none of the stages that lis
 - Every recipe that shows a hidden item, fluid, or chemical as an output, in any JEI category. A by-product counts
 - Any recipe whose id you locked
 
-The items disappear at once. Their recipes follow over the next client ticks, so that the recipe search does not stop the game in a pack that locks thousands of items. [[Performance]] says how long it takes. When more than a thousand items are unlocked together, they also come back over some ticks.
+A few items disappear at once. In a pack that locks thousands of them, the items and then their recipes leave over the next client ticks, so that the game does not freeze, and come back the same way. [[Performance]] says how long it takes.
 
-Some mods give JEI a recipe only when it is asked about one precise item, and not in the list of their category. When thousands of items are locked at once, as at login, such a recipe is hidden a little later than the others: Chapters asks those mods about each item once the rest is done. With 21 000 locked items this took 1.7 s more at the first login and 0.5 s at the next one, and the test run fails above 8 s and 2.6 s ([[Performance]] has the details). A mod that is slow to answer makes it longer. Until then, a player can find that recipe from a stack of the locked item that they see elsewhere.
+Some mods give JEI a recipe only when it is asked about one precise item, and not in the list of their category. When thousands of items are locked at once, as at login, such a recipe is hidden a little later than the others: Chapters asks those mods about each item once the rest is done. With 21 000 locked items this took 1.5 s more at the first login and 0.4 s at the next one ([[Performance]] has the details). A mod that is slow to answer makes it longer. Until then, a player can find that recipe from a stack of the locked item that they see elsewhere.
 
 When the player gains a stage that lists the content, JEI shows it again. A recipe with several hidden outputs comes back when the last one is unlocked. Chapters only shows again what it hid itself: a recipe or an item removed from JEI by KubeJS or by another mod stays hidden. Chapters does not keep something hidden after that unlock, even if the stage was defined with `hideInViewers: false`.
 
 While still locked, JEI hides the content if **at least one** of its stages has `hideInViewers: true`. A stage with `hideInViewers: false` leaves it on screen and can still block pickup or crafting.
 
-A lock on **some stacks** of an item (`components`, `predicates`) does not hide them in JEI. EMI hides the stacks, and keeps the recipes that make them. REI hides both. The player still cannot pick them up, keep them or use them.
+A lock on **some stacks** of an item (`components`, `predicates`) hides them, and the recipes that make them, in JEI and in REI. EMI hides the stacks, and keeps the recipes that make them. The player still cannot pick them up, keep them or use them.
 
 If JEI shows a locked item, or the reverse, after a `/chapters reload`, reconnect, or toggle `/chapters add` and `remove` once. See [[Troubleshooting]].
 

@@ -1,6 +1,7 @@
 package com.gabinx.chapters.compat.ftb;
 
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.ChaptersRegistries;
 import com.gabinx.chapters.logic.StageAccounts;
 import com.gabinx.chapters.network.StageSync;
@@ -13,6 +14,7 @@ import dev.ftb.mods.ftbteams.api.event.PlayerJoinedPartyTeamEvent;
 import dev.ftb.mods.ftbteams.api.event.PlayerLeftPartyTeamEvent;
 import dev.ftb.mods.ftbteams.api.event.PlayerLoggedInAfterTeamEvent;
 import dev.ftb.mods.ftbteams.api.event.TeamEvent;
+import dev.ftb.mods.ftbteams.api.event.TeamManagerEvent;
 import dev.ftb.mods.ftbteams.api.event.TeamPropertiesChangedEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -34,6 +36,7 @@ final class FtbTeamsListeners {
     }
 
     static void register() {
+        TeamManagerEvent.DESTROYED.register(event -> FtbTeamsBridge.forgetAllParsed());
         TeamEvent.PROPERTIES_CHANGED.register(FtbTeamsListeners::onPropertiesChanged);
         TeamEvent.PLAYER_CHANGED.register(FtbTeamsListeners::onPlayerChangedTeam);
         TeamEvent.PLAYER_JOINED_PARTY.register(FtbTeamsListeners::onJoinedParty);
@@ -43,11 +46,13 @@ final class FtbTeamsListeners {
     }
 
     private static void onPropertiesChanged(TeamPropertiesChangedEvent event) {
-        if (!TeamStageOwnership.isOn()) {
-            return;
-        }
         Team team = event.getTeam();
         if (team == null || team.isClientTeam()) {
+            return;
+        }
+        // Also while the option is off: it can be turned on later.
+        FtbTeamsBridge.forgetParsed(team);
+        if (!TeamStageOwnership.isOn()) {
             return;
         }
         // The previous properties are no guide here: TeamStagesHelper edits the set before it copies them.
@@ -105,6 +110,7 @@ final class FtbTeamsListeners {
 
         FtbTeamsBridge.writeStageStrings(party, merged);
         if (player != null) {
+            FtbTeamsBridge.addToOwnTeam(player.getUUID(), toStrings(attachmentIds));
             player.setData(ChaptersRegistries.PLAYER_STAGES.get(), PlayerStages.empty());
         }
         Chapters.LOGGER.info(
@@ -116,8 +122,8 @@ final class FtbTeamsListeners {
     }
 
     /**
-     * Party leave: copy the party's stages onto the player's new personal team so they keep
-     * everything they had while in the party, but are no longer synced with the party afterward.
+     * Party leave: write what the player leaves with onto their personal team, no longer synced with the party. By
+     * default that is a copy of the party's stages; see {@link ChaptersConfig#keepPartyStagesOnLeave()}.
      */
     private static void onLeftParty(PlayerLeftPartyTeamEvent event) {
         if (!TeamStageOwnership.isOn()) {
@@ -128,12 +134,14 @@ final class FtbTeamsListeners {
         ServerPlayer player = event.getPlayer();
 
         Set<ResourceLocation> snapshot = StageAccounts.stagesAfterPartyLeave(
-                party != null ? toResourceLocations(FtbTeamsBridge.readStageStrings(party)) : Set.of()
+                party != null ? toResourceLocations(FtbTeamsBridge.readStageStrings(party)) : Set.of(),
+                personal != null ? toResourceLocations(FtbTeamsBridge.readStageStrings(personal)) : Set.of(),
+                ChaptersConfig.keepPartyStagesOnLeave()
         );
         if (personal != null && !personal.isClientTeam()) {
             FtbTeamsBridge.writeStageStrings(personal, toStrings(snapshot));
             Chapters.LOGGER.info(
-                    "Chapters: copied {} party stage(s) onto personal team {} after leave",
+                    "Chapters: {} party stage(s) stay on personal team {} after leave",
                     snapshot.size(),
                     personal.getShortName()
             );

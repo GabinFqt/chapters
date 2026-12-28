@@ -7,7 +7,9 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  */
 public final class ChaptersConfig {
     public static final ModConfigSpec.BooleanValue SYNC_WITH_FTB_TEAMS;
+    public static final ModConfigSpec.BooleanValue KEEP_PARTY_STAGES_ON_LEAVE;
     public static final ModConfigSpec.BooleanValue LOCK_MACHINES_BY_OWNER;
+    public static final ModConfigSpec.BooleanValue STRICT_LOADING;
     public static final ModConfigSpec SPEC;
 
     static {
@@ -21,6 +23,13 @@ public final class ChaptersConfig {
                         "Turning it off in an existing world does not copy team stages back to the players.",
                         "FTB Library / Quests Stage Reward and Stage Task still work either way.")
                 .define("syncWithFtbTeams", true);
+        KEEP_PARTY_STAGES_ON_LEAVE = builder
+                .comment(
+                        "When true (default), a player who leaves a party keeps a copy of all its stages. When false, they",
+                        "keep only the stages they had when they joined and those they were given themselves in the party",
+                        "(a Stage Reward they claimed, a command or a script on them). A stage given to the whole team stays",
+                        "with the party.")
+                .define("keepPartyStagesOnLeave", true);
         builder.pop();
         builder.push("machines");
         LOCK_MACHINES_BY_OWNER = builder
@@ -31,6 +40,13 @@ public final class ChaptersConfig {
                         "One entry can opt out with the preventStationCraft flag instead.")
                 .define("lockMachinesByOwner", true);
         builder.pop();
+        builder.push("loading");
+        STRICT_LOADING = builder
+                .comment(
+                        "When false (default), the server starts even if a stage file is broken or a lock could not be put in",
+                        "place, and tells the operators in chat when they log in. When true, it refuses to start instead.")
+                .define("strictLoading", false);
+        builder.pop();
         SPEC = builder.build();
     }
 
@@ -39,6 +55,14 @@ public final class ChaptersConfig {
 
     public static boolean syncWithFtbTeams() {
         return SYNC_WITH_FTB_TEAMS.get();
+    }
+
+    public static boolean keepPartyStagesOnLeave() {
+        return KEEP_PARTY_STAGES_ON_LEAVE.get();
+    }
+
+    public static boolean strictLoading() {
+        return STRICT_LOADING.get();
     }
 
     public static boolean lockMachinesByOwner() {

@@ -101,6 +101,40 @@ public class TeamGameTests {
         helper.succeed();
     }
 
+    /** With {@code keepPartyStagesOnLeave = false}: what B brought in and what B earned, not what A earned. */
+    @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
+    public static void party_leaveCanKeepOwnStagesOnly(GameTestHelper helper) {
+        teamsReady(helper);
+        ServerPlayer a = E2ePlayers.join(helper).player();
+        ServerPlayer b = E2ePlayers.join(helper).player();
+        E2eSupport.grant(b, E2eStages.PLANKS);
+        E2eSupport.grant(b, E2eStages.OR_A);
+        setPlayerFile(b, E2eStages.OR_B);
+        Team team = createParty(a);
+        join(helper, team, b);
+        E2eSupport.grant(a, E2eStages.FULL_PRISMARINE);
+        E2eSupport.grant(a, E2eStages.TEASE_QUARTZ);
+        // The party has it already: B claims the same Stage Reward second.
+        E2eSupport.grant(b, E2eStages.TEASE_QUARTZ);
+        E2eSupport.grant(b, E2eStages.USE);
+        E2eSupport.revoke(a, E2eStages.OR_A);
+
+        ChaptersConfig.KEEP_PARTY_STAGES_ON_LEAVE.set(false);
+        try {
+            leave(team, b.getUUID());
+        } finally {
+            ChaptersConfig.KEEP_PARTY_STAGES_ON_LEAVE.set(true);
+        }
+        helper.assertValueEqual(
+                ChaptersAPI.getStages(b),
+                Set.of(E2eStages.PLANKS, E2eStages.OR_B, E2eStages.TEASE_QUARTZ, E2eStages.USE),
+                "stages of B after leaving");
+        helper.assertTrue(
+                ChaptersAPI.hasStage(a, E2eStages.FULL_PRISMARINE) && ChaptersAPI.hasStage(a, E2eStages.PLANKS),
+                "the party should keep everything");
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
     public static void party_syncsFullPayloadNotDelta(GameTestHelper helper) {
         Party party = party(helper);

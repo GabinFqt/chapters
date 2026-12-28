@@ -48,20 +48,23 @@ public final class ServerState {
 
     /** One object per server, made when it is first asked for. Keep the part in a constant. */
     public static <T> Part<T> part(Supplier<T> make) {
-        return new Part<>(make);
+        return new Part<>(make, () -> current().parts);
     }
 
+    /** Also what {@link ClientState} uses, for its connection. */
     public static final class Part<T> {
         private final Supplier<T> make;
+        private final Supplier<Map<Part<?>, Object>> home;
 
-        private Part(Supplier<T> make) {
+        Part(Supplier<T> make, Supplier<Map<Part<?>, Object>> home) {
             this.make = make;
+            this.home = home;
         }
 
-        /** The one of the current server. Do not keep it. */
+        /** The one of the current server or connection. Do not keep it. */
         @SuppressWarnings("unchecked")
         public T get() {
-            Map<Part<?>, Object> parts = current().parts;
+            Map<Part<?>, Object> parts = home.get();
             Object value = parts.get(this);
             return (T) (value != null ? value : parts.computeIfAbsent(this, key -> make.get()));
         }

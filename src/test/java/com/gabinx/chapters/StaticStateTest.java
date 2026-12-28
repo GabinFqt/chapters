@@ -30,7 +30,7 @@ class StaticStateTest {
 
     private static final Map<String, String> ALLOWED = Map.ofEntries(
             Map.entry("ServerState.current", "the state of the server itself"),
-            Map.entry("ClientState.view", "the state of the connection itself"),
+            Map.entry("ClientState.current", "the state of the connection itself"),
             Map.entry("EffectiveStages.ownership", "plugged in while the mod is constructed"),
             Map.entry("StageChanges.effects", "plugged in while the mod is constructed"),
             Map.entry("StageManager.scriptedStages", "plugged in while the mod is constructed"),

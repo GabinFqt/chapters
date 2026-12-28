@@ -23,7 +23,8 @@
  * <b>What belongs to one server</b> is held by {@link com.gabinx.chapters.stage.ServerState}, which
  * {@code event.ServerStopHandler} drops as a whole. A class above the core keeps its part there with
  * {@link com.gabinx.chapters.stage.ServerState#part}, never in a static field: {@code StaticStateTest} fails on one it
- * does not know. What the client knows about its server is held the same way by {@code ClientState}. What belongs to one
+ * does not know. What the client knows about its server is held the same way by
+ * {@link com.gabinx.chapters.stage.ClientState}. What belongs to one
  * player goes when they leave, in {@code event.PlayerJoinHandler}.
  */
 package com.gabinx.chapters.stage;

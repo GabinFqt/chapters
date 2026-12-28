@@ -9,7 +9,7 @@
   "chapters.refused.travel": "You cannot enter this dimension yet: %s",
   "chapters.refused.place": "You cannot place this block yet: %s",
   "chapters.refused.break": "You cannot break this block yet: %s",
-  "chapters.refused.interact": "You cannot use this block yet: %s",
+  "chapters.refused.interact_block": "You cannot use this block yet: %s",
   "chapters.refused.screen": "You cannot open this screen yet: %s",
   "chapters.refused.ejected": "You were returned to the Overworld; this dimension is locked: %s",
   "chapters.item.returned": "You may hold these now, so here they are back: %s",

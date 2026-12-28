@@ -93,7 +93,7 @@ public final class LockMessages {
                 LockResolver.stagesUnlockingDimension(player, dimension));
     }
 
-    /** @param what {@code place}, {@code break} or {@code interact} */
+    /** @param what {@code place}, {@code break} or {@code interact_block} */
     private static void block(Player player, String what, Block block) {
         tell(player, what, block, block.getName(), LockResolver.stagesUnlockingBlock(player, block));
     }
@@ -107,7 +107,7 @@ public final class LockMessages {
     }
 
     public static void interact(Player player, Block block) {
-        block(player, "interact", block);
+        block(player, "interact_block", block);
     }
 
     /** @param title what the screen would have shown at its top */

@@ -5,18 +5,24 @@
   "plugin": "com.gabinx.chapters.mixin.ChaptersMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "AbstractArrowMixin",
     "AbstractContainerMenuMixin",
     "AbstractFurnaceBlockEntityMixin",
+    "BottleItemMixin",
     "BucketItemMixin",
     "CrafterBlockMixin",
     "CrafterMenuMixin",
     "CraftingMenuMixin",
     "FluidUtilMixin",
+    "ServerGamePacketListenerImplMixin",
     "SmithingMenuMixin",
     "StonecutterMenuMixin",
-    "compat.mekanism.ChemicalUtilsMixin"
+    "compat.mekanism.ChemicalInventorySlotMixin",
+    "compat.mekanism.ChemicalUtilsMixin",
+    "compat.mekanism.FluidUtilsMixin",
+    "compat.mekanism.PacketDropperUseMixin"
   ],
   "injectors": {
-    "defaultRequire": 1
+    "defaultRequire": 0
   }
 }

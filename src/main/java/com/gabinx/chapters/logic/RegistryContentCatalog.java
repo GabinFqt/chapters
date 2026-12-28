@@ -1,6 +1,5 @@
 package com.gabinx.chapters.logic;
 
-import com.gabinx.chapters.compat.mekanism.MekanismChemicalIndex;
 import com.gabinx.chapters.stage.StageDefinition;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -16,7 +15,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.LinkedHashSet;
@@ -24,7 +22,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * Production catalog backed by {@link BuiltInRegistries}, the running server, and Mekanism when present.
+ * Production catalog backed by {@link BuiltInRegistries}, the running server, and {@link ChemicalCatalog} for chemicals.
  */
 public final class RegistryContentCatalog implements ContentCatalog {
     public static final RegistryContentCatalog INSTANCE = new RegistryContentCatalog();
@@ -41,18 +39,24 @@ public final class RegistryContentCatalog implements ContentCatalog {
     private static final Lookup ITEMS = new InRegistry<>(BuiltInRegistries.ITEM, BuiltInRegistries.ITEM::getKey);
     private static final Lookup FLUIDS = new InRegistry<>(BuiltInRegistries.FLUID,
             fluid -> fluid == Fluids.EMPTY ? null : StageDefinition.fluidKindRegistryKey(fluid));
-    private static final Lookup CHEMICALS = new Chemicals();
     private static final Lookup RECIPES = new Recipes();
     private static final Lookup DIMENSIONS = new Dimensions();
+
+    private Lookup chemicals = new Chemicals(ChemicalCatalog.NONE);
 
     private RegistryContentCatalog() {
     }
 
-    private static Lookup lookup(ContentKind kind) {
+    /** Called once while the mod is constructed. */
+    public void useChemicals(ChemicalCatalog next) {
+        chemicals = new Chemicals(next);
+    }
+
+    private Lookup lookup(ContentKind kind) {
         return switch (kind) {
             case ITEM -> ITEMS;
             case FLUID -> FLUIDS;
-            case CHEMICAL -> CHEMICALS;
+            case CHEMICAL -> chemicals;
             case RECIPE -> RECIPES;
             case DIMENSION -> DIMENSIONS;
         };
@@ -119,26 +123,21 @@ public final class RegistryContentCatalog implements ContentCatalog {
         }
     }
 
-    /** Names {@link MekanismChemicalIndex} only behind the mod check, so its classes load only with Mekanism. */
-    private static final class Chemicals implements Lookup {
+    private record Chemicals(ChemicalCatalog source) implements Lookup {
         @Override
         public Set<ResourceLocation> inTag(ResourceLocation tagId) {
-            return isLoaded() ? MekanismChemicalIndex.chemicalsInTag(tagId) : Set.of();
+            return source.inTag(tagId);
         }
 
         @Override
         public Set<ResourceLocation> inNamespace(String namespace) {
-            return isLoaded() ? MekanismChemicalIndex.chemicalsInNamespace(namespace) : Set.of();
+            return source.inNamespace(namespace);
         }
 
         /** Never asked: an entry of an optional mod is not a mistake when it matches nothing. */
         @Override
         public boolean exists(ResourceLocation id) {
             return true;
-        }
-
-        private static boolean isLoaded() {
-            return ModList.get().isLoaded("mekanism");
         }
     }
 

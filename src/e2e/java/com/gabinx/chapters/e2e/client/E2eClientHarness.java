@@ -1,6 +1,10 @@
 package com.gabinx.chapters.e2e.client;
 
 import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.stage.ClientStageCache;
+import com.gabinx.chapters.stage.ClientStageIndices;
 import com.gabinx.chapters.stage.LockResolver;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
@@ -42,8 +46,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Drives a fresh creative world through the JEI rows of the flags protocol, or through {@link EmiScript} when EMI is
- * installed, and writes {@code e2e-report.md}. The process exits 0 only when every row passes.
+ * Drives a fresh creative world through the JEI rows of the flags protocol, through {@link EmiScript} when EMI is
+ * installed, or through {@link ChemicalScript} when Mekanism is, and writes {@code e2e-report.md}. The process exits 0 only when every row passes.
  */
 public final class E2eClientHarness {
     private static final String WORLD_NAME = "flags-e2e";
@@ -211,6 +215,10 @@ public final class E2eClientHarness {
     private static void buildScript() {
         if (GALLERY) {
             GalleryScript.build(EMI);
+            return;
+        }
+        if (ModList.get().isLoaded("mekanism")) {
+            ChemicalScript.build(EMI);
             return;
         }
         if (EMI) {
@@ -663,6 +671,11 @@ public final class E2eClientHarness {
             Minecraft minecraft = Minecraft.getInstance();
             return minecraft.player == null && minecraft.screen instanceof TitleScreen;
         }, 600, "should reach the title screen"));
+        check(id + "-forgot", () -> ClientStageCache.snapshot().isEmpty()
+                        && ClientStageIndices.stages(ContentKind.ITEM).isEmpty()
+                        && ClientStageIndices.stages(ContentKind.ITEM, Restriction.USE).isEmpty()
+                        && ClientStageIndices.stages(ContentKind.FLUID).isEmpty(),
+                "the client should forget the stages and locks of the world it left");
         STEPS.add(minecraft -> {
             minecraft.tell(() -> minecraft.createWorldOpenFlows().openWorld(worldFolder, () -> {
                 row(id, false, "could not reopen " + worldFolder);

@@ -1,6 +1,7 @@
 package com.gabinx.chapters.compat.ftb;
 
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.stage.EffectiveStages;
 import net.neoforged.fml.ModList;
 
 /**
@@ -13,7 +14,7 @@ import net.neoforged.fml.ModList;
  * corresponding mod is absent.
  * <p>
  * Team storage is additionally gated by {@link com.gabinx.chapters.ChaptersConfig#syncWithFtbTeams()}
- * via {@link EffectiveStages#useTeamStages()}.
+ * via {@link TeamStageOwnership#isOn()}.
  */
 public final class FtbCompat {
     private static final String FTB_LIBRARY = "ftblibrary";
@@ -37,6 +38,7 @@ public final class FtbCompat {
         if (mods.isLoaded(FTB_TEAMS)) {
             try {
                 FtbTeamsListeners.register();
+                EffectiveStages.use(new TeamStageOwnership());
                 teamsActive = true;
                 Chapters.LOGGER.info(
                         "Chapters: FTB Teams detected (team sync follows config syncWithFtbTeams)");

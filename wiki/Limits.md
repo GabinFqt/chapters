@@ -15,7 +15,7 @@ On **1.21**, the same locks also apply to these blocks. On **26**, they all stil
 | Smithing table, stonecutter | The player using it |
 | Furnace, blast furnace, smoker, Crafter | The player who **placed** it, or that player's FTB team |
 
-The stonecutter still lists a locked recipe. Choosing it gives nothing.
+The stonecutter still lists a locked recipe. Choosing it gives nothing. A result that was already on screen when the player lost the stage cannot be taken either.
 
 A locked furnace does not burn fuel and does not consume its input. A locked Crafter clicks and keeps its ingredients. Both start again as soon as the owner gains the stage. They keep following the owner's stages while the owner is offline.
 
@@ -35,7 +35,7 @@ To leave the stations open:
 
 ## Machines that still craft
 
-- Campfires
+- Campfires and brewing stands
 - Create mechanical crafters and other mod crafters
 - Machines from other mods. A modded furnace is covered only if it is built on the vanilla one and keeps its tick
 
@@ -49,18 +49,28 @@ A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe
 
 A locked item cannot be used, worn, or used to hit or break, from the first click. The inventory drop runs about once a second and covers the inventory, the armour, the offhand, and the stack on the cursor. A player cannot take a locked stack out of a chest or a machine. They can throw it out with the drop key, so it does not block a machine.
 
+An item that reaches the inventory without a pickup or a click (`/give`, a quest reward, an armor stand, a respawn with `keepInventory`, a login) can stay there for up to a second. The player cannot use it, pay a villager with it, or fill a crafting grid with it in the meantime.
+
 These are not checked:
 
 - Slots added by other mods, such as Curios or backpacks
 - Items already inside a machine or a crafting grid
+- Items inside a shulker box, a bundle, or another container the player carries. The container is free, and its content is locked when it comes out
 - Blocks of a locked item that already stand in the world. Chapters locks the item, not the block
 - Machines that act as a player (fake players). No lock applies to them, for items, fluids, pickup, or crafting. See [[Restriction-flags]]
 
 ## Pipes and automation
 
-A player placing or filling a vanilla bucket, filling a tank, or moving a fluid or chemical through a GUI is blocked when `preventTransfer` is on (the default).
+A player placing or filling a vanilla bucket or a glass bottle, or using a bucket on a tank that relies on NeoForge's fluid helper, is blocked when `preventTransfer` is on (the default). Mekanism has its own ways: see [Mekanism](#mekanism) below.
 
-A pipe, tube, or other insert that runs with no player attached still moves the fluid or chemical. So does a machine that acts as a player. Do not count on pipes to enforce a stage.
+What a fluid container gives to a machine from a slot of its screen is not checked. A filled bucket is stopped there anyway: it counts as a locked item.
+
+A pipe, tube, or other insert that runs with no player attached still moves the fluid or chemical. So does a machine that acts as a player, and a dispenser with a bucket: it places and picks up a locked fluid in the world. The filled bucket stays locked for the player. Do not count on pipes to enforce a stage.
+
+These also get past a fluid lock:
+
+- Water from melting ice, and a water bottle used on dirt to make mud
+- A fluid held by an item that is not a bucket of that fluid, such as a tank or a jar from another mod, or the milk bucket. The inventory drop does not see it. Lock that **item** as well
 
 ## JEI
 
@@ -106,7 +116,11 @@ If a later EMI version changes its internals, Chapters writes one warning in the
 
 ## Dimensions
 
-Travel into a locked dimension is cancelled: portals, `/tp`, and other vanilla teleports.
+Travel into a locked dimension is cancelled: portals, `/tp`, ender pearls, vehicles, and other vanilla teleports.
+
+A bed or a respawn anchor in a locked dimension does not help: the player is sent to the Overworld spawn right after the respawn.
+
+It can also close the way out of the End. The exit portal leads to the player's respawn point, so when that point is in a locked dimension, the portal should do nothing for a player who has already seen the credits. Setting another respawn point or dying gets them out. This comes from reading the game code and was not tested.
 
 A player who is already inside is sent to the **Overworld spawn** on login, on respawn, when they lose the stage, and when definitions reload.
 
@@ -116,13 +130,29 @@ An item `@mod` line does not lock dimensions. Use `dimension:`.
 
 On **26**, prefer dimension ids over dimension tags for vanilla dimensions. Minecraft 26 reads dimension tags before the world has created its dimensions: a tag entry such as `minecraft:the_end` stops the world from loading unless it is written `{ "id": "minecraft:the_end", "required": false }`, and even then the tag stays empty until the first `/reload`. On **1.21** dimension tags work from the first start.
 
-## Mekanism chemicals
+## Mekanism
 
 On Minecraft **1.21** (Chapters **1.x**), with Mekanism installed, `chemical:` entries gate player transfers, JEI, and EMI. Without Mekanism, the lines are accepted and index nothing.
 
-On Minecraft **26** (Chapters **2.x**), chemical gating is not compiled in. `chemical:` entries do nothing. Items, fluids, recipes, and dimensions still lock.
+While a chemical is locked with `preventTransfer`, the player cannot:
 
-Tubes follow the pipe rule above.
+- Put an item that holds it into the slot of a machine that would take it
+- Put an item that becomes it into such a slot, like coal, which becomes carbon in a Metallurgic Infuser
+- Put an empty container into the slot of a machine that holds it
+- Fill or empty a Gauge Dropper with it
+
+The Gauge Dropper refuses a locked **fluid** too, and so does a right click on a Mekanism fluid tank or dynamic tank with a bucket or another container.
+
+These still work:
+
+- **Tubes and machines.** A machine makes the chemical, uses it, and moves it from and to the items already in its slots. A container that the player put in while the tank was empty is filled later.
+- **Destroying it.** The dump buttons, the dump of the Gauge Dropper on a gauge, and emptying the dropper in the hand. The player gains nothing.
+- **Carrying it.** An item that holds a locked chemical is not a locked item. A chemical tank keeps its content when it is broken and placed again. Lock the tank item as well if that matters.
+- **Burning it** in a jetpack, a flamethrower or a scuba tank that already holds it. Lock the item.
+- The bucket mode of the fluid tank **item**, which takes and places fluids in the world. Lock the item.
+- FramedBlocks camouflage, which takes a chemical out of the held item.
+
+On Minecraft **26** (Chapters **2.x**), chemical gating is not compiled in. `chemical:` entries do nothing. Items, fluids, recipes, and dimensions still lock.
 
 ## Who needs the mod installed
 

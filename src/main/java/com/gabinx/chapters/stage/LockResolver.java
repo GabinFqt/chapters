@@ -1,6 +1,5 @@
 package com.gabinx.chapters.stage;
 
-import com.gabinx.chapters.compat.ftb.EffectiveStages;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.LockRules;
 import com.gabinx.chapters.logic.Restriction;

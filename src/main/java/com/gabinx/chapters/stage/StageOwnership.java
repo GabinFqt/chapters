@@ -1,0 +1,56 @@
+package com.gabinx.chapters.stage;
+
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Whose stages count for a player, and who else a change of them reaches. {@link PlayerStageOwnership} is the answer
+ * without any other mod; the FTB Teams bridge puts its own in place through {@link EffectiveStages#use}.
+ * <p>
+ * {@link #view(ServerPlayer)} runs on every lock check of content that some stage lists: it must neither copy nor parse.
+ */
+public interface StageOwnership {
+    /** Read-only stages of the player. The set may be shared or reflect later changes, so callers must not keep it. */
+    Set<ResourceLocation> view(ServerPlayer player);
+
+    /**
+     * Same for a player who may be offline.
+     *
+     * @return {@code null} when their stages are not known, which must never lock anything
+     */
+    @Nullable
+    Set<ResourceLocation> view(MinecraftServer server, UUID playerId);
+
+    boolean has(ServerPlayer player, ResourceLocation stage);
+
+    /** @return {@code true} if the stage was not there before */
+    boolean add(ServerPlayer player, ResourceLocation stage);
+
+    /** @return {@code true} if the player had the stage */
+    boolean remove(ServerPlayer player, ResourceLocation stage);
+
+    /** @return members of the team with this id, or {@code null} when there is none */
+    @Nullable
+    Set<UUID> teamMembers(UUID teamId);
+
+    /**
+     * Call it only when {@link #teamMembers} found the team.
+     *
+     * @return {@code true} if the stage was not there before
+     */
+    boolean addToTeam(UUID teamId, ResourceLocation stage);
+
+    /**
+     * Whether {@link #add} and {@link #remove} already bring the change to every player concerned, through
+     * {@link StageChanges#publish}. Telling this player again would refresh their client twice.
+     */
+    boolean publishesChanges(ServerPlayer player);
+
+    /** Whether the player's stages are those of a party, so a change reaches its other members. */
+    boolean isSharedWithParty(ServerPlayer player);
+}

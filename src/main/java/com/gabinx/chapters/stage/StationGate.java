@@ -2,7 +2,6 @@ package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.ChaptersRegistries;
-import com.gabinx.chapters.compat.ftb.EffectiveStages;
 import com.gabinx.chapters.logic.CraftGate;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
@@ -35,22 +34,26 @@ public final class StationGate {
 
     /** Empties the result slot of a station menu when its player may not craft what it shows. */
     public static void clearLockedResult(ServerPlayer player, AbstractContainerMenu menu, int resultSlot) {
-        if (StageManager.get().book().hasNoCraftLocks() || LockResolver.isMachine(player)) {
-            return;
-        }
         Slot slot = menu.getSlot(resultSlot);
-        ItemStack result = slot.getItem();
-        // A non-empty result means the menu just stored the matched recipe via setRecipeUsed.
-        if (result.isEmpty()
-                || !(slot.container instanceof ResultContainer container)
-                || container.getRecipeUsed() == null
-                || !blocks(container.getRecipeUsed().id(), result, () -> EffectiveStages.view(player))) {
+        if (!isLockedResult(player, slot)) {
             return;
         }
         slot.set(ItemStack.EMPTY);
         // The client predicted the result with its own recipes, and the server never announced one to take back.
         player.connection.send(new ClientboundContainerSetSlotPacket(
                 menu.containerId, menu.incrementStateId(), resultSlot, ItemStack.EMPTY));
+    }
+
+    /** Whether the slot shows the result of a recipe that the player may not craft in a station. */
+    public static boolean isLockedResult(ServerPlayer player, Slot slot) {
+        ItemStack result = slot.getItem();
+        // A menu stores the recipe of a non-empty result via setRecipeUsed. An anvil or a grindstone has none.
+        return !result.isEmpty()
+                && slot.container instanceof ResultContainer container
+                && container.getRecipeUsed() != null
+                && !StageManager.get().book().hasNoCraftLocks()
+                && !LockResolver.isMachine(player)
+                && blocks(container.getRecipeUsed().id(), result, () -> EffectiveStages.view(player));
     }
 
     /** The recipe a furnace found, or nothing when it is locked for the owner. Runs on every tick of a lit furnace. */

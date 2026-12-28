@@ -116,7 +116,7 @@ Minecraft **1.21** only, with Mekanism installed. On Minecraft **26** the line i
 ChaptersEvents.defineStage('mypack:hydrogen', ['chemical:mekanism:hydrogen'])
 ```
 
-The player cannot move that chemical by hand. A tube still can. See [[Limits]].
+The player cannot move that chemical by hand, in a machine slot or with a Gauge Dropper. A tube still can. See [[Limits]].
 
 ---
 

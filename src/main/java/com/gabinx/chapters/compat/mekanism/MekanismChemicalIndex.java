@@ -10,7 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Reads the chemical registry when Mekanism is loaded.
+ * The chemicals that Mekanism has registered. Loaded only with Mekanism; the core asks through {@link MekanismCompat}.
  */
 @SuppressWarnings("removal")
 public final class MekanismChemicalIndex {

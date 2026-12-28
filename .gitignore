@@ -21,6 +21,9 @@ run-e2e-emi/
 run-e2e-emi-jei/
 run-gametest/
 run-bare/
+run-mek/
+run-e2e-mek/
+run-e2e-mek-emi/
 run-perf/
 run-client-perf/
 run-gallery/

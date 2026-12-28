@@ -95,6 +95,12 @@ val e2ePerfSourceSet = sourceSets.create("e2eperf") {
 }
 tasks.named("processE2eperfResources") { dependsOn(generateE2ePerfPack) }
 
+// GameTests for Chapters with no optional mod at all. Its classpath gets the game from addModdingDependenciesTo and
+// nothing from the main runtime classpath, which holds KubeJS, JEI and the FTB mods.
+val e2eBareSourceSet = sourceSets.create("e2ebare") {
+    compileClasspath += sourceSets.main.get().output
+}
+
 repositories {
     mavenCentral()
     maven("https://maven.neoforged.net/releases")
@@ -129,9 +135,13 @@ repositories {
 neoForge {
     version = property("neo_version").toString()
 
+    addModdingDependenciesTo(e2eBareSourceSet)
+
+    // Assigned inside mods {} (that block runs immediately) and read by the runs below.
     var chaptersMod: net.neoforged.moddevgradle.dsl.ModModel? = null
     var e2eMod: net.neoforged.moddevgradle.dsl.ModModel? = null
     var e2ePerfMod: net.neoforged.moddevgradle.dsl.ModModel? = null
+    var e2eBareMod: net.neoforged.moddevgradle.dsl.ModModel? = null
 
     mods {
         chaptersMod = create(property("mod_id").toString()) {
@@ -142,6 +152,9 @@ neoForge {
         }
         e2ePerfMod = create("chapters_e2e_perf") {
             sourceSet(e2ePerfSourceSet)
+        }
+        e2eBareMod = create("chapters_bare") {
+            sourceSet(e2eBareSourceSet)
         }
     }
 
@@ -181,6 +194,16 @@ neoForge {
             // Direct test instances are not a synced registry type. Only the headless run registers them.
             systemProperty("chapters.e2e.gametest", "true")
             loadedMods.set(withE2e)
+        }
+        // An optional mod can bind tags early or rebuild the index again, so only a server without them shows when it is built.
+        create("bareGameTestServer") {
+            server()
+            sourceSet = e2eBareSourceSet
+            gameDirectory = file("run-bare")
+            mainClass.set("net.neoforged.fml.startup.GameTestServer")
+            programArguments.addAll("--tests", "chapters_bare:*")
+            systemProperty("neoforge.enableGameTest", "true")
+            loadedMods.set(setOf(chaptersMod!!, e2eBareMod!!))
         }
         create("clientE2e") {
             client()

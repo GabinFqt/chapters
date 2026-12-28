@@ -67,7 +67,7 @@ If the Overworld is locked for them too, they are **not** moved. That avoids a l
 
 An item `@mod` line does not lock dimensions. Use `dimension:`.
 
-On **26**, prefer dimension ids over dimension tags for vanilla dimensions. Minecraft 26 reads dimension tags before the world has created its dimensions: a tag entry such as `minecraft:the_end` stops the world from loading unless it is written `{ "id": "minecraft:the_end", "required": false }`, and even then the tag stays empty until the first `/reload`. On **1.21** dimension tags work from the first start.
+On **26**, prefer dimension ids over dimension tags for vanilla dimensions. Minecraft 26 reads dimension tags before the world has created its dimensions: a tag entry such as `minecraft:the_end` stops the world from loading unless it is written `{ "id": "minecraft:the_end", "required": false }`, and even then the tag stays empty until the first `/reload`. The log says so at the first start, with `dimension tag '#…' is empty or unknown`. On **1.21** dimension tags work from the first start.
 
 ## Mekanism chemicals
 

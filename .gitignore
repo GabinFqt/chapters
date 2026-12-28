@@ -18,6 +18,7 @@ run/
 run-bob/
 run-e2e/
 run-gametest/
+run-bare/
 run-perf/
 run-client-perf/
 

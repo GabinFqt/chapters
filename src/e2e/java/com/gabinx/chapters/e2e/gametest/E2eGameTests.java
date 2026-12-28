@@ -17,7 +17,7 @@ import java.util.function.Consumer;
 
 /**
  * 26.1 registers tests as instances. The built-in function registry is frozen before mods load,
- * so each instance calls its test directly. The reload test has its own environment so it runs alone.
+ * so each instance calls its test directly. Each reload test has its own environment so it runs alone.
  */
 public final class E2eGameTests {
     private static final Identifier STRUCTURE = Identifier.fromNamespaceAndPath("chapters", "empty");
@@ -44,6 +44,9 @@ public final class E2eGameTests {
                 new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> reload = event.registerEnvironment(
                 Identifier.fromNamespaceAndPath("chapters", "e2e_reload"),
+                new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> reloadSync = event.registerEnvironment(
+                Identifier.fromNamespaceAndPath("chapters", "e2e_reload_sync"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> teams = event.registerEnvironment(
                 Identifier.fromNamespaceAndPath("chapters", "e2e_teams"),
@@ -72,6 +75,8 @@ public final class E2eGameTests {
         instance(event, normal, "use_exempt", 40, ItemUseGameTests::useLock_skipsCreativeAndFakePlayers);
         instance(event, normal, "use_chest_cursor", 40, ItemUseGameTests::lockedStack_doesNotLeaveChestOnCursor);
         instance(event, normal, "use_no_pickup_loop", 40, ItemUseGameTests::droppedByLock_isNotPickedUpAgain);
+        instance(event, normal, "commands_report", 40, StageLoadingGameTests::commands_reportWhatChanged);
+        instance(event, reloadSync, "reload_syncs_once", 400, StageLoadingGameTests::reload_syncsIndicesOnce);
         instance(event, normal, "end_travel", 40, TravelGameTests::endTravel_blockedUntilStage);
         instance(event, normal, "respawn_stages", 40, TravelGameTests::respawn_keepsStagesAndSyncsThem);
         instance(event, normal, "player_file_stages", 40, TravelGameTests::savedPlayerFile_keepsAddedAndRemovedStages);

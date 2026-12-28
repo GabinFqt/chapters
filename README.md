@@ -64,8 +64,8 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 
 | Command | What it does |
 | --- | --- |
-| `/chapters add <player> <stage>` | Grants the stage |
-| `/chapters remove <player> <stage>` | Revokes it |
+| `/chapters add <player> <stage>` | Grants the stage. Fails if the player already has it |
+| `/chapters remove <player> <stage>` | Revokes it. Fails if the player does not have it |
 | `/chapters list <player>` | Stages that player has |
 | `/chapters check <player> <stage>` | `true` or `false` |
 | `/chapters reload` | Re-reads datapack JSON (same as `/reload`). Does not re-run KubeJS |
@@ -97,7 +97,7 @@ Wiki sources live in [`wiki/`](wiki/). Keep `wiki/` and [`DESCRIPTION.md`](DESCR
 
 ### Releases
 
-Tag this branch `v2.0`, `v2.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v2.*` tag runs GitHub Actions (build, GitHub Release, Modrinth and CurseForge via `publishMods`). Use `v1.*` only on `main`.
+Tag this branch `v2.0`, `v2.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v2.*` tag runs GitHub Actions: first every job of `build.yml` (unit tests, GameTests, client harness), then, only if they all pass, the GitHub Release, Modrinth and CurseForge via `publishMods`. Use `v1.*` only on `main`.
 
 Publishing uses the [`mod-publish-plugin`](https://modmuss50.github.io/mod-publish-plugin/).
 
@@ -115,14 +115,17 @@ Platforms with an empty project id are skipped.
 
 ### Testing
 
-`./gradlew test` runs the unit tests. The flags protocol has two more runs:
+`./gradlew test` runs the unit tests. The flags protocol has three more runs:
 
 ```bash
 ./gradlew runGameTestServer
+./gradlew runBareGameTestServer
 ./gradlew runClientE2e
 ```
 
 `runGameTestServer` is headless. It checks pickup, drops, crafting, fluids, the End, respawn, and `/reload`. Success is the log line `All N required tests passed`. On this line the process can still exit 0 when tests fail, so read that line (CI does). CI also checks that N equals `EXPECTED_GAMETESTS` in `.github/workflows/build.yml`, so bump that value whenever you add or remove a GameTest.
+
+`runBareGameTestServer` starts Chapters alone, without KubeJS, JEI or the FTB mods, on the stages and tests of `src/e2ebare`. It covers what those mods hide, such as the moment tags are bound. Its count is `EXPECTED_BARE_GAMETESTS`.
 
 `runClientE2e` opens a flat creative world and checks JEI, the recipe-viewer log lines, respawn, and rejoin. It writes `run-e2e/e2e-report.md`. It needs a display. GitHub Actions runs it under `xvfb`.
 

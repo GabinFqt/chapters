@@ -39,7 +39,11 @@ public final class ChaptersCommand {
                                             ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
                                             Identifier stage = IdentifierArgument.getId(ctx, "stage");
                                             requireStage(StageCommandActions.canAdd(StageManager.get().stageIds(), stage), stage);
-                                            ChaptersAPI.addStage(player, stage);
+                                            if (!ChaptersAPI.addStage(player, stage)) {
+                                                ctx.getSource().sendFailure(Component.translatable(
+                                                        "commands.chapters.add.already", player.getGameProfile().name(), stage.toString()));
+                                                return 0;
+                                            }
                                             ctx.getSource().sendSuccess(
                                                     () -> Component.translatable("commands.chapters.add.success", stage.toString(), player.getGameProfile().name()),
                                                     true
@@ -54,7 +58,11 @@ public final class ChaptersCommand {
                                             ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
                                             Identifier stage = IdentifierArgument.getId(ctx, "stage");
                                             requireStage(StageCommandActions.canRemove(StageManager.get().stageIds(), ChaptersAPI.getStages(player), stage), stage);
-                                            ChaptersAPI.removeStage(player, stage);
+                                            if (!ChaptersAPI.removeStage(player, stage)) {
+                                                ctx.getSource().sendFailure(Component.translatable(
+                                                        "commands.chapters.check.false", player.getGameProfile().name(), stage.toString()));
+                                                return 0;
+                                            }
                                             ctx.getSource().sendSuccess(
                                                     () -> Component.translatable("commands.chapters.remove.success", stage.toString(), player.getGameProfile().name()),
                                                     true

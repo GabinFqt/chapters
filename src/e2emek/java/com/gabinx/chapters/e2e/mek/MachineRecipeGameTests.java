@@ -131,6 +131,34 @@ public class MachineRecipeGameTests {
         helper.succeed();
     }
 
+    /** By itself it tries a finished craft on every tick. The refusal it remembers must not outlive the stage. */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void assemblicator_craftsByItselfOnceTheStageIsThere(GameTestHelper helper) {
+        ServerPlayer player = MekFixtures.join(helper);
+        TileEntityFormulaicAssemblicator machine =
+                (TileEntityFormulaicAssemblicator) placeFull(helper, player, MekanismBlocks.FORMULAIC_ASSEMBLICATOR.asItem(), LEFT);
+        List<IInventorySlot> grid = machine.getInventorySlots(null).stream().filter(FormulaicCraftingSlot.class::isInstance).toList();
+        grid.get(1).setStack(new ItemStack(Items.AMETHYST_SHARD));
+        grid.get(4).setStack(new ItemStack(Items.COPPER_INGOT));
+        grid.get(7).setStack(new ItemStack(Items.COPPER_INGOT));
+        ItemStack formula = MekanismItems.CRAFTING_FORMULA.asStack();
+        machine.getInventorySlots(null).stream().filter(slot -> slot.isItemValid(formula) && slot.getLimit(formula) == 1)
+                .findFirst().orElseThrow().setStack(formula);
+        machine.encodeFormula();
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecute(machine::nextMode)
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    helper.assertTrue(machine.getOperatingTicks() >= machine.getTicksRequired(), "the craft should be ready");
+                    helper.assertValueEqual(count(machine, Items.SPYGLASS), 0, "spyglasses without the stage");
+                    E2eSupport.grant(player, E2eStages.RECIPE_SPYGLASS);
+                })
+                .thenIdle(2)
+                .thenExecute(() -> helper.assertValueEqual(count(machine, Items.SPYGLASS), 1, "spyglasses with the stage"))
+                .thenSucceed();
+    }
+
     /** A multiblock has no block of its own to ask: whoever placed the controller counts. */
     @GameTest(template = "empty", timeoutTicks = 400)
     public static void evaporationTower_belongsToWhoPlacedTheController(GameTestHelper helper) {

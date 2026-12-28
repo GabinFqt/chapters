@@ -44,6 +44,7 @@ public final class MachineOwners {
         machine.setData(ChaptersRegistries.MACHINE_OWNER, player.getUUID());
         OwnerStages.get(player.server).remember(
                 player.getUUID(), player.getData(ChaptersRegistries.PLAYER_STAGES).view());
+        OwnerRevision.next();
     }
 
     /**

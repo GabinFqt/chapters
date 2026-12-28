@@ -6,15 +6,11 @@ import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.registration.IAdvancedRegistration;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforgespi.language.ModFileScanData;
-import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
 
 /** What the JEI plugins of the other mods do. */
 final class JeiAddOns {
     private static final Type JEI_PLUGIN = Type.getType(JeiPlugin.class);
-
-    @Nullable
-    private static Boolean mayHaveUnlistedRecipes;
 
     private JeiAddOns() {
     }
@@ -24,11 +20,13 @@ final class JeiAddOns {
      * a recipe manager plugin, and the only place to add one is {@link IModPlugin#registerAdvanced}. The plugins of JEI
      * itself add some too, for fireworks, and list what they give.
      */
-    static synchronized boolean mayHaveUnlistedRecipes() {
-        if (mayHaveUnlistedRecipes == null) {
-            mayHaveUnlistedRecipes = search();
-        }
-        return mayHaveUnlistedRecipes;
+    static boolean mayHaveUnlistedRecipes() {
+        return Found.UNLISTED_RECIPES;
+    }
+
+    /** Searched once, when a pass first needs it. The mods do not change while the game runs. */
+    private static final class Found {
+        private static final boolean UNLISTED_RECIPES = search();
     }
 
     private static boolean search() {

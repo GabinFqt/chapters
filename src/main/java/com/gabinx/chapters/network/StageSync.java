@@ -52,6 +52,12 @@ public final class StageSync {
         OFFERED.remove(player.getUUID());
     }
 
+    public static synchronized void forgetServer() {
+        OFFERED.clear();
+        encodedFrom = null;
+        encoded = null;
+    }
+
     /** Stages and the whole lock index. */
     public static void sendAll(ServerPlayer player) {
         sendStages(player);

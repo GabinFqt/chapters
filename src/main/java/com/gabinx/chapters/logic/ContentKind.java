@@ -9,7 +9,7 @@ import java.util.Set;
  * What a stage can lock. A constant says how entries of the kind are written and which lists a client needs. The
  * parsers, {@link StageBook}, the network payload and the client mirror loop over the constants and name none of them.
  * <p>
- * A new kind takes a constant here, its lookups in {@link RegistryContentCatalog} (which does not compile without
+ * A new kind takes a constant here, its lookups in {@code stage.RegistryContentCatalog} (which does not compile without
  * them) and the handler that enforces it.
  */
 public enum ContentKind {

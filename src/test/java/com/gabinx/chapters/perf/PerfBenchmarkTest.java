@@ -7,7 +7,7 @@ import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.stage.PlayerStages;
-import com.gabinx.chapters.stage.StageDefinition;
+import com.gabinx.chapters.logic.StageDefinition;
 import com.google.gson.JsonObject;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.RegistryAccess;

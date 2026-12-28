@@ -35,6 +35,10 @@ public final class ParsedStageCache<K> {
         return frozen;
     }
 
+    public void clear() {
+        entries.clear();
+    }
+
     private record Entry(Set<String> raw, Set<ResourceLocation> parsed) {
     }
 }

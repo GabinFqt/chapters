@@ -2,15 +2,13 @@ package com.gabinx.chapters.compat;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.compat.emi.ChaptersEmiView;
-import com.gabinx.chapters.compat.jei.ChaptersJeiPlugin;
+import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
 import com.gabinx.chapters.logic.ClientRefreshCoalescer;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
-import com.gabinx.chapters.logic.RegistryContentCatalog;
 import com.gabinx.chapters.stage.ClientStageIndices;
+import com.gabinx.chapters.stage.RegistryContentCatalog;
 import net.neoforged.fml.ModList;
-
-import java.util.LinkedHashSet;
 
 public final class RecipeViewerCompat {
     private static final ClientRefreshCoalescer COALESCER = new ClientRefreshCoalescer(RecipeViewerCompat::applyNow);
@@ -29,23 +27,19 @@ public final class RecipeViewerCompat {
     }
 
     private static void applyNow() {
-        if (ModList.get().isLoaded("emi")) {
-            // With both installed, EMI replaces JEI's screens and reads JEI's content: hiding it in JEI too would only
-            // keep EMI from bringing it back.
-            ChaptersEmiView.onLockedContentChanged(ClientStageIndices.hidden(RegistryContentCatalog.INSTANCE));
-            return;
-        }
-        if (!ModList.get().isLoaded("jei")) {
+        boolean emi = ModList.get().isLoaded("emi");
+        if (!emi && !ModList.get().isLoaded("jei")) {
             return;
         }
         ClientStageView.Hidden hidden = ClientStageIndices.hidden(RegistryContentCatalog.INSTANCE);
+        if (emi) {
+            // With both installed, EMI replaces JEI's screens and reads JEI's content: hiding it in JEI too would only
+            // keep EMI from bringing it back.
+            ChaptersEmiView.onLockedContentChanged(hidden);
+            return;
+        }
         long started = System.nanoTime();
-        ChaptersJeiPlugin.onLockedIngredientsChanged(
-                new LinkedHashSet<>(hidden.of(ContentKind.ITEM)),
-                hidden.of(ContentKind.FLUID),
-                hidden.of(ContentKind.CHEMICAL),
-                hidden.of(ContentKind.RECIPE)
-        );
+        ChaptersJeiModPlugin.onLockedContentChanged(hidden);
         Chapters.LOGGER.debug(
                 "Recipe viewer refresh: locked items: {}, locked fluids: {}, locked chemicals: {}, locked recipes: {}, {} ms",
                 hidden.of(ContentKind.ITEM).size(),

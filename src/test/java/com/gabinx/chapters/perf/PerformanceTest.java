@@ -1,0 +1,236 @@
+package com.gabinx.chapters.perf;
+
+import com.gabinx.chapters.FixedContentCatalog;
+import com.gabinx.chapters.logic.ClientStageView;
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.InventoryPlan;
+import com.gabinx.chapters.logic.LockIndex;
+import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.logic.StageBook;
+import com.gabinx.chapters.network.EncodedLockIndex;
+import com.gabinx.chapters.network.LockIndexCache;
+import com.gabinx.chapters.stage.StageDefinition;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.sun.management.ThreadMXBean;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Runs in every build and fails it when Chapters gets slow. The pack: 40 000 items, half of them locked, 2 000 locked
+ * fluids, 2 000 locked recipes, 200 stages, and a player who owns every other stage.
+ * <p>
+ * Times are medians after a warm-up, and each limit is at least five times what {@code wiki/Performance.md} shows, for
+ * slow and busy CI machines. Sizes and allocations do not depend on the machine, so their limits are tight.
+ */
+class PerformanceTest {
+    private static final int STAGES = 200;
+    private static final int ITEMS_PER_STAGE = 100;
+    private static final int FLUIDS_PER_STAGE = 10;
+    private static final int RECIPES_PER_STAGE = 10;
+    private static final int LOCKED_ITEMS = STAGES * ITEMS_PER_STAGE;
+    /** Main inventory, armour, offhand and the cursor. */
+    private static final int SLOTS = 42;
+
+    private static final List<String> REPORT = new ArrayList<>();
+    private static final FixedContentCatalog CATALOG = new FixedContentCatalog();
+    private static final Map<ResourceLocation, StageDefinition> DEFINITIONS = new LinkedHashMap<>();
+    private static final Set<ResourceLocation> OWNED = new HashSet<>();
+    private static final ResourceLocation[] ITEMS = new ResourceLocation[2 * LOCKED_ITEMS];
+    private static final StageBook BOOK = new StageBook(CATALOG);
+    private static volatile Object sink;
+
+    @BeforeAll
+    static void buildPack() {
+        for (int i = 0; i < ITEMS.length; i++) {
+            ITEMS[i] = id("mod" + i / ITEMS_PER_STAGE, "item_" + i);
+            CATALOG.add(ContentKind.ITEM, ITEMS[i]);
+        }
+        for (int s = 0; s < STAGES; s++) {
+            ResourceLocation stage = id("pack", "stage_" + s);
+            DEFINITIONS.put(stage, StageDefinition.fromJson(stage, stageJson(s)));
+            if (s % 2 == 0) {
+                OWNED.add(stage);
+            }
+        }
+        BOOK.replaceDatapack(DEFINITIONS);
+        assertEquals(LOCKED_ITEMS, BOOK.index().stages(ContentKind.ITEM).size());
+        assertEquals(STAGES * FLUIDS_PER_STAGE, BOOK.index().stages(ContentKind.FLUID).size());
+        assertEquals(STAGES * RECIPES_PER_STAGE, BOOK.index().stages(ContentKind.RECIPE).size());
+    }
+
+    /** One stage in four locks a whole mod, one a tag, and two list their items one by one. */
+    private static JsonObject stageJson(int s) {
+        ResourceLocation[] items = Arrays.copyOfRange(ITEMS, s * ITEMS_PER_STAGE, (s + 1) * ITEMS_PER_STAGE);
+        JsonArray entries = new JsonArray();
+        if (s % 4 == 0) {
+            entries.add("@mod" + s);
+        } else if (s % 4 == 1) {
+            CATALOG.addTag(ContentKind.ITEM, id("pack", "tag_" + s), items);
+            entries.add("#pack:tag_" + s);
+        } else {
+            for (ResourceLocation item : items) {
+                entries.add(item.toString());
+            }
+        }
+        JsonArray fluids = new JsonArray();
+        for (int i = 0; i < FLUIDS_PER_STAGE; i++) {
+            ResourceLocation fluid = id("fluids", "fluid_" + (s * FLUIDS_PER_STAGE + i));
+            CATALOG.setBucket(fluid, id("fluids", fluid.getPath() + "_bucket"));
+            fluids.add(fluid.toString());
+        }
+        JsonArray recipes = new JsonArray();
+        for (int i = 0; i < RECIPES_PER_STAGE; i++) {
+            recipes.add("pack:recipe_" + (s * RECIPES_PER_STAGE + i));
+        }
+        JsonObject json = new JsonObject();
+        json.add("items", entries);
+        json.add("fluids", fluids);
+        json.add("recipes", recipes);
+        return json;
+    }
+
+    @Test
+    void lockCheck() {
+        int[] locked = new int[1];
+        Runnable checkEveryItem = () -> {
+            for (ResourceLocation item : ITEMS) {
+                if (BOOK.isRestricted(ContentKind.ITEM, item, OWNED, Restriction.PICKUP)) {
+                    locked[0]++;
+                }
+            }
+        };
+        double nanos = medianNanos(checkEveryItem) / ITEMS.length;
+        locked[0] = 0;
+        long allocated = allocatedBy(checkEveryItem);
+        assertEquals(LOCKED_ITEMS / 2, locked[0], "the player owns every other stage");
+        atMost("One lock check", nanos, 1_000, "ns");
+        // Walking the stages of an item takes a small iterator. A copy of the player's stages would take thousands.
+        atMost("Memory allocated by one lock check", (double) allocated / ITEMS.length, 100, "bytes");
+    }
+
+    @Test
+    void indexRebuild() {
+        StageBook book = new StageBook(CATALOG);
+        atMost("Rebuild of the whole lock index", millis(() -> book.replaceDatapack(DEFINITIONS)), 250, "ms");
+    }
+
+    @Test
+    void lockListForClients(@TempDir Path directory) {
+        LockIndex index = BOOK.index();
+        EncodedLockIndex sent = EncodedLockIndex.of(index);
+        byte[] bytes = sent.bytes();
+        assertEquals(index.forClients(), EncodedLockIndex.decode(bytes).index());
+        atMost("Lock list, size", bytes.length / 1024.0, 320, "KiB");
+        atMost("Lock list, encoding (once per reload)",
+                millis(() -> sink = EncodedLockIndex.of(index).hash()), 150, "ms");
+        atMost("Lock list, decoding on the client", millis(() -> sink = EncodedLockIndex.decode(bytes)), 100, "ms");
+        LockIndexCache cache = new LockIndexCache(directory);
+        cache.save(sent);
+        assertTrue(cache.load(sent.hash()).isPresent());
+        atMost("Lock list, reading the client's own copy", millis(() -> sink = cache.load(sent.hash())), 100, "ms");
+    }
+
+    @Test
+    void hiddenContentAfterAStageChange() {
+        ClientStageView client = new ClientStageView();
+        client.replaceIndex(EncodedLockIndex.decode(EncodedLockIndex.of(BOOK.index()).bytes()).index());
+        client.setStages(OWNED);
+        ResourceLocation stage = OWNED.iterator().next();
+        boolean[] has = {true};
+        double millis = millis(() -> {
+            if (has[0]) {
+                client.removeStage(stage);
+            } else {
+                client.addStage(stage);
+            }
+            has[0] = !has[0];
+            sink = client.hidden(CATALOG);
+        });
+        client.setStages(OWNED);
+        // Half of the locked items, and the buckets of half of the fluids.
+        assertEquals(LOCKED_ITEMS / 2 + STAGES * FLUIDS_PER_STAGE / 2, client.hidden(CATALOG).of(ContentKind.ITEM).size());
+        atMost("What to hide after one stage change", millis, 25, "ms");
+    }
+
+    @Test
+    void inventoryAudit() {
+        List<ResourceLocation> slots = new ArrayList<>();
+        for (int slot = 0; slot < SLOTS; slot++) {
+            // Unlocked items and items of owned stages: nothing drops, so every slot is checked to the end.
+            slots.add(ITEMS[slot % 2 == 0 ? LOCKED_ITEMS + slot : 2 * slot * ITEMS_PER_STAGE]);
+        }
+        assertEquals(List.of(), InventoryPlan.slotsToDrop(slots, BOOK, OWNED, item -> null));
+        int audits = 1_000;
+        double nanos = medianNanos(() -> {
+            for (int i = 0; i < audits; i++) {
+                sink = InventoryPlan.slotsToDrop(slots, BOOK, OWNED, item -> null);
+            }
+        }) / audits;
+        atMost("Inventory audit of one player, once per second", nanos / 1_000, 100, "µs");
+    }
+
+    private static void atMost(String what, double measured, double limit, String unit) {
+        String line = String.format(Locale.ROOT, "| %s | %.4g %s | %.0f %s |", what, measured, unit, limit, unit);
+        REPORT.add(line);
+        assertTrue(measured <= limit, line);
+    }
+
+    private static double millis(Runnable action) {
+        return medianNanos(action) / 1e6;
+    }
+
+    private static double medianNanos(Runnable action) {
+        for (int i = 0; i < 25; i++) {
+            action.run();
+        }
+        long[] nanos = new long[25];
+        for (int i = 0; i < nanos.length; i++) {
+            long start = System.nanoTime();
+            action.run();
+            nanos[i] = System.nanoTime() - start;
+        }
+        Arrays.sort(nanos);
+        return nanos[nanos.length / 2];
+    }
+
+    private static long allocatedBy(Runnable action) {
+        ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+        long before = threads.getCurrentThreadAllocatedBytes();
+        action.run();
+        return threads.getCurrentThreadAllocatedBytes() - before;
+    }
+
+    private static ResourceLocation id(String namespace, String path) {
+        return ResourceLocation.fromNamespaceAndPath(namespace, path);
+    }
+
+    /** CI shows this table on the page of the run. */
+    @AfterAll
+    static void writeReport() throws IOException {
+        Path out = Path.of(System.getProperty("chapters.perf.out"));
+        Files.createDirectories(out);
+        List<String> lines = new ArrayList<>(List.of("| What | Measured | Limit |", "| --- | --- | --- |"));
+        lines.addAll(REPORT);
+        Files.write(out.resolve("performance.md"), lines);
+    }
+}

@@ -1,5 +1,7 @@
 # Chapters 1.9
 
+Client and server need this same version: the lock list is sent in a new way.
+
 ## Mekanism
 - Locked chemicals can no longer enter a machine from an item, convert in its slot, or move with the Gauge Dropper.
 - Mekanism fluid tanks and the Gauge Dropper respect fluid locks.
@@ -10,6 +12,11 @@
 - **Arrows**: `preventPickup` now covers arrows and tridents stuck in the ground.
 - **Stations**: a smithing table or stonecutter result can no longer be taken after the stage is lost.
 - **Menus**: a locked item just received can no longer be spent through the recipe book or a villager's trade list, and a locked stack no longer leaves a bundle by right click.
+
+## Performance
+- **Login**: a player who comes back no longer downloads the whole lock list. The client keeps a copy, and the server sends it again only when the locks have changed.
+- **Many players**: the server prepares the lock list once after a reload, instead of once for each player.
+- **Measured at every build**: the wiki has a new page, [Performance](https://github.com/GabinFqt/chapters/wiki/Performance), with the numbers for 20 000 locked items. The build fails when one of them gets out of hand.
 
 ## Fixes
 - **Other mods**: another mod that changes the same game code no longer crashes the game because of Chapters. Only that lock is lost, and the log names it (`Lock not enforced`).

@@ -1,0 +1,12 @@
+{
+  "pools": [
+    { "rolls": 1, "entries": [{ "type": "minecraft:item", "name": "minecraft:stick" }] },
+    { "rolls": 1, "entries": [{ "type": "minecraft:item", "name": "minecraft:echo_shard" }] },
+    { "rolls": 1, "entries": [{ "type": "minecraft:item", "name": "minecraft:prismarine_shard" }] },
+    {
+      "rolls": 1,
+      "conditions": [{ "condition": "chapters:has_stage", "stage": "chapters:e2e_treasure" }],
+      "entries": [{ "type": "minecraft:item", "name": "minecraft:emerald" }]
+    }
+  ]
+}

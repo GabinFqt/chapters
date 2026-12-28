@@ -1,0 +1,4 @@
+{
+  "restrictions": { "preventLoot": true },
+  "items": ["minecraft:echo_shard", "minecraft:raw_gold", "minecraft:ancient_debris"]
+}

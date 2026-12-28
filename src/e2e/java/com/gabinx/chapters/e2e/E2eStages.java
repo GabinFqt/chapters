@@ -29,6 +29,11 @@ public final class E2eStages {
     public static final ResourceLocation RULES = id("e2e_rules");
     public static final ResourceLocation RULES_FIRST = id("e2e_rules_first");
 
+    /** Cows and goats, with every flag. Mooshrooms are in the tag and left out. */
+    public static final ResourceLocation BEASTS = id("e2e_beasts");
+    /** Echo shards, raw gold and ancient debris, with {@code preventLoot}. The loot table of the same name has a shard. */
+    public static final ResourceLocation TREASURE = id("e2e_treasure");
+
     private E2eStages() {
     }
 

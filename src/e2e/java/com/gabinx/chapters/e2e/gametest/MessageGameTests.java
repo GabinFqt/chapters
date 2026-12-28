@@ -5,6 +5,7 @@ import com.gabinx.chapters.compat.ftb.ChaptersStageProvider;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
+import com.gabinx.chapters.loot.HasStageCondition;
 import com.gabinx.chapters.message.ClientboundStageNamesPayload;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSource;
@@ -13,17 +14,26 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /** What players and operators read: refusals that name the stage, and the commands that explain a lock. */
 @GameTestHolder("chapters")
@@ -43,6 +53,27 @@ public class MessageGameTests {
         actionBar(other);
         E2eSupport.offerPickup(helper, other.player(), Items.ARROW);
         assertSaid(helper, List.of("You cannot pick this up yet: Arrow"), actionBar(other));
+        helper.succeed();
+    }
+
+    /** An arrow that does nothing needs a word, and the command knows the kind without any code of its own. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void lockedEntity_isExplained(GameTestHelper helper) throws CommandSyntaxException {
+        E2eSupport.prepare(helper);
+        E2ePlayers.Joined joined = E2ePlayers.join(helper, false);
+        ServerPlayer player = joined.player();
+        String name = player.getGameProfile().getName();
+        actionBar(joined);
+        Cow cow = helper.spawnWithNoFreeWill(EntityType.COW, 3, 1, 3);
+        cow.hurt(helper.getLevel().damageSources().arrow(new Arrow(helper.getLevel(), player, new ItemStack(Items.ARROW), null), player), 1);
+        assertSaid(helper, List.of("You cannot harm this yet: Cow (needs Beast Age)"), actionBar(joined));
+
+        Answer locked = asOperator(player, "chapters why entity minecraft:cow " + name);
+        helper.assertTrue(locked.result == 1, "the cow is locked");
+        assertSaid(helper, List.of(
+                "The entity minecraft:cow is locked for " + name + ". Any one of these stages opens it:",
+                "- Beast Age (chapters:e2e_beasts): missing",
+                "While it is locked, these flags apply: preventAttack, preventInteract, preventSpawn"), locked.lines);
         helper.succeed();
     }
 
@@ -161,6 +192,24 @@ public class MessageGameTests {
         helper.assertTrue(problems.result == before + 1, "one more problem, said " + problems.lines);
         helper.assertTrue(problems.lines.stream().anyMatch(line -> line.contains("'minecraft:e2e_planks'")
                 && line.contains("FTB Quests") && line.contains("Did you mean 'chapters:e2e_planks'?")), "said " + problems.lines);
+        helper.succeed();
+    }
+
+    /** A typo in a loot table locks a reward away without a word. Own batch, for the same reason. */
+    @GameTest(template = "empty", batch = "chaptersunknownasked", timeoutTicks = 40)
+    public static void unknownStageOfALootTable_isAProblem(GameTestHelper helper) throws CommandSyntaxException {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        int before = asOperator(player, "chapters problems").result;
+        LootContext context = new LootContext.Builder(new LootParams.Builder(helper.getLevel())
+                .withParameter(LootContextParams.ORIGIN, player.position())
+                .withParameter(LootContextParams.THIS_ENTITY, player)
+                .create(LootContextParamSets.CHEST)).create(Optional.empty());
+        helper.assertFalse(new HasStageCondition(ResourceLocation.withDefaultNamespace("e2e_treasure")).test(context), "nobody has it");
+        Answer problems = asOperator(player, "chapters problems");
+        helper.assertTrue(problems.result == before + 1, "one more problem, said " + problems.lines);
+        helper.assertTrue(problems.lines.stream().anyMatch(line -> line.contains("'minecraft:e2e_treasure'")
+                && line.contains("loot table") && line.contains("Did you mean 'chapters:e2e_treasure'?")), "said " + problems.lines);
         helper.succeed();
     }
 

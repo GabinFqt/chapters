@@ -29,7 +29,7 @@ This is the datapack form of the KubeJS iron-age stage: all of Create, and the N
 }
 ```
 
-`@create` inside `items` also locks that mod's fluids and, on 1.21, its Mekanism chemicals. Dimensions, blocks and screens are only locked by their own lists. Check and grant:
+`@create` inside `items` also locks that mod's fluids and, on 1.21, its Mekanism chemicals. Dimensions, entities, blocks and screens are only locked by their own lists. Check and grant:
 
 ```
 /chapters check Steve mypack:iron_age
@@ -226,7 +226,7 @@ An id from a mod that is not installed is listed too. You can ignore it. Chemica
 
 ## Same id in two files
 
-If several stages list the same item, fluid, recipe, dimension, block, or screen:
+If several stages list the same item, fluid, recipe, dimension, entity, block, or screen:
 
 - Owning **any one** of them unlocks it completely, unless an entry says `withStages`.
 - While the player has none, a behaviour is blocked if **any** listing has that flag on.

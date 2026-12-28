@@ -83,14 +83,16 @@ public final class EncodedLockIndex {
     }
 
     /**
-     * Layout: stage id palette, one section per content kind that clients get, then the locks on some stacks of an
+     * Layout: stage id palette, one section per content kind that clients get and some stage locks, then the locks on some stacks of an
      * item. A section has the name of its kind, so that a client without the mod that adds it can skip it, and groups
      * ids by namespace. Each defining stage is a palette index followed by one bit per client flag of the kind, so the
      * flag lists cost no extra ids. The few ids that need several stages together come before the others.
      */
     private static void write(FriendlyByteBuf buf, LockIndex index) {
         Set<Identifier> stageIds = new TreeSet<>();
-        List<ContentKind> kinds = Arrays.stream(ContentKind.values()).filter(ContentKind::isSentToClients).toList();
+        List<ContentKind> kinds = Arrays.stream(ContentKind.values())
+                .filter(kind -> kind.isSentToClients() && !index.stages(kind).isEmpty())
+                .toList();
         for (ContentKind kind : kinds) {
             index.stages(kind).values().forEach(stages -> addNamedStages(stages, stageIds));
         }

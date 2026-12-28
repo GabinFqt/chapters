@@ -28,7 +28,7 @@ public final class ChaptersJadePlugin implements IWailaPlugin {
 
         @Override
         public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
-            Component line = LockLine.of(accessor.getBlock().asItem());
+            Component line = LockLine.of(accessor.getBlock());
             if (line != null) {
                 tooltip.add(line);
             }

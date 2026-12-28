@@ -5,8 +5,9 @@ import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.Item;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;
@@ -17,29 +18,40 @@ public final class LockLine {
     }
 
     /**
-     * Runs on every frame that shows a tooltip. An item in no stage costs two hash lookups, a filled bucket three.
+     * Runs on every frame that shows a tooltip. An item in no stage costs two hash lookups, a filled bucket or the item
+     * of a block three. An item that is free while its block is locked says so in other words.
      *
      * @return {@code null} when the stack is not locked, or the option is off
      */
     @Nullable
     public static Component of(ItemStack stack) {
-        return of(LockResolver.localStagesUnlockingItem(stack));
+        Component ofItem = of(LockResolver.localStagesUnlockingItem(stack), "chapters.tooltip.locked", "chapters.tooltip.locked_by");
+        return ofItem == null && stack.getItem() instanceof BlockItem item
+                ? of(LockResolver.localStagesUnlockingBlock(item.getBlock()), "chapters.tooltip.block_locked", "chapters.tooltip.block_locked_by")
+                : ofItem;
     }
 
-    /** For a block in the world, which has no stack: a lock on some stacks of its item does not count. */
+    /**
+     * For a block in the world: its own lock, else that of its item. There is no stack, so a lock on some stacks of the
+     * item does not count.
+     */
     @Nullable
-    public static Component of(Item item) {
-        return of(LockResolver.localStagesUnlockingItem(item));
+    public static Component of(Block block) {
+        Component ofBlock = of(LockResolver.localStagesUnlockingBlock(block), "chapters.tooltip.locked", "chapters.tooltip.locked_by");
+        return ofBlock == null
+                ? of(LockResolver.localStagesUnlockingItem(block.asItem()), "chapters.tooltip.locked", "chapters.tooltip.locked_by")
+                : ofBlock;
     }
 
+    /** @param byStage the key of the line that names the stage */
     @Nullable
-    private static Component of(Set<Identifier> stages) {
+    private static Component of(Set<Identifier> stages, String key, String byStage) {
         if (stages.isEmpty() || !ChaptersConfig.lockedTooltip()) {
             return null;
         }
         Component names = StageNames.anyOf(stages, true);
         return (names == null
-                ? Component.translatable("chapters.tooltip.locked")
-                : Component.translatable("chapters.tooltip.locked_by", names)).withStyle(ChatFormatting.RED);
+                ? Component.translatable(key)
+                : Component.translatable(byStage, names)).withStyle(ChatFormatting.RED);
     }
 }

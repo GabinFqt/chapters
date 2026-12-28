@@ -2,6 +2,7 @@ package com.gabinx.chapters.perf;
 
 import com.gabinx.chapters.FakeViewer;
 import com.gabinx.chapters.FixedContentCatalog;
+import com.gabinx.chapters.logic.BlockLock;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.CraftGate;
@@ -29,6 +30,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.block.Block;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -221,6 +223,40 @@ class PerformanceTest {
         atMost("Memory allocated by one lock check", (double) allocated / ITEMS.length, 100, "bytes");
     }
 
+    /** What a click, a hit or a placed block pays, with every block of the game locked, then none. */
+    @Test
+    void blockCheck() {
+        FixedContentCatalog catalog = new FixedContentCatalog();
+        JsonArray blocks = new JsonArray();
+        for (Identifier block : BuiltInRegistries.BLOCK.keySet()) {
+            catalog.add(ContentKind.BLOCK, block);
+            blocks.add(block.toString());
+        }
+        JsonObject json = new JsonObject();
+        json.add("blocks", blocks);
+        Identifier missing = id("pack", "blocks");
+        StageBook book = new StageBook(catalog);
+        book.replaceDatapack(Map.of(missing, StageDefinition.fromJson(missing, json)));
+        StageBook empty = new StageBook(catalog);
+        empty.replaceDatapack(Map.of());
+        List<Block> all = BuiltInRegistries.BLOCK.stream().toList();
+        int[] locked = new int[1];
+        double lockedNanos = medianNanos(() -> checkBlocks(book, all, locked)) / all.size();
+        assertEquals(50 * all.size(), locked[0], "every check of every run finds a locked block");
+        double freeNanos = medianNanos(() -> checkBlocks(empty, all, locked)) / all.size();
+        assertEquals(50 * all.size(), locked[0], "no block is locked without a stage");
+        atMost("One lock check of a locked block", lockedNanos, 1_000, "ns");
+        atMost("One lock check of a block in no stage", freeNanos, 500, "ns");
+    }
+
+    private static void checkBlocks(StageBook book, List<Block> blocks, int[] locked) {
+        for (Block block : blocks) {
+            if (BlockLock.isRestricted(book, block, () -> OWNED, Restriction.BREAK)) {
+                locked[0]++;
+            }
+        }
+    }
+
     @Test
     void indexRebuild() {
         StageBook book = new StageBook(CATALOG);
@@ -368,6 +404,64 @@ class PerformanceTest {
         assertEquals(0, blocked[0]);
         atMost("One tick of a lit furnace, output in no stage", freeNanos, 1_000, "ns");
         atMost("One tick of a lit furnace, output unlocked by its owner", unlockedNanos, 1_000, "ns");
+    }
+
+    /** What a hit, a right click and a spawn attempt ask, with every type of a very large game locked. */
+    @Test
+    void entityCheck() {
+        Identifier[] types = new Identifier[2_000];
+        JsonArray entities = new JsonArray();
+        for (int i = 0; i < types.length; i++) {
+            types[i] = id("mobs", "mob_" + i);
+            entities.add(types[i].toString());
+        }
+        JsonObject json = new JsonObject();
+        json.add("entities", entities);
+        StageBook book = new StageBook(CATALOG);
+        Identifier stage = id("pack", "beasts");
+        book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json)));
+        int[] refused = new int[1];
+        double nanos = medianNanos(() -> {
+            refused[0] = 0;
+            for (Identifier type : types) {
+                if (book.isRestricted(ContentKind.ENTITY, type, OWNED, Restriction.SPAWN)) {
+                    refused[0]++;
+                }
+            }
+        }) / types.length;
+        assertEquals(types.length, refused[0]);
+        atMost("One check of an entity", nanos, 1_000, "ns");
+    }
+
+    /** A chest of 27 stacks, half of them locked with {@code preventLoot}. A pack without the flag stops before that. */
+    @Test
+    void lootRoll() {
+        JsonArray items = new JsonArray();
+        for (int i = 0; i < LOCKED_ITEMS; i++) {
+            items.add(ITEMS[i].toString());
+        }
+        JsonObject flags = new JsonObject();
+        flags.addProperty("preventLoot", true);
+        JsonObject json = new JsonObject();
+        json.add("items", items);
+        json.add("restrictions", flags);
+        StageBook book = new StageBook(CATALOG);
+        Identifier stage = id("pack", "treasure");
+        book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json)));
+        assertTrue(BOOK.leavesLootAlone(), "nothing asks for it in the pack of the other tests");
+        int[] removed = new int[1];
+        int rolls = 1_000;
+        double nanos = medianNanos(() -> {
+            removed[0] = 0;
+            for (int i = 0; i < 27 * rolls; i++) {
+                Identifier item = ITEMS[i % 2 == 0 ? i % LOCKED_ITEMS : LOCKED_ITEMS + i % LOCKED_ITEMS];
+                if (!book.leavesLootAlone() && book.isRestricted(ContentKind.ITEM, item, OWNED, Restriction.LOOT)) {
+                    removed[0]++;
+                }
+            }
+        }) / rolls;
+        assertEquals(27 * rolls / 2, removed[0]);
+        atMost("One loot roll of 27 stacks", nanos / 1_000, 50, "µs");
     }
 
     private static void smelt(Identifier recipe, Identifier output, int ticks, int[] blocked) {

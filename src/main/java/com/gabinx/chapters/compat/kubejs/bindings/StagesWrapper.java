@@ -74,6 +74,9 @@ public final class StagesWrapper {
         if (kind == ContentKind.FLUID) {
             return ChaptersAPI.getStagesUnlockingFluid(player, known(BuiltInRegistries.FLUID, raw));
         }
+        if (kind == ContentKind.BLOCK) {
+            return LockResolver.stagesUnlockingBlock(player, known(BuiltInRegistries.BLOCK, raw));
+        }
         return LockResolver.stagesUnlocking(player, kind, idOf(raw));
     }
 

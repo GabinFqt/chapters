@@ -28,6 +28,15 @@ public final class E2eStages {
     public static final Identifier RULES = id("e2e_rules");
     public static final Identifier RULES_FIRST = id("e2e_rules_first");
 
+    /** Cows and goats, with every flag. Mooshrooms are in the tag and left out. */
+    public static final Identifier BEASTS = id("e2e_beasts");
+    /** Echo shards, raw gold and ancient debris, with {@code preventLoot}. The loot table of the same name has a shard. */
+    public static final Identifier TREASURE = id("e2e_treasure");
+    /** Blocks, whose items stay free. */
+    public static final Identifier BLOCKS = id("e2e_blocks");
+    /** The screens of hoppers and shulker boxes. */
+    public static final Identifier SCREENS = id("e2e_screens");
+
     private E2eStages() {
     }
 

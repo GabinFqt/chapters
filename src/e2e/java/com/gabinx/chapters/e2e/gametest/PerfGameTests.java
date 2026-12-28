@@ -5,33 +5,46 @@ import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.compat.RecipeHash;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eSupport;
+import com.gabinx.chapters.event.EntityHandler;
 import com.gabinx.chapters.event.InventoryAuditor;
 import com.gabinx.chapters.event.PickupHandler;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.loot.LockedLootModifier;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.stage.StageManager;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
 import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -95,6 +108,8 @@ public class PerfGameTests {
             RecipeHash hash = new RecipeHash(helper.getLevel().registryAccess());
             recipes.forEach(recipe -> sink = hash.of(recipe.value()));
         }) * 1_000.0 / recipes.size())).append("\n");
+
+        measureWorld(helper, solo.player(), report);
 
         int lookups = 200_000;
         java.util.Set<Identifier> owned = new java.util.LinkedHashSet<>();
@@ -208,6 +223,42 @@ public class PerfGameTests {
         });
     }
 
+    /** Hits and spawn attempts on a locked entity, and a chest of 27 locked stacks. */
+    private static void measureWorld(GameTestHelper helper, ServerPlayer player, StringBuilder report) {
+        Cow cow = helper.spawnWithNoFreeWill(EntityType.COW, 3, 1, 3);
+        DamageSource hit = helper.getLevel().damageSources().playerAttack(player);
+        DamageSource fall = helper.getLevel().damageSources().fall();
+        helper.assertTrue(cow.isInvulnerableTo(helper.getLevel(), hit) && !cow.isInvulnerableTo(helper.getLevel(), fall), "the cow is locked for the player alone");
+        int asked = 20_000;
+        report.append("damage_check_ns\t").append(fmt(median(5, () -> repeat(asked, () -> sink = cow.isInvulnerableTo(helper.getLevel(), hit)))
+                * 1_000_000.0 / asked)).append("\n");
+        report.append("damage_without_player_ns\t").append(fmt(median(5, () -> repeat(asked, () -> sink = cow.isInvulnerableTo(helper.getLevel(), fall)))
+                * 1_000_000.0 / asked)).append("\n");
+        report.append("spawn_check_ns\t").append(fmt(median(5, () -> repeat(asked,
+                () -> sink = EntityHandler.refusesSpawn(player, EntityType.COW))) * 1_000_000.0 / asked)).append("\n");
+
+        LootContext context = new LootContext.Builder(new LootParams.Builder(helper.getLevel())
+                .withParameter(LootContextParams.ORIGIN, player.position())
+                .withParameter(LootContextParams.THIS_ENTITY, player)
+                .create(LootContextParamSets.CHEST)).create(Optional.empty());
+        LockedLootModifier modifier = new LockedLootModifier(new LootItemCondition[0], 0);
+        ItemStack locked = new ItemStack(BuiltInRegistries.ITEM.getValue(PROBE));
+        int rolls = 2_000;
+        report.append("loot_roll_us\t").append(fmt(median(5, () -> repeat(rolls, () -> {
+            ObjectArrayList<ItemStack> loot = new ObjectArrayList<>(Collections.nCopies(27, locked));
+            if (!modifier.apply(loot, context).isEmpty()) {
+                throw new IllegalStateException("a locked stack stayed in the loot");
+            }
+        })) * 1_000.0 / rolls)).append("\n");
+        cow.discard();
+    }
+
+    private static void repeat(int times, Runnable body) {
+        for (int i = 0; i < times; i++) {
+            body.run();
+        }
+    }
+
     /**
      * Milliseconds, microseconds, nanoseconds or KiB, as the name says. At least ten times what a laptop needs, for
      * the slow and busy machines of CI: these catch work that explodes, not work that doubles. {@code craft_miss_us} and
@@ -224,6 +275,10 @@ public class PerfGameTests {
             Map.entry("recipe_hash_us", 50.0),
             Map.entry("stage_change_ms", 10.0),
             Map.entry("lookup_ns", 10_000.0),
+            Map.entry("damage_check_ns", 50_000.0),
+            Map.entry("damage_without_player_ns", 10_000.0),
+            Map.entry("spawn_check_ns", 20_000.0),
+            Map.entry("loot_roll_us", 500.0),
             Map.entry("party_add_ms", 100.0),
             Map.entry("party_remove_ms", 100.0),
             Map.entry("party_change_ms", 20.0),

@@ -19,6 +19,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,8 +48,7 @@ final class WhyCommand {
         for (ContentKind kind : ContentKind.values()) {
             why.then(Commands.literal(kind.noun()).requires(ChaptersCommand.OPERATOR)
                     .then(Commands.argument("id", IdentifierArgument.id())
-                            .suggests((ctx, builder) -> SharedSuggestionProvider.suggestResource(
-                                    StageManager.get().book().index().stages(kind).keySet(), builder))
+                            .suggests((ctx, builder) -> SharedSuggestionProvider.suggestResource(suggested(kind), builder))
                             .executes(ctx -> named(
                                     ctx.getSource(), ctx.getSource().getPlayer(), kind, IdentifierArgument.getId(ctx, "id")))
                             .then(Commands.argument("player", EntityArgument.player())
@@ -58,6 +59,13 @@ final class WhyCommand {
                                             IdentifierArgument.getId(ctx, "id"))))));
         }
         return why;
+    }
+
+    /** What some stage locks. All screens, because no other place in the game shows their ids. */
+    private static Set<Identifier> suggested(ContentKind kind) {
+        return kind == ContentKind.SCREEN
+                ? BuiltInRegistries.MENU.keySet()
+                : StageManager.get().book().index().stages(kind).keySet();
     }
 
     private static int held(CommandSourceStack source, ServerPlayer player) {
@@ -71,7 +79,19 @@ final class WhyCommand {
                 .filter(variant -> variant.matches().test(stack))
                 .map(variant -> LockExplanation.of(id, variant.lock(), EffectiveStages.view(player)))
                 .toList();
-        return explain(source, player, ContentKind.ITEM, id, stack.getHoverName(), ofStack);
+        int locked = explain(source, player, ContentKind.ITEM, id, stack.getHoverName(), ofStack);
+        explainBlockOf(source, player, stack.getItem());
+        return locked;
+    }
+
+    /** Told after the item and not counted: an item can be free while its block is locked. */
+    private static void explainBlockOf(CommandSourceStack source, @Nullable ServerPlayer player, Item item) {
+        if (item instanceof BlockItem blockItem) {
+            Identifier block = BuiltInRegistries.BLOCK.getKey(blockItem.getBlock());
+            if (StageManager.get().book().isListed(ContentKind.BLOCK, block)) {
+                explain(source, player, ContentKind.BLOCK, block, Component.literal(block.toString()), List.of());
+            }
+        }
     }
 
     private static int named(
@@ -88,6 +108,9 @@ final class WhyCommand {
         int locked = explain(source, player, kind, asked, Component.literal(asked.toString()), List.of());
         if (kind == ContentKind.ITEM && book.hasVariants(asked)) {
             source.sendSuccess(() -> Component.translatable("commands.chapters.why.some_stacks", asked.toString()), false);
+        }
+        if (kind == ContentKind.ITEM) {
+            explainBlockOf(source, player, BuiltInRegistries.ITEM.getValue(asked));
         }
         return locked;
     }

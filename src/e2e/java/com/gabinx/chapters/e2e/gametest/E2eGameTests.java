@@ -166,6 +166,25 @@ public final class E2eGameTests {
         instance(event, normal, "thrown_item_hopper", 40, ThrownItemGameTests::hopper_leavesWhatALockThrewOut);
         instance(event, normal, "thrown_item_fallen_into_the_void", 40, ThrownItemGameTests::fallenIntoTheVoid_comesBackWithTheStage);
         instance(event, normal, "thrown_item_refused_pickup", 40, ThrownItemGameTests::refusedPickup_showsADelayToOtherMods);
+        instance(event, normal, "block_lock_locked_block", 40, BlockLockGameTests::lockedBlock_isNotPlaced);
+        instance(event, normal, "block_lock_locked_block_is_not_placed_in_other_ways", 40, BlockLockGameTests::lockedBlock_isNotPlacedInOtherWays);
+        instance(event, normal, "block_lock_locked_block_is_not_broken", 40, BlockLockGameTests::lockedBlock_isNotBroken);
+        instance(event, normal, "block_lock_locked_block_does_not_answer", 40, BlockLockGameTests::lockedBlock_doesNotAnswer);
+        instance(event, normal, "block_lock_locked_block_is_free_for_machines_and_builders", 40, BlockLockGameTests::lockedBlock_isFreeForMachinesAndBuilders);
+        instance(event, normal, "entity_locked_entity", 40, EntityGameTests::lockedEntity_isNotHurtByThePlayer);
+        instance(event, normal, "entity_locked_entity_does_not_answer_a_right_click", 40, EntityGameTests::lockedEntity_doesNotAnswerARightClick);
+        instance(event, normal, "entity_locked_entity_does_not_spawn_next_to_the_player", 40, EntityGameTests::lockedEntity_doesNotSpawnNextToThePlayer);
+        instance(event, normal, "entity_spawn_lock", 40, EntityGameTests::spawnLock_followsTheNearestPlayer);
+        instance(event, normal, "loot_chest", 40, LootGameTests::chest_followsWhoOpensIt);
+        instance(event, normal, "loot_mob_drop", 40, LootGameTests::mobDrop_followsWhoKillsIt);
+        instance(event, normal, "loot_fishing", 40, LootGameTests::fishing_followsTheOwnerOfTheHook);
+        instance(event, normal, "loot_broken_block", 40, LootGameTests::brokenBlock_keepsItself);
+        instance(event, normal, "loot_advancement", 40, LootGameTests::advancement_asksForAStage);
+        instance(event, normal, "message_locked_entity", 40, MessageGameTests::lockedEntity_isExplained);
+        instance(event, alone(event, "unknownasked"), "message_unknown_stage_of_a_loot_table", 40, MessageGameTests::unknownStageOfALootTable_isAProblem);
+        instance(event, normal, "screen_lock_locked_screen", 40, ScreenLockGameTests::lockedScreen_isRefusedWhateverOpensIt);
+        instance(event, normal, "screen_lock_refused_screen", 40, ScreenLockGameTests::refusedScreen_leavesNothingOpen);
+        instance(event, normal, "screen_lock_open_screen", 40, ScreenLockGameTests::openScreen_isClosedWhenLocked);
     }
 
     /** A test that no other one may run next to. */

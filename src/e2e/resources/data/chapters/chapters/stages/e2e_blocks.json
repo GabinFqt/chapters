@@ -1,0 +1,15 @@
+{
+  "name": "Block Age",
+  "blocks": [
+    "minecraft:redstone_torch",
+    "minecraft:lily_pad",
+    "minecraft:fire",
+    "minecraft:stripped_mangrove_log",
+    "minecraft:cartography_table",
+    "minecraft:cyan_shulker_box",
+    {
+      "id": "minecraft:dragon_egg",
+      "preventBreak": false
+    }
+  ]
+}

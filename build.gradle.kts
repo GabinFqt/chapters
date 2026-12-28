@@ -74,6 +74,11 @@ val generateE2ePerfPack = tasks.register("generateE2ePerfPack") {
         for (s in 0 until 20) {
             write("data/chapters/chapters/stages/e2e_perf_ns_$s.json", "{\n  \"items\": [\n    \"@chapters_e2e\"\n  ]\n}\n")
         }
+        // Every entity of the game, and items that leave the loot.
+        write(
+            "data/chapters/chapters/stages/e2e_perf_world.json",
+            "{ \"entities\": [\"@minecraft\"], \"restrictions\": { \"preventLoot\": true }, \"items\": [\"#chapters_e2e:perf_bulk\"] }\n"
+        )
         for (r in 0 until recipes) {
             val input = r % items
             val output = (r + 1) % items

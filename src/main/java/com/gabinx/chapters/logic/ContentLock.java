@@ -35,6 +35,19 @@ final class ContentLock {
         return flags.allows(restriction) && isLocked(owned);
     }
 
+    /** Whether some player could be stopped by this flag, on the content or on some stacks of it. */
+    boolean canRestrict(Restriction restriction) {
+        if (!stages.isEmpty() && flags.allows(restriction)) {
+            return true;
+        }
+        for (ItemVariant variant : variants) {
+            if (variant.lock().flags().allows(restriction)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** {@link LockRules#isLocked} without the iterator. */
     private boolean isLocked(Set<Identifier> owned) {
         if (eachEnough == null) {

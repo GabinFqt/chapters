@@ -77,7 +77,7 @@ Client and server need this same version: the lock list is sent in a new way. Th
 ## For mods
 - **New kinds of content**: a mod can add its own with `LockKind`, and packs lock it like items.
 - **Machines**: `MachineGate` tells a mod whether the player who placed a machine may craft a recipe or an output. `coversRecipeTypes` takes its recipe types out of the report of open recipes.
-- `LockKind.ENTITY`, and four new `LockFlag`s: `PREVENT_ATTACK`, `PREVENT_INTERACT`, `PREVENT_SPAWN`, `PREVENT_LOOT`.
+- `LockKind.ENTITY`, `BLOCK` and `SCREEN`, and new `LockFlag`s: `PREVENT_ATTACK`, `PREVENT_INTERACT`, `PREVENT_SPAWN`, `PREVENT_LOOT`, `PREVENT_PLACE`, `PREVENT_BREAK`, `PREVENT_OPEN`.
 - `ChaptersAPI.getStage` describes a stage with a type of the API. `getDefinition` still works and is deprecated. The internal type it returns, `StageDefinition`, is in another package: a mod that calls it must be compiled again.
 - Lock queries take an `ItemStack`, and see locks on components.
 

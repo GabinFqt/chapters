@@ -117,6 +117,19 @@ public final class StationGate {
         return owned == null || !book.isRestricted(kind, id, owned, Restriction.STATION);
     }
 
+    /** @param owner {@code null} when nobody knows: the output is then allowed */
+    public static boolean mayProduce(
+            MinecraftServer server, @Nullable UUID owner, ContentKind kind, ResourceLocation id) {
+        StageBook book = StageManager.get().book();
+        if (owner == null
+                || !book.isRestricted(kind, id, Set.of(), Restriction.STATION)
+                || !ChaptersConfig.lockMachinesByOwner()) {
+            return true;
+        }
+        Set<ResourceLocation> owned = EffectiveStages.view(server, owner);
+        return owned == null || !book.isRestricted(kind, id, owned, Restriction.STATION);
+    }
+
     private static boolean isLockedForOwner(
             ServerLevel level, BlockEntity machine, @Nullable ResourceLocation recipeId, ItemStack result) {
         return ChaptersConfig.lockMachinesByOwner() && blocks(recipeId, result, () -> stagesOfOwner(level, machine));

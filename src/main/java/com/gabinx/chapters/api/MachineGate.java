@@ -1,5 +1,6 @@
 package com.gabinx.chapters.api;
 
+import com.gabinx.chapters.stage.CoveredRecipeTypes;
 import com.gabinx.chapters.stage.MachineOwners;
 import com.gabinx.chapters.stage.StationGate;
 import net.minecraft.resources.ResourceLocation;
@@ -9,6 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -32,6 +34,15 @@ public final class MachineGate {
      */
     public static void trackOwners(Predicate<BlockEntity> machines) {
         MachineOwners.track(machines);
+    }
+
+    /**
+     * Says that every machine which uses these recipe types asks this gate, so that the load report and
+     * {@code /chapters problems} stop listing their locked recipes as not enforced. Call it in the constructor of your
+     * mod or in its common setup. An id that no recipe type has is ignored.
+     */
+    public static void coversRecipeTypes(ResourceLocation... recipeTypes) {
+        CoveredRecipeTypes.add(List.of(recipeTypes));
     }
 
     /** Who placed the machine, or {@code null} when nobody knows. */
@@ -69,5 +80,11 @@ public final class MachineGate {
     /** Whether the machine may make a fluid, a chemical or other content for its owner. */
     public static boolean mayProduce(BlockEntity machine, LockKind kind, ResourceLocation id) {
         return StationGate.mayProduce(machine, kind.kind(), id);
+    }
+
+    /** Same for a known owner, for a machine that keeps its own. */
+    public static boolean mayProduce(
+            MinecraftServer server, @Nullable UUID owner, LockKind kind, ResourceLocation id) {
+        return StationGate.mayProduce(server, owner, kind.kind(), id);
     }
 }

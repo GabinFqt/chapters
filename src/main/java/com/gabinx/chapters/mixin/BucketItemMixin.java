@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.event.Exemptions;
 import com.gabinx.chapters.stage.LockResolver;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -47,7 +48,7 @@ public abstract class BucketItemMixin {
             BlockState state,
             Operation<ItemStack> original
     ) {
-        if (LockResolver.isFluidLocked(player, state.getFluidState().getType())) {
+        if (LockResolver.isFluidLocked(player, state.getFluidState().getType()) && !Exemptions.isFree(player)) {
             return ItemStack.EMPTY;
         }
         return original.call(block, player, level, pos, state);
@@ -66,7 +67,7 @@ public abstract class BucketItemMixin {
             ItemStack container,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (LockResolver.isFluidLocked(player, this.content)) {
+        if (LockResolver.isFluidLocked(player, this.content) && !Exemptions.isFree(player)) {
             cir.setReturnValue(false);
         }
     }

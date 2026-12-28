@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin.compat.mekanism;
 
+import com.gabinx.chapters.event.Exemptions;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
 import mekanism.api.fluid.IExtendedFluidTank;
@@ -21,7 +22,7 @@ public abstract class FluidUtilsMixin {
     private static void chapters$refuseLockedFluid(
             Player player, InteractionHand hand, ItemStack held, IExtendedFluidTank tank, CallbackInfoReturnable<Boolean> cir
     ) {
-        if (!(player instanceof ServerPlayer serverPlayer)) {
+        if (!(player instanceof ServerPlayer serverPlayer) || Exemptions.isFree(player)) {
             return;
         }
         // A tank that is not empty only exchanges its own fluid.

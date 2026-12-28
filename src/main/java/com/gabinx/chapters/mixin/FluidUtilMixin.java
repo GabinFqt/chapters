@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.event.Exemptions;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
@@ -135,6 +136,7 @@ public abstract class FluidUtilMixin {
     private static boolean chapters$isLocked(@Nullable Player player, FluidStack fluid) {
         return !fluid.isEmpty()
                 && player instanceof ServerPlayer serverPlayer
+                && !Exemptions.isFree(player)
                 && LockResolver.isFluidRestricted(serverPlayer, fluid, Restriction.TRANSFER);
     }
 }

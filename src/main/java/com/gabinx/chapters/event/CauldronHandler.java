@@ -31,7 +31,7 @@ public final class CauldronHandler {
             return;
         }
         Fluid fluid = movedFluid(event.getItemStack(), state);
-        if (fluid != null && LockResolver.isFluidLocked(event.getEntity(), fluid)) {
+        if (fluid != null && LockResolver.isFluidLocked(event.getEntity(), fluid) && !Exemptions.isFree(event.getEntity())) {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.FAIL);
         }

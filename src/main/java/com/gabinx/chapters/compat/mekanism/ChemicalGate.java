@@ -1,5 +1,6 @@
 package com.gabinx.chapters.compat.mekanism;
 
+import com.gabinx.chapters.event.Exemptions;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.ChemicalInteractionActor;
 import com.gabinx.chapters.stage.LockResolver;
@@ -23,6 +24,7 @@ public final class ChemicalGate {
 
     public static boolean refuses(@Nullable Player player, ChemicalStack stack) {
         return player instanceof ServerPlayer serverPlayer
+                && !Exemptions.isFree(player)
                 && !stack.isEmpty()
                 && LockResolver.isChemicalRestricted(
                         serverPlayer, MekanismAPI.CHEMICAL_REGISTRY.getKey(stack.getChemical()), Restriction.TRANSFER);

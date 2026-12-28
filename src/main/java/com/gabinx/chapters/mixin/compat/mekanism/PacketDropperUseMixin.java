@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin.compat.mekanism;
 
+import com.gabinx.chapters.event.Exemptions;
 import com.gabinx.chapters.compat.mekanism.ChemicalGate;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
@@ -38,6 +39,7 @@ public abstract class PacketDropperUseMixin {
     )
     private static void chapters$refuseFluid(IExtendedFluidTank from, IExtendedFluidTank to, Player player, CallbackInfo ci) {
         if (player instanceof ServerPlayer serverPlayer
+                && !Exemptions.isFree(player)
                 && LockResolver.isFluidRestricted(serverPlayer, from.getFluid(), Restriction.TRANSFER)) {
             ci.cancel();
         }

@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.event.Exemptions;
 import com.gabinx.chapters.stage.StationGate;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -21,7 +22,7 @@ public abstract class SmithingMenuMixin extends ItemCombinerMenu {
 
     @Inject(method = "createResult", at = @At("RETURN"), require = 0)
     private void chapters$hideLockedResult(CallbackInfo ci) {
-        if (this.player instanceof ServerPlayer serverPlayer) {
+        if (this.player instanceof ServerPlayer serverPlayer && !Exemptions.isFree(serverPlayer)) {
             StationGate.clearLockedResult(serverPlayer, this, getResultSlot());
         }
     }

@@ -5,11 +5,25 @@ import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
+import org.jetbrains.annotations.Nullable;
 
 public final class PickupHandler {
     private PickupHandler() {
+    }
+
+    private static final int THROW_DELAY = 40;
+
+    /** Locked for its player, and given a delay for the time of the event. */
+    @Nullable
+    private static ItemEntity delayed;
+
+    public static void register(IEventBus bus) {
+        bus.addListener(EventPriority.HIGHEST, PickupHandler::onPickup);
+        bus.addListener(EventPriority.LOWEST, PickupHandler::afterPickup);
     }
 
     public static void onPickup(ItemEntityPickupEvent.Pre event) {
@@ -17,24 +31,47 @@ public final class PickupHandler {
             return;
         }
         ItemEntity entity = event.getItemEntity();
-        if (LockResolver.isRestricted(player, entity.getItem(), Restriction.PICKUP)
-                || isPutBackByLock(player, entity)) {
+        if (!Exemptions.isFree(player)
+                && (LockResolver.isRestricted(player, entity.getItem(), Restriction.PICKUP)
+                        || isPutBackByLock(player, entity))) {
             event.setCanPickup(TriState.FALSE);
+            // A backpack with a pickup upgrade takes the item in this same event and only looks at the delay.
+            if (!entity.hasPickUpDelay()) {
+                entity.setPickUpDelay(1);
+                delayed = entity;
+            }
         } else if (event.canPickup().isDefault()
-                && InventoryAuditor.wasDroppedByLock(entity)
-                && isKeptForATeamMate(player, entity)) {
+                && InventoryAuditor.isKeptForOwner(entity)
+                && !wasJustThrown(entity)
+                && isKeptFor(player, entity)) {
             event.setCanPickup(TriState.TRUE);
         }
     }
 
+    static void forgetServer() {
+        delayed = null;
+    }
+
+    /** Gives the item its delay back, or a player who may take it would have to wait. */
+    static void afterPickup(ItemEntityPickupEvent.Pre event) {
+        if (delayed != null) {
+            delayed.setPickUpDelay(0);
+            delayed = null;
+        }
+    }
+
+    /** The two seconds that any thrown item takes: the endless delay of this one does not count them. */
+    private static boolean wasJustThrown(ItemEntity entity) {
+        return entity.hasPickUpDelay() && entity.tickCount < THROW_DELAY;
+    }
+
     /**
-     * The game reserves a stack for one player. Team mates share their stages, so they may help themselves too. An
-     * explicit yes also skips the pickup delay, hence the check.
+     * The game reserves a stack for one player, and this one has a pickup delay that never ends. Team mates share
+     * their stages, so they may help themselves too.
      */
-    private static boolean isKeptForATeamMate(ServerPlayer player, ItemEntity entity) {
-        return entity.getTarget() != null
-                && !entity.hasPickUpDelay()
-                && EffectiveStages.sharesStages(player, entity.getTarget());
+    private static boolean isKeptFor(ServerPlayer player, ItemEntity entity) {
+        return player.getUUID().equals(entity.getTarget())
+                || EffectiveStages.sharesStages(player, entity.getTarget());
     }
 
     /**

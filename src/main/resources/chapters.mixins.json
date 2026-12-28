@@ -14,6 +14,7 @@
     "CrafterMenuMixin",
     "CraftingMenuMixin",
     "FluidUtilMixin",
+    "HopperBlockEntityMixin",
     "ServerGamePacketListenerImplMixin",
     "SmithingMenuMixin",
     "StonecutterMenuMixin",

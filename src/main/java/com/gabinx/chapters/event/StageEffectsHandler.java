@@ -15,6 +15,9 @@ public final class StageEffectsHandler implements StageEffects {
     @Override
     public void sendStageChange(ServerPlayer player, ResourceLocation stage, boolean added) {
         StageSync.sendStageChange(player, stage, added);
+        if (added) {
+            ReturnedItems.giveBack(player);
+        }
     }
 
     @Override
@@ -25,7 +28,7 @@ public final class StageEffectsHandler implements StageEffects {
 
     @Override
     public void enforceLocks(ServerPlayer player) {
-        InventoryAuditor.auditNow(player);
+        InventoryAuditor.auditAll(player);
         DimensionHandler.auditNow(player);
     }
 }

@@ -28,5 +28,8 @@ public final class ServerStopHandler {
         StageSync.forgetServer();
         LoadingProblems.forgetServer();
         CraftRefund.forgetServer();
+        CarriedContainers.forgetServer();
+        PickupHandler.forgetServer();
+        UnenforcedRecipes.forgetServer();
     }
 }

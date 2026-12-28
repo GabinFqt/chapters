@@ -62,8 +62,12 @@ class ServerStopTest {
         var lastSent = (Map<UUID, EncodedLockIndex>) field(StageSync.class, "KNOWN");
         lastSent.put(UUID.randomUUID(), StageSync.currentIndex());
 
+        var opened = (Map<UUID, Object[]>) field(Class.forName("com.gabinx.chapters.event.CarriedContainers"), "SEEN");
+        opened.put(UUID.randomUUID(), new Object[1]);
+
         ServerStopHandler.forgetServer();
 
+        assertTrue(opened.isEmpty());
         assertTrue(known.isEmpty());
         assertTrue(offered.isEmpty());
         assertTrue(lastSent.isEmpty());

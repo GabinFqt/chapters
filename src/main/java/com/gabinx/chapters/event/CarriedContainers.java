@@ -1,0 +1,260 @@
+package com.gabinx.chapters.event;
+
+import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.ChaptersConfig;
+import com.gabinx.chapters.stage.EffectiveStages;
+import com.gabinx.chapters.stage.StageManager;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
+import net.neoforged.neoforge.items.ComponentItemHandler;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * What a player carries inside a shulker box, a bundle or a backpack counts as carried ({@code checkCarriedContainers}):
+ * a locked stack in there is thrown out like one in the inventory. The container itself stays.
+ * <p>
+ * Nothing opens a container on every tick. The game's own containers keep their content in an immutable component, so
+ * the check of each second compares one reference and looks inside only when it is a new one. Other containers, such as
+ * backpacks, say nothing when they change: they are opened when a screen closes, when one is picked up, at the first
+ * check after a login, and when locks or stages change.
+ */
+public final class CarriedContainers {
+    /** Containers to leave alone, such as a bag that opens a storage shared between players. */
+    public static final TagKey<Item> UNCHECKED = TagKey.create(
+            Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Chapters.MOD_ID, "unchecked_containers"));
+
+    private static final int MAX_DEPTH = 4;
+
+    /** By online player, the content component each inventory slot had when it was last opened. */
+    private static final Map<UUID, Object[]> SEEN = new HashMap<>();
+
+    private CarriedContainers() {
+    }
+
+    /** Whether the player has been checked since they logged in. */
+    static boolean knows(ServerPlayer player) {
+        return SEEN.containsKey(player.getUUID());
+    }
+
+    static void forget(ServerPlayer player) {
+        SEEN.remove(player.getUUID());
+    }
+
+    static void forgetServer() {
+        SEEN.clear();
+    }
+
+    /** A menu holds its own view of the container it shows, so nothing is moved behind its back: it is closed first. */
+    public static void onMenuClosed(PlayerContainerEvent.Close event) {
+        // A player who leaves closes their menu after their file was written: a stack thrown now would be there twice.
+        if (event.getEntity() instanceof ServerPlayer player && !player.hasDisconnected() && !player.isRemoved()) {
+            InventoryAuditor.auditExtraSlots(player);
+            open(player);
+        }
+    }
+
+    public static void onPickedUp(ItemEntityPickupEvent.Post event) {
+        if (event.getPlayer() instanceof ServerPlayer player
+                && !event.getOriginalStack().isComponentsPatchEmpty()
+                && handlerOf(event.getOriginalStack()) != null) {
+            checkAll(player);
+        }
+    }
+
+    /** Every second: a flag for each stack, and a reference for each container of the game. */
+    static void checkChanged(ServerPlayer player) {
+        Object[] seen = SEEN.get(player.getUUID());
+        if (seen == null || isOff(player) || hasMenuOpen(player)) {
+            return;
+        }
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < seen.length && slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.isComponentsPatchEmpty()) {
+                continue;
+            }
+            Object content = contentOf(stack);
+            if (content != null && content != seen[slot]) {
+                new Search(player).empty(stack, 0);
+                seen[slot] = contentOf(stack);
+            }
+        }
+    }
+
+    /** Opens every container the player carries or wears, unless a menu is open: closing it does the same. */
+    static void checkAll(ServerPlayer player) {
+        SEEN.computeIfAbsent(player.getUUID(), id -> new Object[player.getInventory().getContainerSize()]);
+        if (!hasMenuOpen(player)) {
+            open(player);
+        }
+    }
+
+    private static void open(ServerPlayer player) {
+        if (isOff(player)) {
+            return;
+        }
+        Search search = new Search(player);
+        Inventory inventory = player.getInventory();
+        Object[] seen = SEEN.get(player.getUUID());
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            search.empty(stack, 0);
+            if (seen != null && slot < seen.length) {
+                seen[slot] = contentOf(stack);
+            }
+        }
+        for (IItemHandler slots : InventoryAuditor.extraSlots(player)) {
+            for (int slot = 0; slot < slots.getSlots(); slot++) {
+                search.empty(slots.getStackInSlot(slot), 0);
+            }
+        }
+    }
+
+    private static boolean isOff(ServerPlayer player) {
+        return !ChaptersConfig.checkCarriedContainers()
+                || StageManager.get().book().hasNoItemOrFluidLocks()
+                || Exemptions.isFree(player);
+    }
+
+    private static boolean hasMenuOpen(ServerPlayer player) {
+        return player.containerMenu != player.inventoryMenu;
+    }
+
+    @Nullable
+    private static Object contentOf(ItemStack stack) {
+        Object bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
+        return bundle != null ? bundle : stack.get(DataComponents.CONTAINER);
+    }
+
+    @Nullable
+    private static IItemHandler handlerOf(ItemStack stack) {
+        IItemHandler handler = stack.getCapability(Capabilities.ItemHandler.ITEM);
+        if (handler != null) {
+            return handler;
+        }
+        // A chest that a creative player picked with its content, or a box of a mod that offers no handler.
+        ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
+        return contents == null || contents.getSlots() == 0
+                ? null
+                : new ComponentItemHandler(stack, DataComponents.CONTAINER, contents.getSlots());
+    }
+
+    /** One look into containers for one player, whose stages are read once. */
+    private static final class Search {
+        private final ServerPlayer player;
+        private final Set<ResourceLocation> owned;
+        private boolean told;
+
+        private Search(ServerPlayer player) {
+            this.player = player;
+            this.owned = EffectiveStages.view(player);
+        }
+
+        /** Throws out what is locked in {@code container}, and in the containers inside it. */
+        private void empty(ItemStack container, int depth) {
+            // Without a patch it has the content of a new item, which is none. In a stack of several, one content
+            // stands for all of them, so that nothing can be taken out of a single one.
+            if (container.isComponentsPatchEmpty()
+                    || container.getCount() != 1
+                    || depth == MAX_DEPTH
+                    || container.is(UNCHECKED)) {
+                return;
+            }
+            BundleContents bundle = container.get(DataComponents.BUNDLE_CONTENTS);
+            if (bundle != null) {
+                emptyBundle(container, bundle, depth);
+                return;
+            }
+            IItemHandler handler = handlerOf(container);
+            if (handler != null) {
+                emptyHandler(handler, depth);
+            }
+        }
+
+        private void emptyBundle(ItemStack container, BundleContents bundle, int depth) {
+            List<ItemStack> kept = new ArrayList<>(bundle.size());
+            boolean changed = false;
+            for (ItemStack inside : bundle.itemsCopy()) {
+                ItemStack before = inside.copy();
+                ItemStack left = throwOut(inside);
+                if (!left.isEmpty()) {
+                    empty(left, depth + 1);
+                    kept.add(left);
+                }
+                changed |= !ItemStack.matches(before, left);
+            }
+            if (changed) {
+                container.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(kept));
+            }
+        }
+
+        private void emptyHandler(IItemHandler handler, int depth) {
+            for (int slot = 0; slot < handler.getSlots(); slot++) {
+                ItemStack inside = handler.getStackInSlot(slot);
+                if (inside.isEmpty()) {
+                    continue;
+                }
+                if (InventoryAuditor.isForcedOut(inside, owned)) {
+                    emptySlot(handler, slot);
+                } else if (!inside.isComponentsPatchEmpty() && handler instanceof IItemHandlerModifiable modifiable) {
+                    ItemStack nested = inside.copy();
+                    empty(nested, depth + 1);
+                    if (!ItemStack.matches(nested, inside)) {
+                        modifiable.setStackInSlot(slot, nested);
+                    }
+                }
+            }
+        }
+
+        /** A backpack can hold more than one stack in a slot, and can refuse to give anything. */
+        private void emptySlot(IItemHandler handler, int slot) {
+            while (InventoryAuditor.canThrowOut(player)) {
+                ItemStack inside = handler.getStackInSlot(slot);
+                ItemStack taken = inside.isEmpty()
+                        ? ItemStack.EMPTY
+                        : handler.extractItem(slot, inside.getMaxStackSize(), false);
+                if (taken.isEmpty()) {
+                    return;
+                }
+                ItemStack left = throwOut(taken);
+                if (!left.isEmpty()) {
+                    handler.insertItem(slot, left, false);
+                    return;
+                }
+            }
+        }
+
+        /** @return what stays: all of it when it is not locked, or when there is no room left to throw it */
+        private ItemStack throwOut(ItemStack stack) {
+            if (!InventoryAuditor.isForcedOut(stack, owned) || !InventoryAuditor.canThrowOut(player)) {
+                return stack;
+            }
+            if (!told) {
+                told = true;
+                player.displayClientMessage(Component.translatable("chapters.item.locked", stack.getHoverName()), true);
+            }
+            return InventoryAuditor.dropLocked(player, stack);
+        }
+    }
+}

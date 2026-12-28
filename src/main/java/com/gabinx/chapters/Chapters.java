@@ -3,6 +3,7 @@ package com.gabinx.chapters;
 import com.gabinx.chapters.command.ChaptersCommand;
 import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
+import com.gabinx.chapters.compat.accessories.AccessoriesCompat;
 import com.gabinx.chapters.compat.create.CreateCompat;
 import com.gabinx.chapters.compat.curios.CuriosCompat;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
@@ -111,6 +112,7 @@ public final class Chapters {
         FtbCompat.bootstrap();
         MekanismCompat.bootstrap();
         CuriosCompat.bootstrap();
+        AccessoriesCompat.bootstrap();
         CreateCompat.bootstrap();
 
         RecipeViewerBootstrap.logDetectedRecipeViewers();

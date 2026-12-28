@@ -57,6 +57,17 @@ repositories {
             includeGroup("top.theillusivec4.curios")
         }
     }
+    // Accessories, and what it needs: owo and one module of the Forgified Fabric API.
+    maven("https://maven.wispforest.io/releases") {
+        content {
+            includeGroupAndSubgroups("io.wispforest")
+        }
+    }
+    maven("https://maven.su5ed.dev/releases") {
+        content {
+            includeGroupAndSubgroups("org.sinytra")
+        }
+    }
     maven("https://api.modrinth.com/maven") {
         content {
             includeGroup("maven.modrinth")
@@ -508,9 +519,9 @@ neoForge {
     }
 }
 
-// Chapters with AE2, with Curios and Sophisticated Backpacks, and with Create: no other run loads them. One source set each,
-// src/e2eae2, src/e2ecurios and src/e2ecreate, with its GameTests and stages, and the players of src/e2e.
-val slotModRuns = listOf("ae2", "curios", "create").associateWith { mod ->
+// Chapters with AE2, with Curios and Sophisticated Backpacks, with Accessories, and with Create: no other run loads them.
+// One source set each, src/e2eae2, src/e2ecurios, src/e2eaccessories and src/e2ecreate, with its GameTests and stages, and the players of src/e2e.
+val slotModRuns = listOf("ae2", "curios", "accessories", "create").associateWith { mod ->
     sourceSets.create("e2e$mod") {
         compileClasspath += sourceSets.main.get().compileClasspath
         compileClasspath += sourceSets.main.get().output
@@ -525,6 +536,7 @@ dependencies {
     "e2ecuriosImplementation"("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}")
     "e2ecuriosImplementation"("maven.modrinth:sophisticated-core:${property("sophisticated_core_version")}")
     "e2ecuriosImplementation"("maven.modrinth:sophisticated-backpacks:${property("sophisticated_backpacks_version")}")
+    "e2eaccessoriesImplementation"("io.wispforest:accessories-neoforge:${property("accessories_version")}")
     // Its jar holds Ponder, Flywheel and Registrate, and its Maven file asks for a dozen mods it only knows how to talk to.
     "e2ecreateImplementation"("com.simibubi.create:create-1.21.1:${property("create_version")}") { isTransitive = false }
     // Block entities of Create have a parent class there. When the tests run it comes out of the jar above.
@@ -566,6 +578,8 @@ listOf("testRuntimeClasspath", "testCompileClasspath").forEach { configName ->
         exclude(group = "mekanism")
         exclude(group = "org.appliedenergistics")
         exclude(group = "top.theillusivec4.curios")
+        exclude(group = "io.wispforest")
+        exclude(group = "org.sinytra.forgified-fabric-api")
         exclude(group = "com.simibubi.create")
     }
 }
@@ -703,6 +717,9 @@ dependencies {
     // The terminal is not in the api jar of AE2.
     compileOnly("org.appliedenergistics:appliedenergistics2:${property("ae2_version")}") { isTransitive = false }
     compileOnly("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}") { isTransitive = false }
+    compileOnly("io.wispforest:accessories-neoforge:${property("accessories_version")}") { isTransitive = false }
+    // The events of Accessories have the types of Fabric.
+    compileOnly("org.sinytra.forgified-fabric-api:fabric-api-base:${property("fabric_api_base_version")}") { isTransitive = false }
 
     compileOnly("maven.modrinth:jade:${property("jade_version")}")
 

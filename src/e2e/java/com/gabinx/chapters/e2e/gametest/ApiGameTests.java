@@ -1,0 +1,218 @@
+package com.gabinx.chapters.e2e.gametest;
+
+import com.gabinx.chapters.api.ChaptersAPI;
+import com.gabinx.chapters.e2e.E2ePlayers;
+import com.gabinx.chapters.e2e.E2eStages;
+import com.gabinx.chapters.e2e.E2eSupport;
+import com.gabinx.chapters.e2e.StageEventLog;
+import com.gabinx.chapters.stage.StageManager;
+import dev.latvian.mods.kubejs.KubeJSPaths;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.Fluids;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static com.gabinx.chapters.e2e.StageEventLog.line;
+
+/** What other mods and scripts build on: stage events, lock queries, script reloads, commands on several players. */
+public class ApiGameTests {
+    private static final Identifier BODY = Identifier.fromNamespaceAndPath("chapters", "e2e_script_body");
+    private static final Identifier LOADED = Identifier.fromNamespaceAndPath("chapters", "e2e_script_loaded");
+
+    public static void events_followOneStage(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper).player();
+        try (StageEventLog log = new StageEventLog(player)) {
+            log.refuse = true;
+            helper.assertFalse(ChaptersAPI.addStage(player, E2eStages.PLANKS), "a refused add should report nothing added");
+            helper.assertFalse(ChaptersAPI.hasStage(player, E2eStages.PLANKS), "a refused add should not store the stage");
+            expect(helper, log, line("adding", player, E2eStages.PLANKS, false));
+
+            log.refuse = false;
+            ChaptersAPI.addStage(player, E2eStages.PLANKS);
+            expect(helper, log,
+                    line("added", player, E2eStages.PLANKS, false), line("adding", player, E2eStages.PLANKS, false));
+            ChaptersAPI.addStage(player, E2eStages.PLANKS);
+            expect(helper, log);
+
+            log.refuse = true;
+            helper.assertFalse(ChaptersAPI.removeStage(player, E2eStages.PLANKS), "a refused remove should report it");
+            helper.assertTrue(ChaptersAPI.hasStage(player, E2eStages.PLANKS), "a refused remove should keep the stage");
+            expect(helper, log, line("removing", player, E2eStages.PLANKS, false));
+
+            log.refuse = false;
+            ChaptersAPI.removeStage(player, E2eStages.PLANKS);
+            expect(helper, log,
+                    line("removed", player, E2eStages.PLANKS, false), line("removing", player, E2eStages.PLANKS, false));
+        }
+        helper.succeed();
+    }
+
+    public static void queries_nameTheUnlockingStages(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper).player();
+        Identifier spyglass = Identifier.withDefaultNamespace("spyglass");
+        Identifier end = Level.END.identifier();
+
+        helper.assertTrue(ChaptersAPI.isItemLocked(player, Items.PRISMARINE_SHARD), "the shard should be locked");
+        helper.assertFalse(ChaptersAPI.isItemLocked(player, Items.STICK), "a free item should not be locked");
+        helper.assertTrue(
+                ChaptersAPI.getStagesUnlockingRecipe(player, spyglass).equals(Set.of(E2eStages.RECIPE_SPYGLASS)),
+                "the recipe should name its stage");
+        helper.assertFalse(ChaptersAPI.isItemLocked(player, Items.SPYGLASS), "a locked recipe leaves its output free");
+        helper.assertTrue(
+                ChaptersAPI.getStagesUnlockingFluid(player, Fluids.FLOWING_LAVA).contains(E2eStages.LAVA_NO_TRANSFER),
+                "flowing lava should answer for lava");
+        helper.assertTrue(
+                ChaptersAPI.getStagesUnlockingItem(player, Items.LAVA_BUCKET).contains(E2eStages.LAVA_NO_TRANSFER),
+                "a filled bucket should answer for its fluid");
+        helper.assertTrue(
+                ChaptersAPI.getStagesUnlockingDimension(player, end).contains(E2eStages.END_TRAVEL),
+                "the End should name its stage");
+
+        E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
+        helper.assertTrue(
+                ChaptersAPI.getStagesUnlockingItem(player, Items.PRISMARINE_SHARD).isEmpty(),
+                "an unlocked item should name no stage");
+        helper.succeed();
+    }
+
+    /** Own batch: {@code @a} also reaches the players of the other tests. */
+    public static void command_acceptsSeveralPlayers(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer a = E2ePlayers.join(helper).player();
+        ServerPlayer b = E2ePlayers.join(helper).player();
+        ChaptersAPI.addStage(a, E2eStages.PLANKS);
+        run(helper, "chapters add @a " + E2eStages.PLANKS);
+        helper.assertTrue(
+                ChaptersAPI.hasStage(a, E2eStages.PLANKS) && ChaptersAPI.hasStage(b, E2eStages.PLANKS),
+                "add @a should reach the player who lacks the stage");
+        run(helper, "chapters remove @a " + E2eStages.PLANKS);
+        helper.assertFalse(
+                ChaptersAPI.hasStage(a, E2eStages.PLANKS) || ChaptersAPI.hasStage(b, E2eStages.PLANKS),
+                "remove @a should reach both players");
+        helper.succeed();
+    }
+
+    /**
+     * Listeners and lock queries from a real script, then what a script reload does to stages: one that left the
+     * script body goes, unless a script failed. Own batch, because a reload also resets the scripts for other tests.
+     */
+    public static void kubejs_eventsQueriesAndReload(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper).player();
+        String listeners = """
+                ChaptersEvents.stageAdded('chapters:e2e_planks', event => {
+                  const stages = PlayerStages.of(event.player)
+                  if (event.stage == 'chapters:e2e_planks' && !event.fromTeam
+                      && stages.isLocked('minecraft:prismarine_shard')
+                      && stages.isLocked('fluid:minecraft:lava')
+                      && stages.isLocked('dimension:minecraft:the_end')
+                      && !stages.isLocked('minecraft:stick')
+                      && stages.unlockedBy('recipe:minecraft:spyglass')[0] == 'chapters:e2e_recipe_spyglass') {
+                    stages.add('chapters:e2e_tease_quartz')
+                  }
+                })
+                ChaptersEvents.stageRemoved(event => {
+                  if (event.stage == 'chapters:e2e_planks') PlayerStages.of(event.player).remove('chapters:e2e_tease_quartz')
+                })
+                """;
+        String stages = """
+                ChaptersEvents.defineStage('chapters:e2e_script_body', ['minecraft:bedrock'])
+                ServerEvents.loaded(() => ChaptersEvents.defineStage('chapters:e2e_script_loaded', ['minecraft:barrier']))
+                """;
+        AtomicReference<CompletableFuture<Void>> resourceReload = new AtomicReference<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    reloadScripts(helper, listeners + stages);
+                    E2eSupport.grant(player, E2eStages.PLANKS);
+                    helper.assertTrue(
+                            ChaptersAPI.hasStage(player, E2eStages.TEASE_QUARTZ),
+                            "the stageAdded listener should have run and seen the locks");
+                    E2eSupport.revoke(player, E2eStages.PLANKS);
+                    helper.assertFalse(
+                            ChaptersAPI.hasStage(player, E2eStages.TEASE_QUARTZ), "the stageRemoved listener should have run");
+                })
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(isDefined(BODY), "a stage in the script body should apply on a script reload");
+                    helper.assertFalse(isDefined(LOADED), "KubeJS does not fire ServerEvents.loaded on a script reload");
+                    reloadScripts(helper, "ChaptersEvents.notAThing()\n");
+                })
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(isDefined(BODY), "a script error should not open the locks of a missing stage");
+                    reloadScripts(helper, "");
+                })
+                .thenExecuteAfter(2, () -> {
+                    helper.assertFalse(isDefined(BODY), "a stage deleted from the script should go on a script reload");
+                    writeScript(stages);
+                    resourceReload.set(reloadResources(helper));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(resourceReload.get().isDone(), "the resource reload should end"))
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(isDefined(BODY), "/reload should run the script body too");
+                    deleteScript();
+                    // Must stay the last reload: after a script reload alone, this KubeJS build sends null to the next login.
+                    resourceReload.set(reloadResources(helper));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(resourceReload.get().isDone(), "the resource reload should end"))
+                .thenSucceed();
+    }
+
+    private static boolean isDefined(Identifier stage) {
+        return StageManager.get().get(stage).isPresent();
+    }
+
+    private static void expect(GameTestHelper helper, StageEventLog log, String... lines) {
+        List<String> seen = log.drain();
+        helper.assertTrue(seen.equals(List.of(lines).stream().sorted().toList()),
+                "expected " + List.of(lines) + " but saw " + seen);
+    }
+
+    private static Path script() {
+        return KubeJSPaths.SERVER_SCRIPTS.resolve("chapters_e2e_tmp.js");
+    }
+
+    private static void reloadScripts(GameTestHelper helper, String content) {
+        writeScript(content);
+        run(helper, "kubejs reload server-scripts");
+    }
+
+    private static CompletableFuture<Void> reloadResources(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        return server.reloadResources(server.getPackRepository().getSelectedIds());
+    }
+
+    private static void writeScript(String content) {
+        try {
+            Files.createDirectories(script().getParent());
+            Files.writeString(script(), content);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void deleteScript() {
+        try {
+            Files.deleteIfExists(script());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void run(GameTestHelper helper, String command) {
+        MinecraftServer server = helper.getLevel().getServer();
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
+    }
+}

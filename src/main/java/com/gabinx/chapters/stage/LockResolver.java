@@ -155,4 +155,58 @@ public final class LockResolver {
                 .book()
                 .isDimensionRestricted(dimensionId, EffectiveStages.view(player), restriction);
     }
+
+    /** Stages of which any one unlocks the item, or empty when it is not locked for the player. */
+    public static Set<Identifier> stagesUnlockingItem(Player player, Item item) {
+        Identifier id = BuiltInRegistries.ITEM.getKey(item);
+        Set<Identifier> forItem = onServer(player)
+                ? unlocking(player, StageManager.get().itemStagesIndexView().get(id))
+                : unlocking(player, ClientStageIndices.itemsView().get(id));
+        if (!forItem.isEmpty()) {
+            return forItem;
+        }
+        Identifier bucketFluid = bucketFluidId(item);
+        return bucketFluid == null ? Set.of() : stagesUnlockingFluidKind(player, bucketFluid);
+    }
+
+    /** Same as {@link #stagesUnlockingItem} for a fluid. */
+    public static Set<Identifier> stagesUnlockingFluid(Player player, Fluid fluid) {
+        return stagesUnlockingFluidKind(player, StageDefinition.fluidKindRegistryKey(fluid));
+    }
+
+    private static Set<Identifier> stagesUnlockingFluidKind(Player player, @Nullable Identifier kind) {
+        if (kind == null) {
+            return Set.of();
+        }
+        return onServer(player)
+                ? unlocking(player, StageManager.get().fluidStagesIndexView().get(kind))
+                : unlocking(player, ClientStageIndices.fluidsView().get(kind));
+    }
+
+    /** Same as {@link #stagesUnlockingItem} for a recipe id, whatever its output is. */
+    public static Set<Identifier> stagesUnlockingRecipe(Player player, Identifier recipeId) {
+        return onServer(player)
+                ? unlocking(player, StageManager.get().recipeStagesIndexView().get(recipeId))
+                : unlocking(player, ClientStageIndices.recipesView().get(recipeId));
+    }
+
+    /** Same as {@link #stagesUnlockingItem} for a dimension. The dimension index is not mirrored on the client. */
+    public static Set<Identifier> stagesUnlockingDimension(ServerPlayer player, Identifier dimensionId) {
+        return unlocking(player, StageManager.get().dimensionStagesIndexView().get(dimensionId));
+    }
+
+    private static boolean onServer(Player player) {
+        return player instanceof ServerPlayer;
+    }
+
+    /** {@code defining} itself when the player owns none of it: the indices hold immutable sets, safe to hand out. */
+    private static Set<Identifier> unlocking(Player player, @Nullable Set<Identifier> defining) {
+        if (defining == null) {
+            return Set.of();
+        }
+        boolean locked = player instanceof ServerPlayer serverPlayer
+                ? LockRules.isLocked(defining, EffectiveStages.view(serverPlayer))
+                : player.level().isClientSide() && ClientStageCache.isLocked(defining);
+        return locked ? defining : Set.of();
+    }
 }

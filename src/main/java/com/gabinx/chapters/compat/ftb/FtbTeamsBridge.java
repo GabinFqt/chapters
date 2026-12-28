@@ -8,8 +8,11 @@ import dev.ftb.mods.ftbteams.api.neoforge.FTBTeamsEvent;
 import dev.ftb.mods.ftbteams.api.property.TeamProperties;
 import dev.ftb.mods.ftbteams.api.property.TeamPropertyCollection;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashSet;
@@ -38,6 +41,11 @@ final class FtbTeamsBridge {
     static boolean hasTeam(ServerPlayer player) {
         return FTBTeamsAPI.api().isManagerLoaded()
                 && FTBTeamsAPI.api().getManager().getTeamForPlayer(player).isPresent();
+    }
+
+    static boolean isInParty(ServerPlayer player) {
+        Team team = teamOf(player);
+        return team != null && team.isPartyTeam();
     }
 
     @Nullable
@@ -134,6 +142,27 @@ final class FtbTeamsBridge {
         }
         commitStages(team, next);
         return true;
+    }
+
+    /**
+     * Gives {@code team} its own copy of stages that {@code TeamStagesHelper} (an FTB Quests stage reward set as a team
+     * reward) has just written into the shared default, then empties the default. Without this the first such reward
+     * of a team is lost, because reads ignore the default. Call it while that change is being announced: until then
+     * nothing else tells which team it was for.
+     */
+    static void adoptSharedDefault(Team team) {
+        Set<String> shared = TeamProperties.TEAM_STAGES.getDefaultValue();
+        if (team.getProperty(TeamProperties.TEAM_STAGES) != shared || shared.isEmpty()) {
+            return;
+        }
+        team.setProperty(TeamProperties.TEAM_STAGES, new HashSet<>(shared));
+        shared.clear();
+        // TeamStagesHelper still sends the shared set to the clients after this event, so send the right one later.
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server != null) {
+            server.schedule(new TickTask(server.getTickCount(), () -> team.syncOnePropertyToTeam(
+                    TeamProperties.TEAM_STAGES, readStageStrings(team))));
+        }
     }
 
     /**

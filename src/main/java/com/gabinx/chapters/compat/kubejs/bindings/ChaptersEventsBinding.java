@@ -1,11 +1,13 @@
 package com.gabinx.chapters.compat.kubejs.bindings;
 
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.compat.kubejs.ChaptersKubeEvents;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
 import com.gabinx.chapters.logic.RestrictionFlags;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
+import dev.latvian.mods.kubejs.event.EventHandler;
 import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
@@ -13,6 +15,11 @@ import java.util.Collection;
 
 public final class ChaptersEventsBinding {
     private static final Gson GSON = new Gson();
+
+    /** {@code ChaptersEvents.stageAdded(event => ...)}, or with a stage id first to hear about that stage only. */
+    public final EventHandler stageAdded = ChaptersKubeEvents.STAGE_ADDED;
+    /** Same as {@link #stageAdded}, when a player loses a stage. */
+    public final EventHandler stageRemoved = ChaptersKubeEvents.STAGE_REMOVED;
 
     /**
      * Entries match datapack-style item lines ({@code minecraft:apple}, {@code #tag}, {@code @mod_id}).

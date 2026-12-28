@@ -36,7 +36,7 @@ A solo player keeps stages on their own personal team until they join a party.
 | Player **leaves** a party | They keep a copy of the party's stages at that moment. Later grants on either side stay separate |
 | First login after you **add** FTB Teams to an old world | Stages that player already had move onto their personal team. They are not dumped into a party |
 
-`/chapters reload` re-reads datapack JSON. It does not clear stages stored on teams, and it does not re-run KubeJS. Use FTB Teams' own commands to wipe team stages.
+`/chapters reload` re-reads datapack JSON and server scripts. It does not clear stages stored on teams. Use FTB Teams' own commands to wipe team stages.
 
 ### Turn party sharing off
 

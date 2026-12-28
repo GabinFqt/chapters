@@ -77,6 +77,14 @@ class ClientVisibilityTest {
         assertTrue(multiView.hidden(multi.catalog()).items().contains(NETHERITE_INGOT));
     }
 
+    @Test
+    void lockQueryFollowsTheMirroredStages() {
+        assertTrue(view.isLocked(view.itemsView().get(NETHERITE_INGOT)));
+        assertFalse(view.isLocked(view.itemsView().get(id("minecraft:stick"))), "content no stage lists");
+        view.addStage(INTRO_NETHER);
+        assertFalse(view.isLocked(view.itemsView().get(NETHERITE_INGOT)));
+    }
+
     private static JsonObject itemsJson(Identifier item) {
         JsonObject json = new JsonObject();
         JsonArray items = new JsonArray();

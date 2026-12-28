@@ -2,6 +2,7 @@ package com.gabinx.chapters.compat.ftb;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.api.ChaptersAPI;
+import com.gabinx.chapters.network.StageSync;
 import dev.ftb.mods.ftblibrary.integration.stages.StageProvider;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -50,7 +51,7 @@ public final class ChaptersStageProvider implements StageProvider {
 
     @Override
     public void sync(ServerPlayer player) {
-        ChaptersAPI.syncAll(player);
+        StageSync.sendAll(player);
     }
 
     @Override

@@ -10,22 +10,22 @@ Flag meanings: [[Restriction-flags]]. FTB Teams storage: [[FTB-integration]].
 
 ## Define
 
-Put this in `kubejs/server_scripts/`. It runs from `ServerEvents.loaded`.
+Put this in `kubejs/server_scripts/`, outside any event.
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage('mypack:iron_age', [
-    'minecraft:netherite_ingot',
-    '#minecraft:swords',
-    '@create',
-    'fluid:minecraft:lava',
-    'recipe:minecraft:diamond_pickaxe',
-    'dimension:minecraft:the_nether'
-  ])
-})
+ChaptersEvents.defineStage('mypack:iron_age', [
+  'minecraft:netherite_ingot',
+  '#minecraft:swords',
+  '@create',
+  'fluid:minecraft:lava',
+  'recipe:minecraft:diamond_pickaxe',
+  'dimension:minecraft:the_nether'
+])
 ```
 
-Reload with `/kubejs reload server-scripts` or a restart. `/reload` and `/chapters reload` do **not** rerun `ServerEvents.loaded`. `/chapters reload` re-reads datapack JSON and keeps the KubeJS stages already registered.
+Reload with `/reload`, `/chapters reload`, or `/kubejs reload server-scripts`. Each one runs the script again, so an edited stage changes and a deleted stage goes away. If a script fails to load, the stages it no longer defines stay locked until you fix it.
+
+`defineStage` also works inside `ServerEvents.loaded`, but KubeJS fires that event **once, when the server starts**. No reload command runs it again, so edits and deletions there wait for a restart.
 
 Several `defineStage` calls in the same load are applied together.
 
@@ -97,6 +97,43 @@ if (PlayerStages.of(player).has('mypack:tier_mid')) {
 `player` is the one from your KubeJS event.
 
 With **FTB Teams** and `syncWithFtbTeams` left on (the default), these calls read and write the **team**. The party shares the stage. With the config off, or without Teams, they use the per-player store. See [[FTB-integration]].
+
+### Ask what is locked
+
+| Call | Use |
+| --- | --- |
+| `PlayerStages.of(player).isLocked(content)` | `true` while the player owns none of the stages that list it |
+| `PlayerStages.of(player).unlockedBy(content)` | Stage ids of which **any one** unlocks it. Empty when it is not locked for the player |
+
+`content` is one id, written as in `defineStage`: `'minecraft:diamond'`, `'fluid:minecraft:lava'`, `'recipe:minecraft:diamond_pickaxe'`, `'dimension:minecraft:the_nether'`. Tags, `@mod`, and `chemical:` are not accepted. An unknown item or fluid is a script error.
+
+A restriction flag can still allow some uses of locked content. See [[Restriction-flags]].
+
+---
+
+## React to a stage
+
+```js
+ChaptersEvents.stageAdded('mypack:iron_age', event => {
+  event.player.tell('The iron age begins.')
+})
+
+ChaptersEvents.stageRemoved(event => {
+  console.info(`${event.player.name.string} lost ${event.stage}`)
+})
+```
+
+Leave the id out to hear about every stage. Register them outside any event, in `server_scripts`.
+
+| In the event | Meaning |
+| --- | --- |
+| `event.player` | The player who gained or lost the stage |
+| `event.stage` | The stage id |
+| `event.fromTeam` | `true` when the stage belongs to the player's FTB Teams party |
+
+They fire after the change, whatever caused it: `/chapters`, a script, an FTB Quests reward, a party join. In a party, **each online member** gets one event. Nothing fires at login for stages the player already had.
+
+To refuse a change before it happens, use the Java events in [[For-mod-developers]].
 
 ---
 

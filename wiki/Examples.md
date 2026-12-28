@@ -4,7 +4,7 @@ Each block is one pack decision. Stage ids are yours: rename `mypack:` to your p
 
 Grant a stage with `/chapters add <player> <stage>`, with `PlayerStages.of(player).add('…')`, or with an FTB Quests Stage Reward ([[FTB-integration]]).
 
-Scripts go in `kubejs/server_scripts/`. Reload with `/kubejs reload server-scripts` (or a restart). `ServerEvents.loaded` does not run on `/reload` or `/chapters reload`.
+Scripts go in `kubejs/server_scripts/`. The samples use `ServerEvents.loaded`, which KubeJS fires only when the server starts. Take `defineStage` out of it to apply edits with `/reload`. See [[KubeJS]].
 
 Repo copies: [KubeJS on `main`](https://github.com/GabinFqt/chapters/tree/main/examples/kubejs) · [on `26`](https://github.com/GabinFqt/chapters/tree/26/examples/kubejs).
 

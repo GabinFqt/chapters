@@ -127,4 +127,9 @@ public final class EffectiveStages {
     public static boolean shouldEmitPerPlayerDelta(ServerPlayer player) {
         return !(useTeamStages() && FtbTeamsBridge.hasTeam(player));
     }
+
+    /** Whether the player's stages are those of a party, so a change reaches its other members. */
+    public static boolean isSharedWithParty(ServerPlayer player) {
+        return useTeamStages() && FtbTeamsBridge.isInParty(player);
+    }
 }

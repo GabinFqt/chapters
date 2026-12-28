@@ -4,16 +4,16 @@
 
 - Search `logs/latest.log` for `Stage definitions:` and `Skipped stage file`. A wrong id, an empty tag or a bad flag is listed there with its stage. See [[Stages-datapack]].
 - The Chapters jar is in `mods` on the server. For multiplayer JEI, the client needs it too. **1.x** for Minecraft 1.21, **2.x** for Minecraft 26.
-- KubeJS: the script is in `kubejs/server_scripts/`, `ServerEvents.loaded` ran, and the log shows no script error. See [[KubeJS]].
-- `/reload` and `/chapters reload` do not rerun `ServerEvents.loaded`. `/chapters reload` only re-reads datapack JSON. Use `/kubejs reload server-scripts` or a restart, then `/chapters check <player> <stage>`.
+- KubeJS: the script is in `kubejs/server_scripts/`, and the log shows no script error. See [[KubeJS]].
+- A `defineStage` inside `ServerEvents.loaded` only runs when the server starts. Restart, or take it out of the event and run `/reload`. Then `/chapters check <player> <stage>`.
 - Datapack: the pack is enabled, `/reload` succeeded, and the file is `data/<namespace>/chapters/stages/<name>.json`. The stage id is `<namespace>:<name>`.
 - The behaviour you expected is a flag you set to `false`. Defaults are all on. See [[Restriction-flags]].
 
 ## It worked, then an edit did nothing
 
-KubeJS does not re-run `ServerEvents.loaded` on `/reload` or `/chapters reload`.
+KubeJS fires `ServerEvents.loaded` only when the server starts. No reload command runs it again.
 
-Reload the scripts (`/kubejs reload server-scripts` or a restart), then `/chapters check` again. Use `/chapters reload` after a datapack JSON edit.
+Take `defineStage` out of that event and run `/reload`, or restart. `/reload` also picks up datapack JSON edits.
 
 ## They have a stage, and another item is still locked
 

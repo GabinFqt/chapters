@@ -2,23 +2,24 @@ package com.gabinx.chapters.compat.ftb;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.ChaptersRegistries;
-import com.gabinx.chapters.api.ChaptersAPI;
-import com.gabinx.chapters.event.DimensionHandler;
-import com.gabinx.chapters.event.InventoryAuditor;
 import com.gabinx.chapters.logic.StageAccounts;
+import com.gabinx.chapters.network.StageSync;
 import com.gabinx.chapters.stage.PlayerStages;
+import com.gabinx.chapters.stage.StageChanges;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
+import dev.ftb.mods.ftbteams.api.event.PlayerChangedTeamEvent;
 import dev.ftb.mods.ftbteams.api.event.TeamPropertiesChangedEvent;
 import dev.ftb.mods.ftbteams.api.neoforge.FTBTeamsEvent;
-import dev.ftb.mods.ftbteams.api.property.TeamProperties;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -48,9 +49,8 @@ final class FtbTeamsListeners {
         if (team == null || team.isClientTeam() || data.isClient()) {
             return;
         }
-        if (!data.hasPropertyChanged(TeamProperties.TEAM_STAGES)) {
-            return;
-        }
+        // The previous properties are no guide here: TeamStagesHelper edits the set before it copies them.
+        FtbTeamsBridge.adoptSharedDefault(team);
         propagateToTeamMembers(team);
     }
 
@@ -58,13 +58,23 @@ final class FtbTeamsListeners {
         if (!EffectiveStages.useTeamStages()) {
             return;
         }
-        ServerPlayer player = event.getEventData().player();
-        if (player == null) {
+        PlayerChangedTeamEvent.Data data = event.getEventData();
+        ServerPlayer player = data.player();
+        if (player == null || stagesMoveNext(data)) {
             return;
         }
-        ChaptersAPI.syncStages(player);
-        InventoryAuditor.auditNow(player);
-        DimensionHandler.auditNow(player);
+        StageChanges.publish(List.of(player));
+    }
+
+    /**
+     * FTB Teams announces the new team before the login, join or leave event in which the listeners below move the
+     * stages. Until then the new team lacks them, and an audit would drop items the player is allowed to keep.
+     */
+    private static boolean stagesMoveNext(PlayerChangedTeamEvent.Data data) {
+        Team previous = data.previousTeam();
+        return previous == null
+                || previous.isPlayerTeam()
+                || previous.isPartyTeam() && data.team().isPlayerTeam();
     }
 
     /**
@@ -133,9 +143,7 @@ final class FtbTeamsListeners {
         }
 
         if (player != null) {
-            ChaptersAPI.syncStages(player);
-            InventoryAuditor.auditNow(player);
-            DimensionHandler.auditNow(player);
+            StageChanges.publish(List.of(player));
         }
     }
 
@@ -160,9 +168,13 @@ final class FtbTeamsListeners {
         boolean isParty = team != null && !team.isClientTeam() && team.isPartyTeam();
         if (team == null || team.isClientTeam()
                 || !StageAccounts.shouldMigrateLegacy(isParty, legacy.view().isEmpty())) {
-            ChaptersAPI.syncStages(player);
+            StageChanges.remember(player);
+            StageSync.sendStages(player);
             return;
         }
+
+        // Moving stages the player already had is not a gain, so no listener should hear about it.
+        StageChanges.forget(player);
 
         // One write for the whole set: each write fires PROPERTIES_CHANGED, which syncs and audits every member.
         Set<String> teamStages = FtbTeamsBridge.readStageStrings(team);
@@ -181,7 +193,8 @@ final class FtbTeamsListeners {
                     team.getShortName()
             );
         }
-        ChaptersAPI.syncStages(player);
+        StageChanges.remember(player);
+        StageSync.sendStages(player);
     }
 
     private static void propagateToTeamMembers(Team team) {
@@ -189,14 +202,14 @@ final class FtbTeamsListeners {
         if (server == null) {
             return;
         }
+        List<ServerPlayer> online = new ArrayList<>();
         for (UUID memberId : team.getMembers()) {
             ServerPlayer member = server.getPlayerList().getPlayer(memberId);
             if (member != null && belongsToTeam(member, team)) {
-                ChaptersAPI.syncStages(member);
-                InventoryAuditor.auditNow(member);
-                DimensionHandler.auditNow(member);
+                online.add(member);
             }
         }
+        StageChanges.publish(online);
     }
 
     private static boolean belongsToTeam(ServerPlayer player, Team team) {

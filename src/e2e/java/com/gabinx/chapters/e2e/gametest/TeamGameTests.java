@@ -9,11 +9,13 @@ import com.gabinx.chapters.stage.PlayerStages;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
+import com.gabinx.chapters.e2e.StageEventLog;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
 import com.gabinx.chapters.stage.StageManager;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
+import dev.ftb.mods.ftbteams.api.TeamStagesHelper;
 import dev.ftb.mods.ftbteams.api.event.TeamPlayerLoggedInEvent;
 import dev.ftb.mods.ftbteams.api.neoforge.FTBTeamsEvent;
 import net.minecraft.core.BlockPos;
@@ -27,12 +29,12 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 
+import java.lang.reflect.InvocationTargetException;
 import java.util.List;
 import java.util.Set;
-
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.util.UUID;
+
+import static com.gabinx.chapters.e2e.StageEventLog.line;
 
 /**
  * FTB Teams party path. These tests run in their own batch so they do not race the standalone flag.
@@ -117,6 +119,13 @@ public class TeamGameTests {
         Solo solo = solo(helper);
         ServerPlayer player = solo.player();
 
+        setPlayerFile(player, E2eStages.OR_A);
+        try (StageEventLog log = new StageEventLog(player)) {
+            login(solo.team(), player);
+            helper.assertTrue(ChaptersAPI.hasStage(player, E2eStages.OR_A), "login should move the player file to the team");
+            expect(helper, log);
+        }
+
         ChaptersAPI.addStage(player, E2eStages.FULL_PRISMARINE);
         ChaptersAPI.addStage(player, E2eStages.PLANKS);
         setPlayerFile(player, E2eStages.FULL_PRISMARINE, E2eStages.PLANKS);
@@ -183,6 +192,78 @@ public class TeamGameTests {
         helper.succeed();
     }
 
+    /**
+     * One event per online member who really gained the stage, one request event for the party, and none for the
+     * moves around a join or a leave that leave a player with the same stages.
+     */
+    public static void party_eventsPerMember(GameTestHelper helper) {
+        teamsReady(helper);
+        ServerPlayer a = E2ePlayers.join(helper).player();
+        ServerPlayer b = E2ePlayers.join(helper).player();
+        ChaptersAPI.addStage(a, E2eStages.PLANKS);
+        ChaptersAPI.addStage(b, E2eStages.TEASE_QUARTZ);
+        try (StageEventLog log = new StageEventLog(a, b)) {
+            Team team = createParty(a);
+            expect(helper, log);
+            join(helper, team, b);
+            expect(helper, log,
+                    line("added", a, E2eStages.TEASE_QUARTZ, true), line("added", b, E2eStages.PLANKS, true));
+
+            ChaptersAPI.addStage(a, E2eStages.FULL_PRISMARINE);
+            expect(helper, log,
+                    line("adding", a, E2eStages.FULL_PRISMARINE, true),
+                    line("added", a, E2eStages.FULL_PRISMARINE, true),
+                    line("added", b, E2eStages.FULL_PRISMARINE, true));
+
+            leave(team, b.getUUID());
+            expect(helper, log);
+            ChaptersAPI.removeStage(b, E2eStages.PLANKS);
+            expect(helper, log,
+                    line("removing", b, E2eStages.PLANKS, false), line("removed", b, E2eStages.PLANKS, false));
+        }
+        helper.succeed();
+    }
+
+    /** FTB Teams switches the team before the stages have moved; an audit in between would drop unlocked items. */
+    public static void party_joinAndLeaveKeepUnlockedItems(GameTestHelper helper) {
+        teamsReady(helper);
+        ServerPlayer a = E2ePlayers.join(helper).player();
+        ServerPlayer b = E2ePlayers.join(helper).player();
+        ChaptersAPI.addStage(b, E2eStages.FULL_PRISMARINE);
+        E2eSupport.give(b, Items.PRISMARINE_SHARD, 4);
+        Team team = createParty(a);
+        join(helper, team, b);
+        helper.assertTrue(E2eSupport.count(b, Items.PRISMARINE_SHARD) == 4, "joining a party should drop nothing");
+        leave(team, b.getUUID());
+        helper.assertTrue(E2eSupport.count(b, Items.PRISMARINE_SHARD) == 4, "leaving a party should drop nothing");
+        helper.succeed();
+    }
+
+    /** What an FTB Quests stage reward set as a team reward calls. It writes into a set all teams share by default. */
+    public static void team_stageFromFtbHelper(GameTestHelper helper) {
+        Solo solo = solo(helper);
+        ServerPlayer other = solo(helper).player();
+        ServerPlayer player = solo.player();
+        try (StageEventLog log = new StageEventLog(player, other)) {
+            TeamStagesHelper.addTeamStage(solo.team(), E2eStages.PLANKS.toString());
+            helper.assertTrue(ChaptersAPI.hasStage(player, E2eStages.PLANKS), "the team should have its first stage");
+            helper.assertFalse(ChaptersAPI.hasStage(other, E2eStages.PLANKS), "another team should not get it");
+            TeamStagesHelper.addTeamStage(solo.team(), E2eStages.TEASE_QUARTZ.toString());
+            TeamStagesHelper.removeTeamStage(solo.team(), E2eStages.PLANKS.toString());
+            expect(helper, log,
+                    line("added", player, E2eStages.PLANKS, false),
+                    line("added", player, E2eStages.TEASE_QUARTZ, false),
+                    line("removed", player, E2eStages.PLANKS, false));
+        }
+        helper.succeed();
+    }
+
+    private static void expect(GameTestHelper helper, StageEventLog log, String... lines) {
+        List<String> seen = log.drain();
+        helper.assertTrue(seen.equals(List.of(lines).stream().sorted().toList()),
+                "expected " + List.of(lines) + " but saw " + seen);
+    }
+
     private static void login(Team team, ServerPlayer player) {
         NeoForge.EVENT_BUS.post(new FTBTeamsEvent.TeamPlayerLoggedIn(new TeamPlayerLoggedInEvent.Data(team, player)));
     }
@@ -239,19 +320,28 @@ public class TeamGameTests {
         if (bPlayerFile.length > 0) {
             setPlayerFile(b.player(), bPlayerFile);
         }
+        Team team = createParty(a.player());
+        join(helper, team, b.player());
+        return new Party(a, b, team);
+    }
+
+    private static Team createParty(ServerPlayer owner) {
         try {
-            Team team = FTBTeamsAPI.api().getManager().createPartyTeam(a.player(), "e2e", null, null);
-            Method join = team.getClass().getMethod("join", ServerPlayer.class);
-            join.invoke(team, b.player());
-            helper.assertTrue(team.getMembers().contains(b.player().getUUID()), "B should be in the party");
-            return new Party(a, b, team);
+            return FTBTeamsAPI.api().getManager().createPartyTeam(owner, "e2e", null, null);
         } catch (CommandSyntaxException e) {
             throw new IllegalStateException("Could not build the e2e party", e);
+        }
+    }
+
+    private static void join(GameTestHelper helper, Team team, ServerPlayer player) {
+        try {
+            team.getClass().getMethod("join", ServerPlayer.class).invoke(team, player);
         } catch (InvocationTargetException e) {
             throw new IllegalStateException("Could not build the e2e party", e.getCause());
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Could not build the e2e party", e);
         }
+        helper.assertTrue(team.getMembers().contains(player.getUUID()), "the player should be in the party");
     }
 
     private static void leave(Team team, UUID playerId) {

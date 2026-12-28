@@ -1,6 +1,7 @@
 package com.gabinx.chapters.event;
 
-import com.gabinx.chapters.api.ChaptersAPI;
+import com.gabinx.chapters.network.StageSync;
+import com.gabinx.chapters.stage.StageChanges;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
@@ -10,8 +11,15 @@ public final class PlayerJoinHandler {
 
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            ChaptersAPI.syncAll(player);
+            StageChanges.remember(player);
+            StageSync.sendAll(player);
             DimensionHandler.auditNow(player);
+        }
+    }
+
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            StageChanges.forget(player);
         }
     }
 
@@ -26,7 +34,7 @@ public final class PlayerJoinHandler {
      */
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            ChaptersAPI.syncStages(player);
+            StageSync.sendStages(player);
             DimensionHandler.auditNow(player);
         }
     }

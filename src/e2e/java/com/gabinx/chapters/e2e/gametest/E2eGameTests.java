@@ -51,6 +51,12 @@ public final class E2eGameTests {
         Holder<TestEnvironmentDefinition<?>> teams = event.registerEnvironment(
                 Identifier.fromNamespaceAndPath("chapters", "e2e_teams"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> command = event.registerEnvironment(
+                Identifier.fromNamespaceAndPath("chapters", "e2e_command"),
+                new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> kubejs = event.registerEnvironment(
+                Identifier.fromNamespaceAndPath("chapters", "e2e_kubejs"),
+                new TestEnvironmentDefinition.AllOf(List.of()));
         instance(event, normal, "soft_amethyst_keeps", 120, ItemFlagGameTests::softAmethyst_keepsAndBlocksPickup);
         instance(event, normal, "soft_amethyst_craft", 40, ItemFlagGameTests::softAmethyst_craftOutput);
         instance(event, normal, "tease_quartz", 120, ItemFlagGameTests::teaseQuartz_dropsAndBlocksPickup);
@@ -95,6 +101,13 @@ public final class E2eGameTests {
         instance(event, teams, "legacy_remove_team_only", 80, TeamGameTests::legacy_remove_reportsTeamOnly);
         instance(event, teams, "party_join_clears_file", 80, TeamGameTests::party_joinClearsPlayerFile);
         instance(event, teams, "party_furnace_offline", 80, TeamGameTests::furnace_followsThePartyOfAnOfflineOwner);
+        instance(event, teams, "party_events", 80, TeamGameTests::party_eventsPerMember);
+        instance(event, teams, "party_keeps_items", 80, TeamGameTests::party_joinAndLeaveKeepUnlockedItems);
+        instance(event, teams, "team_stage_helper", 80, TeamGameTests::team_stageFromFtbHelper);
+        instance(event, normal, "api_events", 80, ApiGameTests::events_followOneStage);
+        instance(event, normal, "api_queries", 80, ApiGameTests::queries_nameTheUnlockingStages);
+        instance(event, command, "command_several_players", 80, ApiGameTests::command_acceptsSeveralPlayers);
+        instance(event, kubejs, "kubejs_events_reload", 1200, ApiGameTests::kubejs_eventsQueriesAndReload);
     }
 
     private static void instance(

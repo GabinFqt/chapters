@@ -31,15 +31,13 @@ Chapters runs on its own. KubeJS is how the example below is written. A [datapac
 Install KubeJS. Put this in `kubejs/server_scripts/stages.js`:
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage('mypack:iron_age', [
-    '@create',
-    'dimension:minecraft:the_nether'
-  ])
-})
+ChaptersEvents.defineStage('mypack:iron_age', [
+  '@create',
+  'dimension:minecraft:the_nether'
+])
 ```
 
-Reload server scripts (`/kubejs reload server-scripts`, or restart). `ServerEvents.loaded` does not run on `/reload`. `/chapters reload` is that same resource reload: it picks up datapack JSON, and it does not re-run KubeJS.
+Run `/reload` (or `/chapters reload`, which is the same thing). It re-reads datapack JSON and runs the server scripts again. Do not wrap `defineStage` in `ServerEvents.loaded`: KubeJS fires that event only when the server starts, so an edit would wait for a restart.
 
 ```
 /chapters check Steve mypack:iron_age
@@ -64,11 +62,11 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 
 | Command | What it does |
 | --- | --- |
-| `/chapters add <player> <stage>` | Grants the stage. Fails if the player already has it |
-| `/chapters remove <player> <stage>` | Revokes it. Fails if the player does not have it |
+| `/chapters add <players> <stage>` | Grants the stage. `@a` works. Fails if every player already has it |
+| `/chapters remove <players> <stage>` | Revokes it. `@a` works. Fails if no player has it |
 | `/chapters list <player>` | Stages that player has |
 | `/chapters check <player> <stage>` | `true` or `false` |
-| `/chapters reload` | Re-reads datapack JSON (same as `/reload`). Does not re-run KubeJS |
+| `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`) |
 
 ## Wiki
 
@@ -82,6 +80,13 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 | [Limits](https://github.com/GabinFqt/chapters/wiki/Limits) | You need to know what is still unguarded |
 | [Datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) | You do not want KubeJS |
 | [Troubleshooting](https://github.com/GabinFqt/chapters/wiki/Troubleshooting) | A lock does not do what you expected |
+| [For mod developers](https://github.com/GabinFqt/chapters/wiki/For-mod-developers) | Your mod grants stages, or reacts to them |
+
+## For mod developers
+
+Depend on the jar from Modrinth Maven (`https://api.modrinth.com/maven`): `maven.modrinth:chapters:<version>`.
+
+`ChaptersAPI` grants stages and tells what is locked for a player. `StageEvent` on the NeoForge event bus tells when a player gains or loses a stage. Only the `com.gabinx.chapters.api` packages are stable. Details: [For mod developers](https://github.com/GabinFqt/chapters/wiki/For-mod-developers).
 
 ## For contributors
 

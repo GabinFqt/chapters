@@ -4,7 +4,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.gabinx.chapters.Chapters;
-import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.event.DimensionHandler;
 import com.gabinx.chapters.event.InventoryAuditor;
 import com.gabinx.chapters.logic.RegistryContentCatalog;
@@ -12,6 +11,7 @@ import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageContentCheck;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
+import com.gabinx.chapters.network.StageSync;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -117,7 +117,7 @@ public final class StageManager extends SimplePreparableReloadListener<Map<Ident
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server != null) {
             auditLoadedPlayersAfterReload();
-            ChaptersAPI.broadcastStageIndices();
+            StageSync.broadcastIndices();
             reportDatapackProblems(server);
         }
     }
@@ -126,7 +126,7 @@ public final class StageManager extends SimplePreparableReloadListener<Map<Ident
     public void setRuntimeDefinitions(Collection<StageDefinition> runtime, StageProblems problems) {
         book.setRuntimeDefinitions(runtime);
         auditLoadedPlayersAfterReload();
-        ChaptersAPI.broadcastStageIndices();
+        StageSync.broadcastIndices();
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server != null) {
             report(runtime, problems, server);

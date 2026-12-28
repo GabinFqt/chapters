@@ -1,5 +1,6 @@
 package com.gabinx.chapters.compat.kubejs;
 
+import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.logic.RestrictionFlags;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageJsonCheck.EntryKind;
@@ -13,13 +14,16 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.material.Fluid;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
@@ -27,6 +31,11 @@ public final class ChaptersKubeJSBridge {
     private static final Gson GSON = new Gson();
     private static final Map<Identifier, List<Object>> RAW = new ConcurrentHashMap<>();
     private static final Map<Identifier, RestrictionFlags> STAGE_DEFAULTS = new ConcurrentHashMap<>();
+    /** Stages defined while the server scripts themselves were running, so the next load defines them again. */
+    private static final Set<Identifier> FROM_SCRIPT_BODY = ConcurrentHashMap.newKeySet();
+    /** What {@link #FROM_SCRIPT_BODY} held before the load in progress, or {@code null} between loads. */
+    @Nullable
+    private static volatile Set<Identifier> previousScriptBody;
     private static volatile boolean flushScheduled;
 
     private ChaptersKubeJSBridge() {
@@ -43,11 +52,59 @@ public final class ChaptersKubeJSBridge {
         } else {
             STAGE_DEFAULTS.put(id, defaults);
         }
+        if (previousScriptBody != null) {
+            FROM_SCRIPT_BODY.add(id);
+        } else {
+            FROM_SCRIPT_BODY.remove(id);
+        }
+        flushScheduled = true;
+    }
+
+    /** Called before the server scripts are loaded, at start and on every reload. */
+    public static void onServerScriptsLoading() {
+        previousScriptBody = Set.copyOf(FROM_SCRIPT_BODY);
+        FROM_SCRIPT_BODY.clear();
+    }
+
+    /**
+     * Drops the stages that the script bodies no longer define. Stages from an event such as
+     * {@code ServerEvents.loaded} stay: KubeJS fires it once per server start, so nothing would define them again.
+     *
+     * @param scriptsFailed keeps the missing stages, so that a script error does not open their locks
+     */
+    public static void onServerScriptsLoaded(boolean scriptsFailed) {
+        Set<Identifier> previous = previousScriptBody;
+        previousScriptBody = null;
+        if (previous == null) {
+            return;
+        }
+        for (Identifier id : previous) {
+            if (FROM_SCRIPT_BODY.contains(id) || !RAW.containsKey(id)) {
+                continue;
+            }
+            if (scriptsFailed) {
+                FROM_SCRIPT_BODY.add(id);
+                Chapters.LOGGER.warn("Keeping stage {}: a server script failed to load", id);
+            } else {
+                clearStage(id);
+            }
+        }
+    }
+
+    /** The next world, or the same one opened again, loads the scripts and fires {@code ServerEvents.loaded} anew. */
+    public static void onServerStopped(ServerStoppedEvent event) {
+        if (RAW.isEmpty()) {
+            return;
+        }
+        RAW.clear();
+        STAGE_DEFAULTS.clear();
+        FROM_SCRIPT_BODY.clear();
         flushScheduled = true;
     }
 
     public static void clearStage(Identifier id) {
         RAW.remove(id);
+        FROM_SCRIPT_BODY.remove(id);
         STAGE_DEFAULTS.remove(id);
         flushScheduled = true;
     }

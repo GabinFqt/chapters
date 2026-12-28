@@ -2,6 +2,7 @@ package com.gabinx.chapters.e2e.gametest;
 
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.api.ChaptersAPI;
+import com.gabinx.chapters.compat.RecipeHash;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.event.InventoryAuditor;
@@ -24,13 +25,18 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 
+import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Server timings for the perf pack. Not part of the required {@code chapters} namespace.
+ * Server timings for the perf pack, with limits. In a CI job of its own, not in the {@code chapters} namespace.
  * Uses only APIs that exist before and after the lock-check speedup.
  */
 public class PerfGameTests {
@@ -82,6 +88,13 @@ public class PerfGameTests {
         // Rebuild of every lock index from the loaded definitions (part of /reload and of every KubeJS flush).
         var definitions = new java.util.LinkedHashMap<>(StageManager.get().book().allDefinitions());
         report.append("rebuild_ms\t").append(fmt(median(7, () -> StageManager.get().book().replaceDatapack(definitions)))).append("\n");
+
+        // What a client does at a login for each recipe whose outputs it must not work out again.
+        var recipes = helper.getLevel().recipeAccess().getRecipes();
+        report.append("recipe_hash_us\t").append(fmt(median(5, () -> {
+            RecipeHash hash = new RecipeHash(helper.getLevel().registryAccess());
+            recipes.forEach(recipe -> sink = hash.of(recipe.value()));
+        }) * 1_000.0 / recipes.size())).append("\n");
 
         int lookups = 200_000;
         java.util.Set<Identifier> owned = new java.util.LinkedHashSet<>();
@@ -165,25 +178,74 @@ public class PerfGameTests {
 
         var server = solo.player().level().getServer();
         long reloadStart = System.nanoTime();
-        AtomicBoolean finished = new AtomicBoolean();
+        // Read on a tick of the test: a failure thrown inside the reload's callback would be lost until the timeout.
+        AtomicReference<String> outcome = new AtomicReference<>();
         String soFar = report.toString();
         server.reloadResources(server.getPackRepository().getSelectedIds()).whenCompleteAsync((ignored, error) -> {
-            if (!finished.compareAndSet(false, true)) {
+            if (error != null) {
+                outcome.set("reload failed: " + error.getMessage());
                 return;
             }
+            String measured = soFar + "reload_ms\t" + fmt(ms(System.nanoTime() - reloadStart)) + "\n";
             try {
-                if (error != null) {
-                    helper.fail("reload failed: " + error.getMessage());
-                    return;
-                }
-                double reloadMs = (System.nanoTime() - reloadStart) / 1_000_000.0;
-                Path out = server.getServerDirectory().resolve("perf-server.tsv");
-                Files.writeString(out, soFar + "reload_ms\t" + fmt(reloadMs) + "\n");
-                helper.succeed();
-            } catch (Throwable thrown) {
-                helper.fail(thrown.toString());
+                // Before the limits: the numbers matter most when one of them is too high.
+                Files.writeString(server.getServerDirectory().resolve("perf-server.tsv"), measured);
+                outcome.set(tooSlow(measured));
+            } catch (IOException e) {
+                outcome.set(e.toString());
             }
         }, server);
+        helper.onEachTick(() -> {
+            String failure = outcome.get();
+            if (failure == null) {
+                return;
+            }
+            if (failure.isEmpty()) {
+                helper.succeed();
+            } else {
+                helper.fail(failure);
+            }
+        });
+    }
+
+    /**
+     * Milliseconds, microseconds, nanoseconds or KiB, as the name says. At least ten times what a laptop needs, for
+     * the slow and busy machines of CI: these catch work that explodes, not work that doubles. {@code craft_miss_us} and
+     * {@code reload_ms} have none, because they are mostly the game's own work.
+     */
+    private static final Map<String, Double> LIMITS = Map.ofEntries(
+            Map.entry("login_ms", 2_000.0),
+            Map.entry("index_encode_ms", 500.0),
+            Map.entry("pickup_ns", 200_000.0),
+            Map.entry("audit_us", 1_000.0),
+            Map.entry("add_stage_ms", 100.0),
+            Map.entry("remove_stage_ms", 100.0),
+            Map.entry("rebuild_ms", 1_000.0),
+            Map.entry("recipe_hash_us", 50.0),
+            Map.entry("stage_change_ms", 10.0),
+            Map.entry("lookup_ns", 10_000.0),
+            Map.entry("party_add_ms", 100.0),
+            Map.entry("party_remove_ms", 100.0),
+            Map.entry("party_change_ms", 20.0),
+            // These do not depend on the machine: a stage change never sends the lock list.
+            Map.entry("party_change_index_payloads", 0.0),
+            Map.entry("party_change_kib", 2.0),
+            Map.entry("migrate40_index_payloads", 0.0));
+
+    /** Empty when every number is under its limit. */
+    private static String tooSlow(String measured) {
+        List<String> slow = new ArrayList<>();
+        Set<String> missing = new HashSet<>(LIMITS.keySet());
+        for (String line : measured.lines().toList()) {
+            String name = line.substring(0, line.indexOf('\t'));
+            double value = Double.parseDouble(line.substring(name.length() + 1));
+            missing.remove(name);
+            if (LIMITS.containsKey(name) && value > LIMITS.get(name)) {
+                slow.add(name + " " + value + " > " + LIMITS.get(name));
+            }
+        }
+        missing.forEach(name -> slow.add(name + " was not measured"));
+        return slow.isEmpty() ? "" : "over the limit: " + String.join(", ", slow);
     }
 
     private static final int PERF_STAGES = 40;

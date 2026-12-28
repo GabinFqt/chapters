@@ -14,10 +14,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.material.Fluids;
 
 import java.util.UUID;
@@ -55,6 +55,10 @@ final class JeiScript {
         // Items leave JEI at once, their recipes over the next ticks.
         until("0.recipes", () -> !ChaptersJeiModPlugin.hasPendingOutputs(), 200,
                 "recipes of locked content should be hidden soon after joining");
+        until("0.unlisted", () -> !ChaptersJeiModPlugin.hasPendingChecks(), 600,
+                "every locked item should have been asked for");
+        check("12A.3", () -> !JeiProbes.unlistedRecipeVisible(),
+                "a recipe that JEI only gives for one item should be hidden with this item");
         // Visible even while locked (hideInJei false).
         check("1A.1", () -> JeiProbes.itemVisible(Items.AMETHYST_SHARD), "amethyst shard should be visible");
         check("2A.1", () -> JeiProbes.itemVisible(Items.QUARTZ), "quartz should be visible");
@@ -113,6 +117,7 @@ final class JeiScript {
         settle();
         check("3B.1", () -> JeiProbes.itemVisible(Items.PRISMARINE_SHARD) && JeiProbes.itemListed(Items.PRISMARINE_SHARD),
                 "prismarine should reappear without a restart");
+        check("12B.3", JeiProbes::unlistedRecipeVisible, "the recipe that JEI only gives for prismarine should be back");
         command("chapters remove @s chapters:e2e_full_prismarine");
         settle();
         check("3C.1", () -> !JeiProbes.itemVisible(Items.PRISMARINE_SHARD), "prismarine should hide again");

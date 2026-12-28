@@ -16,13 +16,15 @@ import java.util.List;
 import static com.gabinx.chapters.e2e.client.HarnessSteps.row;
 
 /**
- * Creates a fresh creative world and drives it through the script of the run: {@link JeiScript} or
- * {@link PerfScript}. With a server to join it runs
+ * Creates a fresh creative world and drives it through the script of the run: {@link JeiScript},
+ * {@link PerfScript} or {@link LargePackScript}. With a server to join it runs
  * {@link DedicatedScript} instead, without a world of its own. Writes {@code e2e-report.md}. The process exits 0 only
  * when every row passes.
  */
 public final class E2eClientHarness {
     private static final String WORLD_NAME = "flags-e2e";
+    /** Times JEI on the pack of {@code generateE2eLargePack} instead of testing. */
+    private static final boolean LARGE = Boolean.getBoolean("chapters.e2e.large");
 
     private static int bootTicks;
     private static boolean createOpened;
@@ -164,6 +166,10 @@ public final class E2eClientHarness {
     }
 
     private static void buildScript() {
+        if (LARGE) {
+            LargePackScript.build();
+            return;
+        }
         if (PerfScript.wanted()) {
             PerfScript.build();
             return;

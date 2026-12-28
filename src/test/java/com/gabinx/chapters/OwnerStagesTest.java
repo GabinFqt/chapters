@@ -1,8 +1,8 @@
 package com.gabinx.chapters;
 
 import com.gabinx.chapters.stage.OwnerStages;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;

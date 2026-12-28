@@ -6,24 +6,23 @@ import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
 /**
  * JEI's "+" button fills a grid from its own packets, without a container click. All of them end here, on the server
- * thread. Drop the locked stacks first, as for the recipe book: JEI then finds their slots empty.
+ * thread, in every JEI 29: the public method they call is not the same one in all of them. Drop the locked stacks first, as for the recipe book: JEI then finds their slots empty.
  */
 @Mixin(targets = "mezz.jei.common.transfer.BasicRecipeTransferHandlerServer", remap = false)
 public abstract class BasicRecipeTransferHandlerServerMixin {
     @Inject(
-        method = "setItems(Lnet/minecraft/world/entity/player/Player;Ljava/util/List;Ljava/util/List;Ljava/util/List;ZZ)V",
+        method = "calculateRequiredTransfers(Ljava/util/List;Lnet/minecraft/world/entity/player/Player;)Ljava/util/List;",
         at = @At("HEAD"),
         require = 0
     )
     private static void chapters$dropLockedBeforeTransfer(
-        Player player, List<?> operations, List<?> craftingSlots, List<?> inventorySlots, boolean maxTransfer,
-        boolean requireCompleteSets, CallbackInfo ci
+        List<?> operations, Player player, CallbackInfoReturnable<List<?>> cir
     ) {
         if (player instanceof ServerPlayer serverPlayer) {
             InventoryAuditor.auditNow(serverPlayer);

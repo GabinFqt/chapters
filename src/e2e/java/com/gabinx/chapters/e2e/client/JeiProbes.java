@@ -57,6 +57,10 @@ public final class JeiProbes {
         return recipeVisible(RecipeTypes.CRAFTING, recipeId, output);
     }
 
+    public static boolean smithingRecipeVisible(Identifier recipeId, Item output) {
+        return recipeVisible(RecipeTypes.SMITHING, recipeId, output);
+    }
+
     public static boolean spyglassRecipeVisible() {
         return craftingRecipeVisible(Identifier.fromNamespaceAndPath("minecraft", "spyglass"), Items.SPYGLASS);
     }
@@ -84,6 +88,18 @@ public final class JeiProbes {
         IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
         return runtime != null && runtime.getRecipeManager().createRecipeLookup(E2eJeiPlugin.MACHINE).get()
                 .anyMatch(recipe::equals);
+    }
+
+    /** Asked for by its output, the only way to get this recipe. */
+    static boolean unlistedRecipeVisible() {
+        IJeiRuntime runtime = ChaptersJeiModPlugin.runtimeOrNull();
+        if (runtime == null) {
+            return false;
+        }
+        var focus = runtime.getJeiHelpers().getFocusFactory()
+                .createFocus(RecipeIngredientRole.OUTPUT, VanillaTypes.ITEM_STACK, new ItemStack(Items.PRISMARINE_SHARD));
+        return runtime.getRecipeManager().createRecipeLookup(E2eJeiPlugin.MACHINE).limitFocus(List.of(focus)).get()
+                .anyMatch(recipe -> recipe == E2eJeiPlugin.UNLISTED);
     }
 
     private static boolean recipeVisible(IRecipeType<?> type, Identifier recipeId, Item output) {

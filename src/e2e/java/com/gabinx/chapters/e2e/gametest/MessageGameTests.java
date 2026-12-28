@@ -1,7 +1,5 @@
 package com.gabinx.chapters.e2e.gametest;
 
-import net.minecraft.server.permissions.LevelBasedPermissionSet;
-import net.minecraft.server.permissions.PermissionLevel;
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.compat.ftb.ChaptersStageProvider;
 import com.gabinx.chapters.e2e.E2ePlayers;
@@ -15,6 +13,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;

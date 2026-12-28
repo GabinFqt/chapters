@@ -1,8 +1,8 @@
 package com.gabinx.chapters.mixin;
 
-import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;

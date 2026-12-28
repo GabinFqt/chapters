@@ -4,7 +4,6 @@ import com.gabinx.chapters.ChaptersConfig;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.IdentifierArgument;
 
 import java.util.function.Predicate;
 

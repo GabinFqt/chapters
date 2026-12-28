@@ -3,7 +3,6 @@ package com.gabinx.chapters.e2e.gametest;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
-import mezz.jei.common.network.packets.PacketRecipeTransfer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;

@@ -2,6 +2,7 @@ package com.gabinx.chapters.compat.jei;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.compat.RecipeViewerCompat;
+import com.gabinx.chapters.compat.ViewerWork;
 import com.gabinx.chapters.logic.ClientStageView;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -50,13 +51,30 @@ public final class ChaptersJeiModPlugin implements IModPlugin {
 
     public static synchronized void onClientTick(ClientTickEvent.Post event) {
         if (current != null) {
-            current.hideSomeOutputs();
+            current.work();
         }
     }
 
-    /** True while recipes of locked content are still being hidden, a few per client tick. */
+    /** True while JEI does not match the locks yet: the rest follows, a slice per client tick. */
     public static synchronized boolean hasPendingOutputs() {
-        return current != null && current.hasRecipesToHide();
+        return current != null && current.isBusy();
+    }
+
+    /** The last change of the locks that this JEI fully shows, or {@code null}. For the client harness. */
+    @Nullable
+    public static synchronized ViewerWork lastWork() {
+        return current == null ? null : current.lastWork();
+    }
+
+    /** True while recipes that no JEI category lists may still have to be hidden. Slower, and nobody waits for it. */
+    public static synchronized boolean hasPendingChecks() {
+        return current != null && current.isChecking();
+    }
+
+    /** The last time these checks came to an end, or {@code null}. For the client harness. */
+    @Nullable
+    public static synchronized ViewerWork lastCheck() {
+        return current == null ? null : current.lastCheck();
     }
 
     /** {@code null} while JEI is not running. */

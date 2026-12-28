@@ -155,6 +155,7 @@ public final class E2eGameTests {
         instance(event, alone(event, "whyoption"), "message_why_is_for_operators_unless_the_option_is_on", 40, MessageGameTests::why_isForOperatorsUnlessTheOptionIsOn);
         instance(event, alone(event, "unknowngrant"), "message_unknown_stage", 40, MessageGameTests::unknownStage_isAProblem);
         instance(event, normal, "message_list_and_info", 40, MessageGameTests::listAndInfo_describeTheStages);
+        instance(event, normal, "recipe_hash_recipe_hash", 40, RecipeHashGameTests::recipeHash_followsTheContent);
     }
 
     /** A test that no other one may run next to. */

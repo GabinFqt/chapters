@@ -44,6 +44,11 @@ What a pack can add in 1.10 costs this:
 - A kind of content or a machine that another mod adds: the same lookup as an item or a furnace, each time that mod asks.
 - `block:`: one or two checks when a player clicks, hits, places or breaks a block, on the server and on their client. Each is one table lookup, or two when the block shares the item of another one, such as a wall torch. Blocks that change without a player cost nothing.
 - `screen:`: one check when a screen opens. Nothing while it is open. When no stage locks a screen, it only looks at an empty table.
+- A machine of **Mekanism**: the check of a furnace for each output, when it takes up a recipe and once a second while it works on it. The ticks between compare one number. A machine without a recipe, or one that waits for energy or for room, checks nothing. A Formulaic Assemblicator checks at each craft. While a lock holds a finished one back it remembers the refusal, and checks again when its recipe, the locks or somebody's stages change.
+- A machine of **Create**: the same check, each time it has found a recipe for an item or a basin. Spouts and Item Drains search a second time, because Create does not tell which recipe it found: twice for each filled item, once for each emptied one. A machine that has nothing to do checks nothing.
+- Some of these machines only know the recipe and not its id. Chapters then reads all recipes once after each load, at the first question, to build a table.
+
+When no stage locks an item, a fluid, a recipe or a chemical, all of these stop after a few field reads.
 
 The rebuild and the lines about the lock list grow with the number of locks. They run when the table says, never on a tick.
 

@@ -183,6 +183,8 @@ public final class StageChanges {
      * not known yet is still logging in: login syncs them, and what they already had is not news.
      */
     public static void publish(Collection<ServerPlayer> players) {
+        // Also with nobody online: a team keeps its machines.
+        OwnerRevision.next();
         Map<ServerPlayer, StageDiff> changed = new LinkedHashMap<>();
         for (ServerPlayer player : players) {
             Set<ResourceLocation> before = KNOWN.get().get(player.getUUID());
@@ -206,6 +208,7 @@ public final class StageChanges {
 
     /** Takes the current stages as known, without telling anyone. */
     public static void remember(ServerPlayer player) {
+        OwnerRevision.next();
         // A fake player can carry the id of a real one, whose entry must not be replaced.
         if (player.server.getPlayerList().getPlayer(player.getUUID()) == player) {
             KNOWN.get().put(player.getUUID(), Set.copyOf(EffectiveStages.view(player)));
@@ -220,6 +223,7 @@ public final class StageChanges {
     }
 
     public static void forget(ServerPlayer player) {
+        OwnerRevision.next();
         KNOWN.get().remove(player.getUUID());
     }
 }

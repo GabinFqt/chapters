@@ -57,7 +57,7 @@ Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse
 | `dropFromInventory` | Items, and filled buckets of a locked fluid | Dropped from the inventory, about once a second, and again when the stage is removed. The stack on the cursor and the content of carried containers count too, and a locked stack cannot be moved in a menu |
 | `preventUse` | Items | The player cannot use it, place it, hit or break with it, wear it, or keep it in the offhand |
 | `preventCraft` | Items, recipe ids | The vanilla crafting grid will not produce it |
-| `preventStationCraft` | Items, recipe ids | The smithing table, stonecutter, furnaces, campfire, brewing stand, and Crafter will not produce it. Only while `preventCraft` is on too |
+| `preventStationCraft` | Items, recipe ids, fluids, chemicals | The smithing table, stonecutter, furnaces, campfire, brewing stand, Crafter, and the [machines of Mekanism and Create](Limits#machines-of-mekanism-and-create) will not produce it. Only while `preventCraft` is on too |
 | `hideInViewers` | Items, fluids, chemicals, recipes | Hidden in JEI and EMI. Its first name, `hideInJei`, still works |
 | `preventTransfer` | Fluids, chemicals | The player cannot place, fill, or transfer it (buckets, glass bottles, cauldrons, and tanks) |
 | `preventTravel` | Dimensions | Travel is cancelled, and a player already inside is sent back to the Overworld |
@@ -167,8 +167,8 @@ Every entry accepts every flag name. Handlers ignore the ones that are not their
 | Entry | Flags that do something |
 | --- | --- |
 | Item (`'minecraft:…'`, `'#tag'`, `'@mod'`) | `preventPickup`, `dropFromInventory`, `preventUse`, `preventCraft`, `preventStationCraft`, `hideInViewers`, `preventLoot` |
-| Fluid (`'fluid:…'`) | `preventTransfer`, `hideInViewers`, `preventLoot`. Filled buckets follow the fluid for the inventory drop, for loot and for JEI |
-| Chemical (`'chemical:…'`, 1.21 with Mekanism) | `preventTransfer`, `hideInViewers` |
+| Fluid (`'fluid:…'`) | `preventTransfer`, `preventStationCraft`, `hideInViewers`, `preventLoot`. Filled buckets follow the fluid for the inventory drop, for loot and for JEI |
+| Chemical (`'chemical:…'`, 1.21 with Mekanism) | `preventTransfer`, `preventStationCraft`, `hideInViewers` |
 | Recipe (`'recipe:…'`) | `preventCraft`, `preventStationCraft`, `hideInViewers` |
 | Dimension (`'dimension:…'`) | `preventTravel` |
 | Entity (`'entity:…'`) | `preventAttack`, `preventInteract`, `preventSpawn` |

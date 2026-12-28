@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -39,6 +40,16 @@ class LockIndexCacheTest {
     @Test
     void sameLocksInAnotherOrder_haveTheSameHash() {
         assertEquals(locks("a:one", "a:two", "b:one").hash(), locks("b:one", "a:two", "a:one").hash());
+    }
+
+    /** A mod on one side only may add a kind. As long as nothing locks it, both sides must find the same hash. */
+    @Test
+    void kindWithoutLocks_leavesNoTraceInTheBytes() {
+        String bytes = new String(locks("a:one").bytes(), StandardCharsets.ISO_8859_1);
+        assertTrue(bytes.contains(ContentKind.ITEM.noun()));
+        for (ContentKind kind : ContentKind.values()) {
+            assertTrue(kind == ContentKind.ITEM || !bytes.contains(kind.noun()), kind.noun());
+        }
     }
 
     @Test

@@ -1,0 +1,16 @@
+{
+  "recipes": [
+    "create:milling/gravel",
+    "create:crushing/blaze_rod",
+    "create:haunting/soul_sand",
+    "create:filling/grass_block",
+    "create:item_application/copper_casing_from_log",
+    "create:item_application/andesite_casing_from_log",
+    "create:sandpaper_polishing/rose_quartz",
+    "chapters_create:cut_feather",
+    "chapters_create:pressed_stick",
+    "minecraft:bone_meal"
+  ],
+  "items": ["create:andesite_alloy"],
+  "fluids": ["create:honey"]
+}

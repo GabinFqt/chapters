@@ -38,20 +38,61 @@ Without FTB Teams, two players who share a base do not share stages. A furnace p
 To leave the stations open:
 
 - For one entry or one stage: `preventStationCraft: false`. See [[Restriction-flags]].
-- For every furnace, brewing stand and Crafter: `lockMachinesByOwner = false` in `config/chapters-common.toml`. Smithing tables, stonecutters and campfires stay locked.
+- For every furnace, brewing stand and Crafter, and the machines of Mekanism and Create: `lockMachinesByOwner = false` in `config/chapters-common.toml`. Smithing tables, stonecutters and campfires stay locked.
+
+## Machines of Mekanism and Create
+
+On **1.21**, from 1.10, the machines of these two mods refuse a locked recipe too, whoever feeds them: a hopper, a pipe, a belt or a player. As for a furnace, the stages of the player who **placed** the machine count, also while they are offline. `preventStationCraft: false` and `lockMachinesByOwner = false` leave these machines open too.
+
+A recipe is refused when its id is locked, or when **one** of its outputs is: an item, a fluid or a chemical, by-products included.
+
+**Mekanism**: every machine that works on recipes, the factories, the Thermal Evaporation Plant (whoever placed its controller), the Robit and the Formulaic Assemblicator.
+
+- A refused machine stops as if redstone had turned it off. It uses no energy and keeps its input. It starts by itself within a second of the stage, and stops within a second when the stage is taken away.
+- A tier installer makes the player who uses it the owner.
+- A machine that Chapters did not see placed follows the owner that Mekanism shows in its security tab. So machines from before the update are locked too.
+- A locked chemical is no longer made. The Rotary Condensentrator has one recipe for both ways, so a lock on the gas or on the fluid stops both.
+
+**Create**: the block that does the work counts, not the one that holds the items.
+
+| Machine | Whose stages count | A locked recipe |
+| --- | --- | --- |
+| Mechanical Mixer, Mechanical Press over a basin | Who placed the mixer or the press | Stays in the basin |
+| Mechanical Press, Deployer, Spout over a belt or a depot | Who placed that block | The item passes unchanged |
+| Mechanical Saw, Item Drain | Who placed it | The item passes unchanged |
+| Millstone | Who placed it | Waits in the millstone |
+| Crushing Wheels | Who placed the two wheels. Both need the stage | The item comes out whole |
+| Mechanical Crafters | Who placed the last crafter of the chain | The ingredients are thrown out |
+| Encased Fan: washing, haunting, smoking, blasting | Who placed the fan | The item stays as it is |
+| A casing made by a click on a block, sandpaper in the hand | The player, or the owner of the Deployer | Nothing happens |
+
+- Each step of a **sequenced assembly** is refused when the id of the sequence or the item it is for is locked. The scraps that it can give instead are not looked at.
+- A mixer or a press over a basin looks again when the content of the basin or its own speed changes. After the stage, add an item or stop the machine for a moment. The same item under a fan or on a depot has to be put there again.
+- Create machines that stood before the update have no owner, so they stay open. Break them and place them again.
+
+These still work without the stage:
+
+- A Create machine that no player placed by hand: from a schematic, a Symmetry Wand, a Deployer or a command. The same is true for Mekanism when it knows no owner either. See below for what a screen lock adds.
+- Filling and emptying buckets, bottles and tanks in a Spout or an Item Drain, and by hand on a block of Create. Only their recipes are checked.
+- What a machine of Mekanism turns into a chemical or into energy in its slot, such as redstone in a Metallurgic Infuser (`mekanism:chemical_conversion` and `mekanism:energy_conversion`).
+- What Mekanism makes without a recipe: the SPS, the reactors, the Digital Miner, the flamethrower.
+- Machines that add-ons bring with their own code. An add-on machine built on Mekanism's recipe system or on one of the Create blocks above is covered.
+
+For machines without a known placer, add a lock on the **screen** of the machine, such as `screen:mekanism:enrichment_chamber`: a player without the stage cannot open it, whoever placed it. That does not stop hoppers, pipes and belts from feeding it. Most machines of Create have no screen: lock their block, with `block:`, or the item that they make.
+
+If an update of one of these mods moves what Chapters hooks, the log and `/chapters problems` say which lock is off, and the recipe types are listed as open again.
 
 ## Machines that still craft
 
-- Create mechanical crafters and other mod crafters
-- Machines from other mods. A modded furnace is covered only if it is built on the vanilla one and keeps its tick
+Machines from other mods. A modded furnace is covered only if it is built on the vanilla one and keeps its tick.
 
 These machines find their recipes in their own way, and many keep the answer in a cache shared by every machine of the server. Hiding a recipe from one player there could hide it from everybody.
 
-When the stages load, Chapters looks for locked recipes of these machines. It writes one warning in the log for each recipe type, such as `ae2:inscriber`, with the number of recipes that stay open, and tells the operators in chat at login. `/chapters problems` lists them too. Set `preventStationCraft: false` on an entry to say that this is meant. A machine of another mod that uses the recipes of a vanilla block, such as an electric furnace, is not counted. One that asks `MachineGate` before it crafts is counted, because Chapters only sees its recipes.
+When the stages load, Chapters looks for locked recipes of these machines. It writes one warning in the log for each recipe type, such as `ae2:inscriber`, with the number of recipes that stay open, and tells the operators in chat at login. `/chapters problems` lists them too. Set `preventStationCraft: false` on an entry to say that this is meant. A machine of another mod that uses the recipes of a vanilla block, such as an electric furnace, is not counted. The recipe types of Mekanism and Create that the section above covers are not counted either, and neither are those that a mod declares with [`MachineGate`](For-mod-developers#lock-your-machines).
 
 JEI and EMI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or lock its **screen**: see [Screens](#screens).
 
-A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe that happens to output the same item. `recipe:@mod` and `recipe_type:` lock many ids at once, and reach the same places: a type that only a modded machine uses is hidden in JEI and EMI, and the machine still performs it unless its mod asks Chapters (see [[For-mod-developers]]).
+A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe that happens to output the same item. `recipe:@mod` and `recipe_type:` lock many ids at once, and reach the same places: a type that only a modded machine uses is hidden in JEI and EMI, and the machine still performs it, except those of Mekanism and Create and those whose mod asks Chapters (see [[For-mod-developers]]).
 
 ## Holding and using an item
 
@@ -257,7 +298,7 @@ The Gauge Dropper refuses a locked **fluid** too, and so does a right click on a
 
 These still work:
 
-- **Tubes and machines.** A machine makes the chemical, uses it, and moves it from and to the items already in its slots. A container that the player put in while the tank was empty is filled later.
+- **Tubes, and machines that use it.** A machine takes the chemical in, and moves it from and to the items already in its slots. From 1.10 it no longer makes it for an owner without the stage: see [above](#machines-of-mekanism-and-create). A container that the player put in while the tank was empty is filled later.
 - **Destroying it.** The dump buttons, the dump of the Gauge Dropper on a gauge, and emptying the dropper in the hand. The player gains nothing.
 - **Carrying it.** An item that holds a locked chemical is not a locked item. A chemical tank keeps its content when it is broken and placed again. Lock the tank item as well if that matters.
 - **Burning it** in a jetpack, a flamethrower or a scuba tank that already holds it. Lock the item.

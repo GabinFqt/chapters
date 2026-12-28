@@ -7,7 +7,9 @@ The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and
 | What | When it runs | Measured | The build fails above |
 | --- | --- | --- | --- |
 | One lock check | Each pickup, craft, click, or use | 0.00003 ms (30 ns) | 0.001 ms |
-| Memory taken by one lock check | Same | 36 bytes | 100 bytes |
+| The same for an item that needs five stages together (`withStages`) | Same | 0.0004 ms (360 ns) | 0.002 ms |
+| The same for a potion with ten locks on its `components`, none of which matches | Same | 0.0003 ms (270 ns) | 0.005 ms |
+| Memory taken by one lock check | Same | 0 bytes | 100 bytes |
 | Reading the stages of an FTB team that owns 10 000 | Before a check on content that some stage lists | 0.00003 ms (34 ns) | 0.001 ms |
 | One lit furnace, output in no stage | Every tick | 0.00006 ms (61 ns) | 0.001 ms |
 | One lit furnace, output locked by a stage its owner has | Every tick | 0.0001 ms (107 ns) | 0.001 ms |
@@ -25,6 +27,14 @@ The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and
 A server tick lasts 50 ms. A lock check, a team read and a furnace tick are a few lookups in tables, so they do not get slower with more locks or more stages.
 
 On every tick, Chapters runs that check for each furnace, blast furnace and smoker that looks up its recipe: the **lit** ones, and those that have fuel and an input but do not start, such as one that a lock refuses. It does nothing for the others. 1 000 lit furnaces take about 0.1 ms per tick, plus what reading the owner from the block costs. When no stage locks a craft, the furnace check stops at once. Apart from that, a tick only looks at two empty variables and, for one player tick in 20, does the inventory check.
+
+What a pack can add in 1.10 costs this:
+
+- `withStages`: the check of that item looks at the stages of the entry, one lookup each. Other items cost the same as before.
+- `components` and `predicates`: the check of that item compares the stack with each such entry of the item, only while the player lacks the stage. Items without such an entry cost nothing more. The comparison is the game's own item predicate: about 25 ns for each entry on a potion. Other components can take more or less.
+- `!`, `recipe:@mod` and `recipe_type:`: nothing in a check. They are resolved in the rebuild. `recipe:@mod` and `recipe_type:` read every recipe once for each mod or type named.
+- `requires`: only read when a stage is given or when another mod changes an FTB team.
+- A kind of content or a machine that another mod adds: the same lookup as an item or a furnace, each time that mod asks.
 
 The rebuild and the lines about the lock list grow with the number of locks. They run when the table says, never on a tick.
 

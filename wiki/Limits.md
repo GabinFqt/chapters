@@ -45,7 +45,7 @@ These machines find their recipes in their own way, and many keep the answer in 
 
 JEI and EMI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or keep the player out of the machine with a quest.
 
-A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe that happens to output the same item.
+A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe that happens to output the same item. `recipe:@mod` and `recipe_type:` lock many ids at once, and reach the same places: a type that only a modded machine uses is hidden in JEI and EMI, and the machine still performs it unless its mod asks Chapters (see [[For-mod-developers]]).
 
 ## Holding and using an item
 
@@ -103,6 +103,8 @@ Some mods give JEI a recipe only when it is asked about one precise item, and no
 When the player gains a stage that lists the content, JEI shows it again. A recipe with several hidden outputs comes back when the last one is unlocked. Chapters only shows again what it hid itself: a recipe or an item removed from JEI by KubeJS or by another mod stays hidden. Chapters does not keep something hidden after that unlock, even if the stage was defined with `hideInViewers: false`.
 
 While still locked, JEI hides the content if **at least one** of its stages has `hideInViewers: true`. A stage with `hideInViewers: false` leaves it on screen and can still block pickup or crafting.
+
+A lock on **some stacks** of an item (`components`, `predicates`) does not hide them in JEI. EMI hides the stacks, and keeps the recipes that make them. The player still cannot pick them up, keep them or use them.
 
 If JEI shows a locked item, or the reverse, after a `/chapters reload`, reconnect, or toggle `/chapters add` and `remove` once. See [[Troubleshooting]].
 

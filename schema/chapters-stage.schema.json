@@ -19,36 +19,47 @@
       "type": "boolean",
       "default": false
     },
+    "requires": {
+      "description": "Stages that a player must have before this one can be given. While one is missing, it is refused.",
+      "$ref": "#/definitions/stages"
+    },
     "items": {
-      "description": "Item ids, #tags, or @mod for a whole mod. @mod also locks the fluids and Mekanism chemicals of the mod.",
+      "description": "Item ids, #tags, or @mod for a whole mod. @mod also locks the fluids and Mekanism chemicals of the mod. A ! in front leaves something out of the #tags and @mods of this list.",
       "type": "array",
       "items": {
         "$ref": "#/definitions/entry"
       }
     },
     "fluids": {
-      "description": "Fluid ids, #tags, or @mod.",
+      "description": "Fluid ids, #tags, or @mod. A ! in front leaves something out of them.",
       "type": "array",
       "items": {
         "$ref": "#/definitions/entry"
       }
     },
     "chemicals": {
-      "description": "Mekanism chemical ids, #tags, or @mod.",
+      "description": "Mekanism chemical ids, #tags, or @mod. A ! in front leaves something out of them.",
       "type": "array",
       "items": {
         "$ref": "#/definitions/entry"
       }
     },
     "recipes": {
-      "description": "Recipe ids. No #tag and no @mod.",
+      "description": "Recipe ids, or @mod for all the recipes of a mod. A ! in front leaves something out of @mod and recipe_types.",
       "type": "array",
       "items": {
-        "$ref": "#/definitions/plainEntry"
+        "$ref": "#/definitions/entry"
+      }
+    },
+    "recipe_types": {
+      "description": "Recipe types, such as minecraft:smelting: all their recipes. A ! in front leaves a type out.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/typeEntry"
       }
     },
     "dimensions": {
-      "description": "Dimension ids, #tags, or @mod.",
+      "description": "Dimension ids, #tags, or @mod. A ! in front leaves something out of them.",
       "type": "array",
       "items": {
         "$ref": "#/definitions/entry"
@@ -106,9 +117,15 @@
       "type": "string",
       "pattern": "^\\s*([a-z0-9_.-]+:)?[a-z0-9/._-]+\\s*$"
     },
+    "stages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/id"
+      }
+    },
     "idOrGroup": {
       "type": "string",
-      "pattern": "^\\s*(([#]\\s*)?([a-z0-9_.-]+:)?[a-z0-9/._-]+|@\\s*[a-z0-9_.-]+)\\s*$"
+      "pattern": "^\\s*(!\\s*)?(([#]\\s*)?([a-z0-9_.-]+:)?[a-z0-9/._-]+|@\\s*[a-z0-9_.-]+)\\s*$"
     },
     "mod": {
       "anyOf": [
@@ -131,10 +148,11 @@
         }
       ]
     },
-    "plainEntry": {
+    "typeEntry": {
       "anyOf": [
         {
-          "$ref": "#/definitions/id"
+          "type": "string",
+          "pattern": "^\\s*(!\\s*)?([a-z0-9_.-]+:)?[a-z0-9/._-]+\\s*$"
         },
         {
           "$ref": "#/definitions/entryObject"
@@ -152,6 +170,18 @@
         "item": {
           "description": "Old name of id.",
           "type": "string"
+        },
+        "withStages": {
+          "description": "This stage opens the entry only for players who also have all of these.",
+          "$ref": "#/definitions/stages"
+        },
+        "components": {
+          "description": "Items only: locks only the stacks that have exactly these components, written as in an item predicate.",
+          "type": "object"
+        },
+        "predicates": {
+          "description": "Items only: locks only the stacks that match, written as in an item predicate, such as minecraft:stored_enchantments.",
+          "type": "object"
         },
         "preventPickup": {
           "$ref": "#/definitions/flags/properties/preventPickup"

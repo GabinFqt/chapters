@@ -17,7 +17,7 @@ Click a line to copy it, or the title to copy the whole report. That is the best
 
 | Command | Explains |
 | --- | --- |
-| `/chapters why` | The item in your main hand |
+| `/chapters why` | The item in your main hand, with the locks on its components |
 | `/chapters why held <player>` | The item in the hand of that player |
 | `/chapters why item <id> [player]` | An item. For a bucket, its fluid too |
 | `/chapters why fluid <id> [player]`, `chemical`, `recipe`, `dimension` | The same for the other kinds |
@@ -58,7 +58,7 @@ Take `defineStage` out of that event and run `/reload`, or restart. `/reload` al
 
 Owning `mypack:tier_early` opens only what that stage lists. Emerald stays locked if it is listed on `mypack:tier_mid` only.
 
-If the item is listed on **several** stages, **any one** of those stages unlocks it. `/chapters why item <id> <player>` lists them all and marks those the player has. `/chapters info <stage>` says what a stage locks.
+If the item is listed on **several** stages, **any one** of those stages unlocks it, unless an entry says `withStages`: `/chapters why` then puts the other stages under it, after `and`. `/chapters why item <id> <player>` lists them all and marks those the player has. `/chapters info <stage>` says what a stage locks.
 
 If a quest or a script gave the stage, check its id. `iron_age` means `minecraft:iron_age`, not `mypack:iron_age`. The log says `Unknown stage granted`, and `/chapters problems` lists it.
 

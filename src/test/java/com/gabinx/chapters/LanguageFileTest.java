@@ -36,7 +36,7 @@ class LanguageFileTest {
         List<String> unused = translated.stream()
                 .filter(line -> used.stream().noneMatch(key -> key.endsWith(".") ? line.startsWith(key) : line.equals(key)))
                 // Written as a key and an ending.
-                .filter(line -> !line.startsWith("commands.chapters.why.stage."))
+                .filter(line -> !line.matches("commands\\.chapters\\.why\\.(stage|with|lock|locked|open)\\..+"))
                 .toList();
         assertEquals(List.of(), missing, "used in the code and not translated");
         assertEquals(List.of(), unused, "translated and not used");

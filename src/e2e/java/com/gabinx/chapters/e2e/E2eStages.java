@@ -23,6 +23,10 @@ public final class E2eStages {
     /** Arrows: no pickup, but they may stay in the inventory. */
     public static final ResourceLocation ARROWS = id("e2e_arrows");
 
+    /** Requires {@link #RULES_FIRST}. Has item components, a recipe type, an exclusion and the kind of {@link E2eExtension}. */
+    public static final ResourceLocation RULES = id("e2e_rules");
+    public static final ResourceLocation RULES_FIRST = id("e2e_rules_first");
+
     private E2eStages() {
     }
 

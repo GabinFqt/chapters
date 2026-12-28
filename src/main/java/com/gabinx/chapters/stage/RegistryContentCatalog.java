@@ -3,7 +3,9 @@ package com.gabinx.chapters.stage;
 import com.gabinx.chapters.logic.ChemicalCatalog;
 import com.gabinx.chapters.logic.ContentCatalog;
 import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.KindLookup;
 import com.gabinx.chapters.logic.StageDefinition;
+import com.mojang.serialization.DataResult;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -14,6 +16,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.material.Fluid;
@@ -21,8 +24,11 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Production catalog backed by {@link BuiltInRegistries}, the running server, and {@link ChemicalCatalog} for chemicals.
@@ -30,39 +36,47 @@ import java.util.function.Function;
 public final class RegistryContentCatalog implements ContentCatalog {
     public static final RegistryContentCatalog INSTANCE = new RegistryContentCatalog();
 
-    /** Where the ids of one kind come from. */
-    private interface Lookup {
-        Set<ResourceLocation> inTag(ResourceLocation tagId);
-
-        Set<ResourceLocation> inNamespace(String namespace);
-
-        boolean exists(ResourceLocation id);
-    }
-
-    private static final Lookup ITEMS = new InRegistry<>(BuiltInRegistries.ITEM, BuiltInRegistries.ITEM::getKey);
-    private static final Lookup FLUIDS = new InRegistry<>(BuiltInRegistries.FLUID,
-            fluid -> fluid == Fluids.EMPTY ? null : StageDefinition.fluidKindRegistryKey(fluid));
-    private static final Lookup RECIPES = new Recipes();
-    private static final Lookup DIMENSIONS = new Dimensions();
-
-    private Lookup chemicals = new Chemicals(ChemicalCatalog.NONE);
+    /** Filled while mods are constructed, and only read while an index is built. */
+    private final Map<ContentKind, KindLookup> lookups = new ConcurrentHashMap<>();
 
     private RegistryContentCatalog() {
+        use(ContentKind.ITEM, new InRegistry<>(BuiltInRegistries.ITEM, BuiltInRegistries.ITEM::getKey));
+        use(ContentKind.FLUID, new InRegistry<>(BuiltInRegistries.FLUID,
+                fluid -> fluid == Fluids.EMPTY ? null : StageDefinition.fluidKindRegistryKey(fluid)));
+        use(ContentKind.RECIPE, new Recipes());
+        use(ContentKind.DIMENSION, new Dimensions());
+        useChemicals(ChemicalCatalog.NONE);
+    }
+
+    /** Called once for each kind, by whoever registers it. */
+    public void use(ContentKind kind, KindLookup lookup) {
+        lookups.put(kind, lookup);
     }
 
     /** Called once while the mod is constructed. */
     public void useChemicals(ChemicalCatalog next) {
-        chemicals = new Chemicals(next);
+        use(ContentKind.CHEMICAL, new Chemicals(next));
     }
 
-    private Lookup lookup(ContentKind kind) {
-        return switch (kind) {
-            case ITEM -> ITEMS;
-            case FLUID -> FLUIDS;
-            case CHEMICAL -> chemicals;
-            case RECIPE -> RECIPES;
-            case DIMENSION -> DIMENSIONS;
-        };
+    /** The content of a registry that the game fills before any world, with its tags. */
+    public static <T> KindLookup ofRegistry(Registry<T> registry) {
+        return new InRegistry<>(registry, registry::getKey);
+    }
+
+    private KindLookup lookup(ContentKind kind) {
+        KindLookup lookup = lookups.get(kind);
+        if (lookup == null) {
+            throw new IllegalStateException("Nobody told where the content of the kind '" + kind + "' comes from");
+        }
+        return lookup;
+    }
+
+    @Override
+    public DataResult<Predicate<ItemStack>> itemVariant(String components) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        return server == null
+                ? DataResult.error(() -> "no server runs yet")
+                : ItemComponents.read(components, server.registryAccess());
     }
 
     @Override
@@ -95,7 +109,7 @@ public final class RegistryContentCatalog implements ContentCatalog {
     }
 
     /** @param idOf the id that locks use for an entry, or {@code null} for an entry no lock can name */
-    private record InRegistry<T>(Registry<T> registry, Function<T, ResourceLocation> idOf) implements Lookup {
+    private record InRegistry<T>(Registry<T> registry, Function<T, ResourceLocation> idOf) implements KindLookup {
         @Override
         public Set<ResourceLocation> inTag(ResourceLocation tagId) {
             Set<ResourceLocation> out = new LinkedHashSet<>();
@@ -126,7 +140,7 @@ public final class RegistryContentCatalog implements ContentCatalog {
         }
     }
 
-    private record Chemicals(ChemicalCatalog source) implements Lookup {
+    private record Chemicals(ChemicalCatalog source) implements KindLookup {
         @Override
         public Set<ResourceLocation> inTag(ResourceLocation tagId) {
             return source.inTag(tagId);
@@ -144,16 +158,31 @@ public final class RegistryContentCatalog implements ContentCatalog {
         }
     }
 
-    /** Recipe entries are plain ids. */
-    private static final class Recipes implements Lookup {
+    /** The groups of recipes are their types, in place of tags. */
+    private static final class Recipes implements KindLookup {
         @Override
-        public Set<ResourceLocation> inTag(ResourceLocation tagId) {
-            return Set.of();
+        public Set<ResourceLocation> inTag(ResourceLocation typeId) {
+            return matching(recipe -> typeId.equals(BuiltInRegistries.RECIPE_TYPE.getKey(recipe.value().getType())));
         }
 
         @Override
         public Set<ResourceLocation> inNamespace(String namespace) {
-            return Set.of();
+            return matching(recipe -> namespace.equals(recipe.id().getNamespace()));
+        }
+
+        /** One pass over all recipes, once per type or mod that some stage names. */
+        private static Set<ResourceLocation> matching(Predicate<RecipeHolder<?>> wanted) {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            if (server == null) {
+                return Set.of();
+            }
+            Set<ResourceLocation> out = new LinkedHashSet<>();
+            for (RecipeHolder<?> recipe : server.getRecipeManager().getRecipes()) {
+                if (wanted.test(recipe)) {
+                    out.add(recipe.id());
+                }
+            }
+            return out;
         }
 
         @Override
@@ -163,7 +192,7 @@ public final class RegistryContentCatalog implements ContentCatalog {
         }
     }
 
-    private static final class Dimensions implements Lookup {
+    private static final class Dimensions implements KindLookup {
         @Override
         public Set<ResourceLocation> inTag(ResourceLocation tagId) {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();

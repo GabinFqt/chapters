@@ -24,6 +24,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistration;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -40,6 +41,8 @@ import java.util.stream.Stream;
  */
 final class DedicatedScript {
     private static final String SERVER = System.getProperty("chapters.e2e.server");
+    private static final Path CONSOLE = Path.of(System.getProperty("chapters.e2e.console", "console"));
+    private static final String PLAYER = "E2E";
     private static final String SEA = "chapters_dedi:sea";
 
     private static final String ASKED = "asking the server for it";
@@ -74,7 +77,7 @@ final class DedicatedScript {
         });
 
         // 2. A stage granted while the player is connected.
-        HarnessSteps.step(() -> console("chapters add E2E " + SEA));
+        HarnessSteps.step(() -> console("chapters add " + PLAYER + " " + SEA));
         HarnessSteps.until("2.1-granted", () -> seaVisible() && JeiProbes.itemListed(Items.PRISMARINE_SHARD),
                 "the granted item should show");
         HarnessSteps.check("2.2-others", DedicatedScript::tradeHidden, "the locks of the other stage should stay");
@@ -87,18 +90,25 @@ final class DedicatedScript {
         HarnessSteps.check("3.4-same", () -> shownHash().equals(firstShown), "the locks should be the same as before");
         HarnessSteps.until("3.5-hidden", () -> seaVisible() && tradeHidden(),
                 "the stage should still be owned, and the rest hidden");
-        HarnessSteps.step(() -> console("chapters remove E2E " + SEA));
+        HarnessSteps.step(() -> console("chapters remove " + PLAYER + " " + SEA));
         HarnessSteps.until("3.6-removed", () -> !seaVisible(), "locks read from the copy should follow a lost stage");
 
-        // 4. The copy was cut short, for example by a full disk.
+        // 4. The copy was cut short, for example by a full disk. The stage comes back by name while nobody is there.
         leave("4.1-leave");
+        HarnessSteps.until("4.1-gone", () -> serverLogged(PLAYER + " left the game"), "the server should see the player leave");
+        HarnessSteps.step(() -> console("chapters add " + PLAYER + " " + SEA));
+        // With FTB Teams the team takes the stage at once; without it the stage waits for the login.
+        HarnessSteps.until("4.1-by-name", () -> serverLoggedAfterLeaving("Added stage '" + SEA + "' to " + PLAYER)
+                        || serverLoggedAfterLeaving("'" + SEA + "' will be added to " + PLAYER + " at their next login"),
+                "a command should find a player who is away by their name");
         HarnessSteps.step(DedicatedScript::truncateCopy);
         HarnessSteps.check("4.2-damaged", () -> !isGood(firstCopy), "the copy should be damaged by now");
         join("4.3-join");
         HarnessSteps.check("4.4-sent", () -> loggedOnce(ASKED) && loggedOnce(RECEIVED) && !logged(OWN_COPY),
                 "a damaged copy should not be used, and the index should be sent once");
         HarnessSteps.check("4.5-same", () -> shownHash().equals(firstShown), "the locks should be the same as before");
-        HarnessSteps.until("4.6-hidden", () -> !seaVisible() && tradeHidden(), "locked content should be hidden");
+        HarnessSteps.until("4.6-granted-away", () -> seaVisible() && tradeHidden(),
+                "the stage added while the player was away should be theirs, and the rest hidden");
         HarnessSteps.until("4.7-repaired", DedicatedScript::savedCopyMatches, "the copy should be good again");
 
         // 5. The server stops, and another one with other locks starts at the same address.
@@ -166,10 +176,22 @@ final class DedicatedScript {
     /** One line for the console of the server. */
     private static void console(String command) {
         try {
-            Files.writeString(Path.of(System.getProperty("chapters.e2e.console")), command + "\n", StandardOpenOption.WRITE);
+            Files.writeString(CONSOLE, command + "\n", StandardOpenOption.WRITE);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** Whether the first server has written this since the player last left. */
+    private static boolean serverLoggedAfterLeaving(String part) {
+        String log = new String(read(CONSOLE.resolveSibling("first.log")), StandardCharsets.UTF_8);
+        int left = log.lastIndexOf(PLAYER + " left the game");
+        return left >= 0 && log.indexOf(part, left) >= 0;
+    }
+
+    /** Whether the first server has written this since it started. Its log lies next to its console. */
+    private static boolean serverLogged(String part) {
+        return new String(read(CONSOLE.resolveSibling("first.log")), StandardCharsets.UTF_8).contains(part);
     }
 
     private static boolean seaVisible() {

@@ -366,7 +366,8 @@ neoForge {
         }
         // A client that joins a dedicated server over a real connection. scripts/dedicated-e2e.sh starts both. The server
         // has Chapters without the e2e mod: its locks come from the datapacks of src/e2e/dedicated.
-        val dedicatedPort = "25599"
+        // The script picks a free one, so that two of them can run at the same time.
+        val dedicatedPort = providers.environmentVariable("CHAPTERS_E2E_PORT").getOrElse("25599")
         val dedicatedServerDir = file("run-e2e-dedicated-server")
         create("dedicatedE2eServer") {
             server()

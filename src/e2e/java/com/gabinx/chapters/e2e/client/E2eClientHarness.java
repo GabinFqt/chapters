@@ -44,8 +44,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Drives a fresh creative world through the JEI rows of the flags protocol, or through {@link EmiScript} when EMI is
- * installed, and writes {@code e2e-report.md}. The process exits 0 only when every row passes.
+ * Drives a fresh creative world through the JEI rows of the flags protocol, through {@link EmiScript} when EMI is
+ * installed, or through {@link ChemicalScript} when Mekanism is, and writes {@code e2e-report.md}. The process exits 0 only when every row passes.
  */
 public final class E2eClientHarness {
     private static final String WORLD_NAME = "flags-e2e";
@@ -213,6 +213,10 @@ public final class E2eClientHarness {
     private static void buildScript() {
         if (GALLERY) {
             GalleryScript.build(EMI);
+            return;
+        }
+        if (ModList.get().isLoaded("mekanism")) {
+            ChemicalScript.build(EMI);
             return;
         }
         if (EMI) {

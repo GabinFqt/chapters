@@ -14,7 +14,10 @@
     "FluidUtilMixin",
     "SmithingMenuMixin",
     "StonecutterMenuMixin",
-    "compat.mekanism.ChemicalUtilsMixin"
+    "compat.mekanism.ChemicalInventorySlotMixin",
+    "compat.mekanism.ChemicalUtilsMixin",
+    "compat.mekanism.FluidUtilsMixin",
+    "compat.mekanism.PacketDropperUseMixin"
   ],
   "injectors": {
     "defaultRequire": 0

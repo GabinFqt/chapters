@@ -295,6 +295,65 @@ neoForge {
     }
 }
 
+// Chapters with Mekanism, which no other run loads. src/e2emek holds the GameTests and stages, and borrows the players and
+// the client harness of src/e2e. The server run has both recipe viewers, the client runs have one each.
+val e2eMekSourceSet = sourceSets.create("e2emek") {
+    compileClasspath += sourceSets.main.get().compileClasspath
+    compileClasspath += sourceSets.main.get().output
+    compileClasspath += e2eSourceSet.output
+}
+val mekJeiClientSourceSet = sourceSets.create("e2emekjei")
+val mekEmiClientSourceSet = sourceSets.create("e2emekemi")
+listOf(e2eMekSourceSet, mekJeiClientSourceSet, mekEmiClientSourceSet).forEach { set ->
+    configurations.named(set.runtimeOnlyConfigurationName) { extendsFrom(configurations.runtimeOnly.get()) }
+}
+configurations.named(mekEmiClientSourceSet.runtimeClasspathConfigurationName) {
+    exclude(group = "mezz.jei")
+    exclude(group = "net.mezzdev.config")
+}
+dependencies {
+    // The whole mod: the api jar that main compiles against cannot be loaded.
+    val mekanism = "mekanism:Mekanism:${property("mekanism_version")}"
+    val emi = "dev.emi:emi-neoforge:${property("emi_version")}"
+    "e2emekImplementation"(mekanism)
+    "e2emekRuntimeOnly"(emi)
+    "e2emekjeiRuntimeOnly"(mekanism)
+    "e2emekemiRuntimeOnly"(mekanism)
+    "e2emekemiRuntimeOnly"(emi)
+}
+neoForge {
+    addModdingDependenciesTo(e2eMekSourceSet)
+    addModdingDependenciesTo(mekJeiClientSourceSet)
+    addModdingDependenciesTo(mekEmiClientSourceSet)
+    val withMek = setOf(
+        mods.getByName(property("mod_id").toString()),
+        mods.getByName("chapters_e2e"),
+        mods.create("chapters_mek") { sourceSet(e2eMekSourceSet) }
+    )
+    runs {
+        create("mekanismGameTestServer") {
+            server()
+            sourceSet = e2eMekSourceSet
+            gameDirectory = file("run-mek")
+            systemProperty("neoforge.gameTestServer", "true")
+            systemProperty("neoforge.enabledGameTestNamespaces", "chapters_mek")
+            loadedMods.set(withMek)
+        }
+        // The harness picks its chemical script when Mekanism is loaded.
+        mapOf("clientE2eMek" to mekJeiClientSourceSet, "clientE2eMekEmi" to mekEmiClientSourceSet).forEach { (run, classpath) ->
+            create(run) {
+                client()
+                sourceSet = classpath
+                gameDirectory = file(if (run == "clientE2eMek") "run-e2e-mek" else "run-e2e-mek-emi")
+                programArguments.addAll("--username", "E2E")
+                systemProperty("chapters.e2e", "true")
+                logLevel.set(org.slf4j.event.Level.DEBUG)
+                loadedMods.set(withMek)
+            }
+        }
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
     // Opt-in benchmark: ./gradlew test --tests '*PerfBenchmarkTest' -Pchapters.perf=true -Pchapters.perf.label=before

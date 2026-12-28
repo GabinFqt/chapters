@@ -64,7 +64,7 @@ final class LargePackScript {
 
     private static Viewer rei() {
         return new Viewer("rei", ReiProbes::itemVisible, ReiProbes::ready, ChaptersReiView::lastWork,
-                ReiProbes::recipeVisible, ReiProbes::recipeVisible, 1_000);
+                ReiProbes::recipeVisible, ReiProbes::recipeVisible, 500);
     }
 
     private static Viewer jei() {

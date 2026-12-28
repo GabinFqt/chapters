@@ -64,7 +64,7 @@ Client and server need this same version: the lock list is sent in a new way.
 - **JEI on large packs**: when many items are locked, their recipes are found in one pass over all recipes instead of one search per item. The few recipes that a mod keeps out of its JEI category are searched afterwards, in the background.
 - **Second login**: JEI starts again at each login, but Chapters now remembers what each recipe makes until you close the game. A recipe that a `/reload` or another server changed is read again.
 - **Big unlocks**: items and recipes that come back are spread over client ticks, like hiding. Before, a stage with thousands of items was shown in one frame.
-- **Measured on every push**: two new client runs time JEI and EMI with 20 000 locked items, and a server benchmark times a real server. They fail when a limit is passed. The numbers are on the wiki page [Performance](https://github.com/GabinFqt/chapters/wiki/Performance).
+- **Measured on every push**: three new client runs time JEI, EMI and REI with 20 000 locked items, and a server benchmark times a real server. They fail when a limit is passed. The numbers are on the wiki page [Performance](https://github.com/GabinFqt/chapters/wiki/Performance).
 
 ## For mods
 - `LockKind.ENTITY`, and four new `LockFlag`s: `PREVENT_ATTACK`, `PREVENT_INTERACT`, `PREVENT_SPAWN`, `PREVENT_LOOT`.

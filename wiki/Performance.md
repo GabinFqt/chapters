@@ -61,7 +61,7 @@ The rebuild and the lines about the lock list grow with the number of locks. The
 
 The client keeps its last 8 lists in `chapters/lock-index-cache` in the game folder. You can delete this folder at any time. A copy that is damaged or out of date is not used, and the client asks the server again. The copy only serves what the client shows: the server checks every action with its own locks.
 
-## JEI and EMI on a large pack
+## Recipe viewers on a large pack
 
 **Items** leave JEI at once, in one call. Unlocked items come back 1 000 per tick.
 
@@ -78,30 +78,30 @@ At the **next login**, JEI has forgotten everything too, so the recipes must be 
 
 **EMI** needs no search: Chapters filters its lists when EMI reads them, with one table lookup per output.
 
-**REI** asks Chapters about a recipe when the player opens a page: one table lookup per output, and nothing to do at a stage change. Locked items leave REI's list in one call, and unlocked ones come back in one call, with the visible items that belong after them, so that the order stays. On the machine of GitHub, with the 1 332 vanilla items: 5 to 8 ms to hide them all, 8 ms to show them again.
+**REI** asks Chapters about a recipe when the player opens a page: one table lookup per output, and nothing to do at a stage change. Locked items leave REI's list in one call, and unlocked ones come back in one call, with the visible items that belong after them, so that the order stays.
 
 ### Measured in the game
 
-Two client runs do this on every push, one with JEI and one with EMI. Their pack locks every item and fluid of the game and of the mods in the run: 20 000 items of a test mod and all the vanilla ones. It has 20 000 recipes that make them, half crafting and half smithing, and 2 000 locked recipe ids. The run fails when one of these limits is passed.
+Three client runs do this on every push, one with each recipe viewer. Their pack locks every item and fluid of the game and of the mods in the run: 20 000 items of a test mod and all the vanilla ones. It has 20 000 recipes that make them, half crafting and half smithing, and 2 000 locked recipe ids. The run fails when one of these limits is passed.
 
 Each cell has the measured time, then the limit. *Work* is the time taken from the render thread, *in all* is until everything shows.
 
-| Row of the report | What happens | JEI, work | JEI, in all | EMI, in one call |
-| --- | --- | --- | --- | --- |
-| `first-login` | A new world | 1 017 ms (5 s) | 2.3 s (12 s) | 20 ms (250 ms) |
-| `first-login-checks` | The recipes that are in no category, after `first-login` | 164 ms (0.8 s) | 1.7 s (8 s) | |
-| `second-login` | The same world again | 806 ms (4 s) | 1.3 s (6.5 s) | 13 ms (250 ms) |
-| `second-login-checks` | The same after `second-login` | 48 ms (0.25 s) | 0.5 s (2.6 s) | |
-| `one-unlock` | A stage with one item | 3 ms (100 ms) | 3 ms (100 ms) | 14 ms (250 ms) |
-| `one-relock` | The same stage taken back | 14 ms (100 ms) | 14 ms (100 ms) | 13 ms (250 ms) |
-| `all-unlock` | A stage with everything | 205 ms (1 s) | 1.0 s (5 s) | 30 ms (250 ms) |
-| `all-relock` | The same stage taken back | 317 ms (1.6 s) | 0.4 s (2 s) | 14 ms (250 ms) |
+| Row of the report | What happens | JEI, work | JEI, in all | EMI, in one call | REI, in one call |
+| --- | --- | --- | --- | --- | --- |
+| `first-login` | A new world | 1 017 ms (5 s) | 2.3 s (12 s) | 20 ms (250 ms) | 42 ms (500 ms) |
+| `first-login-checks` | The recipes that are in no category, after `first-login` | 164 ms (0.8 s) | 1.7 s (8 s) | | |
+| `second-login` | The same world again | 806 ms (4 s) | 1.3 s (6.5 s) | 13 ms (250 ms) | 38 ms (500 ms) |
+| `second-login-checks` | The same after `second-login` | 48 ms (0.25 s) | 0.5 s (2.6 s) | | |
+| `one-unlock` | A stage with one item | 3 ms (100 ms) | 3 ms (100 ms) | 14 ms (250 ms) | 42 ms (500 ms) |
+| `one-relock` | The same stage taken back | 14 ms (100 ms) | 14 ms (100 ms) | 13 ms (250 ms) | 25 ms (500 ms) |
+| `all-unlock` | A stage with everything | 205 ms (1 s) | 1.0 s (5 s) | 30 ms (250 ms) | 94 ms (500 ms) |
+| `all-relock` | The same stage taken back | 317 ms (1.6 s) | 0.4 s (2 s) | 14 ms (250 ms) | 37 ms (500 ms) |
 
 In JEI, one frame is longer than the others: the one where all 21 347 items leave its list. It took 417 ms at the first login, 318 ms at the second one and 272 ms for `all-relock`.
 
-These are the times of one run, on December 28, 2026, with 21 347 locked items, 21 299 recipes and 2 001 locked recipe ids. The machine is the standard `ubuntu-latest` runner of GitHub: 4 virtual CPUs and no graphics card, so expect better on a player's computer. The limits are about five times higher, because the time of these machines changes from one run to the next.
+These are the times of one run for each viewer, on December 28, 2026, with 21 347 locked items, 21 299 recipes and 2 001 locked recipe ids. The machine is the standard `ubuntu-latest` runner of GitHub: 4 virtual CPUs and no graphics card, so expect better on a player's computer. The limits are about five times higher, because the time of these machines changes from one run to the next.
 
-To read the times of the last push, open a run of the **Build** workflow on GitHub: they are on its page, under `client-large`. The full names are `timing.large.jei.first-login`, `timing.large.emi.first-login` and so on.
+To read the times of the last push, open a run of the **Build** workflow on GitHub: they are on its page, under `client-large`. The full names are `timing.large.jei.first-login`, `timing.large.emi.first-login`, `timing.large.rei.first-login` and so on.
 
 Before Chapters 1.10, JEI was asked about each locked item. The same workflow then needed 2.2 s for 1 332 vanilla items, at every login.
 
@@ -119,8 +119,7 @@ Run it yourself with `./gradlew test --tests '*PerformanceTest'`. The table is w
 
 ## What is not measured here
 
-- **JEI and EMI in a real pack of 400 mods.** The large client runs have one test mod and simple recipes. The pages of some mods are slower to build.
-- **REI with 20 000 locked items.** Its client runs only have the vanilla items.
+- **JEI, EMI and REI in a real pack of 400 mods.** The large client runs have one test mod and simple recipes. The pages of some mods are slower to build.
 - **Recipe pages while many recipes are hidden**: how fast JEI, EMI or REI opens them.
 - **The first run after the game starts.** Java is slower until it has run the code a few times. In a larger test pack, the first search for what to hide took about 10 ms, and the next ones 3 to 5 ms.
 - **What surrounds a check in the game**: finding the player's team in FTB Teams, reading the slots, finding the owner of a furnace, and the time that Minecraft and other mods take in the same action. The table at the top is about the decision alone. The server run includes part of this, with one or two players.

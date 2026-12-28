@@ -7,7 +7,7 @@ Client and server need this same version: the lock list sent to the client has a
 - **Spears**: stabbing with a locked spear is refused too.
 - **Menus**: a locked stack can no longer be taken out of a chest or a machine, and the stack on the cursor is checked like the inventory.
 - **Smithing table, stonecutter, furnaces, Crafter**: craft locks now cover them. A furnace or a Crafter follows the stages of the player who placed it, or of that player's FTB team, also while they are offline. Blocks placed before this version are not locked. New flag `preventStationCraft`, new option `lockMachinesByOwner`, both on by default.
-- Creative players, spectators, and machines that act as a player skip the use, wearing, and menu locks.
+- Creative players and spectators skip the use, wearing, and menu locks. Machines that act as a player skip every lock.
 
 ## JEI
 - Every recipe that outputs locked content is hidden, machine recipes and by-products included. Before, machine recipes that are not ordinary Minecraft recipes stayed visible.
@@ -24,11 +24,14 @@ Client and server need this same version: the lock list sent to the client has a
 
 ## Fixes
 - **Tags without KubeJS**: item and fluid `#tags` in datapack stages now lock from the first server start. Before, they locked nothing until the first `/reload` when KubeJS was absent.
-- **Bad stage files**: one wrongly shaped file no longer fails the whole reload. It is skipped, and the log names the file and the key.
-- **Mistakes are reported**: the log lists ids that do not parse or match nothing, empty tags, and flags of the wrong type, grouped by stage.
+- **Bad stage files**: one wrongly shaped file no longer fails the whole reload. It is skipped, and the log names the file and the key. On `/reload`, its stage keeps the previous definition, so a typo on a live server no longer opens the locks.
+- **Mistakes are reported**: the log lists ids that do not parse or match nothing, empty tags, flags of the wrong type, and unknown keys such as `hideInJEI`, grouped by stage.
+- **Machines that act as a player** (fake players) can move locked fluids, and pick up and craft locked items. Before, they stayed blocked even after everybody had the stage.
+- **Lost items**: a locked stack is no longer deleted when another mod forbids throwing items. It lands on the ground, or stays in its slot.
+- **Crafting**: a result that became locked while the grid was open can no longer be taken, and its ingredients stay. An equal item the player already owned is no longer removed.
 - **FTB Teams**: joining or leaving a party no longer drops items the player had unlocked, and Stage Rewards set as team rewards now work.
 - Items with `preventPickup: false` no longer drop and come back forever.
-- The lock list is no longer sent again at each respawn.
+- The lock list is no longer sent again at each respawn, and a `/reload` with script stages sends it once instead of twice.
 - The jar is lighter: the logo inside it went from 252 KB to 64 KB.
 
 ## Known limit

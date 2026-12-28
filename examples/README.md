@@ -10,6 +10,8 @@ Copy [`kubejs/server_scripts/`](kubejs/server_scripts/) into the instance `kubej
 
 [`ftbquests_chapter_reward.js`](kubejs/server_scripts/ftbquests_chapter_reward.js) is a Custom Reward for when the built-in FTB Quests Stage Reward is not enough.
 
+[`stage_events.js`](kubejs/server_scripts/stage_events.js) reacts when a player gains or loses a stage, and asks what is still locked.
+
 ## Datapack
 
 Copy [`datapack/tutorial/`](datapack/tutorial/) into `saves/<world>/datapacks/`, enable it, then `/reload`.

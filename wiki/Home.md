@@ -23,19 +23,17 @@ KubeJS is the way to define stages. Install it next to Chapters. A datapack work
 `kubejs/server_scripts/stages.js`:
 
 ```js
-ServerEvents.loaded(() => {
-  ChaptersEvents.defineStage('mypack:iron_age', [
-    '@create',
-    'dimension:minecraft:the_nether'
-  ])
-})
+ChaptersEvents.defineStage('mypack:iron_age', [
+  '@create',
+  'dimension:minecraft:the_nether'
+])
 ```
 
 `@create` locks that mod's items, fluids, and (on 1.21) Mekanism chemicals. It does not lock dimensions, so the Nether is a separate line.
 
 ### 2. Look at the lock
 
-Reload server scripts (`/kubejs reload server-scripts`, or restart). `ServerEvents.loaded` does **not** run on `/reload`. `/chapters reload` is that same resource reload: it picks up datapack JSON, and it does not re-run KubeJS.
+Run `/reload` (or `/chapters reload`, which is the same thing). It re-reads datapack JSON and runs the server scripts again. Do not wrap `defineStage` in `ServerEvents.loaded`: KubeJS fires that event only when the server starts, so an edit would wait for a restart.
 
 ```
 /chapters check Steve mypack:iron_age
@@ -93,11 +91,11 @@ Ops, as usual.
 
 | Command | What it does |
 | --- | --- |
-| `/chapters add <player> <stage>` | Grants the stage |
-| `/chapters remove <player> <stage>` | Revokes it. Also works for a stage the player still has after you deleted it from the datapack or scripts |
+| `/chapters add <players> <stage>` | Grants the stage. `@a` works |
+| `/chapters remove <players> <stage>` | Revokes it. `@a` works. Also works for a stage the player still has after you deleted it from the datapack or scripts |
 | `/chapters list <player>` | Stages that player has |
 | `/chapters check <player> <stage>` | `true` or `false` |
-| `/chapters reload` | Re-reads datapack JSON (same as `/reload`). Does not re-run KubeJS, and does not take stages away from players |
+| `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`). Does not take stages away from players |
 
 ## Pages
 
@@ -110,6 +108,7 @@ Ops, as usual.
 | [[Limits]] | You need to know what is still unguarded |
 | [[Stages-datapack]] | You do not want KubeJS |
 | [[Troubleshooting]] | A lock does not do what you expected |
+| [[For-mod-developers]] | Your mod grants stages, or reacts to them |
 
 ### Samples in the repo
 

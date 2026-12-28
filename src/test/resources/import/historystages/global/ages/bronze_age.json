@@ -1,0 +1,28 @@
+{
+  "display_name": "Bronze Age",
+  "icon": "minecraft:copper_ingot",
+  "mode": "default",
+  "research_time": 120,
+  "items": [
+    "minecraft:iron_ingot",
+    "minecraft:blast_furnace",
+    { "id": "minecraft:diamond_sword", "unlock_actions": ["pickup", "equip"] },
+    { "id": "minecraft:enchanted_book", "nbt": { "StoredEnchantments": [{ "id": "minecraft:mending" }] } }
+  ],
+  "tags": ["c:ores/iron"],
+  "mods": ["create"],
+  "mod_exceptions": ["create:andesite_alloy"],
+  "recipes": ["minecraft:iron_pickaxe"],
+  "fluids": ["minecraft:lava", { "id": "minecraft:water", "unlock_actions": ["pickup", "use", "place", "ingredient"] }],
+  "dimensions": ["minecraft:the_nether"],
+  "entities": {
+    "attacklock": ["minecraft:zombie"],
+    "interactionlock": ["minecraft:zombie", "minecraft:villager"],
+    "spawnlock": ["minecraft:ghast", { "id": "minecraft:phantom", "conditions": { "time": "night" } }]
+  },
+  "zones": [{ "id": "castle" }],
+  "fixed_lock_actions": { "items": { "loot": false } },
+  "dependencies": [
+    { "logic": "AND", "stages": ["stone_age"], "items": [{ "id": "minecraft:iron_ingot", "count": 16 }] }
+  ]
+}

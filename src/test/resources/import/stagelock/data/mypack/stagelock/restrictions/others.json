@@ -1,0 +1,20 @@
+{
+  "rules": [
+    {
+      "type": "stagelock:recipe", "requires": "stone_age",
+      "recipes": ["minecraft:iron_pickaxe", "@create"], "outputs": ["minecraft:iron_axe"], "recipe_types": ["minecraft:blasting"]
+    },
+    {
+      "type": "stagelock:block", "requires": "iron_age", "blocks": ["#c:ores/diamond"],
+      "actions": { "interact": false }, "disguise_as": "minecraft:stone"
+    },
+    { "type": "stagelock:fluid", "requires": "iron_age", "fluids": ["#minecraft:lava"], "actions": { "viewer": "lock" } },
+    { "type": "stagelock:dimension", "requires": "nether", "dimensions": "minecraft:the_nether" },
+    { "type": "stagelock:dimension", "requires": "iron_age", "dimensions": ["minecraft:the_nether"] },
+    {
+      "type": "stagelock:entity", "requires": "iron_age", "entities": ["minecraft:witch"],
+      "actions": { "attack": true, "interact": false }
+    },
+    { "type": "stagelock:enchantment", "requires": "nether", "enchantments": ["minecraft:mending"] }
+  ]
+}

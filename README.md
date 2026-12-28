@@ -155,6 +155,7 @@ Platforms with an empty project id are skipped.
 ./gradlew runPerfGameTestServer
 ./gradlew runClientLarge
 ./gradlew runClientLargeEmi
+./gradlew runClientLargeRei
 ./scripts/dedicated-e2e.sh
 ```
 
@@ -176,7 +177,7 @@ Platforms with an empty project id are skipped.
 
 `runPerfGameTestServer` times Chapters on a real server with 2 000 items and 60 stages, and fails when a limit of `PerfGameTests` is passed. The numbers are in `run-perf/perf-server.tsv`.
 
-`runClientLarge` (JEI) and `runClientLargeEmi` (EMI) time the recipe viewer with 20 000 locked items and 20 000 recipes: two logins, one item, then everything unlocked and locked again. The `timing.large` rows of the report have limits that fail the run, in `LargePackScript`. The reports are in `run-client-large/` and `run-client-large-emi/`. Both need a display and 4 GB of memory.
+`runClientLarge` (JEI), `runClientLargeEmi` (EMI) and `runClientLargeRei` (REI) time the recipe viewer with 20 000 locked items and 20 000 recipes: two logins, one item, then everything unlocked and locked again. The `timing.large` rows of the report have limits that fail the run, in `LargePackScript`. The reports are in `run-client-large/`, `run-client-large-emi/` and `run-client-large-rei/`. They need a display and 4 GB of memory.
 
 `scripts/dedicated-e2e.sh` starts a dedicated server with the locks of `src/e2e/dedicated/first`, then a client that joins it over the network. The client checks the first login, a stage granted from the server console, a login that sends only the hash of the lock list, a damaged copy of that list, a second server with other locks at the same address, and the refusal of another version of Chapters. The report is `run-e2e-dedicated/e2e-report.md`. It needs a display. With `--server-only` it opens no window and only checks that both servers start, load their locks and listen.
 

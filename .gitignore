@@ -35,6 +35,7 @@ run-perf/
 run-client-perf/
 run-client-large/
 run-client-large-emi/
+run-client-large-rei/
 run-gallery/
 run-gallery-emi/
 

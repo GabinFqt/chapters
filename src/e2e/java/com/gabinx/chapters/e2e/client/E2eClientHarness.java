@@ -191,7 +191,7 @@ public final class E2eClientHarness {
             return;
         }
         if (LARGE) {
-            LargePackScript.build(EMI);
+            LargePackScript.build(EMI, REI);
             return;
         }
         if (ModList.get().isLoaded("mekanism")) {

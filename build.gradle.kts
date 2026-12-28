@@ -391,7 +391,7 @@ neoForge {
             logLevel.set(org.slf4j.event.Level.DEBUG)
             loadedMods.set(withPerf)
         }
-        // How long JEI, then EMI, take to follow the locks of a large pack. The log level stays at INFO: JEI writes the id
+        // How long JEI, EMI and REI take to follow the locks of a large pack. The log level stays at INFO: JEI writes the id
         // of each item it hides to its debug log, which would be timed too.
         fun large(run: String, directory: String, classpath: SourceSet?) = create(run) {
             client()
@@ -409,6 +409,7 @@ neoForge {
         }
         large("clientLarge", "run-client-large", null)
         large("clientLargeEmi", "run-client-large-emi", emiClientSourceSet)
+        large("clientLargeRei", "run-client-large-rei", reiClientSourceSet)
         // Pictures for the store pages, in <run dir>/screenshots. The size is also in GalleryScript and gallery.yml.
         create("clientGallery") {
             client()

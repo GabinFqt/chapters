@@ -266,7 +266,7 @@ jobs:
             sed 's/^\(.*\)\t\(.*\)$/| \1 | \2 |/' run-perf/perf-server.tsv
           } | tee -a "$GITHUB_STEP_SUMMARY" || true
 
-  # How long JEI, then EMI, take to follow the locks of a pack with 20 000 locked items. LargePackScript has the limits.
+  # How long JEI, EMI and REI take to follow the locks of a pack with 20 000 locked items. LargePackScript has the limits.
   client-large:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -278,6 +278,8 @@ jobs:
             dir: run-client-large
           - task: runClientLargeEmi
             dir: run-client-large-emi
+          - task: runClientLargeRei
+            dir: run-client-large-rei
     steps:
       - uses: actions/checkout@v5
 

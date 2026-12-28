@@ -357,6 +357,7 @@ neoForge {
             gameDirectory = file(directory)
             programArguments.addAll("--username", "Large")
             jvmArgument("-Xmx4G")
+            jvmArgument("-XX:StartFlightRecording=filename=logs/large.jfr,settings=profile,dumponexit=true")
             systemProperty("chapters.e2e", "true")
             systemProperty("chapters.e2e.large", "true")
             systemProperty("chapters.e2e.perf", "true")

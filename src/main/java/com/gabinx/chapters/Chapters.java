@@ -3,6 +3,7 @@ package com.gabinx.chapters;
 import com.gabinx.chapters.command.ChaptersCommand;
 import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
+import com.gabinx.chapters.compat.create.CreateCompat;
 import com.gabinx.chapters.compat.curios.CuriosCompat;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
@@ -95,12 +96,15 @@ public final class Chapters {
         FtbCompat.bootstrap();
         MekanismCompat.bootstrap();
         CuriosCompat.bootstrap();
+        CreateCompat.bootstrap();
 
         RecipeViewerBootstrap.logDetectedRecipeViewers();
     }
 
     private void onCommonSetup(FMLCommonSetupEvent event) {
         HookCheck.reportMissing(ModList.get()::isLoaded);
+        MekanismCompat.declareCovered();
+        CreateCompat.declareCovered();
         // Every mod is constructed. A kind of content that comes later now always fails, and not only sometimes.
         ContentKind.values();
     }

@@ -17,6 +17,7 @@ Define the stage first ([[KubeJS]] or [[Stages-datapack]]). The id you type in Q
 | **Stage Reward** | Completing the quest grants the stage | The stage id |
 | **Stage Task** | The task completes once the player has the stage | The stage id |
 | **Stage Required** on a quest or a quest chapter | That quest or chapter stays closed until the player has the stage | The stage id |
+| **Stage Barrier** (the block) | It lets a player through once they have the stage | The stage id |
 
 "Quest chapter" here is FTB's folder of quests. It is not a Chapters stage. The value you type into Stage Required is still a stage id like `mypack:iron_age`.
 
@@ -33,28 +34,39 @@ A solo player keeps stages on their own personal team until they join a party.
 | Moment | What Chapters does |
 | --- | --- |
 | Player **joins** a party | The party gains the union of its stages and the stages the player had. Everyone online in the party sees the combined set |
-| Player **leaves** a party | They keep a copy of the party's stages at that moment. Later grants on either side stay separate. To let them keep only their own, see [below](#what-a-leaving-player-keeps) |
+| Player **leaves** a party | They keep their own stages, not what the others earned: see [below](#what-a-leaving-player-keeps). Later grants on either side stay separate |
 | First login after you **add** FTB Teams to an old world | Stages that player already had move onto their personal team. They are not dumped into a party |
 
 `/chapters reload` re-reads datapack JSON and server scripts. It does not clear stages stored on teams. Use FTB Teams' own commands to wipe team stages.
 
 ### What a leaving player keeps
 
-By default, a player who joins a party and leaves it keeps all its stages. On a server where players could join a party only to copy its progress, set this in `config/chapters-common.toml`:
-
-```toml
-[ftb]
-	keepPartyStagesOnLeave = false
-```
-
-A player who leaves, or is kicked, then keeps:
+A player who leaves, or is kicked, keeps:
 
 - The stages they had when they joined
 - The stages they were given themselves in the party: a Stage Reward they claimed, `/chapters add` on them, a script that adds to them. This counts even when the party already had the stage
 
-Not kept: what the other members earned, a stage that the party has lost since, and a stage given to the whole team, such as an FTB Quests reward set as a **team reward**. The party itself loses nothing.
+Not kept: what the other members earned, a stage that the party has lost since, and a stage given to the whole team, such as an FTB Quests reward set as a **team reward**. The party itself loses nothing. FTB Quests does the same with quest progress, so the player can earn the rest again.
 
-You can change the option at any time: it is read when a player leaves. Stages earned in a party before Chapters 1.9 (2.9 on Minecraft 26) were not recorded as anybody's own, so for those parties only the stages from before the party count.
+To let them leave with a copy of all the stages of the party, set this in `config/chapters-common.toml`. One visit to an advanced party then unlocks everything it has.
+
+```toml
+[ftb]
+	keepPartyStagesOnLeave = true
+```
+
+This was the default in Chapters 1.9. A config file that already has the option keeps its value.
+
+You can change the option at any time: it is read when a player leaves. Stages earned in a party before Chapters 1.9 (2.10 on Minecraft 26) were not recorded as anybody's own, so for those parties only the stages from before the party count.
+
+### Stages that require others
+
+A stage with `requires` ([[Stages-datapack]], from 1.10) is refused while the **team** lacks one of the stages it names. This holds for a Stage Reward, for a Stage Reward set as a team reward, for `addTeamStage` of the API, and for another mod that writes to the team. The log says `Stage ... was not given to ...: it requires ...`.
+
+- A refused reward is spent. Make the quest depend on the quest that gives the first stage.
+- A team that loses a required stage keeps the stages that came after it.
+- Joining or leaving a party is not a grant: the stages move as they are.
+- One case is not covered: a mod that writes to a team while none of its members is online.
 
 ### Turn party sharing off
 

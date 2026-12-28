@@ -4,7 +4,7 @@
   <img src="src/main/resources/chapters_logo.png" alt="Chapters logo" width="384">
 </p>
 
-Chapters locks items, fluids, recipes, and dimensions behind **stages** until you grant them.
+Chapters locks items, fluids, recipes, dimensions, entities, blocks, and screens behind **stages** until you grant them.
 
 A stage is an id you choose, like `mypack:iron_age`. The `/chapters` commands, KubeJS, and the FTB Quests Stage fields all use that same id.
 
@@ -20,7 +20,11 @@ This page is the **Minecraft 26** line (Chapters **2.x**, Java 25). Minecraft 1.
 - **Fluids.** The player cannot place them or move them with buckets and tanks. JEI hides them.
 - **One recipe.** That recipe id will not craft on the vanilla grid, the smithing table, the stonecutter, furnaces, or the Crafter, and JEI hides it. The output item stays free unless you also lock the item.
 - **Dimensions.** Travel is cancelled (portals, `/tp`). Players already inside are sent back to the Overworld.
-- **A whole mod.** `@create` locks that mod's items and fluids. It does not lock dimensions. Add a `dimension:` line for those.
+- **Entities.** The player cannot hurt them or right click them, and they do not spawn naturally next to a player without the stage.
+- **Blocks.** The player cannot place, break, or use them. Their items are a separate line.
+- **Screens.** A container screen does not open, whatever opens it. This is how you lock a machine of another mod.
+- **Loot.** `preventLoot` takes a locked item out of chests, mob drops, and fishing. It is off by default. Loot tables can also ask for a stage.
+- **A whole mod.** `@create` locks that mod's items and fluids. It does not lock dimensions, entities, blocks, or screens. Add a `dimension:`, `entity:`, `block:` or `screen:` line for those.
 
 You can soften a lock (keep it visible in JEI, or let the player hold the item). See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
 
@@ -54,7 +58,7 @@ Copy-paste recipes: [Examples](https://github.com/GabinFqt/chapters/wiki/Example
 
 ## What stays possible
 
-- Campfires, mechanical crafters, and machines from other mods can still craft. Lock the item as well when those must stay closed.
+- Machines from other mods can still craft a locked recipe. `/chapters problems` lists the recipe types concerned. Lock the item, or the screen of the machine, when those must stay closed.
 - Pipes and other automation can still move locked fluids. A player clicking a tank is blocked.
 - EMI is supported on the 1.21 line only for now: it has no build for Minecraft 26.1.
 - Mekanism chemicals are not gated on this line. A `chemical:` entry is accepted and locks nothing. Chemical gating is in Chapters **1.x** (Minecraft 1.21), when Mekanism is installed.
@@ -67,7 +71,11 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 | --- | --- |
 | `/chapters add <players> <stage>` | Grants the stage. `@a` works. Fails if every player already has it |
 | `/chapters remove <players> <stage>` | Revokes it. `@a` works. Fails if no player has it |
+| `/chapters why` | Why the item in your hand is locked. Also `why item <id> [player]`, and `fluid`, `chemical`, `recipe`, `dimension`, `entity`, `block`, `screen` |
+| `/chapters problems` | What is wrong with the stages: broken files, wrong ids, locks that do not work. Click to copy |
+| `/chapters list` | Every stage, and how many online players have it |
 | `/chapters list <player>` | Stages that player has |
+| `/chapters info <stage>` | Where the stage comes from, what it requires, how much it locks, and who has it online |
 | `/chapters check <player> <stage>` | `true` or `false` |
 | `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`), then reports broken files and problems |
 
@@ -133,7 +141,11 @@ Platforms with an empty project id are skipped.
 ```bash
 ./gradlew runGameTestServer
 ./gradlew runBareGameTestServer
+./gradlew runAe2GameTestServer
+./gradlew runCuriosGameTestServer
 ./gradlew runClientE2e
+./gradlew runPerfGameTestServer
+./gradlew runClientLarge
 ./scripts/dedicated-e2e.sh
 ```
 
@@ -141,7 +153,13 @@ Platforms with an empty project id are skipped.
 
 `runBareGameTestServer` starts Chapters alone, without KubeJS, JEI or the FTB mods, on the stages and tests of `src/e2ebare`. It covers what those mods hide, such as the moment tags are bound. Its count is `EXPECTED_BARE_GAMETESTS`.
 
+`runAe2GameTestServer` starts Chapters with Applied Energistics 2 (`src/e2eae2`) and crafts in a real terminal. `runCuriosGameTestServer` starts it with Curios and Sophisticated Backpacks (`src/e2ecurios`). Their counts are `EXPECTED_AE2_GAMETESTS` and `EXPECTED_CURIOS_GAMETESTS`.
+
 `runClientE2e` opens a flat creative world and checks JEI, the recipe-viewer log lines, respawn, and rejoin. It writes `run-e2e/e2e-report.md`, with the time JEI takes to hide and show every vanilla item (`timing` rows, never a failure). It needs a display. GitHub Actions runs it under `xvfb`.
+
+`runPerfGameTestServer` times Chapters on a real server with 2 000 items and 60 stages, and fails when a limit of `PerfGameTests` is passed. The numbers are in `run-perf/perf-server.tsv`.
+
+`runClientLarge` times JEI with 20 000 locked items and 20 000 recipes: two logins, one item, then everything unlocked and locked again. The `timing.large` rows of the report have limits that fail the run, in `LargePackScript`. The report is in `run-client-large/`. It needs a display and 4 GB of memory.
 
 `scripts/dedicated-e2e.sh` starts a dedicated server with the locks of `src/e2e/dedicated/first`, then a client that joins it over the network. The client checks the first login, a stage granted from the server console, a login that sends only the hash of the lock list, a damaged copy of that list, a second server with other locks at the same address, and the refusal of another version of Chapters. The report is `run-e2e-dedicated/e2e-report.md`. It needs a display. With `--server-only` it opens no window and only checks that both servers start, load their locks and listen.
 

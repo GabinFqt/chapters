@@ -89,7 +89,7 @@ ChaptersEvents.defineStage('mypack:no_diamond_pick', [
 
 That recipe id will not craft on the vanilla grid or a vanilla station, and JEI hides it. A diamond pickaxe obtained another way still works. To lock the item too, add `'minecraft:diamond_pickaxe'` on this stage or another one.
 
-Machines from other mods are not covered by a recipe lock. See [[Limits]].
+The machines of Mekanism and Create refuse it too, on 1.21. Those of other mods are not covered by a recipe lock. See [[Limits]].
 
 ---
 
@@ -105,6 +105,19 @@ ChaptersEvents.defineStage('mypack:late_dims', [
 Portals and `/tp` are cancelled. A player already inside is sent to the Overworld spawn on login, on respawn, and when the stage is removed. If the Overworld is locked too, they stay where they are (so two locked dimensions cannot bounce forever).
 
 `'dimension:@aether'` locks every loaded dimension from that namespace. An item `@mod` line does not.
+
+---
+
+## No villagers yet
+
+```js
+ChaptersEvents.defineStage('mypack:trade_age', [
+  'entity:minecraft:villager',
+  { id: 'entity:minecraft:creeper', preventAttack: false }
+])
+```
+
+Villagers cannot be hurt or traded with, and those of a village are still there. Creepers do not spawn naturally next to a player without the stage, and a player who meets one can still fight it. See [[Limits]].
 
 ---
 
@@ -128,7 +141,7 @@ The default hides the item. This one leaves it in JEI so a quest can point at it
 ChaptersEvents.defineStage(
   'mypack:tease_netherite',
   ['minecraft:netherite_ingot'],
-  { hideInJei: false }
+  { hideInViewers: false }
 )
 ```
 

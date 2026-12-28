@@ -6,6 +6,8 @@ What Chapters actually stops, and what it leaves alone. Flag names are documente
 
 Chapters blocks locked recipe ids and craft-locked items on the **vanilla crafting grid** (the 2x2 inventory grid and the 3x3 table).
 
+The crafting terminals of **Applied Energistics 2**, wireless ones too, still show a locked result. Clicking it gives nothing and costs nothing.
+
 The crafting grid of another mod can show a locked result and let the player take it. Chapters then removes the output and puts the ingredients back into the grid. They are lost in two cases: the recipe gives something back, like the buckets of a cake, or that mod fills its grid from a network.
 
 ## Vanilla stations
@@ -15,15 +17,18 @@ The same locks also apply to these blocks, on **1.21** and on **26** (from 1.8 a
 | Block | Whose stages count |
 | --- | --- |
 | Smithing table, stonecutter | The player using it |
-| Furnace, blast furnace, smoker, Crafter | The player who **placed** it, or that player's FTB team |
+| Campfire | The player who puts the food on it |
+| Furnace, blast furnace, smoker, Crafter, brewing stand | The player who **placed** it, or that player's FTB team |
 
 The stonecutter still lists a locked recipe. Choosing it gives nothing. A result that was already on screen when the player lost the stage cannot be taken either.
 
 A locked furnace does not burn fuel and does not consume its input. A locked Crafter clicks and keeps its ingredients. Both start again as soon as the owner gains the stage. They keep following the owner's stages while the owner is offline.
 
-A furnace or a Crafter with **no known owner** is never locked:
+A potion has no recipe id, so a brewing stand only looks at what comes out: the item (a potion, a splash potion or a lingering potion), or one effect when the entry has `components`. A locked brew does not start, and one that was running stops. Food that is already on a campfire finishes, and a machine that puts food on one is free.
 
-- It was placed before you updated Chapters. Existing bases keep working. Break it and place it again to give it an owner.
+A furnace, a brewing stand or a Crafter with **no known owner** is never locked:
+
+- It was placed before you updated Chapters (1.10 for brewing stands). Existing bases keep working. Break it and place it again to give it an owner.
 - It came with a structure, a command, or a block placer from another mod.
 
 The result slot is not guarded. Another player can take what the owner's furnace smelted, and a player without the stage can use the furnace of a player who has it.
@@ -33,19 +38,63 @@ Without FTB Teams, two players who share a base do not share stages. A furnace p
 To leave the stations open:
 
 - For one entry or one stage: `preventStationCraft: false`. See [[Restriction-flags]].
-- For every furnace and Crafter: `lockMachinesByOwner = false` in `config/chapters-common.toml`. Smithing tables and stonecutters stay locked.
+- For every furnace, brewing stand and Crafter, and the machines of Mekanism and Create: `lockMachinesByOwner = false` in `config/chapters-common.toml`. Smithing tables, stonecutters and campfires stay locked.
+
+## Machines of Mekanism and Create
+
+On **1.21**, from 1.10, the machines of these two mods refuse a locked recipe too, whoever feeds them: a hopper, a pipe, a belt or a player. As for a furnace, the stages of the player who **placed** the machine count, also while they are offline. `preventStationCraft: false` and `lockMachinesByOwner = false` leave these machines open too.
+
+A recipe is refused when its id is locked, or when **one** of its outputs is: an item, a fluid or a chemical, by-products included.
+
+**Mekanism**: every machine that works on recipes, the factories, the Thermal Evaporation Plant (whoever placed its controller), the Robit and the Formulaic Assemblicator.
+
+- A refused machine stops as if redstone had turned it off. It uses no energy and keeps its input. It starts by itself within a second of the stage, and stops within a second when the stage is taken away.
+- A tier installer makes the player who uses it the owner.
+- A machine that Chapters did not see placed follows the owner that Mekanism shows in its security tab. So machines from before the update are locked too.
+- A locked chemical is no longer made. The Rotary Condensentrator has one recipe for both ways, so a lock on the gas or on the fluid stops both.
+
+**Create**: the block that does the work counts, not the one that holds the items.
+
+| Machine | Whose stages count | A locked recipe |
+| --- | --- | --- |
+| Mechanical Mixer, Mechanical Press over a basin | Who placed the mixer or the press | Stays in the basin |
+| Mechanical Press, Deployer, Spout over a belt or a depot | Who placed that block | The item passes unchanged |
+| Mechanical Saw, Item Drain | Who placed it | The item passes unchanged |
+| Millstone | Who placed it | Waits in the millstone |
+| Crushing Wheels | Who placed the two wheels. Both need the stage | The item comes out whole |
+| Mechanical Crafters | Who placed the last crafter of the chain | The ingredients are thrown out |
+| Encased Fan: washing, haunting, smoking, blasting | Who placed the fan | The item stays as it is |
+| A casing made by a click on a block, sandpaper in the hand | The player, or the owner of the Deployer | Nothing happens |
+
+- Each step of a **sequenced assembly** is refused when the id of the sequence or the item it is for is locked. The scraps that it can give instead are not looked at.
+- A mixer or a press over a basin looks again when the content of the basin or its own speed changes. After the stage, add an item or stop the machine for a moment. The same item under a fan or on a depot has to be put there again.
+- Create machines that stood before the update have no owner, so they stay open. Break them and place them again.
+
+These still work without the stage:
+
+- A Create machine that no player placed by hand: from a schematic, a Symmetry Wand, a Deployer or a command. The same is true for Mekanism when it knows no owner either. See below for what a screen lock adds.
+- Filling and emptying buckets, bottles and tanks in a Spout or an Item Drain, and by hand on a block of Create. Only their recipes are checked.
+- What a machine of Mekanism turns into a chemical or into energy in its slot, such as redstone in a Metallurgic Infuser (`mekanism:chemical_conversion` and `mekanism:energy_conversion`).
+- What Mekanism makes without a recipe: the SPS, the reactors, the Digital Miner, the flamethrower.
+- Machines that add-ons bring with their own code. An add-on machine built on Mekanism's recipe system or on one of the Create blocks above is covered.
+
+For machines without a known placer, add a lock on the **screen** of the machine, such as `screen:mekanism:enrichment_chamber`: a player without the stage cannot open it, whoever placed it. That does not stop hoppers, pipes and belts from feeding it. Most machines of Create have no screen: lock their block, with `block:`, or the item that they make.
+
+On **26**, Chapters **2.x** does not cover these machines: neither mod had a build for Minecraft 26.1.2 when 2.10 was made.
+
+If an update of one of these mods moves what Chapters hooks, the log and `/chapters problems` say which lock is off, and the recipe types are listed as open again.
 
 ## Machines that still craft
 
-- Campfires and brewing stands
-- Create mechanical crafters and other mod crafters
-- Machines from other mods. A modded furnace is covered only if it is built on the vanilla one and keeps its tick
+Machines from other mods. A modded furnace is covered only if it is built on the vanilla one and keeps its tick.
 
 These machines find their recipes in their own way, and many keep the answer in a cache shared by every machine of the server. Hiding a recipe from one player there could hide it from everybody.
 
-JEI and EMI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or keep the player out of the machine with a quest.
+When the stages load, Chapters looks for locked recipes of these machines. It writes one warning in the log for each recipe type, such as `ae2:inscriber`, with the number of recipes that stay open, and tells the operators in chat at login. `/chapters problems` lists them too. Set `preventStationCraft: false` on an entry to say that this is meant. A machine of another mod that uses the recipes of a vanilla block, such as an electric furnace, is not counted. On **26**, the check reads the result that a recipe shows. A modded recipe that shows none is only counted when its id is locked. The recipe types of Mekanism and Create that the section above covers are not counted either, and neither are those that a mod declares with [`MachineGate`](For-mod-developers#lock-your-machines).
 
-A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe that happens to output the same item.
+JEI and EMI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or lock its **screen**: see [Screens](#screens).
+
+A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe that happens to output the same item. `recipe:@mod` and `recipe_type:` lock many ids at once, and reach the same places: a type that only a modded machine uses is hidden in JEI and EMI, and the machine still performs it, except those of Mekanism and Create and those whose mod asks Chapters (see [[For-mod-developers]]).
 
 ## Holding and using an item
 
@@ -55,17 +104,70 @@ An item that reaches the inventory without a pickup or a click (`/give`, a quest
 
 These are not checked:
 
-- Slots added by other mods, such as Curios or backpacks
+- Slots added by other mods, except those of Curios: see below
 - Items already inside a machine or a crafting grid
-- Items inside a shulker box, a bundle, or another container the player carries. The container is free, and its content is locked when it comes out
-- Blocks of a locked item that already stand in the world. Chapters locks the item, not the block
+- Blocks of a locked item that already stand in the world. Lock the **block** as well: see [Blocks](#blocks)
 - Machines that act as a player (fake players). No lock applies to them, for items, fluids, pickup, or crafting. See [[Restriction-flags]]
+
+### Curios slots
+
+With Curios, a locked item does not go into a Curios slot. One that is already there is taken off when the player loses the stage. An item that they may hold but not use goes back to the inventory.
+
+### Containers the player carries
+
+A locked item inside a shulker box, a bundle or a backpack counts as carried: it is thrown out like one in the inventory, and the container stays. This also covers containers inside containers, up to four deep, and a backpack worn in a Curios slot.
+
+- **Shulker boxes and bundles** are opened when their content has changed, within a second.
+- **Backpacks and other containers** do not say when they change. They are opened when the player closes a screen, picks one up, logs in or loses a stage, and when definitions reload. An upgrade that fills a backpack on its own, such as a magnet, is seen at the next of these moments. The pickup upgrade of Sophisticated Backpacks leaves a locked item on the ground.
+- Nothing is thrown out while a screen is open.
+- A container that gives nothing to other mods, a stack of several filled containers, and an ender chest are not checked.
+
+To leave one container alone, such as a bag that opens a storage shared between players, add it to the item tag `chapters:unchecked_containers`. To turn all of this off, set `checkCarriedContainers = false` in `config/chapters-common.toml`.
 
 ### Items the lock throws out
 
 They wait on the ground for their owner. This includes items a player already had when they lose a stage, or when a `/reload` locks something new. They do not despawn, and fire, lava and explosions do not destroy them. The owner can take them back once the item is unlocked. With FTB Teams and shared stages, the other members of the owner's team can take them too. Nobody else can, not even a player who has the stage.
 
-They can still be lost: a hopper or a machine can collect them, and the void destroys them. When 128 such stacks already lie around one place, the next ones are ordinary drops that despawn after 5 minutes. This is for a machine or a script that gives a locked item again and again.
+Hoppers leave them, and so do the magnets and collectors that respect the pickup delay or the `PreventRemoteMovement` mark of an item. When they fall into the void, or when 128 such stacks already lie around one place, the world keeps up to 128 stacks for the player. They get them back as soon as they may hold them.
+
+They can still be lost: a machine that ignores both marks can collect them, and `/kill` or a mod that clears items on the ground deletes them. When the world already keeps 128 stacks for the player, the next ones are ordinary drops that despawn after 5 minutes. This is for a machine or a script that gives a locked item again and again.
+
+## Blocks
+
+A locked block (`block:` in KubeJS, `blocks` in a stage file) cannot be placed, broken or clicked by a player without the stage. The client refuses it too, so the block does not flash and no item is lost. A tool that makes a locked block out of another one, such as an axe on a log, or flint and steel, is refused before it is worn. For what other items place, such as the fire of a fire charge, only the server refuses: the block can show for a moment.
+
+One entry covers the forms that share an item: `minecraft:torch` also locks the torch on a wall, and `minecraft:cauldron` the full ones. The block and its item are two things. The player can still pick up, hold and craft the item, and its tooltip says that the block is locked. Lock the item too if you want both.
+
+Only what a **player** does is stopped. These still work:
+
+- Explosions, pistons, endermen, and water that washes a torch away
+- A block that falls off because the player broke the one that held it
+- Dispensers, block placers and breakers, and every machine that acts as a player
+- Hoppers and pipes: they still fill and empty a locked chest
+- Another player who has the stage. What they place stays, and stays locked for the others
+- A bucket that places or takes a fluid. Lock the **fluid**
+- A block that changes on its own, such as a sapling that grows
+
+A mod that sets a block without telling NeoForge about it is not seen either.
+
+An `@mod` line for items does not lock the blocks of that mod. Write `block:@create`.
+
+## Screens
+
+A locked screen (`screen:` in KubeJS, `screens` in a stage file) does not open for a player without the stage. It does not matter whether a block, an item, an entity, a key or a command opens it.
+
+This is the way to lock a machine of another mod. For the Enrichment Chamber of Mekanism:
+
+```json
+{ "screens": ["mekanism:enrichment_chamber"] }
+```
+
+The id is that of the **menu type**, which is often the id of the block, but not always. Type `/chapters why screen` and a space: the game completes the ids of every mod.
+
+- The machine itself still runs. A player without the stage can feed it with hoppers and pipes, and take out what it makes. Lock its **block** or its item as well, so that they cannot place one.
+- One id can serve several blocks. `minecraft:generic_9x3` is the chest, the barrel, the ender chest and the chest minecart, and of many modded chests too. To close only one of them, lock the block.
+- The inventory of the player and that of a horse have no id. Neither do screens that hold no items, such as a book, a sign, or the settings screen of some machines. Lock the block or the item.
+- A tool that works on the machine without opening it, such as a wrench, is not stopped. A block lock stops it.
 
 ## Pipes and automation
 
@@ -89,18 +191,22 @@ With JEI installed, the client uses what the server sends to every player:
 1. The stages this player has
 2. The lock lists from the server (datapack + KubeJS)
 
-Hidden when `hideInJei` is on and the player has none of the stages that list the content:
+Hidden when `hideInViewers` is on and the player has none of the stages that list the content:
 
 - The item, fluid, or chemical
 - The filled bucket of a hidden fluid, when Chapters can resolve that bucket
 - Every recipe that shows a hidden item, fluid, or chemical as an output, in any JEI category. A by-product counts
 - Any recipe whose id you locked
 
-The items disappear at once. Their recipes follow over the next client ticks, so that the recipe search does not stop the game in a pack that locks thousands of items.
+The items disappear at once. Their recipes follow over the next client ticks, so that the recipe search does not stop the game in a pack that locks thousands of items. [[Performance]] says how long it takes. When more than a thousand items are unlocked together, they also come back over some ticks.
 
-When the player gains a stage that lists the content, JEI shows it again. A recipe with several hidden outputs comes back when the last one is unlocked. Chapters only shows again what it hid itself: a recipe or an item removed from JEI by KubeJS or by another mod stays hidden. Chapters does not keep something hidden after that unlock, even if the stage was defined with `hideInJei: false`.
+Some mods give JEI a recipe only when it is asked about one precise item, and not in the list of their category. When thousands of items are locked at once, as at login, such a recipe is hidden a little later than the others: Chapters asks those mods about each item once the rest is done. With 21 000 locked items this took 1.7 s more at the first login and 0.5 s at the next one, and the test run fails above 8 s and 2.6 s ([[Performance]] has the details). A mod that is slow to answer makes it longer. Until then, a player can find that recipe from a stack of the locked item that they see elsewhere.
 
-While still locked, JEI hides the content if **at least one** of its stages has `hideInJei: true`. A stage with `hideInJei: false` leaves it on screen and can still block pickup or crafting.
+When the player gains a stage that lists the content, JEI shows it again. A recipe with several hidden outputs comes back when the last one is unlocked. Chapters only shows again what it hid itself: a recipe or an item removed from JEI by KubeJS or by another mod stays hidden. Chapters does not keep something hidden after that unlock, even if the stage was defined with `hideInViewers: false`.
+
+While still locked, JEI hides the content if **at least one** of its stages has `hideInViewers: true`. A stage with `hideInViewers: false` leaves it on screen and can still block pickup or crafting.
+
+A lock on **some stacks** of an item (`components`, `predicates`) does not hide them in JEI. EMI hides the stacks, and keeps the recipes that make them. The player still cannot pick them up, keep them or use them.
 
 If JEI shows a locked item, or the reverse, after a `/chapters reload`, reconnect, or toggle `/chapters add` and `remove` once. See [[Troubleshooting]].
 
@@ -108,7 +214,7 @@ On **1.21**, with JEI, Chapters, and Mekanism together, chemical recipes are inc
 
 ## EMI
 
-EMI works the same way on Minecraft **1.21**, from EMI 1.1.13. It is optional too. EMI has no build for Minecraft 26.1, so Chapters **2.x** hides content in JEI only. The flag is the same one, `hideInJei`: there is no separate flag for EMI.
+EMI works the same way on Minecraft **1.21**, from EMI 1.1.13. It is optional too. EMI has no build for Minecraft 26.1, so Chapters **2.x** hides content in JEI only. The flag is the same one, `hideInViewers`: there is no separate flag for EMI.
 
 A recipe is hidden when **any** of its outputs is locked, machine recipes included, or when its id is locked. A gained or lost stage shows in EMI at once. Chapters filters EMI's lists in place and does not reload EMI.
 
@@ -128,7 +234,7 @@ Travel into a locked dimension is cancelled: portals, `/tp`, ender pearls, vehic
 
 A bed or a respawn anchor in a locked dimension does not help: the player is sent to the Overworld spawn right after the respawn.
 
-It can also close the way out of the End. The exit portal leads to the player's respawn point, so when that point is in a locked dimension, the portal should do nothing for a player who has already seen the credits. Setting another respawn point or dying gets them out. This comes from reading the game code and was not tested.
+The exit portal of the End leads to the player's respawn point. When that point is in a locked dimension, the portal leads to the Overworld spawn instead.
 
 A player who is already inside is sent to the **Overworld spawn** on login, on respawn, when they lose the stage, and when definitions reload.
 
@@ -137,6 +243,47 @@ If the Overworld is locked for them too, they are **not** moved. That avoids a l
 An item `@mod` line does not lock dimensions. Use `dimension:`.
 
 On **26**, prefer dimension ids over dimension tags for vanilla dimensions. Minecraft 26 reads dimension tags before the world has created its dimensions: a tag entry such as `minecraft:the_end` stops the world from loading unless it is written `{ "id": "minecraft:the_end", "required": false }`, and even then the tag stays empty until the first `/reload`. The log says so at the first start, with `dimension tag '#…' is empty or unknown`. On **1.21** dimension tags work from the first start.
+
+## Entities
+
+From 1.10. What each flag stops: [[Restriction-flags]]. An item `@mod` line does not lock the entities of the mod. Use `entity:`.
+
+**Attacks.** These still work on a locked entity:
+
+- Damage that no longer knows its player: poison and other effects, fire, lava, a fall, a trap, an arrow whose shooter has left.
+- Golems, turrets and machines, and a pet whose owner is not in the same dimension.
+- Pushing it, or pulling it with a fishing rod.
+
+**Right clicks.** A player who already rides the entity or trades with it when they lose the stage can finish. Dispensers and machines still shear, milk and feed.
+
+**Spawns.** Only the natural spawns that the game makes around players, all the time, ask for a stage. These still appear:
+
+- Animals that come with a new chunk, and mobs that come with a structure
+- Spawners, trial spawners, spawn eggs, commands, and mods that spawn mobs themselves
+- Phantoms, patrols, raids, village cats, the wandering trader, and zombie sieges
+- Chicken jockeys and other riders, which come with a mob that is free
+
+A mob that spawned next to a player who has the stage can walk to one who has not.
+
+## Loot
+
+`preventLoot` works on what loot tables give, and only when a player caused it. It does not see:
+
+- What a mob wore or picked up. Those drops come from no loot table
+- What another mod adds to the loot after Chapters has looked. NeoForge calls the loot modifiers of all mods in no fixed order
+- Trades, piglin barter, gifts of villagers and cats, and quest rewards
+- An item inside another one, such as a filled shulker box or bundle
+
+The other flags still refuse such an item: the player cannot pick it up or take it out of the chest.
+
+A chest rolls its loot once, for the player who opens it **first**. What was taken out for them is gone for everybody.
+
+To turn the removal off for some tables, override `data/chapters/loot_modifiers/remove_locked_items.json` in a datapack and write `conditions` in it, as in a loot table.
+
+## Not covered at all
+
+- **Structures.** Chapters does not hide a structure, and does not keep a player out of one. Lock what is inside.
+- **Ore disguise.** A locked ore looks like itself. Other stage mods show it as stone: see [[Coming-from-other-stage-mods]].
 
 ## Mekanism
 
@@ -153,7 +300,7 @@ The Gauge Dropper refuses a locked **fluid** too, and so does a right click on a
 
 These still work:
 
-- **Tubes and machines.** A machine makes the chemical, uses it, and moves it from and to the items already in its slots. A container that the player put in while the tank was empty is filled later.
+- **Tubes, and machines that use it.** A machine takes the chemical in, and moves it from and to the items already in its slots. From 1.10 it no longer makes it for an owner without the stage: see [above](#machines-of-mekanism-and-create). A container that the player put in while the tank was empty is filled later.
 - **Destroying it.** The dump buttons, the dump of the Gauge Dropper on a gauge, and emptying the dropper in the hand. The player gains nothing.
 - **Carrying it.** An item that holds a locked chemical is not a locked item. A chemical tank keeps its content when it is broken and placed again. Lock the tank item as well if that matters.
 - **Burning it** in a jetpack, a flamethrower or a scuba tank that already holds it. Lock the item.

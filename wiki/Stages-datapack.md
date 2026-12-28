@@ -29,7 +29,7 @@ This is the datapack form of the KubeJS iron-age stage: all of Create, and the N
 }
 ```
 
-`@create` inside `items` also locks that mod's fluids and, on 1.21, its Mekanism chemicals. Dimensions are only locked by `dimensions`. Check and grant:
+`@create` inside `items` also locks that mod's fluids and, on 1.21, its Mekanism chemicals. Dimensions, entities, blocks and screens are only locked by their own lists. Check and grant:
 
 ```
 /chapters check Steve mypack:iron_age
@@ -44,15 +44,22 @@ Omit any key you do not use.
 
 | Key | What you put in it |
 | --- | --- |
+| `name` | What players read for this stage: a text, a translation key, or a text component. See [below](#a-name-for-players) |
+| `hidden` | `true`: players are never told which stage they need |
 | `items` | Item ids (`minecraft:diamond`), item tags (`#minecraft:swords`), or a mod (`@create`). `@` also locks that mod's fluids and Mekanism chemicals |
 | `fluids` | Fluid ids, `#` fluid tags, or `@` for every fluid from a mod |
 | `chemicals` | Mekanism chemical ids, tags, or `@mod`. On **1.21**, indexed when Mekanism is installed. On **26**, accepted and ignored |
-| `recipes` | Recipe ids (`minecraft:diamond_pickaxe`). No `#` and no `@`. Vanilla grid, vanilla stations and JEI. See [[Limits]] |
+| `recipes` | Recipe ids (`minecraft:diamond_pickaxe`), or `@` for every recipe id of a mod. Vanilla grid, vanilla stations, JEI and EMI. See [[Limits]] |
+| `recipe_types` | Recipe types (`minecraft:smelting`, `create:crushing`): every recipe of that type, whatever mod adds it |
 | `dimensions` | Dimension ids (`minecraft:the_nether`), `#` dimension tags, or `@` for every loaded dimension from a mod |
+| `entities` | Entity types (`minecraft:villager`), `#` entity tags (`#minecraft:raiders`), or `@` for every entity of a mod. From 1.10. See [[Restriction-flags]] |
+| `blocks` | Block ids (`minecraft:anvil`), `#` block tags, or `@` for every block of a mod: no placing, breaking or clicking them. Their items stay free. See [[Limits]] |
+| `screens` | Menu type ids (`minecraft:anvil`, `mekanism:enrichment_chamber`), or `@` for every container screen of a mod. See [[Limits]] |
 | `namespaces` | Mod ids. Same as writing `@mod` under items: items, fluids, and chemicals |
 | `fluid_namespaces` | Extra mod ids, fluids only |
 | `chemical_namespaces` | Extra mod ids, chemicals only |
-| `restrictions` | Stage-wide flags. All `true` if you omit it. See [[Restriction-flags]] |
+| `requires` | Stage ids a player must have before this stage can be given. See [below](#a-stage-that-requires-others) |
+| `restrictions` | Stage-wide flags. All `true` if you omit it, except `preventLoot`. See [[Restriction-flags]] |
 
 ### Prefixes
 
@@ -61,13 +68,28 @@ Omit any key you do not use.
 | `minecraft:iron_ingot` | That id |
 | `#minecraft:swords` | The tag, in whichever list you put it in |
 | `@create` | Everything from that mod for that list. In `items`, fluids and chemicals too |
+| `!create:wrench` | Not this one. Works with `!#tag` and `!@mod` too. See [below](#leave-something-out) |
+
+### Leave something out
+
+`!` takes content out of the `#` and `@` entries of the **same list** in the **same stage**. The order does not matter.
+
+```json
+{
+  "items": ["@create", "!create:wrench", "!#create:casings"]
+}
+```
+
+- It does not touch an id you list by itself: `["create:wrench", "!create:wrench"]` still locks the wrench, and the log says so.
+- It does not touch other stages. If another one lists the wrench, the wrench is locked there.
+- `"@create"` in `items` also locks fluids and chemicals. To leave a fluid out, write `"!create:honey"` in `fluids`.
 
 ### One entry with different flags
 
 ```json
 {
   "restrictions": {
-    "hideInJei": false
+    "hideInViewers": false
   },
   "items": [
     "minecraft:diamond",
@@ -78,12 +100,125 @@ Omit any key you do not use.
 
 Both stay visible in JEI. Diamond is fully locked otherwise. Emerald is visible, stays in the inventory, and still cannot be picked up or crafted on the vanilla grid. Flag rules: [[Restriction-flags]].
 
+### Some stacks of an item
+
+From 1.10. Add `components` or `predicates` to an entry, and it locks only the stacks that match: one potion, one enchanted book. Other stacks of the item stay free.
+
+```json
+{
+  "items": [
+    {
+      "id": "minecraft:potion",
+      "components": { "minecraft:potion_contents": { "potion": "minecraft:strength" } }
+    },
+    {
+      "id": "minecraft:enchanted_book",
+      "predicates": { "minecraft:stored_enchantments": [{ "enchantments": "minecraft:mending" }] }
+    }
+  ]
+}
+```
+
+Both are written as in the item predicate of a vanilla advancement or loot table. `components` asks for exactly that value. `predicates` asks for a part of it, such as one enchantment at any level. With both, a stack must match both. The `id` can be a `#tag` or an `@mod`.
+
+An entry without them, in any stage, still locks the whole item. JEI does not hide such stacks: see [[Limits]].
+
+### Several stages together
+
+From 1.10. Normally **any one** stage that lists an item unlocks it. With `withStages`, this stage unlocks the item only next to the stages you name:
+
+```json
+{
+  "items": [{ "id": "minecraft:beacon", "withStages": ["mypack:nether", "mypack:ocean"] }]
+}
+```
+
+In the file `mypack:sky`, this means that the player needs `sky`, `nether` **and** `ocean`. `nether` and `ocean` do not have to list the beacon. If another stage lists it without `withStages`, that stage alone still unlocks it. Works in every list.
+
+## A stage that requires others
+
+From 1.10.
+
+```json
+{
+  "requires": ["mypack:stone_age"],
+  "items": ["#c:ingots/iron"]
+}
+```
+
+While the player lacks one of these stages, this one is **refused**: `/chapters add`, a script, an FTB Quests reward and another mod get "no", and the log names what is missing. It is not kept for later, so give it again once the player has the others.
+
+- With FTB Teams, the stages of the team count.
+- The rule is only read when a stage is given. A player who loses `stone_age` later keeps this stage, and so do players who had it before you wrote the rule. A player who joins a party brings all their stages.
+- An FTB Quests Stage Reward set as a **team** reward follows the rule too: Chapters takes the stage out of the team again at once. The quest reward itself is spent, so make the quest depend on the one that gives `stone_age`.
+
+## A stage in a loot table
+
+From 1.10. The condition `chapters:has_stage` is true when the player who caused the loot has the stage, alone or through their team. It works in every loot table, and in every place that takes a loot condition:
+
+```json
+{
+  "rolls": 1,
+  "conditions": [{ "condition": "chapters:has_stage", "stage": "mypack:iron_age" }],
+  "entries": [{ "type": "minecraft:item", "name": "minecraft:iron_ingot" }]
+}
+```
+
+- The player is the one who opened the chest, killed the mob, fished, or broke the block. Without a player, or for a machine that acts as one, it is **false**.
+- It asks about the stage, not about a lock. A player in creative needs the stage too.
+- For the reverse, put it in `minecraft:inverted`. For several stages, in `minecraft:all_of` or `minecraft:any_of`.
+- In an advancement, put it in the `player` of a criterion: `"conditions": { "player": [{ "condition": "chapters:has_stage", "stage": "mypack:iron_age" }] }`.
+- A stage that nobody defined is reported in the log and by `/chapters problems`, the first time a player without it meets the condition.
+
+To take locked items out of all loot instead of editing tables, see `preventLoot` in [[Restriction-flags]].
+
+## A name for players
+
+When a lock refuses something, the player reads which stage is needed: `You cannot use this item yet: Iron Pickaxe (needs Iron Age)`. The tooltip of a locked item says it too, and Jade for a block. Stages that only work together are named together: `(needs Nether and Ocean)`.
+
+```json
+{
+  "name": "The Age of Iron",
+  "items": ["#minecraft:swords"]
+}
+```
+
+- `"name": "The Age of Iron"` is shown as it is. If it is a translation key of a resource pack, players read the translation.
+- `"name": {"text": "Iron", "color": "gold"}` is a text component.
+- Without `name`, the key `chapters.stage.<namespace>.<path>` is used if a resource pack has it, such as `chapters.stage.mypack.iron_age`. Otherwise the id in plain words: `mypack:iron_age` is `Iron Age`.
+- `"hidden": true` keeps the stage secret: the message has no name, and the tooltip only says `Locked`.
+
+With KubeJS, write them with the flags: `ChaptersEvents.defineStage('mypack:iron_age', [...], { name: 'The Age of Iron' })`.
+
+To turn names off for the whole pack, see [[Troubleshooting]].
+
+## Completion in your editor
+
+The repository has a [JSON schema](https://github.com/GabinFqt/chapters/blob/main/schema/chapters-stage.schema.json) of these files. An editor that knows it completes the keys, explains them, and underlines a mistake before the game starts.
+
+VS Code, in `.vscode/settings.json` of the pack:
+
+```json
+{
+  "json.schemas": [
+    {
+      "fileMatch": ["**/chapters/stages/*.json", "**/chapters/stages/**/*.json"],
+      "url": "https://raw.githubusercontent.com/GabinFqt/chapters/main/schema/chapters-stage.schema.json"
+    }
+  ]
+}
+```
+
+IntelliJ: Settings, Languages & Frameworks, Schemas and DTDs, JSON Schema Mappings, with the same address and the folder `chapters/stages`.
+
+You can also name it in one file, with `"$schema"` and that address. Chapters ignores this key.
+
 ## Mistakes in the log
 
-Every start and every `/reload` checks the stages and writes what it found in `logs/latest.log`:
+Every start and every `/reload` checks the stages and writes what it found in `logs/latest.log`. `/chapters problems` shows the same in chat:
 
 - A file that is not valid JSON or not an object, or a key that should be a list and is not, is skipped as a whole. The other files still load. The line starts with `Skipped stage file` and names the file and the key. On a `/reload`, a stage that was already loaded keeps its previous definition until the file is fixed, so a typo does not open its locks. At a server start there is nothing to keep: the stage is missing and what it locks is open. Every operator is then told in chat at login, once, with the name of the file. To refuse to start instead, see [[Troubleshooting]].
-- Everything else is listed once, stage by stage, under `Stage definitions: N problems`: an entry that is not a valid id, an item, fluid, recipe or dimension that does not exist, an empty tag, an `@mod` that matches nothing, a flag that is not `true` or `false`, a key that Chapters does not know, such as `hideInJEI`. The rest of the stage still locks.
+- Everything else is listed once, stage by stage, under `Stage definitions: N problems`: an entry that is not a valid id, an item, fluid, recipe, dimension, entity, block or screen that does not exist, an empty tag, an `@mod` that matches nothing, a flag that is not `true` or `false`, a `requires` or `withStages` that names an unknown stage or goes round in a circle, a `!` with nothing to take it out of, components that cannot be read, a key that Chapters does not know, such as `hideInJEI`. The rest of the stage still locks.
 
 To leave a note in a file, start the key with `_`, as in `"_comment"`: those keys are not listed.
 
@@ -91,14 +226,14 @@ An id from a mod that is not installed is listed too. You can ignore it. Chemica
 
 ## Same id in two files
 
-If several stages list the same item, fluid, recipe, or dimension:
+If several stages list the same item, fluid, recipe, dimension, entity, block, or screen:
 
-- Owning **any one** of them unlocks it completely.
+- Owning **any one** of them unlocks it completely, unless an entry says `withStages`.
 - While the player has none, a behaviour is blocked if **any** listing has that flag on.
 
 A second pack cannot soften the first by listing the same id with flags set to `false`. That listing is another unlock. Use your own stage ids, and leave an id out when you do not want to gate it.
 
-Inside a **single** file, an explicit id overrides the flags that a tag or `@mod` in that same file expanded onto it.
+Inside a **single** file, an explicit id overrides the flags and the `withStages` that a tag or `@mod` in that same file expanded onto it.
 
 ## A wider file
 

@@ -1,6 +1,6 @@
 # Chapters
 
-Chapters locks items, fluids, recipes, and dimensions behind **stages** until you grant them.
+Chapters locks items, fluids, recipes, dimensions, entities, blocks, and screens behind **stages** until you grant them.
 
 A stage is an id you choose, like `mypack:iron_age`. `/chapters`, KubeJS, and the FTB Quests Stage fields all use that same id.
 
@@ -8,6 +8,8 @@ A stage is an id you choose, like `mypack:iron_age`. `/chapters`, KubeJS, and th
 | --- | --- | --- |
 | **1.21.1** (NeoForge 21.1.264 or later) | **1.x** | 21 |
 | **26.1.2** (NeoForge 26.1.2.94 or later) | **2.x** | 25 |
+
+Both lines get the same features under the same number: where a page says **from 1.10**, read **2.10** on Minecraft 26. There is no 2.9: what came with 1.9 is in 2.10.
 
 The jar ships **no** stages. You write them.
 
@@ -75,13 +77,16 @@ Every lock is full until the stage is granted: hidden in JEI, no pickup, dropped
 | `'fluid:minecraft:lava'` | That fluid only |
 | `'recipe:minecraft:diamond_pickaxe'` | That recipe id on the vanilla grid and stations, plus JEI |
 | `'dimension:minecraft:the_nether'` | Travel into that dimension |
+| `'entity:minecraft:villager'` | Attacks and right clicks on that mob, and its natural spawns |
+| `'block:minecraft:anvil'` | Placing, breaking and using that block |
+| `'screen:mekanism:enrichment_chamber'` | Opening that machine |
 | `'chemical:mekanism:hydrogen'` | That Mekanism chemical, on **1.21** when Mekanism is installed |
 
 Full prefix list: [[KubeJS]]. More scripts: [[Examples]].
 
 ## What stays possible
 
-- Campfires, mechanical crafters, and machines from other mods can still craft. Lock the item as well when those must stay closed.
+- The machines of Mekanism and Create (on 1.21) refuse a locked recipe for whoever placed them. Machines from other mods can still craft it. `/chapters problems` lists the recipe types concerned. Lock the item as well when those must stay closed.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
 - Mekanism chemicals are gated on Minecraft **1.21** only. Chapters **2.x** ignores `chemical:` entries.
 
@@ -95,7 +100,11 @@ Ops, as usual.
 | --- | --- |
 | `/chapters add <players> <stage>` | Grants the stage. `@a` works |
 | `/chapters remove <players> <stage>` | Revokes it. `@a` works. Also works for a stage the player still has after you deleted it from the datapack or scripts |
+| `/chapters why` | Why the item in your hand is locked. Also `why item <id> [player]`, and `fluid`, `chemical`, `recipe`, `dimension`, `entity`, `block`, `screen` |
+| `/chapters problems` | What is wrong with the stages: broken files, wrong ids, locks that do not work. Click to copy |
+| `/chapters list` | Every stage, and how many online players have it |
 | `/chapters list <player>` | Stages that player has |
+| `/chapters info <stage>` | Where the stage comes from, what it requires, how much it locks, and who has it online |
 | `/chapters check <player> <stage>` | `true` or `false` |
 | `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`). Does not take stages away from players |
 
@@ -110,6 +119,7 @@ Ops, as usual.
 | [[Limits]] | You need to know what is still unguarded |
 | [[Stages-datapack]] | You do not want KubeJS |
 | [[Performance]] | You want to know what Chapters costs on a large pack |
+| [[Coming-from-other-stage-mods]] | Your pack used GameStages, AStages or another stage mod |
 | [[Troubleshooting]] | A lock does not do what you expected |
 | [[For-mod-developers]] | Your mod grants stages, or reacts to them |
 

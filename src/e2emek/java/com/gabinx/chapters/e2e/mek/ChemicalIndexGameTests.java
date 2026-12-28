@@ -3,6 +3,7 @@ package com.gabinx.chapters.e2e.mek;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eSupport;
+import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.gametest.framework.GameTest;
@@ -24,6 +25,13 @@ import static com.gabinx.chapters.e2e.mek.MekFixtures.mekanism;
 @GameTestHolder("chapters_mek")
 @PrefixGameTestTemplate(false)
 public class ChemicalIndexGameTests {
+    /** No injector is required, so this is what tells that a Mekanism update has moved one of the methods we hook. */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void everyMekanismHookFoundItsPlace(GameTestHelper helper) {
+        helper.assertTrue(HookCheck.missingAtStartup().isEmpty(), "missing hooks: " + HookCheck.missingAtStartup());
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void index_expandsIdTagAndMod(GameTestHelper helper) {
         Map<ResourceLocation, Set<ResourceLocation>> index = StageManager.get().chemicalStagesIndexView();

@@ -1,3 +1,17 @@
+# Chapters 1.9
+
+## Mekanism
+- Locked chemicals can no longer enter a machine from an item, convert in its slot, or move with the Gauge Dropper.
+- Mekanism fluid tanks and the Gauge Dropper respect fluid locks.
+- Fixed a chemical loss or double extraction with add-ons.
+
+## Fixes
+- **Other mods**: another mod that changes the same game code no longer crashes the game because of Chapters. Only that lock is lost, and the log names it (`Lock not enforced`).
+- **Tanks**: a tank that fails in the middle of a transfer no longer leaves pipes judged against the player who used it.
+- **Changing servers**: the client forgets stages and locks when it leaves a server.
+
+---
+
 # Chapters 1.8
 
 Client and server need this same version: the lock list sent to the client has a new part.

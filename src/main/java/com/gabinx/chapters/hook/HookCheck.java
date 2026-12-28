@@ -66,7 +66,15 @@ public final class HookCheck {
                     new Hook("chapters$gateExtractLongHandler", "extracting an amount of a locked chemical"),
                     new Hook("chapters$gateExtractLongTanks", "extracting an amount of a locked chemical from a tank"),
                     new Hook("chapters$gateExtractStackHandler", "extracting a locked chemical"),
-                    new Hook("chapters$gateExtractStackTanks", "extracting a locked chemical from a tank"))));
+                    new Hook("chapters$gateExtractStackTanks", "extracting a locked chemical from a tank"))),
+            new HookedClass("ChemicalInventorySlotMixin", "mekanism.common.inventory.slot.chemical.ChemicalInventorySlot", "mekanism", List.of(
+                    new Hook("chapters$refuseHeldChemical", "putting an item that holds a locked chemical into a machine slot"),
+                    new Hook("chapters$refuseConversion", "putting an item that turns into a locked chemical into a machine slot"))),
+            new HookedClass("FluidUtilsMixin", "mekanism.common.util.FluidUtils", "mekanism", List.of(
+                    new Hook("chapters$refuseLockedFluid", "using a bucket or another container with a locked fluid on a Mekanism tank"))),
+            new HookedClass("PacketDropperUseMixin", "mekanism.common.network.to_server.PacketDropperUse", "mekanism", List.of(
+                    new Hook("chapters$refuseChemical", "moving a locked chemical with the Gauge Dropper"),
+                    new Hook("chapters$refuseFluid", "moving a locked fluid with the Gauge Dropper"))));
 
     /** Changed classes by the simple name of the mixin. MixinExtras may still work on them after the plugin is told. */
     private static final Map<String, ClassNode> APPLIED = new ConcurrentHashMap<>();

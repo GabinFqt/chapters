@@ -40,7 +40,9 @@ public class CookingPotGameTests {
     @GameTest(template = "empty", batch = "farmers_locked", timeoutTicks = 400)
     public static void pot_followsTheStagesOfItsOwner(GameTestHelper helper) {
         E2eSupport.prepare(helper);
-        helper.assertTrue(UnenforcedRecipes.found().containsKey(COOKING), "nobody has seen a pot yet");
+        // Open in a new world, held in one that a run before this one left: the world remembers it.
+        helper.assertTrue(UnenforcedRecipes.found().containsKey(COOKING)
+                != UnenforcedRecipes.heldByGenericGate().containsKey(COOKING), "the report should count the type once");
         ServerPlayer without = E2ePlayers.join(helper).player();
         ServerPlayer with = E2ePlayers.join(helper).player();
         E2eSupport.grant(with, KITCHEN);

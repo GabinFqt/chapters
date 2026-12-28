@@ -35,6 +35,11 @@ What a pack can add in 1.10 costs this:
 - `!`, `recipe:@mod` and `recipe_type:`: nothing in a check. They are resolved in the rebuild. `recipe:@mod` and `recipe_type:` read every recipe once for each mod or type named.
 - `requires`: only read when a stage is given or when another mod changes an FTB team.
 - A kind of content or a machine that another mod adds: the same lookup as an item or a furnace, each time that mod asks.
+- A machine of **Mekanism**: the check of a furnace for each output, when it takes up a recipe and once a second while it works on it. The ticks between compare one number. A machine without a recipe, or one that waits for energy or for room, checks nothing. A Formulaic Assemblicator checks at each craft, and on every tick while a lock holds a finished one back.
+- A machine of **Create**: the same check, each time it has found a recipe for an item or a basin. Spouts and Item Drains search a second time, because Create does not tell which recipe it found: twice for each filled item, once for each emptied one. A machine that has nothing to do checks nothing.
+- Some of these machines only know the recipe and not its id. Chapters then reads all recipes once after each load, at the first question, to build a table.
+
+When no stage locks an item, a fluid, a recipe or a chemical, all of these stop after a few field reads.
 
 The rebuild and the lines about the lock list grow with the number of locks. They run when the table says, never on a tick.
 

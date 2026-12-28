@@ -81,7 +81,7 @@ Full prefix list: [[KubeJS]]. More scripts: [[Examples]].
 
 ## What stays possible
 
-- Mechanical crafters and machines from other mods can still craft. `/chapters problems` lists the recipe types concerned. Lock the item as well when those must stay closed.
+- The machines of Mekanism and Create (on 1.21) refuse a locked recipe for whoever placed them. Machines from other mods can still craft it. `/chapters problems` lists the recipe types concerned. Lock the item as well when those must stay closed.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
 - Mekanism chemicals are gated on Minecraft **1.21** only. Chapters **2.x** ignores `chemical:` entries.
 

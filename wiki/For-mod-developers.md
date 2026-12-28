@@ -144,6 +144,51 @@ if (!MachineGate.mayCraft(this, recipe.id(), result)) {
 | `mayCraft(server, ownerId, recipeId, output)` | For a machine that keeps its own owner |
 | `mayCraft(player, recipeId, output)` | For a menu that knows its player |
 | `mayProduce(machine, kind, id)` | For an output that is not an item, such as `LockKind.FLUID` |
+| `mayProduce(server, ownerId, kind, id)` | Same, for a machine that keeps its own owner |
+| `coversRecipeTypes(ids...)` | Once: every machine that uses these recipe types asks |
 | `getOwner(machine)`, `setOwner(machine, player)` | For a machine that is not placed like a block |
 
-The answer is `true` when nobody knows the owner, when the owner has the stage, also offline, and when the pack sets `lockMachinesByOwner = false`. It follows `preventStationCraft`. Ask for each output when there are several, and do not keep the answer: the owner can gain the stage at any moment. A check is a few hash lookups, or nothing when no stage locks a craft.
+The answer is `true` when nobody knows the owner, when the owner has the stage, also offline, and when the pack sets `lockMachinesByOwner = false`. It follows `preventStationCraft`. Ask for each output when there are several, and do not keep the answer for more than a second: the owner can gain the stage at any moment. A check is a few hash lookups, or nothing when no stage locks a craft.
+
+Chapters only sees recipes, so it warns the pack author about locked ones in any recipe type that it does not know, `mymod:crushing` for instance. Once **all** your machines of that type ask, say so with `coversRecipeTypes`, and the warning goes away. An id that no recipe type has is ignored.
+
+### Example: a crusher
+
+```java
+@Mod("mymod")
+public final class MyMod {
+    public MyMod(IEventBus modBus) {
+        if (ModList.get().isLoaded("chapters")) {
+            ChaptersLocks.register();
+        }
+    }
+}
+
+/** Only loaded with Chapters. */
+final class ChaptersLocks {
+    static void register() {
+        MachineGate.trackOwners(block -> block instanceof CrusherBlockEntity);
+        MachineGate.coversRecipeTypes(ResourceLocation.fromNamespaceAndPath("mymod", "crushing"));
+    }
+
+    static boolean mayCrush(CrusherBlockEntity crusher, RecipeHolder<CrushingRecipe> recipe) {
+        CrushingRecipe crushing = recipe.value();
+        return MachineGate.mayCraft(crusher, recipe.id(), crushing.result())
+                && MachineGate.mayCraft(crusher, null, crushing.byproduct());
+    }
+}
+```
+
+In the block entity, ask when a recipe is found and once a second while it runs, not on every tick:
+
+```java
+if (level.getGameTime() >= askAgainAt) {
+    askAgainAt = level.getGameTime() + 20;
+    refused = ModList.get().isLoaded("chapters") && !ChaptersLocks.mayCrush(this, recipe);
+}
+if (refused) {
+    return; // keep the input and the energy, and go on once the owner has the stage
+}
+```
+
+Do not take the input of a refused recipe. Do not store the answer in a cache that several machines share: it is only true for one owner.

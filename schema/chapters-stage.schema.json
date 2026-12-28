@@ -271,7 +271,7 @@
           "default": true
         },
         "preventStationCraft": {
-          "description": "Items and recipes: smithing table, stonecutter, furnaces and Crafter do not produce it. On by default.",
+          "description": "Items, recipes, fluids and chemicals: smithing table, stonecutter, furnaces, Crafter and the machines of Mekanism and Create do not produce it. On by default.",
           "type": "boolean",
           "default": true
         }

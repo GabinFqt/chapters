@@ -19,6 +19,7 @@
     "ServerGamePacketListenerImplMixin",
     "SmithingMenuMixin",
     "StonecutterMenuMixin",
+    "TransferFluidUtilMixin",
     "compat.jei.BasicRecipeTransferHandlerServerMixin"
   ],
   "injectors": {

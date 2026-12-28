@@ -64,6 +64,10 @@ public final class HookCheck {
                     new Hook("chapters$gatePlaceFluid", "placing a locked fluid from a container of another mod"),
                     new Hook("chapters$blockTransferByAmount", "moving a locked fluid between a container and a tank"),
                     new Hook("chapters$blockTransferByStack", "moving an exact amount of a locked fluid between a container and a tank"))),
+            new HookedClass("TransferFluidUtilMixin", "net.neoforged.neoforge.transfer.fluid.FluidUtil", null, List.of(
+                    new Hook("chapters$skipLockedFluids", "moving a locked fluid between a container and a tank that uses the newer fluid helper"),
+                    new Hook("chapters$gateWorldPickup", "taking a locked fluid from the world with a container of another mod"),
+                    new Hook("chapters$gateWorldPlace", "placing a locked fluid with a container of another mod"))),
             new HookedClass("PiercingWeaponMixin", "net.minecraft.world.item.component.PiercingWeapon", null, List.of(
                     new Hook("chapters$refuseLockedWeapon", "stabbing with a locked spear"))),
             new HookedClass("ServerGamePacketListenerImplMixin", "net.minecraft.server.network.ServerGamePacketListenerImpl", null, List.of(

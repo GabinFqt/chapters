@@ -81,6 +81,7 @@ public final class E2eGameTests {
         instance(event, normal, "spyglass_recipe", 40, CraftAndFluidGameTests::spyglassRecipe_blockedUntilStage);
         instance(event, normal, "lava_transfer", 80, CraftAndFluidGameTests::lava_transferAllowedAndBucketDrops);
         instance(event, normal, "water_transfer", 80, CraftAndFluidGameTests::water_transferBlockedUntilStage);
+        instance(event, normal, "newer_fluid_helper", 40, CraftAndFluidGameTests::newerFluidHelper_followsFluidLocks);
         instance(event, normal, "vanilla_water", 40, CraftAndFluidGameTests::vanillaWater_blockedUntilStage);
         instance(event, normal, "vanilla_lava", 40, CraftAndFluidGameTests::vanillaLava_placeAndPickupAllowed);
         instance(event, normal, "water_cauldron", 40, CraftAndFluidGameTests::waterCauldron_blockedUntilStage);

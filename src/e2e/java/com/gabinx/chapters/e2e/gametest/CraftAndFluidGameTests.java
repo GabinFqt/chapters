@@ -15,12 +15,16 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidActionResult;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Sections 5 to 7, server side. Bucket fill goes through {@link FluidUtil#tryPickUpFluid}, which is the
@@ -102,6 +106,59 @@ public class CraftAndFluidGameTests {
             helper.assertTrue(unlocked.isSuccess(), "unlocked water pickup should succeed");
             helper.succeed();
         });
+    }
+
+    /** NeoForge's newer helper, which tanks of other mods use: into and out of a tank, from and to the world. */
+    public static void newerFluidHelper_followsFluidLocks(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        helper.assertTrue(useTank(player, Items.BUCKET, Fluids.WATER) == 1000, "locked water should stay in the tank");
+        helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "the bucket should stay empty");
+        helper.assertTrue(useTank(player, Items.WATER_BUCKET, Fluids.EMPTY) == 0, "locked water should not enter a tank");
+        helper.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET), "the bucket should stay full");
+        helper.assertTrue(useTank(player, Items.BUCKET, Fluids.LAVA) == 0, "a fluid without the lock should move");
+        helper.assertFalse(takeAndPlaceWater(helper, player, false), "locked water should not be taken from the world");
+        helper.assertFalse(takeAndPlaceWater(helper, player, true), "locked water should not be placed");
+        helper.assertTrue(takeAndPlaceWater(helper, null, false), "a machine without a player should take water");
+        helper.assertTrue(takeAndPlaceWater(helper, null, true), "a machine without a player should place water");
+
+        E2eSupport.grant(player, E2eStages.WATER_TRANSFER);
+        helper.assertTrue(useTank(player, Items.BUCKET, Fluids.WATER) == 0, "unlocked water should leave the tank");
+        helper.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET), "the bucket should be full");
+        helper.assertTrue(useTank(player, Items.WATER_BUCKET, Fluids.EMPTY) == 1000, "unlocked water should enter a tank");
+        helper.assertTrue(takeAndPlaceWater(helper, player, false), "unlocked water should be taken from the world");
+        helper.assertTrue(takeAndPlaceWater(helper, player, true), "unlocked water should be placed");
+        helper.succeed();
+    }
+
+    /** Right clicks a tank that holds one bucket of {@code fluid}, or nothing. Gives what is in it after. */
+    private static long useTank(ServerPlayer player, Item held, Fluid fluid) {
+        FluidStacksResourceHandler tank = tankWith(fluid);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(held));
+        net.neoforged.neoforge.transfer.fluid.FluidUtil.interactWithFluidHandler(
+                player, InteractionHand.MAIN_HAND, null, tank, null);
+        return tank.getAmountAsLong(0);
+    }
+
+    private static boolean takeAndPlaceWater(GameTestHelper helper, @Nullable ServerPlayer player, boolean place) {
+        helper.setBlock(FLUID_POS, place ? Blocks.AIR : Blocks.WATER);
+        BlockPos pos = helper.absolutePos(FLUID_POS);
+        FluidStack moved = place
+                ? net.neoforged.neoforge.transfer.fluid.FluidUtil.tryPlaceFluid(
+                        tankWith(Fluids.WATER), player, helper.getLevel(), pos, false, null)
+                : net.neoforged.neoforge.transfer.fluid.FluidUtil.tryPickupFluid(
+                        tankWith(Fluids.EMPTY), player, helper.getLevel(), pos, Direction.UP, null);
+        boolean isWater = helper.getLevel().getBlockState(pos).is(Blocks.WATER);
+        helper.assertTrue(moved.isEmpty() ? isWater != place : isWater == place, "the world should agree with the answer");
+        return !moved.isEmpty();
+    }
+
+    private static FluidStacksResourceHandler tankWith(Fluid fluid) {
+        FluidStacksResourceHandler tank = new FluidStacksResourceHandler(1, 1000);
+        if (fluid != Fluids.EMPTY) {
+            tank.set(0, FluidResource.of(fluid), 1000);
+        }
+        return tank;
     }
 
     public static void vanillaWater_blockedUntilStage(GameTestHelper helper) {

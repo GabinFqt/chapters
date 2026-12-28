@@ -1,13 +1,14 @@
 package com.gabinx.chapters.compat.kubejs.bindings;
 
 import com.gabinx.chapters.api.ChaptersAPI;
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -47,20 +48,33 @@ public final class StagesWrapper {
         return !stagesUnlocking(content).isEmpty();
     }
 
-    /** Stage ids of which any one unlocks {@code content}, or an empty list when it is not locked for the player. */
+    /**
+     * Stage ids of which any one unlocks {@code content}, or an empty list when it is not locked for the player. For
+     * content that needs several stages together, those the player still lacks.
+     */
     public List<String> unlockedBy(String content) {
         return stagesUnlocking(content).stream().map(ResourceLocation::toString).sorted().toList();
     }
 
     private Set<ResourceLocation> stagesUnlocking(String content) {
-        String[] parts = content.trim().split(":", 2);
-        String rest = parts.length < 2 ? "" : parts[1].trim();
-        return switch (parts[0].toLowerCase(Locale.ROOT)) {
-            case "fluid" -> ChaptersAPI.getStagesUnlockingFluid(player, known(BuiltInRegistries.FLUID, rest));
-            case "recipe" -> ChaptersAPI.getStagesUnlockingRecipe(player, idOf(rest));
-            case "dimension" -> ChaptersAPI.getStagesUnlockingDimension(player, idOf(rest));
-            default -> ChaptersAPI.getStagesUnlockingItem(player, known(BuiltInRegistries.ITEM, content.trim()));
-        };
+        String written = content.trim();
+        ContentKind kind = ContentKind.ofScriptEntry(written);
+        String raw = kind.withoutPrefix(written).trim();
+        if (kind == ContentKind.ITEM) {
+            return ChaptersAPI.getStagesUnlockingItem(player, known(BuiltInRegistries.ITEM, raw));
+        }
+        if (kind == ContentKind.FLUID) {
+            return ChaptersAPI.getStagesUnlockingFluid(player, known(BuiltInRegistries.FLUID, raw));
+        }
+        return LockResolver.stagesUnlocking(player, kind, idOf(raw));
+    }
+
+    /** What a stage still requires before the player can get it. */
+    public List<String> missingFor(String stage) {
+        return ChaptersAPI.getMissingRequirements(player, idOf(stage)).stream()
+                .map(ResourceLocation::toString)
+                .sorted()
+                .toList();
     }
 
     /** A wrong id throws, so the script error shows it instead of "not locked". */

@@ -18,14 +18,16 @@ import java.util.stream.Stream;
 
 /**
  * Finds what the lenient stage parser would drop without a word: keys it does not know, entries that are not ids and
- * flags that are not booleans. A key that starts with {@code _} is a comment. A list key with another shape is an error for the whole file, because nothing in it can be read.
+ * flags that are not booleans. A key that starts with {@code _} is a comment. A list key with another shape is an error
+ * for the whole file, because nothing in it can be read.
  */
 public final class StageJsonCheck {
     private static final List<String> FLAGS = Arrays.stream(Restriction.values()).map(Restriction::key).toList();
 
-    private static final Set<String> FILE_KEYS = with(listKeys(), "restrictions");
+    private static final Set<String> FILE_KEYS = with(listKeys(), "restrictions", StageDefinition.REQUIRES);
     private static final Set<String> FLAG_KEYS = Set.copyOf(FLAGS);
-    private static final Set<String> ENTRY_KEYS = with(FLAGS, "id", "item");
+    private static final Set<String> ENTRY_KEYS = with(
+            with(FLAGS, "id", "item", EntryOptions.WITH_STAGES), EntryOptions.COMPONENT_KEYS.toArray(String[]::new));
 
     private StageJsonCheck() {
     }
@@ -38,7 +40,7 @@ public final class StageJsonCheck {
 
     private static List<String> listKeys() {
         return Arrays.stream(ContentKind.values())
-                .flatMap(kind -> Stream.of(kind.listKey(), kind.namespaceListKey()))
+                .flatMap(kind -> Stream.of(kind.listKey(), kind.namespaceListKey(), kind.tagListKey()))
                 .filter(Objects::nonNull)
                 .toList();
     }
@@ -54,12 +56,16 @@ public final class StageJsonCheck {
         checkKeys("", json, FILE_KEYS, problems);
         for (ContentKind kind : ContentKind.values()) {
             checkList(kind.listKey(), json, entry -> isEntryOf(kind, entry), problems);
+            if (kind.tagListKey() != null) {
+                checkList(kind.tagListKey(), json, entry -> isEntryOf(kind, ContentKind.asTag(entry)), problems);
+            }
         }
         for (ContentKind kind : ContentKind.values()) {
             if (kind.namespaceListKey() != null) {
                 checkList(kind.namespaceListKey(), json, StageJsonCheck::isNamespace, problems);
             }
         }
+        checkStageIds("\"" + StageDefinition.REQUIRES + "\"", json.get(StageDefinition.REQUIRES), problems);
         JsonElement restrictions = json.get("restrictions");
         if (restrictions == null) {
             return;
@@ -68,6 +74,22 @@ public final class StageJsonCheck {
             checkFlags("restrictions", restrictions.getAsJsonObject(), problems);
         } else {
             problems.accept("\"restrictions\" must be an object, found " + shapeOf(restrictions) + ", so it is ignored");
+        }
+    }
+
+    /** Checks a list of stages, or {@code null}. Whether they exist is up to {@link StageRuleCheck}. */
+    public static void checkStageIds(String where, JsonElement stages, Consumer<String> problems) {
+        if (stages == null) {
+            return;
+        }
+        if (!stages.isJsonArray()) {
+            problems.accept(where + " must be a list of stages, found " + shapeOf(stages) + ", so it is ignored");
+            return;
+        }
+        for (JsonElement stage : stages.getAsJsonArray()) {
+            if (!stage.isJsonPrimitive() || !isId(stage.getAsString().trim())) {
+                problems.accept(where + ": " + stage + " is not a valid stage id");
+            }
         }
     }
 
@@ -121,8 +143,12 @@ public final class StageJsonCheck {
         }
     }
 
-    /** Id, or {@code #tag} or {@code @mod} for the kinds that have groups. */
+    /** Id, or for the kinds that have groups {@code #tag} or {@code @mod}, or one of the three after a {@code !}. */
     private static boolean isEntryOf(ContentKind kind, String entry) {
+        if (kind.hasGroups() && entry.startsWith("!")) {
+            String left = entry.substring(1).trim();
+            return !left.startsWith("!") && isEntryOf(kind, left);
+        }
         if (kind.hasGroups() && entry.startsWith("@")) {
             return isNamespace(entry);
         }
@@ -145,10 +171,11 @@ public final class StageJsonCheck {
         checkFlagValues(where, json, problems);
     }
 
-    /** Checks one entry written as an object: its id, then the same flags. */
+    /** Checks one entry written as an object: its id, then the same flags, and what only an entry can have. */
     public static void checkEntryFlags(String where, JsonObject json, Consumer<String> problems) {
         checkKeys(where + ": ", json, ENTRY_KEYS, problems);
         checkFlagValues(where, json, problems);
+        checkStageIds(where + ": \"" + EntryOptions.WITH_STAGES + "\"", json.get(EntryOptions.WITH_STAGES), problems);
     }
 
     private static void checkKeys(String prefix, JsonObject json, Set<String> known, Consumer<String> problems) {

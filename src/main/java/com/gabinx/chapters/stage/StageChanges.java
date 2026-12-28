@@ -1,7 +1,9 @@
 package com.gabinx.chapters.stage;
 
+import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.api.TeamStageResult;
 import com.gabinx.chapters.api.event.StageEvent;
+import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageDiff;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -11,6 +13,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -25,7 +28,7 @@ import java.util.UUID;
  */
 public final class StageChanges {
     /** Stages each online player had when they were last told about them. */
-    private static final Map<UUID, Set<ResourceLocation>> KNOWN = new HashMap<>();
+    private static final ServerState.Part<Map<UUID, Set<ResourceLocation>>> KNOWN = ServerState.part(HashMap::new);
     private static StageEffects effects = StageEffects.NONE;
 
     private StageChanges() {
@@ -40,11 +43,22 @@ public final class StageChanges {
         return effects;
     }
 
-    /** @return {@code true} if the stage was added; {@code false} if it was already there or a listener refused it */
+    /**
+     * A stage whose {@code requires} are not all there is refused, not kept for later: a player who reads "not yet" can
+     * act on it, and nothing has to be remembered. Taking a required stage away later leaves the stages after it.
+     *
+     * @return {@code true} if the stage was added; {@code false} if it was already there, it requires a stage that the
+     *         player lacks, or a listener refused it
+     */
     public static boolean add(ServerPlayer player, ResourceLocation stage) {
         if (EffectiveStages.has(player, stage)) {
             // Changes nothing now, but in a party it records that this member earned the stage too.
             return EffectiveStages.add(player, stage);
+        }
+        Set<ResourceLocation> missing = missingRequirements(stage, EffectiveStages.view(player));
+        if (!missing.isEmpty()) {
+            refuse(stage, player.getGameProfile().getName(), missing);
+            return false;
         }
         boolean fromTeam = EffectiveStages.isSharedWithParty(player);
         if (NeoForge.EVENT_BUS.post(new StageEvent.Adding(player, stage, fromTeam)).isCanceled()) {
@@ -70,6 +84,12 @@ public final class StageChanges {
     public static TeamStageResult addToTeam(MinecraftServer server, UUID teamId, ResourceLocation stage) {
         Set<UUID> members = EffectiveStages.teamMembers(teamId);
         if (members != null) {
+            Set<ResourceLocation> owned = EffectiveStages.ofTeam(teamId);
+            Set<ResourceLocation> missing = missingRequirements(stage, owned);
+            if (!owned.contains(stage) && !missing.isEmpty()) {
+                refuse(stage, "team " + teamId, missing);
+                return TeamStageResult.UNAVAILABLE;
+            }
             for (UUID memberId : members) {
                 ServerPlayer member = server.getPlayerList().getPlayer(memberId);
                 if (member != null) {
@@ -85,8 +105,22 @@ public final class StageChanges {
         if (add(player, stage)) {
             return TeamStageResult.ADDED;
         }
-        // A listener may have refused it: then the player still lacks it.
+        // Something may have refused it: then the player still lacks it.
         return EffectiveStages.has(player, stage) ? TeamStageResult.ALREADY_PRESENT : TeamStageResult.UNAVAILABLE;
+    }
+
+    /** What {@code stage} requires and is not in {@code owned}. Empty when it can be granted, or is not defined. */
+    public static Set<ResourceLocation> missingRequirements(ResourceLocation stage, Set<ResourceLocation> owned) {
+        Set<ResourceLocation> missing = new LinkedHashSet<>(StageManager.get().get(stage)
+                .map(StageDefinition::requires)
+                .orElse(Set.of()));
+        missing.removeAll(owned);
+        return missing;
+    }
+
+    /** In the log, because a quest reward or a script that grants too early shows nothing by itself. */
+    private static void refuse(ResourceLocation stage, String owner, Set<ResourceLocation> missing) {
+        Chapters.LOGGER.warn("Stage {} was not given to {}: it requires {}", stage, owner, missing);
     }
 
     /** @return {@code true} if the stage was removed; {@code false} if it was not there or a listener refused it */
@@ -119,7 +153,7 @@ public final class StageChanges {
     public static void publish(Collection<ServerPlayer> players) {
         Map<ServerPlayer, StageDiff> changed = new LinkedHashMap<>();
         for (ServerPlayer player : players) {
-            Set<ResourceLocation> before = KNOWN.get(player.getUUID());
+            Set<ResourceLocation> before = KNOWN.get().get(player.getUUID());
             Set<ResourceLocation> now = EffectiveStages.view(player);
             if (before != null && !before.equals(now)) {
                 changed.put(player, StageDiff.between(before, now));
@@ -142,23 +176,18 @@ public final class StageChanges {
     public static void remember(ServerPlayer player) {
         // A fake player can carry the id of a real one, whose entry must not be replaced.
         if (player.server.getPlayerList().getPlayer(player.getUUID()) == player) {
-            KNOWN.put(player.getUUID(), Set.copyOf(EffectiveStages.view(player)));
+            KNOWN.get().put(player.getUUID(), Set.copyOf(EffectiveStages.view(player)));
         }
     }
 
     /** For a script or mod that grants a stage from its own login listener, before ours has run. */
     private static void rememberIfUnknown(ServerPlayer player) {
-        if (!KNOWN.containsKey(player.getUUID())) {
+        if (!KNOWN.get().containsKey(player.getUUID())) {
             remember(player);
         }
     }
 
     public static void forget(ServerPlayer player) {
-        KNOWN.remove(player.getUUID());
-    }
-
-    /** Players leave one by one before a server stops. This is for one that crashed. */
-    public static void forgetServer() {
-        KNOWN.clear();
+        KNOWN.get().remove(player.getUUID());
     }
 }

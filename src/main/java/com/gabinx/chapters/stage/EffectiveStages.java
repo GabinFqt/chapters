@@ -60,6 +60,11 @@ public final class EffectiveStages {
         return ownership.teamMembers(teamId);
     }
 
+    /** Stages of a team found by {@link #teamMembers}, which may have nobody online. */
+    public static Set<ResourceLocation> ofTeam(UUID teamId) {
+        return ownership.teamStages(teamId);
+    }
+
     /** See {@link StageOwnership#addToTeam}. */
     public static boolean addToTeam(UUID teamId, ResourceLocation stage) {
         return ownership.addToTeam(teamId, stage);

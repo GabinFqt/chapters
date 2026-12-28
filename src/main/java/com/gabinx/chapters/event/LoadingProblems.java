@@ -2,6 +2,7 @@ package com.gabinx.chapters.event;
 
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.hook.HookCheck;
+import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,7 +23,7 @@ import java.util.UUID;
 public final class LoadingProblems {
     private static final int MAX_SHOWN = 5;
     /** What each operator was last told, so that logging in again does not repeat it. */
-    private static final Map<UUID, List<Component>> TOLD = new HashMap<>();
+    private static final ServerState.Part<Map<UUID, List<Component>>> TOLD = ServerState.part(HashMap::new);
 
     private LoadingProblems() {
     }
@@ -47,14 +48,10 @@ public final class LoadingProblems {
         if (event.getEntity() instanceof ServerPlayer player
                 && (player.hasPermissions(2) || player.server.isSingleplayerOwner(player.getGameProfile()))) {
             List<Component> lines = lines();
-            if (!lines.isEmpty() && !lines.equals(TOLD.put(player.getUUID(), lines))) {
+            if (!lines.isEmpty() && !lines.equals(TOLD.get().put(player.getUUID(), lines))) {
                 lines.forEach(player::sendSystemMessage);
             }
         }
-    }
-
-    static void forgetServer() {
-        TOLD.clear();
     }
 
     private static List<Component> lines() {

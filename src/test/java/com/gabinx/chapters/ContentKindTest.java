@@ -15,7 +15,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.Map;
 import java.util.Set;
@@ -30,15 +30,19 @@ class ContentKindTest {
     private static final ResourceLocation CONTENT = id("test:content");
     private static final Map<ResourceLocation, Set<ResourceLocation>> LOCKED = Map.of(CONTENT, Set.of(STAGE));
 
+    static ContentKind[] kinds() {
+        return ContentKind.values();
+    }
+
     @ParameterizedTest
-    @EnumSource
+    @MethodSource("kinds")
     void anEntryLocksOnlyItsKindAndReachesTheClient(ContentKind kind) {
         LockIndex server = bookOf("{'" + kind.listKey() + "': ['test:content']}").index();
         LockIndex client = sent(server);
         for (ContentKind other : ContentKind.values()) {
             var expected = other == kind ? LOCKED : Map.of();
-            assertEquals(expected, server.stages(other), other.name());
-            assertEquals(other.isSentToClients() ? expected : Map.of(), client.stages(other), other.name());
+            assertEquals(expected, server.stages(other), other.noun());
+            assertEquals(other.isSentToClients() ? expected : Map.of(), client.stages(other), other.noun());
             for (Restriction flag : other.clientFlags()) {
                 assertEquals(expected, client.stages(other, flag), other + " " + flag);
             }
@@ -46,7 +50,7 @@ class ContentKindTest {
     }
 
     @ParameterizedTest
-    @EnumSource
+    @MethodSource("kinds")
     void aFlagThatIsOffIsNotListed(ContentKind kind) {
         for (Restriction off : kind.clientFlags()) {
             LockIndex client = sent(bookOf(
@@ -59,7 +63,7 @@ class ContentKindTest {
     }
 
     @ParameterizedTest
-    @EnumSource
+    @MethodSource("kinds")
     void aScriptEntryNamesItsKind(ContentKind kind) {
         String raw = kind == ContentKind.ITEM ? "test:content" : kind.noun().toUpperCase() + ":test:content";
         assertEquals(kind, ContentKind.ofScriptEntry(raw));

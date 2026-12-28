@@ -38,6 +38,11 @@ public interface StageOwnership {
     @Nullable
     Set<UUID> teamMembers(UUID teamId);
 
+    /** Read-only stages of the team with this id, empty when there is none. */
+    default Set<ResourceLocation> teamStages(UUID teamId) {
+        return Set.of();
+    }
+
     /**
      * Call it only when {@link #teamMembers} found the team.
      *

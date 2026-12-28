@@ -1,6 +1,7 @@
 package com.gabinx.chapters.compat.ftb;
 
 import com.gabinx.chapters.logic.ParsedStageCache;
+import com.gabinx.chapters.stage.ServerState;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
 import dev.ftb.mods.ftbteams.api.event.TeamEvent;
@@ -31,19 +32,14 @@ import java.util.UUID;
  * {@code HashSet} before mutating, and by detecting reads that hit the shared default via identity comparison.
  */
 final class FtbTeamsBridge {
-    private static final ParsedStageCache<UUID> PARSED_STAGES = new ParsedStageCache<>();
+    private static final ServerState.Part<ParsedStageCache<UUID>> PARSED_STAGES = ServerState.part(ParsedStageCache::new);
 
     private FtbTeamsBridge() {
     }
 
     /** The stages of this team may have changed in a way that its set does not show. */
     static void forgetParsed(Team team) {
-        PARSED_STAGES.invalidate(team.getId());
-    }
-
-    /** The world is closing: its teams and their sets go with it. */
-    static void forgetAllParsed() {
-        PARSED_STAGES.clear();
+        PARSED_STAGES.get().invalidate(team.getId());
     }
 
     static boolean hasTeam(ServerPlayer player) {
@@ -79,7 +75,7 @@ final class FtbTeamsBridge {
         if (team == null) {
             return null;
         }
-        return PARSED_STAGES.get(team.getId(), safeReadStages(team));
+        return PARSED_STAGES.get().get(team.getId(), safeReadStages(team));
     }
 
     /** Same as {@link #cachedStages(ServerPlayer)} for a player who may be offline. */
@@ -89,7 +85,7 @@ final class FtbTeamsBridge {
             return null;
         }
         Team team = FTBTeamsAPI.api().getManager().getTeamForPlayerID(playerId).orElse(null);
-        return team == null ? null : PARSED_STAGES.get(team.getId(), safeReadStages(team));
+        return team == null ? null : PARSED_STAGES.get().get(team.getId(), safeReadStages(team));
     }
 
     /**
@@ -148,6 +144,11 @@ final class FtbTeamsBridge {
 
     static boolean addStage(UUID teamId, ResourceLocation stage) {
         return addStage(teamById(teamId), stage);
+    }
+
+    static Set<ResourceLocation> stagesOf(UUID teamId) {
+        Team team = teamById(teamId);
+        return team == null ? Set.of() : PARSED_STAGES.get().get(team.getId(), safeReadStages(team));
     }
 
     @Nullable

@@ -4,6 +4,7 @@ import com.gabinx.chapters.stage.ClientStageCache;
 import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 
 import java.util.Set;
@@ -29,6 +30,11 @@ public final class ChaptersClientAPI {
         return LockResolver.localStagesUnlockingItem(item);
     }
 
+    /** Same for a stack, whose components can be locked while other stacks of the item are free. */
+    public static Set<ResourceLocation> getLockingStages(ItemStack stack) {
+        return LockResolver.localStagesUnlockingItem(stack);
+    }
+
     /** Stages of which any one unlocks the fluid, or empty when it is not locked. See {@link ChaptersAPI#getStagesUnlockingFluid}. */
     public static Set<ResourceLocation> getLockingStages(Fluid fluid) {
         return LockResolver.localStagesUnlockingFluid(fluid);
@@ -37,6 +43,10 @@ public final class ChaptersClientAPI {
     /** Whether the item is locked. A filled bucket is also locked while its fluid is. */
     public static boolean isLocked(Item item) {
         return !getLockingStages(item).isEmpty();
+    }
+
+    public static boolean isLocked(ItemStack stack) {
+        return !getLockingStages(stack).isEmpty();
     }
 
     public static boolean isLocked(Fluid fluid) {

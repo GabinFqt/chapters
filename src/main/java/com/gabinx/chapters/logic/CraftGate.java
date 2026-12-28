@@ -1,6 +1,7 @@
 package com.gabinx.chapters.logic;
 
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;
@@ -32,23 +33,38 @@ public final class CraftGate {
             @Nullable ResourceLocation bucketFluidId,
             Supplier<Set<ResourceLocation>> crafterStages
     ) {
-        if (book.hasNoCraftLocks() || !isStationLocked(book, recipeId, itemId, bucketFluidId, Set.of())) {
+        return blocksStation(book, recipeId, itemId, bucketFluidId, null, crafterStages);
+    }
+
+    /**
+     * Same with the output itself, whose components can be locked.
+     *
+     * @param recipeId {@code null} for a machine that has no recipe id to give
+     */
+    public static boolean blocksStation(
+            StageBook book,
+            @Nullable ResourceLocation recipeId,
+            @Nullable ResourceLocation itemId,
+            @Nullable ResourceLocation bucketFluidId,
+            @Nullable ItemStack output,
+            Supplier<Set<ResourceLocation>> crafterStages
+    ) {
+        if (book.hasNoCraftLocks() || !isStationLocked(book, recipeId, itemId, bucketFluidId, output, Set.of())) {
             return false;
         }
         Set<ResourceLocation> owned = crafterStages.get();
-        return owned != null && isStationLocked(book, recipeId, itemId, bucketFluidId, owned);
+        return owned != null && isStationLocked(book, recipeId, itemId, bucketFluidId, output, owned);
     }
 
     private static boolean isStationLocked(
             StageBook book,
-            ResourceLocation recipeId,
+            @Nullable ResourceLocation recipeId,
             @Nullable ResourceLocation itemId,
             @Nullable ResourceLocation bucketFluidId,
+            @Nullable ItemStack output,
             Set<ResourceLocation> owned
     ) {
-        boolean outputLocked = itemId != null
-                && book.isItemOrFluidBucketRestricted(itemId, bucketFluidId, owned, Restriction.STATION);
-        return shouldBlock(outputLocked, !outputLocked
-                && book.isRestricted(ContentKind.RECIPE, recipeId, owned, Restriction.STATION));
+        return itemId != null && book.isStackRestricted(itemId, bucketFluidId, output, owned, Restriction.STATION)
+                || book.isRestricted(ContentKind.RECIPE, recipeId, owned, Restriction.STATION);
     }
 }

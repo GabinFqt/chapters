@@ -82,6 +82,37 @@ class PerformanceTest {
         assertEquals(STAGES * RECIPES_PER_STAGE, BOOK.index().stages(ContentKind.RECIPE).size());
     }
 
+    /** What a pack pays for an item that needs several stages, or that has a lock on some of its stacks. */
+    @Test
+    void lockCheckWithRules() {
+        StageBook book = new StageBook(CATALOG);
+        JsonArray items = new JsonArray();
+        for (int i = 0; i < LOCKED_ITEMS; i++) {
+            JsonObject entry = new JsonObject();
+            entry.addProperty("id", ITEMS[i].toString());
+            JsonArray with = new JsonArray();
+            for (int s = 0; s < 8; s += 2) {
+                with.add("pack:stage_" + s);
+            }
+            entry.add("withStages", with);
+            items.add(entry);
+        }
+        JsonObject json = new JsonObject();
+        json.add("items", items);
+        ResourceLocation stage = id("pack", "stage_100");
+        book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json)));
+        int[] locked = new int[1];
+        double nanos = medianNanos(() -> {
+            for (int i = 0; i < LOCKED_ITEMS; i++) {
+                if (book.isRestricted(ContentKind.ITEM, ITEMS[i], OWNED, Restriction.PICKUP)) {
+                    locked[0]++;
+                }
+            }
+        }) / LOCKED_ITEMS;
+        assertEquals(0, locked[0], "the player owns all five stages");
+        atMost("One lock check of an item that needs five stages", nanos, 2_000, "ns");
+    }
+
     /** One stage in four locks a whole mod, one a tag, and two list their items one by one. */
     private static JsonObject stageJson(int s) {
         ResourceLocation[] items = Arrays.copyOfRange(ITEMS, s * ITEMS_PER_STAGE, (s + 1) * ITEMS_PER_STAGE);

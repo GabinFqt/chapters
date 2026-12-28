@@ -2,6 +2,7 @@ package com.gabinx.chapters.logic;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 
 /**
  * Decides which inventory slots hold items that {@code dropFromInventory} forces out.
@@ -29,6 +31,17 @@ public final class InventoryPlan {
             Set<ResourceLocation> ownedStages,
             Function<ResourceLocation, ResourceLocation> bucketFluidOf
     ) {
+        return slotsToDrop(slotItemIds, book, ownedStages, bucketFluidOf, slot -> null);
+    }
+
+    /** @param stackIn the stack of a slot, asked only for an item that has locks on some of its stacks */
+    public static List<Integer> slotsToDrop(
+            List<ResourceLocation> slotItemIds,
+            StageBook book,
+            Set<ResourceLocation> ownedStages,
+            Function<ResourceLocation, ResourceLocation> bucketFluidOf,
+            IntFunction<ItemStack> stackIn
+    ) {
         List<Integer> slots = new ArrayList<>();
         if (slotItemIds == null || book.hasNoItemOrFluidLocks()) {
             return slots;
@@ -40,13 +53,16 @@ public final class InventoryPlan {
             if (itemId == null) {
                 continue;
             }
+            // The verdict on an id does not cover stacks that are locked by their components.
+            boolean hasVariants = book.hasVariants(itemId);
             Boolean drop = verdicts.get(itemId);
             if (drop == null) {
                 drop = book.isItemOrFluidBucketRestricted(
                         itemId, bucketFluidOf.apply(itemId), ownedStages, Restriction.INVENTORY);
                 verdicts.put(itemId, drop);
             }
-            if (drop) {
+            if (drop || hasVariants && book.isStackRestricted(
+                    itemId, null, stackIn.apply(i), ownedStages, Restriction.INVENTORY)) {
                 slots.add(i);
             }
         }

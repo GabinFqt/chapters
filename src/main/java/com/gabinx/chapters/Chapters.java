@@ -19,6 +19,7 @@ import com.gabinx.chapters.event.PlayerJoinHandler;
 import com.gabinx.chapters.event.ServerStopHandler;
 import com.gabinx.chapters.event.StageEffectsHandler;
 import com.gabinx.chapters.hook.HookCheck;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
 import net.neoforged.api.distmarker.Dist;
@@ -32,6 +33,9 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 
 @Mod(Chapters.MOD_ID)
@@ -45,13 +49,13 @@ public final class Chapters {
 
         // The core knows none of the packages above it: this is where they are plugged in, and in the compat bootstraps below.
         StageChanges.connect(new StageEffectsHandler());
-        StageManager.get().useScriptedStages(ChaptersKubeJSBridge::takeScheduled);
+        StageManager.useScriptedStages(ChaptersKubeJSBridge::takeScheduled);
 
         modBus.addListener(this::onCommonSetup);
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListener);
-        NeoForge.EVENT_BUS.addListener(StageManager.get()::onTagsUpdated);
-        NeoForge.EVENT_BUS.addListener(StageManager.get()::onServerStarted);
+        NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> StageManager.get().onTagsUpdated(event));
+        NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> StageManager.get().onServerStarted(event));
         NeoForge.EVENT_BUS.addListener(CauldronHandler::onUseOnBlock);
         NeoForge.EVENT_BUS.addListener(PickupHandler::onPickup);
         ItemUseHandler.register(NeoForge.EVENT_BUS);
@@ -64,6 +68,8 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(InventoryAuditor::onTick);
         NeoForge.EVENT_BUS.addListener(DimensionHandler::onTravel);
         NeoForge.EVENT_BUS.addListener(ChaptersKubeJSBridge::onServerTickPost);
+        // After the line above, which adds the stages of scripts.
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> StageManager.get().onServerTick(event));
         NeoForge.EVENT_BUS.addListener(ServerStopHandler::onServerStopped);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogin);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogout);
@@ -80,6 +86,8 @@ public final class Chapters {
 
     private void onCommonSetup(FMLCommonSetupEvent event) {
         HookCheck.reportMissing(ModList.get()::isLoaded);
+        // Every mod is constructed. A kind of content that comes later now always fails, and not only sometimes.
+        ContentKind.values();
     }
 
     private void onRegisterCommands(RegisterCommandsEvent event) {

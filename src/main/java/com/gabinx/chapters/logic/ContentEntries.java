@@ -2,27 +2,44 @@ package com.gabinx.chapters.logic;
 
 import net.minecraft.resources.ResourceLocation;
 
-import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
-/** The entries of one stage for one {@link ContentKind}: plain ids, {@code #tag} ids and {@code @mod} namespaces. */
-public record ContentEntries(
-        Map<ResourceLocation, RestrictionFlags> ids,
-        Map<ResourceLocation, RestrictionFlags> tags,
-        Map<String, RestrictionFlags> namespaces) {
-    public static final ContentEntries NONE = new ContentEntries(Map.of(), Map.of(), Map.of());
+/**
+ * The entries of one stage for one {@link ContentKind}, in the order they are written.
+ *
+ * @param excluded what the {@code #tag} and {@code @mod} entries leave out, written with a {@code !}
+ */
+public record ContentEntries(List<ContentEntry> listed, List<ContentEntry> excluded) {
+    public static final ContentEntries NONE = new ContentEntries(List.of(), List.of());
 
-    /** Empty entries that a parser can fill. */
-    public static ContentEntries mutable() {
-        return new ContentEntries(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>());
+    public ContentEntries {
+        listed = List.copyOf(listed);
+        excluded = List.copyOf(excluded);
     }
 
-    public ContentEntries frozen() {
-        return new ContentEntries(freeze(ids), freeze(tags), freeze(namespaces));
+    /** The plain ids with their flags. Entries for some stacks of an item only are left out, here and below. */
+    public Map<ResourceLocation, RestrictionFlags> ids() {
+        return flagsOf(ContentEntry.Selector.ID, ContentEntry::id);
     }
 
-    private static <K> Map<K, RestrictionFlags> freeze(Map<K, RestrictionFlags> source) {
-        return source.isEmpty() ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(source));
+    public Map<ResourceLocation, RestrictionFlags> tags() {
+        return flagsOf(ContentEntry.Selector.TAG, ContentEntry::id);
+    }
+
+    public Map<String, RestrictionFlags> namespaces() {
+        return flagsOf(ContentEntry.Selector.MOD, ContentEntry::namespace);
+    }
+
+    private <K> Map<K, RestrictionFlags> flagsOf(ContentEntry.Selector by, Function<ContentEntry, K> key) {
+        Map<K, RestrictionFlags> flags = new LinkedHashMap<>();
+        for (ContentEntry entry : listed) {
+            if (entry.by() == by && entry.options().components() == null) {
+                flags.merge(key.apply(entry), entry.options().flags(), RestrictionFlags::or);
+            }
+        }
+        return flags;
     }
 }

@@ -20,22 +20,24 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.check;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.row;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.step;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.until;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.check;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.row;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.step;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.until;
 
 /**
  * How long the recipe viewer takes to hide and show every vanilla item, which one client-side stage locks for the
- * occasion. The times are rows of the report and lines of the log. None of them can fail the run: they depend on the
- * machine. The rows about what is visible can.
+ * occasion. The times are rows of the report and lines of the log. None of them can fail the run: {@link LargePackScript}
+ * has the limits. The rows about what is visible can.
  */
 final class ViewerTiming {
-    private static final ResourceLocation STAGE = E2eClientHarness.id("chapters_e2e", "timing");
+    private static final ResourceLocation STAGE = HarnessSteps.id("chapters_e2e", "timing");
 
     private static Set<ResourceLocation> stagesBefore = Set.of();
     private static long hideStarted;
     private static double hideCall;
+    private static long revealStarted;
+    private static double revealCall;
 
     private ViewerTiming() {
     }
@@ -78,9 +80,13 @@ final class ViewerTiming {
 
         step(() -> {
             ClientStageCache.add(STAGE);
-            report(prefix + ".reveal", String.format(Locale.ROOT,
-                    "%d items and their recipes: %.1f ms", items.size(), refreshMillis()));
+            revealStarted = System.nanoTime();
+            revealCall = refreshMillis();
         });
+        until(prefix + ".revealed", settled, "the viewer should finish showing");
+        step(() -> report(prefix + ".reveal", String.format(Locale.ROOT,
+                "%d items: %.1f ms in the call, %.1f ms until they and their recipes are back",
+                items.size(), revealCall, (System.nanoTime() - revealStarted) / 1_000_000.0)));
         check(prefix + ".shown-again", () -> visible.test(Items.STONE), "every item should be visible again");
 
         step(() -> {
@@ -100,7 +106,7 @@ final class ViewerTiming {
         return (System.nanoTime() - started) / 1_000_000.0;
     }
 
-    private static void report(String id, String text) {
+    static void report(String id, String text) {
         row(id, true, text);
         Chapters.LOGGER.info("{}: {}", id, text);
     }

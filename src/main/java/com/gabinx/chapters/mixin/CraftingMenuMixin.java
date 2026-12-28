@@ -1,6 +1,5 @@
 package com.gabinx.chapters.mixin;
 
-import com.gabinx.chapters.event.Exemptions;
 import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
@@ -50,7 +49,7 @@ public abstract class CraftingMenuMixin {
         CallbackInfo ci
     ) {
         ItemStack result = resultSlots.getItem(0);
-        if (result.isEmpty() || !(player instanceof ServerPlayer serverPlayer) || Exemptions.isFree(player)) {
+        if (result.isEmpty() || !(player instanceof ServerPlayer serverPlayer) || LockResolver.isFree(player)) {
             return;
         }
 

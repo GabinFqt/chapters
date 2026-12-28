@@ -4,13 +4,16 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * Which stages lock each content id: per {@link ContentKind} the whole set, and one more map for each of its
- * {@link ContentKind#clientFlags()} with only the stages that enable the flag. Immutable, and shared as it is between
- * the server book, the payload and the client mirror.
+ * {@link ContentKind#clientFlags()} with only the stages that enable the flag. The locks on some stacks of an item are
+ * apart, in {@link #variants()}. Immutable, and shared as it is between the server book, the payload and the client
+ * mirror.
  */
 public final class LockIndex {
     /** One slot for the whole set, then one per restriction. A flat array, so a lookup costs one array read. */
@@ -20,12 +23,15 @@ public final class LockIndex {
 
     /** {@code null} where the kind does not list the flag apart. */
     private final Map<ResourceLocation, Set<ResourceLocation>>[] slots;
+    private final Map<ResourceLocation, List<VariantLock>> variants;
 
-    private LockIndex(Map<ResourceLocation, Set<ResourceLocation>>[] slots) {
+    private LockIndex(
+            Map<ResourceLocation, Set<ResourceLocation>>[] slots, Map<ResourceLocation, List<VariantLock>> variants) {
         this.slots = slots;
+        this.variants = variants;
     }
 
-    /** Content id → every stage that lists it. */
+    /** Content id → every stage that lists it. {@link LockRules} says what a player needs of them. */
     public Map<ResourceLocation, Set<ResourceLocation>> stages(ContentKind kind) {
         return slots[slot(kind)];
     }
@@ -43,6 +49,22 @@ public final class LockIndex {
         return stages;
     }
 
+    /** Item id → the locks on some of its stacks. Nearly always empty. */
+    public Map<ResourceLocation, List<VariantLock>> variants() {
+        return variants;
+    }
+
+    /** The content of one kind that a stage opens only together with others. */
+    public Map<ResourceLocation, StageGroups> groups(ContentKind kind) {
+        Map<ResourceLocation, StageGroups> found = new LinkedHashMap<>();
+        stages(kind).forEach((id, stages) -> {
+            if (stages instanceof StageGroups groups) {
+                found.put(id, groups);
+            }
+        });
+        return found;
+    }
+
     /** This index without the kinds that clients never get, so that an integrated server hides them too. */
     public LockIndex forClients() {
         Builder builder = new Builder();
@@ -51,7 +73,7 @@ public final class LockIndex {
                 System.arraycopy(slots, slot(kind), builder.slots, slot(kind), SLOTS_PER_KIND);
             }
         }
-        return builder.build();
+        return builder.putVariants(variants).build();
     }
 
     private static int slot(ContentKind kind) {
@@ -64,7 +86,18 @@ public final class LockIndex {
 
     @Override
     public boolean equals(Object other) {
-        return other instanceof LockIndex index && Arrays.equals(slots, index.slots);
+        return other instanceof LockIndex index
+                && Arrays.equals(slots, index.slots)
+                && variants.equals(index.variants)
+                && Arrays.stream(ContentKind.values()).allMatch(kind -> hasSameGroups(index, kind));
+    }
+
+    /** The sets above are equal when they hold the same stages, also when only one of them asks for all of them. */
+    private boolean hasSameGroups(LockIndex other, ContentKind kind) {
+        Map<ResourceLocation, StageGroups> mine = groups(kind);
+        Map<ResourceLocation, StageGroups> others = other.groups(kind);
+        return mine.keySet().equals(others.keySet())
+                && mine.entrySet().stream().allMatch(e -> StageGroups.sameLocks(e.getValue(), others.get(e.getKey())));
     }
 
     @Override
@@ -80,6 +113,7 @@ public final class LockIndex {
         @SuppressWarnings("unchecked")
         private final Map<ResourceLocation, Set<ResourceLocation>>[] slots =
                 new Map[ContentKind.values().length * SLOTS_PER_KIND];
+        private Map<ResourceLocation, List<VariantLock>> variants = Map.of();
 
         public Builder() {
             for (ContentKind kind : ContentKind.values()) {
@@ -100,8 +134,13 @@ public final class LockIndex {
             return this;
         }
 
+        public Builder putVariants(Map<ResourceLocation, List<VariantLock>> locks) {
+            variants = Collections.unmodifiableMap(locks);
+            return this;
+        }
+
         public LockIndex build() {
-            return new LockIndex(slots.clone());
+            return new LockIndex(slots.clone(), variants);
         }
     }
 }

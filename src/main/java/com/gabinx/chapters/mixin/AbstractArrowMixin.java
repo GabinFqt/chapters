@@ -1,7 +1,7 @@
 package com.gabinx.chapters.mixin;
 
-import com.gabinx.chapters.event.Exemptions;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -29,8 +29,9 @@ public abstract class AbstractArrowMixin {
     )
     private void chapters$blockPickup(Player player, CallbackInfo ci) {
         if (player instanceof ServerPlayer serverPlayer
-                && !Exemptions.isFree(player)
+                && !LockResolver.isFree(player)
                 && LockResolver.isRestricted(serverPlayer, getPickupItem(), Restriction.PICKUP)) {
+            LockMessages.pickup(serverPlayer, getPickupItem());
             ci.cancel();
         }
     }

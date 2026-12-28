@@ -128,7 +128,7 @@ The default hides the item. This one leaves it in JEI so a quest can point at it
 ChaptersEvents.defineStage(
   'mypack:tease_netherite',
   ['minecraft:netherite_ingot'],
-  { hideInJei: false }
+  { hideInViewers: false }
 )
 ```
 

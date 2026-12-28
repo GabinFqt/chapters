@@ -1,12 +1,13 @@
 package com.gabinx.chapters.event;
 
+import com.gabinx.chapters.stage.ServerState;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Gives back the ingredients of a craft whose output {@link CraftingHandler#onCrafted} took away. The game announces a
@@ -18,8 +19,7 @@ import java.util.List;
  * One craft at a time, on the server thread. Without one it costs a null check per tick.
  */
 final class CraftRefund {
-    @Nullable
-    private static CraftRefund pending;
+    private static final ServerState.Part<AtomicReference<CraftRefund>> PENDING = ServerState.part(AtomicReference::new);
 
     private final ServerPlayer player;
     private final ItemStack output;
@@ -45,17 +45,14 @@ final class CraftRefund {
      */
     static void expect(ServerPlayer player, ItemStack output, Container grid) {
         settle();
-        pending = new CraftRefund(player, output, grid);
-    }
-
-    static void forgetServer() {
-        pending = null;
+        PENDING.get().set(new CraftRefund(player, output, grid));
     }
 
     static void settle() {
-        CraftRefund refund = pending;
+        AtomicReference<CraftRefund> pending = PENDING.get();
+        CraftRefund refund = pending.get();
         if (refund != null) {
-            pending = null;
+            pending.set(null);
             refund.giveBack();
         }
     }

@@ -48,6 +48,7 @@ final class FtbTeamsListeners {
         if (team == null || team.isClientTeam()) {
             return;
         }
+        boolean ownWrite = FtbTeamsBridge.isOwnWrite(team);
         // Also while the option is off: it can be turned on later.
         FtbTeamsBridge.forgetParsed(team);
         if (!TeamStageOwnership.isOn()) {
@@ -55,7 +56,15 @@ final class FtbTeamsListeners {
         }
         // The previous properties are no guide here: TeamStagesHelper edits the set before it copies them.
         FtbTeamsBridge.adoptSharedDefault(team);
-        propagateToTeamMembers(team);
+        List<ServerPlayer> online = onlineMembers(team);
+        if (!ownWrite) {
+            Set<ResourceLocation> refused = StageChanges.refusedOnTeam(
+                    online, team.getId(), toResourceLocations(FtbTeamsBridge.readStageStrings(team)));
+            if (!refused.isEmpty()) {
+                FtbTeamsBridge.takeOut(team, refused);
+            }
+        }
+        StageChanges.publish(online);
     }
 
     private static void onPlayerChangedTeam(PlayerChangedTeamEvent event) {
@@ -199,10 +208,10 @@ final class FtbTeamsListeners {
         StageSync.sendStages(player);
     }
 
-    private static void propagateToTeamMembers(Team team) {
+    private static List<ServerPlayer> onlineMembers(Team team) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) {
-            return;
+            return List.of();
         }
         List<ServerPlayer> online = new ArrayList<>();
         for (UUID memberId : team.getMembers()) {
@@ -211,7 +220,7 @@ final class FtbTeamsListeners {
                 online.add(member);
             }
         }
-        StageChanges.publish(online);
+        return online;
     }
 
     private static boolean belongsToTeam(ServerPlayer player, Team team) {

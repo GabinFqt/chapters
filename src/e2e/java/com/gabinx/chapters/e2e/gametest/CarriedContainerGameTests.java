@@ -12,6 +12,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -62,6 +64,24 @@ public class CarriedContainerGameTests {
         helper.assertTrue(after.is(Items.BUNDLE) && left.size() == 1 && left.getItemUnsafe(0).is(Items.STICK),
                 "the bundle should keep its sticks only");
         helper.assertTrue(thrown(helper, player, Items.PRISMARINE_SHARD) == 5, "the locked stack should wait on the ground");
+        helper.succeed();
+    }
+
+    /** Two potions are one item: only the stack itself tells which of them is locked. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void lockOnComponents_isFollowedInsideAContainer(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        player.getInventory().setItem(9, box(
+                PotionContents.createItemStack(Items.POTION, Potions.STRENGTH),
+                PotionContents.createItemStack(Items.POTION, Potions.WATER)));
+        E2eSupport.settle(player);
+
+        List<ItemStack> left = contents(player.getInventory().getItem(9));
+        helper.assertTrue(left.size() == 1
+                        && left.getFirst().getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).is(Potions.WATER),
+                "only the free potion should stay in the box, found " + left);
+        helper.assertTrue(thrown(helper, player, Items.POTION) == 1, "the locked potion should wait on the ground");
         helper.succeed();
     }
 

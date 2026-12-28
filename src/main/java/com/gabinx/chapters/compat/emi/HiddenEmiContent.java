@@ -40,7 +40,8 @@ final class HiddenEmiContent {
         // The key tells the kind of content: an item and its fluid can share one id.
         Object key = stack.getKey();
         if (key instanceof Item) {
-            return contains(ids.of(ContentKind.ITEM), stack);
+            return contains(ids.of(ContentKind.ITEM), stack)
+                    || !ids.variants().isEmpty() && ids.hidesVariant(stack.getId(), stack.getItemStack());
         }
         if (key instanceof Fluid) {
             return contains(ids.of(ContentKind.FLUID), stack);

@@ -1,0 +1,13 @@
+{
+  "requires": ["chapters:e2e_rules_first"],
+  "items": [
+    { "id": "minecraft:heart_of_the_sea", "withStages": ["chapters:e2e_rules_first"] },
+    { "id": "minecraft:potion", "components": { "minecraft:potion_contents": { "potion": "minecraft:strength" } } },
+    {
+      "id": "minecraft:enchanted_book",
+      "predicates": { "minecraft:stored_enchantments": [{ "enchantments": "minecraft:mending" }] }
+    }
+  ],
+  "recipe_types": [{ "id": "minecraft:campfire_cooking", "hideInJei": false }],
+  "e2e_spells": ["@chapters_e2e", "!chapters_e2e:spark"]
+}

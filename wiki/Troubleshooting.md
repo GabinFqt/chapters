@@ -1,8 +1,33 @@
 # Troubleshooting
 
+## Start here
+
+Two commands, for operators, answer most questions without the log.
+
+**`/chapters problems`** lists what is wrong with the stages of the server:
+
+- stage files that are broken, with the reason
+- wrong ids, empty tags, unknown keys and flags
+- locks that another mod keeps from working
+- mods that Chapters could not connect to, and [recipe types that machines of other mods still craft](Limits#machines-that-still-craft)
+- stages given to players that no file and no script defines
+
+Click a line to copy it, or the title to copy the whole report. That is the best thing to paste in an issue. It checks the files as they are on disk, so a file you have just fixed is said to need a `/chapters reload`.
+
+**`/chapters why`** explains one lock: every stage that lists the content, which of them the player has, on their own or through their party, and which flags apply.
+
+| Command | Explains |
+| --- | --- |
+| `/chapters why` | The item in your main hand, with the locks on its components |
+| `/chapters why held <player>` | The item in the hand of that player |
+| `/chapters why item <id> [player]` | An item. For a bucket, its fluid too |
+| `/chapters why fluid <id> [player]`, `chemical`, `recipe`, `dimension` | The same for the other kinds |
+
+To let every player run the first form about themselves, set `playersCanAskWhy = true` under `[commands]` in `config/chapters-common.toml`. They read the names of the stages, without ids or flags, and "A secret stage" for a hidden one.
+
 ## Nothing is locked
 
-- Search `logs/latest.log` for `Stage definitions:` and `Skipped stage file`. A wrong id, an empty tag or a bad flag is listed there with its stage. See [[Stages-datapack]].
+- Run `/chapters problems`, or search `logs/latest.log` for `Stage definitions:` and `Skipped stage file`. A wrong id, an empty tag or a bad flag is listed there with its stage. See [[Stages-datapack]].
 - The Chapters jar is in `mods` on the server and on every client. **1.x** for Minecraft 1.21, **2.x** for Minecraft 26.
 - KubeJS: the script is in `kubejs/server_scripts/`, and the log shows no script error. See [[KubeJS]].
 - A `defineStage` inside `ServerEvents.loaded` only runs when the server starts. Restart, or take it out of the event and run `/reload`. Then `/chapters check <player> <stage>`.
@@ -11,7 +36,7 @@
 
 ## One kind of lock does nothing
 
-Search `logs/latest.log` for `Lock not enforced`. Another mod can change the same part of the game as Chapters. The game then starts without that lock, and the line says which one it is, such as `locked recipes in the smithing table`. Every other lock still works. Operators are told in chat at login too. Report it with the line and your mod list.
+Run `/chapters problems`, or search `logs/latest.log` for `Lock not enforced`. Another mod can change the same part of the game as Chapters. The game then starts without that lock, and the line says which one it is, such as `locked recipes in the smithing table`. Every other lock still works. Operators are told in chat at login too. Report it with the line and your mod list.
 
 Two more lines can come up in chat. `Could not connect to` names a mod whose version Chapters does not know: what the line says between brackets is off. `Machines of other mods still make locked recipes` is not a failure: see [Machines that still craft](Limits#machines-that-still-craft).
 
@@ -36,13 +61,27 @@ Take `defineStage` out of that event and run `/reload`, or restart. `/reload` al
 
 Owning `mypack:tier_early` opens only what that stage lists. Emerald stays locked if it is listed on `mypack:tier_mid` only.
 
-If the item is listed on **several** stages, **any one** of those stages unlocks it. Check `/chapters list <player>` and compare the ids with `defineStage` (or with the datapack file name).
+If the item is listed on **several** stages, **any one** of those stages unlocks it, unless an entry says `withStages`: `/chapters why` then puts the other stages under it, after `and`. `/chapters why item <id> <player>` lists them all and marks those the player has. `/chapters info <stage>` says what a stage locks.
+
+If a quest or a script gave the stage, check its id. `iron_age` means `minecraft:iron_age`, not `mypack:iron_age`. The log says `Unknown stage granted`, and `/chapters problems` lists it.
 
 A KubeJS `defineStage` with the same id as a datapack file **replaces** the JSON. The item may no longer be on the stage.
 
+## The message or the tooltip should not name the stage
+
+Write `"hidden": true` in the stage to keep that one secret, or turn the option off for all of them in `config/chapters-common.toml`:
+
+```toml
+[messages]
+	showStageNames = false
+	lockedTooltip = false
+```
+
+`showStageNames` is about names, in messages and tooltips. `lockedTooltip` removes the "Locked" line from tooltips, and from Jade. A client reads its own file for the tooltip.
+
 ## JEI and the game disagree
 
-- `hideInJei: false` leaves it visible. Pickup, crafting, or the inventory drop can still be on.
+- `hideInViewers: false` leaves it visible. Pickup, crafting, or the inventory drop can still be on.
 - Gaining a stage that lists the content shows it in JEI and opens the gameplay together.
 - A sync was missed: reconnect, or `/chapters add` then `remove` once. See [[Limits]].
 
@@ -93,7 +132,7 @@ If the player is already inside and also locked out of the Overworld, Chapters d
 
 ## JEI is stale
 
-Reconnect. Keep the same Chapters version on client and server. Toggle `/chapters add` and `remove` once after a big edit. `hideInJei: false` is a visibility choice, not a full unlock.
+Reconnect. Keep the same Chapters version on client and server. Toggle `/chapters add` and `remove` once after a big edit. `hideInViewers: false` is a visibility choice, not a full unlock.
 
 ## Client crash with KubeJS (Better Advanced Tooltips)
 

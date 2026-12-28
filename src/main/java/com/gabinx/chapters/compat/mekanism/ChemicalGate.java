@@ -1,12 +1,13 @@
 package com.gabinx.chapters.compat.mekanism;
 
-import com.gabinx.chapters.event.Exemptions;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.ChemicalInteractionActor;
 import com.gabinx.chapters.stage.LockResolver;
 import mekanism.api.AutomationType;
 import mekanism.api.MekanismAPI;
 import mekanism.api.chemical.ChemicalStack;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
@@ -22,12 +23,17 @@ public final class ChemicalGate {
     private ChemicalGate() {
     }
 
+    /** Tells the player when it refuses. */
     public static boolean refuses(@Nullable Player player, ChemicalStack stack) {
-        return player instanceof ServerPlayer serverPlayer
-                && !Exemptions.isFree(player)
-                && !stack.isEmpty()
-                && LockResolver.isChemicalRestricted(
-                        serverPlayer, MekanismAPI.CHEMICAL_REGISTRY.getKey(stack.getChemical()), Restriction.TRANSFER);
+        if (!(player instanceof ServerPlayer serverPlayer) || LockResolver.isFree(player) || stack.isEmpty()) {
+            return false;
+        }
+        ResourceLocation chemical = MekanismAPI.CHEMICAL_REGISTRY.getKey(stack.getChemical());
+        if (!LockResolver.isChemicalRestricted(serverPlayer, chemical, Restriction.TRANSFER)) {
+            return false;
+        }
+        LockMessages.chemical(serverPlayer, chemical, stack.getTextComponent());
+        return true;
     }
 
     /** For the player whose container click is running. Without one, a machine is ticking and nothing is refused. */

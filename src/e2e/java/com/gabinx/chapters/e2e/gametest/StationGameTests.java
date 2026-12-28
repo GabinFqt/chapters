@@ -6,18 +6,20 @@ import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SmithingMenu;
 import net.minecraft.world.inventory.StonecutterMenu;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.Blocks;
@@ -123,9 +125,13 @@ public class StationGameTests {
         helper.getLevel().setBlock(pos, Blocks.CAMPFIRE.defaultBlockState(), 3);
         helper.assertFalse(cook(helper, player, pos, Items.POTATO), "a locked recipe should not start");
         helper.assertTrue(player.getMainHandItem().getCount() == 1, "the player should keep the food");
-        helper.assertTrue(cook(helper, player, pos, Items.KELP), "another recipe should cook");
         E2eSupport.grant(player, E2eStages.STATIONS);
         helper.assertTrue(cook(helper, player, pos, Items.POTATO), "the stage should open the recipe");
+        // Every campfire recipe is in e2e_rules, through its recipe type. Only the potato is in the other stage too.
+        helper.assertFalse(cook(helper, player, pos, Items.KELP), "a lock on the recipe type should count");
+        E2eSupport.grant(player, E2eStages.RULES_FIRST);
+        E2eSupport.grant(player, E2eStages.RULES);
+        helper.assertTrue(cook(helper, player, pos, Items.KELP), "its stage should open the whole type");
         helper.succeed();
     }
 
@@ -150,6 +156,27 @@ public class StationGameTests {
         helper.succeed();
     }
 
+    /** The item is a potion before and after. The lock is on one kind of it. */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void brewingStand_followsALockOnOnePotion(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer owner = E2ePlayers.join(helper, false).player();
+        BlockPos pos = E2eSupport.placeAs(helper, owner, Items.BREWING_STAND, MACHINE_POS);
+        helper.assertTrue(isPotion(brew(helper, pos, Potions.AWKWARD, Items.BLAZE_POWDER), Potions.AWKWARD),
+                "the locked potion should not brew");
+        helper.assertTrue(isPotion(brew(helper, pos, Potions.AWKWARD, Items.SUGAR), Potions.SWIFTNESS),
+                "another potion should brew");
+        E2eSupport.grant(owner, E2eStages.RULES_FIRST);
+        E2eSupport.grant(owner, E2eStages.RULES);
+        helper.assertTrue(isPotion(brew(helper, pos, Potions.AWKWARD, Items.BLAZE_POWDER), Potions.STRENGTH),
+                "the owner's stage should open it");
+        helper.succeed();
+    }
+
+    private static boolean isPotion(ItemStack stack, Holder<Potion> potion) {
+        return stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).is(potion);
+    }
+
     /** @return whether the food went on the campfire */
     private static boolean cook(GameTestHelper helper, ServerPlayer player, BlockPos pos, Item food) {
         ItemStack held = new ItemStack(food);
@@ -161,8 +188,12 @@ public class StationGameTests {
 
     /** Runs a stand with one bottle of water long enough for one brew, and returns the bottle. */
     private static ItemStack brew(GameTestHelper helper, BlockPos pos, Item ingredient) {
+        return brew(helper, pos, Potions.WATER, ingredient);
+    }
+
+    private static ItemStack brew(GameTestHelper helper, BlockPos pos, Holder<Potion> bottle, Item ingredient) {
         BrewingStandBlockEntity stand = (BrewingStandBlockEntity) helper.getLevel().getBlockEntity(pos);
-        stand.setItem(0, PotionContents.createItemStack(Items.POTION, Potions.WATER));
+        stand.setItem(0, PotionContents.createItemStack(Items.POTION, bottle));
         stand.setItem(3, new ItemStack(ingredient));
         stand.setItem(4, new ItemStack(Items.BLAZE_POWDER));
         for (int tick = 0; tick < 410; tick++) {

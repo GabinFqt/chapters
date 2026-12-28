@@ -1,6 +1,5 @@
 package com.gabinx.chapters.mixin;
 
-import com.gabinx.chapters.event.Exemptions;
 import com.gabinx.chapters.stage.StationGate;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -36,7 +35,7 @@ public abstract class StonecutterMenuMixin {
 
     @Inject(method = "setupResultSlot", at = @At("RETURN"), require = 0)
     private void chapters$hideLockedResult(CallbackInfo ci) {
-        if (this.chapters$player != null && !Exemptions.isFree(this.chapters$player)) {
+        if (this.chapters$player != null) {
             StationGate.clearLockedResult(
                     this.chapters$player, (AbstractContainerMenu) (Object) this, StonecutterMenu.RESULT_SLOT);
         }

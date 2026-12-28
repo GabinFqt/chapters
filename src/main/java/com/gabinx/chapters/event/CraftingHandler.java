@@ -2,11 +2,12 @@ package com.gabinx.chapters.event;
 
 import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
 import com.gabinx.chapters.stage.StationGate;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -16,7 +17,6 @@ import net.minecraft.world.inventory.RecipeCraftingHolder;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -48,7 +48,7 @@ public final class CraftingHandler {
         if (!(event.getEntity() instanceof ServerPlayer player)
                 || crafted.isEmpty()
                 || StageManager.get().book().hasNoCraftLocks()
-                || Exemptions.isFree(player)) {
+                || LockResolver.isFree(player)) {
             return;
         }
         Container grid = event.getInventory();
@@ -72,7 +72,7 @@ public final class CraftingHandler {
             CraftRefund.expect(player, output, grid);
         }
         player.containerMenu.broadcastChanges();
-        tellBlocked(player, output.getHoverName(), itemLocked);
+        tellBlocked(player, output, itemLocked, recipe);
     }
 
     /**
@@ -83,18 +83,19 @@ public final class CraftingHandler {
         if (!(crafter instanceof ServerPlayer player)
                 || result.isEmpty()
                 || StageManager.get().book().hasNoCraftLocks()
-                || Exemptions.isFree(player)) {
+                || LockResolver.isFree(player)) {
             return false;
         }
         boolean itemLocked = LockResolver.isRestricted(player, result, Restriction.CRAFT);
+        RecipeHolder<CraftingRecipe> recipe = null;
         if (!itemLocked) {
             CraftingInput input = StageManager.get().recipeStagesIndexView().isEmpty() ? null : inputOf(grid);
-            RecipeHolder<CraftingRecipe> recipe = input == null ? null : recipeOf(player, grid, input, result);
+            recipe = input == null ? null : recipeOf(player, grid, input, result);
             if (recipe == null || !LockResolver.isRecipeRestricted(player, recipe.id(), Restriction.CRAFT)) {
                 return false;
             }
         }
-        tellBlocked(player, result.getHoverName(), itemLocked);
+        tellBlocked(player, result, itemLocked, recipe);
         return true;
     }
 
@@ -142,8 +143,7 @@ public final class CraftingHandler {
     /**
      * Whether a click would take a locked result out of a crafting grid, a smithing table or a stonecutter. They
      * normally hide it, but a result that was already there when the player lost the stage stays until the input
-     * changes. Refused before anything moves, so
-     * the ingredients stay too.
+     * changes. Refused before anything moves, so the ingredients stay too.
      */
     public static boolean refusesTake(AbstractContainerMenu menu, int slotId, ClickType clickType, Player clicker) {
         if (!(clicker instanceof ServerPlayer player)) {
@@ -155,7 +155,7 @@ public final class CraftingHandler {
                 || slotId < 0
                 || slotId >= menu.slots.size()
                 || StageManager.get().book().hasNoCraftLocks()
-                || Exemptions.isFree(player)) {
+                || LockResolver.isFree(player)) {
             return false;
         }
         Slot slot = menu.getSlot(slotId);
@@ -163,28 +163,33 @@ public final class CraftingHandler {
         if (result.isEmpty()) {
             return false;
         }
+        RecipeHolder<?> used = slot.container instanceof ResultContainer container ? container.getRecipeUsed() : null;
         if (!(slot instanceof ResultSlot)) {
             if (!StationGate.isLockedResult(player, slot)) {
                 return false;
             }
-            tellBlocked(player, result.getHoverName(), LockResolver.isRestricted(player, result, Restriction.STATION));
+            tellBlocked(player, result, LockResolver.isRestricted(player, result, Restriction.STATION), used);
             return true;
         }
         boolean itemLocked = LockResolver.isRestricted(player, result, Restriction.CRAFT);
         boolean recipeLocked = !itemLocked
-                && slot.container instanceof ResultContainer container
-                && container.getRecipeUsed() != null
-                && LockResolver.isRecipeRestricted(player, container.getRecipeUsed().id(), Restriction.CRAFT);
+                && used != null
+                && LockResolver.isRecipeRestricted(player, used.id(), Restriction.CRAFT);
         if (!CraftGate.shouldBlock(itemLocked, recipeLocked)) {
             return false;
         }
-        tellBlocked(player, result.getHoverName(), itemLocked);
+        tellBlocked(player, result, itemLocked, used);
         return true;
     }
 
-    static void tellBlocked(ServerPlayer player, Component name, boolean itemLocked) {
-        String key = itemLocked ? "commands.chapters.craft.blocked" : "commands.chapters.craft.blocked_recipe";
-        player.displayClientMessage(Component.translatable(key, name), true);
+    /** @param recipe the locked recipe, when the output itself is free */
+    private static void tellBlocked(
+            ServerPlayer player, ItemStack result, boolean itemLocked, @Nullable RecipeHolder<?> recipe) {
+        if (itemLocked || recipe == null) {
+            LockMessages.craft(player, result);
+        } else {
+            LockMessages.recipe(player, result, recipe.id());
+        }
     }
 
     /**

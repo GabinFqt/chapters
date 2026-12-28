@@ -3,13 +3,15 @@ package com.gabinx.chapters.event;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
+import com.gabinx.chapters.stage.ServerState;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
-import org.jetbrains.annotations.Nullable;
+
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class PickupHandler {
     private PickupHandler() {
@@ -18,8 +20,7 @@ public final class PickupHandler {
     private static final int THROW_DELAY = 40;
 
     /** Locked for its player, and given a delay for the time of the event. */
-    @Nullable
-    private static ItemEntity delayed;
+    private static final ServerState.Part<AtomicReference<ItemEntity>> DELAYED = ServerState.part(AtomicReference::new);
 
     public static void register(IEventBus bus) {
         bus.addListener(EventPriority.HIGHEST, PickupHandler::onPickup);
@@ -31,14 +32,14 @@ public final class PickupHandler {
             return;
         }
         ItemEntity entity = event.getItemEntity();
-        if (!Exemptions.isFree(player)
+        if (!LockResolver.isFree(player)
                 && (LockResolver.isRestricted(player, entity.getItem(), Restriction.PICKUP)
                         || isPutBackByLock(player, entity))) {
             event.setCanPickup(TriState.FALSE);
             // A backpack with a pickup upgrade takes the item in this same event and only looks at the delay.
             if (!entity.hasPickUpDelay()) {
                 entity.setPickUpDelay(1);
-                delayed = entity;
+                DELAYED.get().set(entity);
             }
         } else if (event.canPickup().isDefault()
                 && InventoryAuditor.isKeptForOwner(entity)
@@ -48,15 +49,13 @@ public final class PickupHandler {
         }
     }
 
-    static void forgetServer() {
-        delayed = null;
-    }
-
     /** Gives the item its delay back, or a player who may take it would have to wait. */
     static void afterPickup(ItemEntityPickupEvent.Pre event) {
-        if (delayed != null) {
-            delayed.setPickUpDelay(0);
-            delayed = null;
+        AtomicReference<ItemEntity> delayed = DELAYED.get();
+        ItemEntity entity = delayed.get();
+        if (entity != null) {
+            entity.setPickUpDelay(0);
+            delayed.set(null);
         }
     }
 

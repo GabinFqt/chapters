@@ -3,12 +3,12 @@ package com.gabinx.chapters.event;
 import com.gabinx.chapters.logic.InventoryPlan;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -92,7 +92,7 @@ public final class InventoryAuditor {
 
     public static void auditNow(ServerPlayer player) {
         StageBook book = StageManager.get().book();
-        if (book.hasNoItemOrFluidLocks() || Exemptions.isFree(player)) {
+        if (book.hasNoItemOrFluidLocks() || LockResolver.isFree(player)) {
             return;
         }
         Inventory inventory = player.getInventory();
@@ -107,7 +107,8 @@ public final class InventoryAuditor {
                 slotIds,
                 book,
                 EffectiveStages.view(player),
-                itemId -> LockResolver.bucketFluidId(BuiltInRegistries.ITEM.get(itemId)));
+                itemId -> LockResolver.bucketFluidId(BuiltInRegistries.ITEM.get(itemId)),
+                slot -> slot == carriedIndex ? player.containerMenu.getCarried() : inventory.getItem(slot));
         for (int slot : toDrop) {
             boolean carried = slot == carriedIndex;
             ItemStack stack = carried ? player.containerMenu.getCarried() : inventory.getItem(slot);
@@ -144,7 +145,7 @@ public final class InventoryAuditor {
     public static boolean refusesWearing(Player player, ItemStack stack) {
         return LockResolver.isUseLocked(player, stack)
                 || player instanceof ServerPlayer serverPlayer
-                        && !Exemptions.isFree(player)
+                        && !LockResolver.isFree(player)
                         && LockResolver.isRestricted(serverPlayer, stack, Restriction.INVENTORY);
     }
 
@@ -157,7 +158,7 @@ public final class InventoryAuditor {
 
     /** The same as for armour: a stack the player may hold goes to the inventory, any other one is thrown out. */
     public static void auditExtraSlots(ServerPlayer player) {
-        if (StageManager.get().book().hasNoItemOrFluidLocks() || Exemptions.isFree(player)) {
+        if (StageManager.get().book().hasNoItemOrFluidLocks() || LockResolver.isFree(player)) {
             return;
         }
         for (IItemHandlerModifiable slots : extraSlots(player)) {
@@ -177,7 +178,7 @@ public final class InventoryAuditor {
                         slots.setStackInSlot(slot, left);
                     }
                 }
-                player.displayClientMessage(Component.translatable("chapters.item.locked", worn.getHoverName()), true);
+                LockMessages.use(player, worn);
             }
         }
     }
@@ -270,7 +271,7 @@ public final class InventoryAuditor {
             AbstractContainerMenu menu, int slotId, int button, ClickType clickType, Player clicker) {
         if (!(clicker instanceof ServerPlayer player)
                 || StageManager.get().book().hasNoItemOrFluidLocks()
-                || Exemptions.isFree(player)) {
+                || LockResolver.isFree(player)) {
             return false;
         }
         Set<ResourceLocation> owned = EffectiveStages.view(player);
@@ -294,7 +295,7 @@ public final class InventoryAuditor {
         if (locked == null) {
             return false;
         }
-        player.displayClientMessage(Component.translatable("chapters.item.locked", locked.getHoverName()), true);
+        LockMessages.use(player, locked);
         return true;
     }
 
@@ -308,7 +309,7 @@ public final class InventoryAuditor {
     }
 
     static boolean isForcedOut(ItemStack stack, Set<ResourceLocation> owned) {
-        return !stack.isEmpty() && LockResolver.isItemRestricted(stack.getItem(), owned, Restriction.INVENTORY);
+        return !stack.isEmpty() && LockResolver.isItemRestricted(stack, owned, Restriction.INVENTORY);
     }
 
     private static ResourceLocation itemId(ItemStack stack) {

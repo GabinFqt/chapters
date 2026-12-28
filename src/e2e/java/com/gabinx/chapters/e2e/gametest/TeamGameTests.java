@@ -1,20 +1,20 @@
 package com.gabinx.chapters.e2e.gametest;
 
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.ChaptersRegistries;
 import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.api.TeamStageResult;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
-import com.gabinx.chapters.stage.EffectiveStages;
-import com.gabinx.chapters.stage.PlayerStages;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.e2e.StageEventLog;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
+import com.gabinx.chapters.stage.EffectiveStages;
+import com.gabinx.chapters.stage.PlayerStages;
 import com.gabinx.chapters.stage.StageManager;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
 import dev.ftb.mods.ftbteams.api.TeamStagesHelper;
@@ -308,6 +308,34 @@ public class TeamGameTests {
                     line("added", player, E2eStages.TEASE_QUARTZ, false),
                     line("removed", player, E2eStages.PLANKS, false));
         }
+        helper.succeed();
+    }
+
+    /** A team reward of FTB Quests writes to the team itself. A stage that the party already had is not a new one. */
+    @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
+    public static void team_writeFollowsRequires(GameTestHelper helper) {
+        Solo solo = solo(helper);
+        ServerPlayer player = solo.player();
+        MinecraftServer server = helper.getLevel().getServer();
+        try (StageEventLog log = new StageEventLog(player)) {
+            TeamStagesHelper.addTeamStage(solo.team(), E2eStages.RULES.toString());
+            helper.assertFalse(
+                    TeamStagesHelper.hasTeamStage(solo.team(), E2eStages.RULES.toString()), "the early stage should be taken out");
+            helper.assertTrue(
+                    ChaptersAPI.addTeamStage(server, solo.team().getId(), E2eStages.RULES) == TeamStageResult.UNAVAILABLE,
+                    "the API should refuse it too");
+            expect(helper, log);
+            TeamStagesHelper.addTeamStages(
+                    solo.team(), List.of(E2eStages.RULES.toString(), E2eStages.RULES_FIRST.toString()));
+            helper.assertTrue(ChaptersAPI.hasStage(player, E2eStages.RULES), "both together should be accepted");
+        }
+
+        TeamStagesHelper.removeTeamStage(solo.team(), E2eStages.RULES_FIRST.toString());
+        TeamStagesHelper.addTeamStage(solo.team(), E2eStages.PLANKS.toString());
+        helper.assertTrue(ChaptersAPI.hasStage(player, E2eStages.RULES), "a later write should leave what was there");
+        ServerPlayer owner = E2ePlayers.join(helper).player();
+        join(helper, createParty(owner), player);
+        helper.assertTrue(ChaptersAPI.hasStage(owner, E2eStages.RULES), "a new member should bring all their stages");
         helper.succeed();
     }
 

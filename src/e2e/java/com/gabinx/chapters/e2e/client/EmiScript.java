@@ -4,13 +4,13 @@ import com.gabinx.chapters.compat.emi.ChaptersEmiView;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.check;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.command;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.id;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.rejoin;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.settle;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.step;
-import static com.gabinx.chapters.e2e.client.E2eClientHarness.until;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.check;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.command;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.id;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.settle;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.step;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.until;
+import static com.gabinx.chapters.e2e.client.WorldTrips.rejoin;
 
 /**
  * The hidden / visible rows for EMI. The game rows (drops, respawn, the End) do not depend on the recipe viewer and

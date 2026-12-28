@@ -24,7 +24,7 @@ The stonecutter still lists a locked recipe. Choosing it gives nothing. A result
 
 A locked furnace does not burn fuel and does not consume its input. A locked Crafter clicks and keeps its ingredients. Both start again as soon as the owner gains the stage. They keep following the owner's stages while the owner is offline.
 
-A potion has no recipe id, so a brewing stand only looks at the **item** that comes out: a potion, a splash potion or a lingering potion, whatever the effect. A locked brew does not start, and one that was running stops. Food that is already on a campfire finishes, and a machine that puts food on one is free.
+A potion has no recipe id, so a brewing stand only looks at what comes out: the item (a potion, a splash potion or a lingering potion), or one effect when the entry has `components`. A locked brew does not start, and one that was running stops. Food that is already on a campfire finishes, and a machine that puts food on one is free.
 
 A furnace, a brewing stand or a Crafter with **no known owner** is never locked:
 
@@ -47,11 +47,11 @@ To leave the stations open:
 
 These machines find their recipes in their own way, and many keep the answer in a cache shared by every machine of the server. Hiding a recipe from one player there could hide it from everybody.
 
-When the stages load, Chapters looks for locked recipes of these machines. It writes one warning in the log for each recipe type, such as `ae2:inscriber`, with the number of recipes that stay open, and tells the operators in chat at login. Set `preventStationCraft: false` on an entry to say that this is meant. A machine of another mod that uses the recipes of a vanilla block, such as an electric furnace, is not counted.
+When the stages load, Chapters looks for locked recipes of these machines. It writes one warning in the log for each recipe type, such as `ae2:inscriber`, with the number of recipes that stay open, and tells the operators in chat at login. `/chapters problems` lists them too. Set `preventStationCraft: false` on an entry to say that this is meant. A machine of another mod that uses the recipes of a vanilla block, such as an electric furnace, is not counted. One that asks `MachineGate` before it crafts is counted, because Chapters only sees its recipes.
 
 JEI and EMI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or keep the player out of the machine with a quest.
 
-A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe that happens to output the same item.
+A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe that happens to output the same item. `recipe:@mod` and `recipe_type:` lock many ids at once, and reach the same places: a type that only a modded machine uses is hidden in JEI and EMI, and the machine still performs it unless its mod asks Chapters (see [[For-mod-developers]]).
 
 ## Holding and using an item
 
@@ -111,18 +111,22 @@ With JEI installed, the client uses what the server sends to every player:
 1. The stages this player has
 2. The lock lists from the server (datapack + KubeJS)
 
-Hidden when `hideInJei` is on and the player has none of the stages that list the content:
+Hidden when `hideInViewers` is on and the player has none of the stages that list the content:
 
 - The item, fluid, or chemical
 - The filled bucket of a hidden fluid, when Chapters can resolve that bucket
 - Every recipe that shows a hidden item, fluid, or chemical as an output, in any JEI category. A by-product counts
 - Any recipe whose id you locked
 
-The items disappear at once. Their recipes follow over the next client ticks, so that the recipe search does not stop the game in a pack that locks thousands of items.
+The items disappear at once. Their recipes follow over the next client ticks, so that the recipe search does not stop the game in a pack that locks thousands of items. [[Performance]] says how long it takes. When more than a thousand items are unlocked together, they also come back over some ticks.
 
-When the player gains a stage that lists the content, JEI shows it again. A recipe with several hidden outputs comes back when the last one is unlocked. Chapters only shows again what it hid itself: a recipe or an item removed from JEI by KubeJS or by another mod stays hidden. Chapters does not keep something hidden after that unlock, even if the stage was defined with `hideInJei: false`.
+Some mods give JEI a recipe only when it is asked about one precise item, and not in the list of their category. When thousands of items are locked at once, as at login, such a recipe is hidden later than the others: Chapters asks JEI about each item once the rest is done. With 20 000 locked items this must take less than 250 s at the first login and 60 s at the next ones, or the test run fails. Until then, a player can find that recipe from a stack of the locked item that they see elsewhere.
 
-While still locked, JEI hides the content if **at least one** of its stages has `hideInJei: true`. A stage with `hideInJei: false` leaves it on screen and can still block pickup or crafting.
+When the player gains a stage that lists the content, JEI shows it again. A recipe with several hidden outputs comes back when the last one is unlocked. Chapters only shows again what it hid itself: a recipe or an item removed from JEI by KubeJS or by another mod stays hidden. Chapters does not keep something hidden after that unlock, even if the stage was defined with `hideInViewers: false`.
+
+While still locked, JEI hides the content if **at least one** of its stages has `hideInViewers: true`. A stage with `hideInViewers: false` leaves it on screen and can still block pickup or crafting.
+
+A lock on **some stacks** of an item (`components`, `predicates`) does not hide them in JEI. EMI hides the stacks, and keeps the recipes that make them. The player still cannot pick them up, keep them or use them.
 
 If JEI shows a locked item, or the reverse, after a `/chapters reload`, reconnect, or toggle `/chapters add` and `remove` once. See [[Troubleshooting]].
 
@@ -130,7 +134,7 @@ On **1.21**, with JEI, Chapters, and Mekanism together, chemical recipes are inc
 
 ## EMI
 
-EMI works the same way on Minecraft **1.21**, from EMI 1.1.13. It is optional too. The flag is the same one, `hideInJei`: there is no separate flag for EMI.
+EMI works the same way on Minecraft **1.21**, from EMI 1.1.13. It is optional too. The flag is the same one, `hideInViewers`: there is no separate flag for EMI.
 
 A recipe is hidden when **any** of its outputs is locked, machine recipes included, or when its id is locked. A gained or lost stage shows in EMI at once. Chapters filters EMI's lists in place and does not reload EMI.
 

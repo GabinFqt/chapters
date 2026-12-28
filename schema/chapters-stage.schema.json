@@ -1,0 +1,285 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/GabinFqt/chapters/main/schema/chapters-stage.schema.json",
+  "title": "Chapters stage",
+  "description": "data/<namespace>/chapters/stages/<name>.json. The stage id is <namespace>:<name>.",
+  "$comment": "PLACE FOR NEW KEYS: a new key of a stage file goes in 'properties' below, a new key of one entry in 'definitions/entryObject', a new flag in 'definitions/flags'. StageSchemaTest fails until this file and StageJsonCheck have the same keys.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Address of this schema, for the editor. Chapters ignores it.",
+      "type": "string"
+    },
+    "name": {
+      "description": "What players read for this stage: a text, a translation key, or a text component.",
+      "$ref": "#/definitions/text"
+    },
+    "hidden": {
+      "description": "true: players are never told which stage they need.",
+      "type": "boolean",
+      "default": false
+    },
+    "requires": {
+      "description": "Stages that a player must have before this one can be given. While one is missing, it is refused.",
+      "$ref": "#/definitions/stages"
+    },
+    "items": {
+      "description": "Item ids, #tags, or @mod for a whole mod. @mod also locks the fluids and Mekanism chemicals of the mod. A ! in front leaves something out of the #tags and @mods of this list.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/entry"
+      }
+    },
+    "fluids": {
+      "description": "Fluid ids, #tags, or @mod. A ! in front leaves something out of them.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/entry"
+      }
+    },
+    "chemicals": {
+      "description": "Mekanism chemical ids, #tags, or @mod. A ! in front leaves something out of them.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/entry"
+      }
+    },
+    "recipes": {
+      "description": "Recipe ids, or @mod for all the recipes of a mod. A ! in front leaves something out of @mod and recipe_types.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/entry"
+      }
+    },
+    "recipe_types": {
+      "description": "Recipe types, such as minecraft:smelting: all their recipes. A ! in front leaves a type out.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/typeEntry"
+      }
+    },
+    "dimensions": {
+      "description": "Dimension ids, #tags, or @mod. A ! in front leaves something out of them.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/entry"
+      }
+    },
+    "namespaces": {
+      "description": "Mod ids. Same as @mod in items.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/mod"
+      }
+    },
+    "fluid_namespaces": {
+      "description": "Mod ids, their fluids only.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/mod"
+      }
+    },
+    "chemical_namespaces": {
+      "description": "Mod ids, their chemicals only.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/mod"
+      }
+    },
+    "restrictions": {
+      "description": "Flags of the whole stage. An entry can have its own.",
+      "$ref": "#/definitions/flags"
+    }
+  },
+  "patternProperties": {
+    "^_": {
+      "description": "A comment. Chapters ignores it."
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "text": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object"
+        },
+        {
+          "type": "array",
+          "minItems": 1
+        }
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\s*([a-z0-9_.-]+:)?[a-z0-9/._-]+\\s*$"
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/id"
+      }
+    },
+    "idOrGroup": {
+      "type": "string",
+      "pattern": "^\\s*(!\\s*)?(([#]\\s*)?([a-z0-9_.-]+:)?[a-z0-9/._-]+|@\\s*[a-z0-9_.-]+)\\s*$"
+    },
+    "mod": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\s*(@\\s*)?[a-z0-9_.-]+\\s*$"
+        },
+        {
+          "$ref": "#/definitions/entryObject"
+        }
+      ]
+    },
+    "entry": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/idOrGroup"
+        },
+        {
+          "$ref": "#/definitions/entryObject"
+        }
+      ]
+    },
+    "typeEntry": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\s*(!\\s*)?([a-z0-9_.-]+:)?[a-z0-9/._-]+\\s*$"
+        },
+        {
+          "$ref": "#/definitions/entryObject"
+        }
+      ]
+    },
+    "entryObject": {
+      "description": "One entry with its own flags. A flag that is missing comes from the stage.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Written like an entry of the same list.",
+          "type": "string"
+        },
+        "item": {
+          "description": "Old name of id.",
+          "type": "string"
+        },
+        "withStages": {
+          "description": "This stage opens the entry only for players who also have all of these.",
+          "$ref": "#/definitions/stages"
+        },
+        "components": {
+          "description": "Items only: locks only the stacks that have exactly these components, written as in an item predicate.",
+          "type": "object"
+        },
+        "predicates": {
+          "description": "Items only: locks only the stacks that match, written as in an item predicate, such as minecraft:stored_enchantments.",
+          "type": "object"
+        },
+        "preventPickup": {
+          "$ref": "#/definitions/flags/properties/preventPickup"
+        },
+        "dropFromInventory": {
+          "$ref": "#/definitions/flags/properties/dropFromInventory"
+        },
+        "preventCraft": {
+          "$ref": "#/definitions/flags/properties/preventCraft"
+        },
+        "hideInViewers": {
+          "$ref": "#/definitions/flags/properties/hideInViewers"
+        },
+        "hideInJei": {
+          "$ref": "#/definitions/flags/properties/hideInJei"
+        },
+        "preventTransfer": {
+          "$ref": "#/definitions/flags/properties/preventTransfer"
+        },
+        "preventTravel": {
+          "$ref": "#/definitions/flags/properties/preventTravel"
+        },
+        "preventUse": {
+          "$ref": "#/definitions/flags/properties/preventUse"
+        },
+        "preventStationCraft": {
+          "$ref": "#/definitions/flags/properties/preventStationCraft"
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "id"
+          ]
+        },
+        {
+          "required": [
+            "item"
+          ]
+        }
+      ]
+    },
+    "flags": {
+      "type": "object",
+      "properties": {
+        "preventPickup": {
+          "description": "Items: no picking it up off the ground. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "dropFromInventory": {
+          "description": "Items, and filled buckets of a locked fluid: dropped from the inventory, about once a second. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventCraft": {
+          "description": "Items and recipes: the vanilla crafting grid does not produce it. Off also opens the stations. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "hideInViewers": {
+          "description": "Items, fluids, chemicals and recipes: hidden in JEI and EMI. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "hideInJei": {
+          "description": "First name of hideInViewers. Still read; hideInViewers wins when both are there.",
+          "type": "boolean"
+        },
+        "preventTransfer": {
+          "description": "Fluids and chemicals: no placing, filling or moving it by hand. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventTravel": {
+          "description": "Dimensions: no travel into it, and players inside are sent back. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventUse": {
+          "description": "Items: no using, placing, hitting with or wearing it. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventStationCraft": {
+          "description": "Items and recipes: smithing table, stonecutter, furnaces and Crafter do not produce it. On by default.",
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    }
+  }
+}

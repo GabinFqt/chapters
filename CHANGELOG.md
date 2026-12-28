@@ -1,5 +1,28 @@
 # Chapters 1.10
 
+Client and server need this same version: the lock list is sent in a new way.
+
+## Stages
+- **Stages in order**: `requires` on a stage refuses it until the player or their FTB team has the stages you name. `/chapters add` says which ones are missing.
+- **Several stages together**: `withStages` on an entry unlocks it only when the player has all of them, not any one.
+- **One potion, one enchanted book**: an entry with `components` or `predicates` locks only the stacks that match.
+- **Leave something out**: `!create:wrench` next to `@create` or a `#tag` keeps that item free.
+- **Recipes by mod or type**: `recipe:@create` and `recipe_type:create:crushing`, or `recipe_types` in a stage file.
+- All of this works in stage files and in KubeJS. The log names the mistakes, and messages, tooltips, `/chapters why` and `/chapters info` explain the result.
+
+## Easier to understand
+- **Players read which stage they need**: a refusal says `(needs Iron Age)`, and so do the tooltip of a locked item and Jade. New refusal messages for pickup and fluids.
+- **`name` and `hidden`** in a stage file or a script set that name, or keep the stage secret. Options `showStageNames` and `lockedTooltip` turn it off.
+- **`/chapters why`** explains a lock: its stages, which of them the player has, alone or through the party, and the flags that apply. For the item in the hand, or any item, fluid, chemical, recipe or dimension. `playersCanAskWhy` opens the first form to players.
+- **`/chapters problems`** shows in chat what is wrong with the stages: broken files, wrong ids, locks that another mod breaks. Click to copy.
+- **`/chapters list`** and **`/chapters info <stage>`** show every stage, what it locks and who has it.
+
+## Easier to write
+- **Unknown stage**: a quest reward, a script, a command or another mod that gives a stage nobody defined is now reported in the log, once, with the id you probably meant.
+- **JSON schema** for stage files: completion and checks in your editor. See [Stages-datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack).
+- **`hideInViewers`** is the new name of `hideInJei`, since it covers EMI too. The old name still works.
+- New wiki page for packs that [come from another stage mod](https://github.com/GabinFqt/chapters/wiki/Coming-from-other-stage-mods).
+
 ## Closed ways around a lock
 - **AE2**: the crafting terminals no longer craft a locked item or recipe, and a refused craft costs nothing.
 - **Containers**: a locked item inside a shulker box, a bundle or a backpack that a player carries is thrown out too. New option `checkCarriedContainers`, on by default, and item tag `chapters:unchecked_containers` for containers to leave alone.
@@ -13,12 +36,30 @@
 
 ## Safer
 - **Thrown items**: hoppers and most item magnets leave what a lock threw out. What falls into the void is kept, and returned when the player may hold it.
-- **Machines of other mods**: the log and the operators are told which recipe types still make locked recipes.
+- **Machines of other mods**: the log, the operators at login and `/chapters problems` tell which recipe types still make locked recipes.
 - **FTB mods and Curios**: operators are told in chat when Chapters could not connect to one of them.
 
 ## Fixes
 - **FTB Quests**: a Stage Barrier stayed closed for a player who had the stage when `syncWithFtbTeams` was off.
 - **End portal**: a player whose respawn point is in a locked dimension is no longer stuck in the End.
+
+## For translators
+- Messages to players moved to `chapters.refused.*`: `chapters.item.locked` is now `chapters.refused.use`, `commands.chapters.craft.*` are `chapters.refused.craft` and `chapters.refused.recipe`, and `commands.chapters.dimension.*` are `chapters.refused.travel` and `chapters.refused.ejected`.
+
+## Performance
+- **JEI on large packs**: when many items are locked, their recipes are found in one pass over all recipes instead of one search per item. The few recipes that a mod keeps out of its JEI category are searched afterwards, in the background.
+- **Second login**: JEI starts again at each login, but Chapters now remembers what each recipe makes until you close the game. A recipe that a `/reload` or another server changed is read again.
+- **Big unlocks**: items and recipes that come back are spread over client ticks, like hiding. Before, a stage with thousands of items was shown in one frame.
+- **Measured on every push**: two new client runs time JEI and EMI with 20 000 locked items, and a server benchmark times a real server. They fail when a limit is passed. The numbers are on the wiki page [Performance](https://github.com/GabinFqt/chapters/wiki/Performance).
+
+## For mods
+- **New kinds of content**: a mod can add its own with `LockKind`, and packs lock it like items.
+- **Machines**: `MachineGate` tells a mod whether the player who placed a machine may craft a recipe or an output.
+- `ChaptersAPI.getStage` describes a stage with a type of the API. `getDefinition` still works and is deprecated.
+- Lock queries take an `ItemStack`, and see locks on components.
+
+## Under the hood
+- Everything the mod remembers about a server is in one object, dropped when the server stops. The client does the same for its connection.
 
 ---
 

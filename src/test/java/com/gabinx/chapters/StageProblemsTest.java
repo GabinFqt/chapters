@@ -1,9 +1,9 @@
 package com.gabinx.chapters;
 
 import com.gabinx.chapters.logic.StageContentCheck;
+import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
-import com.gabinx.chapters.logic.StageDefinition;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
@@ -50,12 +50,12 @@ class StageProblemsTest {
                 "items: '#' is not a valid id",
                 "items: entry 3 has no id",
                 "items 'a:b': \"hideInJei\" must be true or false, found \"no\", so it is ignored",
-                "recipes: '#a:b' is not a valid id",
+                "recipes: 'a b' is not a valid id",
                 "namespaces: 'My Mod' is not a valid id",
                 "\"restrictions\" must be an object, found true, so it is ignored"
         ), check("""
                 {'items': ['Minecraft:Diamond', '#', {'hideInJei': true}, {'id': 'a:b', 'hideInJei': 'no'}],
-                 'recipes': ['#a:b'], 'namespaces': ['My Mod'], 'restrictions': true}"""));
+                 'recipes': ['a b'], 'namespaces': ['My Mod'], 'restrictions': true}"""));
     }
 
     @Test

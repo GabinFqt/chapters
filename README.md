@@ -55,7 +55,7 @@ Copy-paste recipes: [Examples](https://github.com/GabinFqt/chapters/wiki/Example
 
 ## What stays possible
 
-- Mechanical crafters and machines from other mods can still craft. The log lists the recipe types concerned. Lock the item as well when those must stay closed.
+- Mechanical crafters and machines from other mods can still craft. `/chapters problems` lists the recipe types concerned. Lock the item as well when those must stay closed.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
 - Mekanism chemicals need Mekanism, and they exist on this 1.21 line only. Chapters **2.x** (Minecraft 26) ignores them.
 
@@ -67,7 +67,11 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 | --- | --- |
 | `/chapters add <players> <stage>` | Grants the stage. `@a` works. Fails if every player already has it |
 | `/chapters remove <players> <stage>` | Revokes it. `@a` works. Fails if no player has it |
+| `/chapters why` | Why the item in your hand is locked. Also `why item <id> [player]`, and `fluid`, `chemical`, `recipe`, `dimension` |
+| `/chapters problems` | What is wrong with the stages: broken files, wrong ids, locks that do not work. Click to copy |
+| `/chapters list` | Every stage, and how many online players have it |
 | `/chapters list <player>` | Stages that player has |
+| `/chapters info <stage>` | Where the stage comes from, what it requires, how much it locks, and who has it online |
 | `/chapters check <player> <stage>` | `true` or `false` |
 | `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`), then reports broken files and problems |
 
@@ -141,6 +145,9 @@ Platforms with an empty project id are skipped.
 ./gradlew runClientE2eEmiJei
 ./gradlew runClientE2eMek
 ./gradlew runClientE2eMekEmi
+./gradlew runPerfGameTestServer
+./gradlew runClientLarge
+./gradlew runClientLargeEmi
 ./scripts/dedicated-e2e.sh
 ```
 
@@ -157,6 +164,10 @@ Platforms with an empty project id are skipped.
 `runClientE2eEmi` (EMI, no JEI) and `runClientE2eEmiJei` (both) do the same for EMI, with a shorter list of checks. Their reports are in `run-e2e-emi/` and `run-e2e-emi-jei/`.
 
 `runClientE2eMek` (JEI) and `runClientE2eMekEmi` (EMI) check that a locked Mekanism chemical and its recipes are hidden, and come back with the stage. Their reports are in `run-e2e-mek/` and `run-e2e-mek-emi/`.
+
+`runPerfGameTestServer` times Chapters on a real server with 2 000 items and 60 stages, and fails when a limit of `PerfGameTests` is passed. The numbers are in `run-perf/perf-server.tsv`.
+
+`runClientLarge` (JEI) and `runClientLargeEmi` (EMI) time the recipe viewer with 20 000 locked items and 20 000 recipes: two logins, one item, then everything unlocked and locked again. The `timing.large` rows of the report have limits that fail the run, in `LargePackScript`. The reports are in `run-client-large/` and `run-client-large-emi/`. Both need a display and 4 GB of memory.
 
 `scripts/dedicated-e2e.sh` starts a dedicated server with the locks of `src/e2e/dedicated/first`, then a client that joins it over the network. The client checks the first login, a stage granted from the server console, a login that sends only the hash of the lock list, a damaged copy of that list, a second server with other locks at the same address, and the refusal of another version of Chapters. The report is `run-e2e-dedicated/e2e-report.md`. It needs a display. With `--server-only` it opens no window and only checks that both servers start, load their locks and listen.
 

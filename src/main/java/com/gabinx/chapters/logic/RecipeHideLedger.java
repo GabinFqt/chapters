@@ -22,6 +22,16 @@ public final class RecipeHideLedger<L, R> {
         return lockCounts.containsKey(recipe);
     }
 
+    /** True when this lock hides at least one recipe. */
+    public boolean knows(L lock) {
+        return recipesByLock.containsKey(lock);
+    }
+
+    /** True when this lock is one of the reasons why Chapters hides this recipe. */
+    public boolean holds(L lock, R recipe) {
+        return recipesByLock.getOrDefault(lock, Set.of()).contains(recipe);
+    }
+
     /**
      * Records that {@code lock} hides {@code recipe}. Recording the same pair twice counts once.
      *

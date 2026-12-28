@@ -30,6 +30,8 @@ run-e2e-mek/
 run-e2e-mek-emi/
 run-perf/
 run-client-perf/
+run-client-large/
+run-client-large-emi/
 run-gallery/
 run-gallery-emi/
 

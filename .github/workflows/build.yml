@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Exact count, so a test that silently stops registering fails CI. Bump it with every GameTest you add or remove.
-      EXPECTED_GAMETESTS: "99"
+      EXPECTED_GAMETESTS: "125"
     steps:
       - uses: actions/checkout@v5
 
@@ -53,7 +53,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Same rule as above, for src/e2ebare.
-      EXPECTED_BARE_GAMETESTS: "2"
+      EXPECTED_BARE_GAMETESTS: "3"
     steps:
       - uses: actions/checkout@v5
 
@@ -182,6 +182,89 @@ jobs:
             cat "$report" 2>/dev/null || true
             exit 1
           fi
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ${{ matrix.dir }}
+          path: |
+            ${{ matrix.dir }}/e2e-report.md
+            ${{ matrix.dir }}/logs/
+          if-no-files-found: ignore
+
+  # A server with 2 000 items, 60 stages and 5 000 recipes of the test mod. PerfGameTests has the limits.
+  server-performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Server benchmark
+        run: chmod +x ./gradlew && ./gradlew runPerfGameTestServer --no-daemon
+
+      - name: Require a passing GameTest summary
+        if: always()
+        run: ./scripts/require-gametests.sh run-perf/logs/latest.log 1
+
+      - name: Show the numbers
+        if: always()
+        run: |
+          {
+            echo "| Server | Measured |"
+            echo "| --- | ---: |"
+            sed 's/^\(.*\)\t\(.*\)$/| \1 | \2 |/' run-perf/perf-server.tsv
+          } | tee -a "$GITHUB_STEP_SUMMARY" || true
+
+  # How long JEI, then EMI, take to follow the locks of a pack with 20 000 locked items. LargePackScript has the limits.
+  client-large:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - task: runClientLarge
+            dir: run-client-large
+          - task: runClientLargeEmi
+            dir: run-client-large-emi
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Client harness
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libxcursor1 libxi6 libgl1 libopenal1 mesa-vulkan-drivers
+          chmod +x ./gradlew
+          xvfb-run -a --server-args="-screen 0 1280x720x24" ./gradlew ${{ matrix.task }} --no-daemon
+
+      - name: Require a passing client report
+        if: always()
+        run: |
+          report=${{ matrix.dir }}/e2e-report.md
+          if [ ! -f "$report" ] || ! grep -q "Result: PASS" "$report"; then
+            echo "Client harness did not report PASS"
+            cat "$report" 2>/dev/null || true
+            exit 1
+          fi
+
+      - name: Show the numbers
+        if: always()
+        run: |
+          {
+            echo "| Id | Result | Detail |"
+            echo "| --- | --- | --- |"
+            grep "^| timing.large" ${{ matrix.dir }}/e2e-report.md
+          } | tee -a "$GITHUB_STEP_SUMMARY" || true
 
       - uses: actions/upload-artifact@v6
         if: always()

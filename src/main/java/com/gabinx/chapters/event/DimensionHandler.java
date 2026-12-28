@@ -3,8 +3,8 @@ package com.gabinx.chapters.event;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.logic.DimensionGate;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -66,7 +66,7 @@ public final class DimensionHandler {
     }
 
     private static boolean isLocked(ServerPlayer player, ResourceKey<Level> dimension) {
-        return !Exemptions.isFree(player)
+        return !LockResolver.isFree(player)
                 && LockResolver.isDimensionRestricted(player, dimension.location(), Restriction.TRAVEL);
     }
 
@@ -75,7 +75,7 @@ public final class DimensionHandler {
         if (!DimensionGate.shouldBlockTravel(isLocked(player, destination), false)) {
             return false;
         }
-        player.displayClientMessage(Component.translatable("commands.chapters.dimension.blocked", destId.toString()), true);
+        LockMessages.travel(player, destId);
         return true;
     }
 
@@ -96,8 +96,7 @@ public final class DimensionHandler {
             return;
         }
         if (sendToOverworld(player)) {
-            player.displayClientMessage(
-                    Component.translatable("commands.chapters.dimension.ejected", currentId.toString()), true);
+            LockMessages.ejected(player, currentId);
         }
     }
 

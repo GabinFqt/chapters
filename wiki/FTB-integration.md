@@ -59,6 +59,15 @@ This was the default in Chapters 1.9. A config file that already has the option 
 
 You can change the option at any time: it is read when a player leaves. Stages earned in a party before Chapters 1.9 were not recorded as anybody's own, so for those parties only the stages from before the party count.
 
+### Stages that require others
+
+A stage with `requires` ([[Stages-datapack]], from 1.10) is refused while the **team** lacks one of the stages it names. This holds for a Stage Reward, for a Stage Reward set as a team reward, for `addTeamStage` of the API, and for another mod that writes to the team. The log says `Stage ... was not given to ...: it requires ...`.
+
+- A refused reward is spent. Make the quest depend on the quest that gives the first stage.
+- A team that loses a required stage keeps the stages that came after it.
+- Joining or leaving a party is not a grant: the stages move as they are.
+- One case is not covered: a mod that writes to a team while none of its members is online.
+
 ### Turn party sharing off
 
 `config/chapters-common.toml`:

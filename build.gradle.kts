@@ -7,6 +7,7 @@ plugins {
     eclipse
     id("net.neoforged.moddev") version "2.0.74"
     id("me.modmuss50.mod-publish-plugin") version "2.2.0"
+    id("com.diffplug.spotless") version "8.12.0"
 }
 
 group = property("mod_group_id")!!
@@ -63,6 +64,11 @@ repositories {
     maven("https://maven.architectury.dev/") {
         content {
             includeGroup("dev.architectury")
+        }
+    }
+    maven("https://api.modrinth.com/maven") {
+        content {
+            includeGroup("maven.modrinth")
         }
     }
     maven("https://maven.ftb.dev/releases") {
@@ -144,6 +150,52 @@ val e2ePerfSourceSet = sourceSets.create("e2eperf") {
 }
 tasks.named("processE2eperfResources") { dependsOn(generateE2ePerfPack) }
 
+// The pack of the large client runs, which time JEI and EMI: every item and fluid is locked, and 20 000 recipes make them.
+// A crafting recipe tells its result, while a viewer has to build the layout of a smithing recipe to know it.
+val largeItems = 20000
+val generateE2eLargePack = tasks.register("generateE2eLargePack") {
+    val out = layout.buildDirectory.dir("generated/e2e-large")
+    val items = largeItems
+    inputs.property("items", items)
+    outputs.dir(out)
+    doLast {
+        val root = out.get().asFile
+        root.deleteRecursively()
+        fun write(path: String, text: String) {
+            val file = root.resolve(path)
+            file.parentFile.mkdirs()
+            file.writeText(text + "\n")
+        }
+        val lockedRecipes = (0 until 2000).joinToString(", ") { "\"chapters_e2e:large_craft_${2 * it}\"" }
+        write(
+            "data/chapters/chapters/stages/e2e_large.json",
+            "{ \"items\": [\"@minecraft\", \"@chapters_e2e\", \"@ftblibrary\", \"@ftbquests\"], \"recipes\": [$lockedRecipes] }"
+        )
+        // Also locked above. This stage unlocks it alone.
+        write("data/chapters/chapters/stages/e2e_large_one.json", "{ \"items\": [\"chapters_e2e:perf_0\"] }")
+        for (i in 0 until items) {
+            write("assets/chapters_e2e/models/item/perf_$i.json", "{ \"parent\": \"minecraft:item/stick\" }")
+            val input = "{ \"item\": \"chapters_e2e:perf_${(i + 1) % items}\" }"
+            val result = "{ \"id\": \"chapters_e2e:perf_$i\", \"count\": 1 }"
+            if (i % 2 == 0) {
+                write(
+                    "data/chapters_e2e/recipe/large_craft_$i.json",
+                    "{ \"type\": \"minecraft:crafting_shapeless\", \"ingredients\": [$input], \"result\": $result }"
+                )
+            } else {
+                write(
+                    "data/chapters_e2e/recipe/large_smith_$i.json",
+                    "{ \"type\": \"minecraft:smithing_transform\", \"template\": { \"item\": \"minecraft:paper\" }, " +
+                        "\"base\": $input, \"addition\": { \"item\": \"minecraft:diamond\" }, \"result\": $result }"
+                )
+            }
+        }
+    }
+}
+val e2eLargeSourceSet = sourceSets.create("e2elarge") {
+    resources.srcDir(generateE2eLargePack)
+}
+
 // Stages of the store page pictures. Same reason: only the gallery runs load them.
 val e2eGallerySourceSet = sourceSets.create("e2egallery")
 
@@ -173,6 +225,7 @@ neoForge {
     var chaptersMod: net.neoforged.moddevgradle.dsl.ModModel? = null
     var e2eMod: net.neoforged.moddevgradle.dsl.ModModel? = null
     var e2ePerfMod: net.neoforged.moddevgradle.dsl.ModModel? = null
+    var e2eLargeMod: net.neoforged.moddevgradle.dsl.ModModel? = null
     var e2eGalleryMod: net.neoforged.moddevgradle.dsl.ModModel? = null
     var e2eBareMod: net.neoforged.moddevgradle.dsl.ModModel? = null
 
@@ -186,6 +239,9 @@ neoForge {
         e2ePerfMod = create("chapters_e2e_perf") {
             sourceSet(e2ePerfSourceSet)
         }
+        e2eLargeMod = create("chapters_e2e_large") {
+            sourceSet(e2eLargeSourceSet)
+        }
         e2eGalleryMod = create("chapters_e2e_gallery") {
             sourceSet(e2eGallerySourceSet)
         }
@@ -197,6 +253,7 @@ neoForge {
     val chaptersOnly = setOf(chaptersMod!!)
     val withE2e = setOf(chaptersMod!!, e2eMod!!)
     val withPerf = setOf(chaptersMod!!, e2eMod!!, e2ePerfMod!!)
+    val withLarge = setOf(chaptersMod!!, e2eMod!!, e2eLargeMod!!)
     val withGallery = setOf(chaptersMod!!, e2eMod!!, e2eGalleryMod!!)
 
     unitTest {
@@ -305,6 +362,24 @@ neoForge {
             logLevel.set(org.slf4j.event.Level.DEBUG)
             loadedMods.set(withPerf)
         }
+        // How long JEI, then EMI, take to follow the locks of a large pack. The log level stays at INFO: JEI writes the id
+        // of each item it hides to its debug log, which would be timed too.
+        fun large(run: String, directory: String, classpath: SourceSet?) = create(run) {
+            client()
+            if (classpath != null) {
+                sourceSet.set(classpath)
+            }
+            gameDirectory = file(directory)
+            programArguments.addAll("--username", "Large")
+            jvmArgument("-Xmx4G")
+            systemProperty("chapters.e2e", "true")
+            systemProperty("chapters.e2e.large", "true")
+            systemProperty("chapters.e2e.perf", "true")
+            systemProperty("chapters.e2e.perf.items", largeItems.toString())
+            loadedMods.set(withLarge)
+        }
+        large("clientLarge", "run-client-large", null)
+        large("clientLargeEmi", "run-client-large-emi", emiClientSourceSet)
         // Pictures for the store pages, in <run dir>/screenshots. The size is also in GalleryScript and gallery.yml.
         create("clientGallery") {
             client()
@@ -342,6 +417,20 @@ configurations.named(mekEmiClientSourceSet.runtimeClasspathConfigurationName) {
     exclude(group = "mezz.jei")
     exclude(group = "net.mezzdev.config")
 }
+
+// The style the code already has. `./gradlew spotlessApply` fixes what `build` complains about. It leaves line breaks to
+// the author: a formatter that also owns those would rewrite a third of the files.
+spotless {
+    java {
+        target("src/*/java/**/*.java")
+        importOrder("", "java|javax", "\\#")
+        removeUnusedImports()
+        leadingTabsToSpaces(4)
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+}
+
 dependencies {
     // The whole mod: the api jar that main compiles against cannot be loaded.
     val mekanism = "mekanism:Mekanism:${property("mekanism_version")}"
@@ -563,6 +652,8 @@ dependencies {
     // The terminal is not in the api jar of AE2.
     compileOnly("org.appliedenergistics:appliedenergistics2:${property("ae2_version")}") { isTransitive = false }
     compileOnly("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}") { isTransitive = false }
+
+    compileOnly("maven.modrinth:jade:${property("jade_version")}")
 
     val architecturyVersion = property("architectury_version").toString()
     val ftbLibraryVersion = property("ftb_library_version").toString()

@@ -24,7 +24,7 @@ Quest teaser. No pickup, no use, no vanilla crafting, and the inventory drop sta
 ChaptersEvents.defineStage(
   'mypack:tease_netherite',
   ['minecraft:netherite_ingot'],
-  { hideInJei: false }
+  { hideInViewers: false }
 )
 ```
 
@@ -40,7 +40,7 @@ ChaptersEvents.defineStage(
     preventPickup: true,
     dropFromInventory: false,
     preventCraft: true,
-    hideInJei: false
+    hideInViewers: false
   }
 )
 ```
@@ -58,7 +58,7 @@ Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse
 | `preventUse` | Items | The player cannot use it, place it, hit or break with it, wear it, or keep it in the offhand |
 | `preventCraft` | Items, recipe ids | The vanilla crafting grid will not produce it |
 | `preventStationCraft` | Items, recipe ids | The smithing table, stonecutter, furnaces, campfire, brewing stand, and Crafter will not produce it. Only while `preventCraft` is on too |
-| `hideInJei` | Items, fluids, chemicals, recipes | Hidden in JEI and EMI |
+| `hideInViewers` | Items, fluids, chemicals, recipes | Hidden in JEI and EMI. Its first name, `hideInJei`, still works |
 | `preventTransfer` | Fluids, chemicals | The player cannot place, fill, or transfer it (buckets, glass bottles, cauldrons, and tanks) |
 | `preventTravel` | Dimensions | Travel is cancelled, and a player already inside is sent back to the Overworld |
 
@@ -120,7 +120,7 @@ ChaptersEvents.defineStage(
     dropFromInventory: false,
     preventCraft: false,
     preventStationCraft: false,
-    hideInJei: false,
+    hideInViewers: false,
     preventTransfer: false,
     preventTravel: false,
     preventUse: false
@@ -138,10 +138,10 @@ Every entry accepts every flag name. Handlers ignore the ones that are not their
 
 | Entry | Flags that do something |
 | --- | --- |
-| Item (`'minecraft:…'`, `'#tag'`, `'@mod'`) | `preventPickup`, `dropFromInventory`, `preventUse`, `preventCraft`, `preventStationCraft`, `hideInJei` |
-| Fluid (`'fluid:…'`) | `preventTransfer`, `hideInJei`. Filled buckets follow the fluid for the inventory drop and for JEI |
-| Chemical (`'chemical:…'`, 1.21 with Mekanism) | `preventTransfer`, `hideInJei` |
-| Recipe (`'recipe:…'`) | `preventCraft`, `preventStationCraft`, `hideInJei` |
+| Item (`'minecraft:…'`, `'#tag'`, `'@mod'`) | `preventPickup`, `dropFromInventory`, `preventUse`, `preventCraft`, `preventStationCraft`, `hideInViewers` |
+| Fluid (`'fluid:…'`) | `preventTransfer`, `hideInViewers`. Filled buckets follow the fluid for the inventory drop and for JEI |
+| Chemical (`'chemical:…'`, 1.21 with Mekanism) | `preventTransfer`, `hideInViewers` |
+| Recipe (`'recipe:…'`) | `preventCraft`, `preventStationCraft`, `hideInViewers` |
 | Dimension (`'dimension:…'`) | `preventTravel` |
 
 `preventTravel` on an item does nothing. `preventPickup` on a dimension does nothing. A dimension with `preventTravel: false` is still an unlock key, and travel stays allowed.
@@ -159,7 +159,7 @@ ChaptersEvents.defineStage(
     'minecraft:copper_ingot',
     { id: 'minecraft:raw_copper', preventPickup: false }
   ],
-  { hideInJei: false, dropFromInventory: false }
+  { hideInViewers: false, dropFromInventory: false }
 )
 ```
 
@@ -190,7 +190,7 @@ ChaptersEvents.defineStage('mypack:no_diamond', ['minecraft:diamond'])
 ChaptersEvents.defineStage('mypack:no_pick_recipe', ['recipe:minecraft:diamond_pickaxe'])
 ```
 
-`preventCraft: false` leaves the vanilla grid and the stations alone. `preventStationCraft: false` keeps the grid locked and leaves the stations alone. JEI can still hide the entry when `hideInJei` is true.
+`preventCraft: false` leaves the vanilla grid and the stations alone. `preventStationCraft: false` keeps the grid locked and leaves the stations alone. JEI can still hide the entry when `hideInViewers` is true.
 
 ---
 
@@ -199,7 +199,7 @@ ChaptersEvents.defineStage('mypack:no_pick_recipe', ['recipe:minecraft:diamond_p
 ```js
 ChaptersEvents.defineStage('mypack:fluids', [
   'fluid:minecraft:lava',
-  { id: 'fluid:minecraft:water', preventTransfer: false, hideInJei: true }
+  { id: 'fluid:minecraft:water', preventTransfer: false, hideInViewers: true }
 ])
 ```
 

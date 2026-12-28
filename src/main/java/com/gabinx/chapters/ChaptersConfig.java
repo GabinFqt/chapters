@@ -11,6 +11,9 @@ public final class ChaptersConfig {
     public static final ModConfigSpec.BooleanValue CHECK_CARRIED_CONTAINERS;
     public static final ModConfigSpec.BooleanValue LOCK_MACHINES_BY_OWNER;
     public static final ModConfigSpec.BooleanValue STRICT_LOADING;
+    public static final ModConfigSpec.BooleanValue SHOW_STAGE_NAMES;
+    public static final ModConfigSpec.BooleanValue LOCKED_TOOLTIP;
+    public static final ModConfigSpec.BooleanValue PLAYERS_CAN_ASK_WHY;
     public static final ModConfigSpec SPEC;
 
     static {
@@ -58,6 +61,26 @@ public final class ChaptersConfig {
                         "place, and tells the operators in chat when they log in. When true, it refuses to start instead.")
                 .define("strictLoading", false);
         builder.pop();
+        builder.push("messages");
+        SHOW_STAGE_NAMES = builder
+                .comment(
+                        "When true (default), the message of a refused action and the tooltip of a locked item name the stage",
+                        "to get. When false, they only say that it is locked. A stage with \"hidden\": true is never named.",
+                        "The server decides for its messages, each client for its tooltips.")
+                .define("showStageNames", true);
+        LOCKED_TOOLTIP = builder
+                .comment(
+                        "When true (default), the tooltip of a locked item, and Jade on a locked block, have a line that says so.",
+                        "Read by the client.")
+                .define("lockedTooltip", true);
+        builder.pop();
+        builder.push("commands");
+        PLAYERS_CAN_ASK_WHY = builder
+                .comment(
+                        "When true, every player can run /chapters why without an argument, about the item they hold. When",
+                        "false (default), only operators can. Players see the change when they join again.")
+                .define("playersCanAskWhy", false);
+        builder.pop();
         SPEC = builder.build();
     }
 
@@ -78,6 +101,18 @@ public final class ChaptersConfig {
 
     public static boolean strictLoading() {
         return STRICT_LOADING.get();
+    }
+
+    public static boolean showStageNames() {
+        return SHOW_STAGE_NAMES.get();
+    }
+
+    public static boolean lockedTooltip() {
+        return LOCKED_TOOLTIP.get();
+    }
+
+    public static boolean playersCanAskWhy() {
+        return PLAYERS_CAN_ASK_WHY.get();
     }
 
     public static boolean lockMachinesByOwner() {

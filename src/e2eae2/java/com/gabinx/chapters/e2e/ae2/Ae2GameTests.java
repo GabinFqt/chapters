@@ -21,10 +21,12 @@ import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.gabinx.chapters.hook.HookCheck;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -84,13 +86,17 @@ public class Ae2GameTests {
 
     /** What nothing in Chapters stops is at least told to the pack author. */
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void lockedInscriberRecipes_areReported(GameTestHelper helper) {
+    public static void lockedInscriberRecipes_areReported(GameTestHelper helper) throws CommandSyntaxException {
         helper.assertValueEqual(UnenforcedRecipes.found().get("ae2:inscriber"), new UnenforcedRecipes.Open(1, 1),
                 "locked recipes in the inscriber");
         helper.assertFalse(UnenforcedRecipes.found().containsKey("ae2:charger"),
                 "an entry with preventStationCraft off is meant to be open");
         helper.assertTrue(UnenforcedRecipes.found().keySet().stream().noneMatch(type -> type.startsWith("minecraft:")),
                 "the stations of the game have their own checks, found " + UnenforcedRecipes.found());
+        MinecraftServer server = helper.getLevel().getServer();
+        helper.assertTrue(server.getCommands().getDispatcher().execute("chapters problems",
+                        server.createCommandSourceStack().withSuppressedOutput()) >= UnenforcedRecipes.lines().size(),
+                "/chapters problems should count them");
         helper.succeed();
     }
 

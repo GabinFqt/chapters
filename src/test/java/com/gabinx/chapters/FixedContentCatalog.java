@@ -5,16 +5,15 @@ import com.gabinx.chapters.logic.ContentKind;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.Collections;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
 /** In-memory catalog: a game that has the content the test gives it. */
-public final class FixedContentCatalog implements ContentCatalog {
-    private final Map<ContentKind, Map<ResourceLocation, Set<ResourceLocation>>> tags = new EnumMap<>(ContentKind.class);
-    private final Map<ContentKind, Map<String, Set<ResourceLocation>>> namespaces = new EnumMap<>(ContentKind.class);
+public class FixedContentCatalog implements ContentCatalog {
+    private final Map<ContentKind, Map<ResourceLocation, Set<ResourceLocation>>> tags = new HashMap<>();
+    private final Map<ContentKind, Map<String, Set<ResourceLocation>>> namespaces = new HashMap<>();
     private final Map<ResourceLocation, ResourceLocation> fluidToBucket = new HashMap<>();
 
     public FixedContentCatalog add(ContentKind kind, ResourceLocation id) {

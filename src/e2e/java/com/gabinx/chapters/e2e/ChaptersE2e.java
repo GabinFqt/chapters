@@ -18,8 +18,8 @@ import org.slf4j.Logger;
 @Mod(ChaptersE2e.MOD_ID)
 public final class ChaptersE2e {
     public static final String MOD_ID = "chapters_e2e";
-    /** Matches {@code items} in the {@code generateE2ePerfPack} task. */
-    public static final int PERF_ITEMS = 2000;
+    /** Matches {@code items} in the {@code generateE2ePerfPack} task. The large client runs ask for more. */
+    public static final int PERF_ITEMS = Integer.getInteger("chapters.e2e.perf.items", 2000);
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final DeferredRegister<Item> PERF_ITEM_REGISTER = DeferredRegister.create(Registries.ITEM, MOD_ID);
 
@@ -31,6 +31,7 @@ public final class ChaptersE2e {
     }
 
     public ChaptersE2e(IEventBus modBus) {
+        E2eExtension.register();
         if (Boolean.getBoolean("chapters.e2e.perf")) {
             for (int i = 0; i < PERF_ITEMS; i++) {
                 int index = i;

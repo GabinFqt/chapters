@@ -2,11 +2,13 @@ package com.gabinx.chapters.event;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.ChaptersConfig;
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.EffectiveStages;
+import com.gabinx.chapters.stage.LockResolver;
+import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -47,22 +49,18 @@ public final class CarriedContainers {
     private static final int MAX_DEPTH = 4;
 
     /** By online player, the content component each inventory slot had when it was last opened. */
-    private static final Map<UUID, Object[]> SEEN = new HashMap<>();
+    private static final ServerState.Part<Map<UUID, Object[]>> SEEN = ServerState.part(HashMap::new);
 
     private CarriedContainers() {
     }
 
     /** Whether the player has been checked since they logged in. */
     static boolean knows(ServerPlayer player) {
-        return SEEN.containsKey(player.getUUID());
+        return SEEN.get().containsKey(player.getUUID());
     }
 
     static void forget(ServerPlayer player) {
-        SEEN.remove(player.getUUID());
-    }
-
-    static void forgetServer() {
-        SEEN.clear();
+        SEEN.get().remove(player.getUUID());
     }
 
     /** A menu holds its own view of the container it shows, so nothing is moved behind its back: it is closed first. */
@@ -84,7 +82,7 @@ public final class CarriedContainers {
 
     /** Every second: a flag for each stack, and a reference for each container of the game. */
     static void checkChanged(ServerPlayer player) {
-        Object[] seen = SEEN.get(player.getUUID());
+        Object[] seen = SEEN.get().get(player.getUUID());
         if (seen == null || isOff(player) || hasMenuOpen(player)) {
             return;
         }
@@ -104,7 +102,7 @@ public final class CarriedContainers {
 
     /** Opens every container the player carries or wears, unless a menu is open: closing it does the same. */
     static void checkAll(ServerPlayer player) {
-        SEEN.computeIfAbsent(player.getUUID(), id -> new Object[player.getInventory().getContainerSize()]);
+        SEEN.get().computeIfAbsent(player.getUUID(), id -> new Object[player.getInventory().getContainerSize()]);
         if (!hasMenuOpen(player)) {
             open(player);
         }
@@ -116,7 +114,7 @@ public final class CarriedContainers {
         }
         Search search = new Search(player);
         Inventory inventory = player.getInventory();
-        Object[] seen = SEEN.get(player.getUUID());
+        Object[] seen = SEEN.get().get(player.getUUID());
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
             search.empty(stack, 0);
@@ -134,7 +132,7 @@ public final class CarriedContainers {
     private static boolean isOff(ServerPlayer player) {
         return !ChaptersConfig.checkCarriedContainers()
                 || StageManager.get().book().hasNoItemOrFluidLocks()
-                || Exemptions.isFree(player);
+                || LockResolver.isFree(player);
     }
 
     private static boolean hasMenuOpen(ServerPlayer player) {
@@ -252,7 +250,7 @@ public final class CarriedContainers {
             }
             if (!told) {
                 told = true;
-                player.displayClientMessage(Component.translatable("chapters.item.locked", stack.getHoverName()), true);
+                LockMessages.use(player, stack);
             }
             return InventoryAuditor.dropLocked(player, stack);
         }

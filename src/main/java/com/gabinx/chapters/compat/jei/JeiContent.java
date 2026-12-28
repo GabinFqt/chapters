@@ -1,6 +1,7 @@
 package com.gabinx.chapters.compat.jei;
 
 import mezz.jei.api.ingredients.IIngredientType;
+import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.runtime.IIngredientManager;
@@ -10,7 +11,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,16 +43,20 @@ final class JeiContent<T> {
     private final Stacks<T> stacks;
     /** Id → the stacks taken out of JEI, to put the same ones back. */
     private final Map<ResourceLocation, List<T>> removed = new HashMap<>();
+    /** Unlocked, and still among {@link #removed}: {@link #showSome} puts them back. */
+    private final Set<ResourceLocation> toShow = new LinkedHashSet<>();
 
     JeiContent(IJeiRuntime jei, Stacks<T> stacks) {
         this.jei = jei;
         this.stacks = stacks;
     }
 
+    /** At once, however many: until then the player sees locked content. */
     void hide(Set<ResourceLocation> ids) {
         if (ids.isEmpty()) {
             return;
         }
+        toShow.removeAll(ids);
         IIngredientManager ingredients = jei.getIngredientManager();
         Map<ResourceLocation, List<T>> found = new LinkedHashMap<>();
         for (T stack : ingredients.getAllIngredients(stacks.type())) {
@@ -66,14 +73,34 @@ final class JeiContent<T> {
     }
 
     void show(Set<ResourceLocation> ids) {
-        List<T> back = new ArrayList<>();
         for (ResourceLocation id : ids) {
-            back.addAll(removedStacks(id));
-            removed.remove(id);
+            if (removed.containsKey(id)) {
+                toShow.add(id);
+            }
+        }
+    }
+
+    boolean hasMoreToShow() {
+        return !toShow.isEmpty();
+    }
+
+    /** Puts back the stacks of up to {@code maxIds} ids, in one call. */
+    void showSome(int maxIds) {
+        List<T> back = new ArrayList<>();
+        Iterator<ResourceLocation> ids = toShow.iterator();
+        for (int i = 0; i < maxIds && ids.hasNext(); i++) {
+            back.addAll(removed.remove(ids.next()));
+            ids.remove();
         }
         if (!back.isEmpty()) {
             jei.getIngredientManager().addIngredientsAtRuntime(stacks.type(), back);
         }
+    }
+
+    /** The id that locks use, or {@code null} when the ingredient is of another kind. */
+    @Nullable
+    ResourceLocation idOf(ITypedIngredient<?> ingredient) {
+        return ingredient.getIngredient(stacks.type()).map(stacks::idOf).orElse(null);
     }
 
     /**

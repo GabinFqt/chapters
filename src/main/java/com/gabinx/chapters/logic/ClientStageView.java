@@ -1,12 +1,18 @@
 package com.gabinx.chapters.logic;
 
+import com.mojang.serialization.DataResult;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.Collections;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Client-side mirror of owned stages + lock index; computes sets hidden from recipe viewers.
@@ -14,6 +20,8 @@ import java.util.Set;
 public final class ClientStageView {
     private final Set<ResourceLocation> stages = new LinkedHashSet<>();
     private volatile LockIndex index = LockIndex.EMPTY;
+    /** {@link LockIndex#variants()} of the index, read with the registries of this connection. */
+    private volatile Map<ResourceLocation, List<ItemVariant>> variants = Map.of();
 
     public synchronized void setStages(Set<ResourceLocation> next) {
         stages.clear();
@@ -39,8 +47,36 @@ public final class ClientStageView {
         return LockRules.isLocked(definingStages, stages);
     }
 
-    public synchronized void replaceIndex(LockIndex next) {
+    /** {@link LockRules#stagesToGain} for the mirrored stages. */
+    public synchronized Set<ResourceLocation> stagesToGain(Set<ResourceLocation> definingStages) {
+        return LockRules.stagesToGain(definingStages, stages);
+    }
+
+    /** Without the locks on some stacks of an item, which need a reader. */
+    public void replaceIndex(LockIndex next) {
+        replaceIndex(next, components -> DataResult.error(() -> "no registries"));
+    }
+
+    /** @param reader reads {@link VariantLock#components()} */
+    public synchronized void replaceIndex(
+            LockIndex next, Function<String, DataResult<Predicate<ItemStack>>> reader) {
         index = next;
+        variants = ItemVariant.readAll(next.variants(), reader);
+    }
+
+    /** The locks on some stacks of the item. */
+    public List<ItemVariant> variants(ResourceLocation itemId) {
+        return variants.getOrDefault(itemId, List.of());
+    }
+
+    /** Whether the stack has a lock of its own, next to that of its item, which is active for the mirrored stages. */
+    public synchronized boolean isVariantRestricted(ResourceLocation itemId, ItemStack stack, Restriction restriction) {
+        for (ItemVariant variant : variants(itemId)) {
+            if (variant.isRestricted(stack, stages, restriction)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public LockIndex index() {
@@ -48,20 +84,49 @@ public final class ClientStageView {
     }
 
     /**
-     * Ids the recipe viewer hides for the current stages: one consistent snapshot of stages and index. Kinds with
-     * nothing to hide are left out, so two of them are equal when they hide the same ids.
+     * What the recipe viewer hides for the current stages: one consistent snapshot of stages and index. Kinds with
+     * nothing to hide are left out, so two of them are equal when they hide the same content.
+     *
+     * @param variants item id → the stacks of it to hide, for items that are not hidden as a whole. See {@link #hides}
      */
-    public record Hidden(Map<ContentKind, Set<ResourceLocation>> ids) {
+    public record Hidden(Map<ContentKind, Set<ResourceLocation>> ids, Map<ResourceLocation, List<ItemVariant>> variants) {
         public static final Hidden NOTHING = new Hidden(Map.of());
 
         public Hidden {
-            Map<ContentKind, Set<ResourceLocation>> copy = new EnumMap<>(ContentKind.class);
+            Map<ContentKind, Set<ResourceLocation>> copy = new LinkedHashMap<>();
             ids.forEach((kind, hidden) -> {
                 if (!hidden.isEmpty()) {
                     copy.put(kind, Collections.unmodifiableSet(hidden));
                 }
             });
             ids = Collections.unmodifiableMap(copy);
+            variants = Collections.unmodifiableMap(variants);
+        }
+
+        public Hidden(Map<ContentKind, Set<ResourceLocation>> ids) {
+            this(ids, Map.of());
+        }
+
+        /** Whether this stack is hidden, by its item or by its components. */
+        public boolean hides(ItemStack stack) {
+            if (ids.isEmpty() && variants.isEmpty()) {
+                return false;
+            }
+            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+            return of(ContentKind.ITEM).contains(itemId) || hidesVariant(itemId, stack);
+        }
+
+        /** Whether this stack is hidden by its components. Costs nothing when no such lock is active. */
+        public boolean hidesVariant(ResourceLocation itemId, ItemStack stack) {
+            if (variants.isEmpty()) {
+                return false;
+            }
+            for (ItemVariant variant : variants.getOrDefault(itemId, List.of())) {
+                if (variant.matches().test(stack)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public Set<ResourceLocation> of(ContentKind kind) {
@@ -70,11 +135,11 @@ public final class ClientStageView {
     }
 
     /**
-     * Content locked for the current stages whose locking stages enable {@code hideInJei}. Filled buckets follow
+     * Content locked for the current stages whose locking stages enable {@code hideInViewers}. Filled buckets follow
      * their fluid, so {@code catalog} maps each hidden fluid to its bucket item.
      */
     public synchronized Hidden hidden(ContentCatalog catalog) {
-        Map<ContentKind, Set<ResourceLocation>> hidden = new EnumMap<>(ContentKind.class);
+        Map<ContentKind, Set<ResourceLocation>> hidden = new LinkedHashMap<>();
         for (ContentKind kind : ContentKind.values()) {
             if (kind.clientFlags().contains(Restriction.JEI)) {
                 hidden.put(kind, computeFlagRestricted(
@@ -86,7 +151,17 @@ public final class ClientStageView {
                 hidden.get(ContentKind.ITEM).addAll(catalog.bucketItemsForFluid(fluidId));
             }
         }
-        return new Hidden(hidden);
+        Map<ResourceLocation, List<ItemVariant>> hiddenVariants = new LinkedHashMap<>();
+        variants.forEach((itemId, locks) -> {
+            List<ItemVariant> active = locks.stream()
+                    .filter(variant -> variant.lock().flags().allows(Restriction.JEI)
+                            && LockRules.isLocked(variant.lock().stages(), stages))
+                    .toList();
+            if (!active.isEmpty() && !hidden.get(ContentKind.ITEM).contains(itemId)) {
+                hiddenVariants.put(itemId, active);
+            }
+        });
+        return new Hidden(hidden, hiddenVariants);
     }
 
     /**

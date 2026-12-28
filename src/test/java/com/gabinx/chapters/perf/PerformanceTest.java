@@ -1,5 +1,6 @@
 package com.gabinx.chapters.perf;
 
+import com.gabinx.chapters.FakeViewer;
 import com.gabinx.chapters.FixedContentCatalog;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
@@ -7,15 +8,26 @@ import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.InventoryPlan;
 import com.gabinx.chapters.logic.LockIndex;
 import com.gabinx.chapters.logic.ParsedStageCache;
+import com.gabinx.chapters.logic.RecipeHider;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
+import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.network.EncodedLockIndex;
 import com.gabinx.chapters.network.LockIndexCache;
-import com.gabinx.chapters.logic.StageDefinition;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.JsonOps;
 import com.sun.management.ThreadMXBean;
+import net.minecraft.advancements.critereon.ItemPredicate;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -34,6 +46,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -80,6 +93,79 @@ class PerformanceTest {
         assertEquals(LOCKED_ITEMS, BOOK.index().stages(ContentKind.ITEM).size());
         assertEquals(STAGES * FLUIDS_PER_STAGE, BOOK.index().stages(ContentKind.FLUID).size());
         assertEquals(STAGES * RECIPES_PER_STAGE, BOOK.index().stages(ContentKind.RECIPE).size());
+    }
+
+    /** What a pack pays for an item that needs several stages, or that has a lock on some of its stacks. */
+    @Test
+    void lockCheckWithRules() {
+        StageBook book = new StageBook(CATALOG);
+        JsonArray items = new JsonArray();
+        for (int i = 0; i < LOCKED_ITEMS; i++) {
+            JsonObject entry = new JsonObject();
+            entry.addProperty("id", ITEMS[i].toString());
+            JsonArray with = new JsonArray();
+            for (int s = 0; s < 8; s += 2) {
+                with.add("pack:stage_" + s);
+            }
+            entry.add("withStages", with);
+            items.add(entry);
+        }
+        JsonObject json = new JsonObject();
+        json.add("items", items);
+        ResourceLocation stage = id("pack", "stage_100");
+        book.replaceDatapack(Map.of(stage, StageDefinition.fromJson(stage, json)));
+        int[] locked = new int[1];
+        double nanos = medianNanos(() -> {
+            for (int i = 0; i < LOCKED_ITEMS; i++) {
+                if (book.isRestricted(ContentKind.ITEM, ITEMS[i], OWNED, Restriction.PICKUP)) {
+                    locked[0]++;
+                }
+            }
+        }) / LOCKED_ITEMS;
+        assertEquals(0, locked[0], "the player owns all five stages");
+        atMost("One lock check of an item that needs five stages", nanos, 2_000, "ns");
+    }
+
+    /**
+     * What a pack pays for a potion that has locks on its components, with the game's own item predicates. None of the
+     * ten matches and the player has none of their stages, so all of them are compared with the stack.
+     */
+    @Test
+    void lockCheckOnComponents() {
+        var json = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY).createSerializationContext(JsonOps.INSTANCE);
+        StageBook book = new StageBook(new FixedContentCatalog() {
+            @Override
+            public DataResult<Predicate<ItemStack>> itemVariant(String components) {
+                return ItemPredicate.CODEC.parse(json, JsonParser.parseString(components)).map(predicate -> predicate);
+            }
+        });
+        ResourceLocation potion = ResourceLocation.withDefaultNamespace("potion");
+        JsonArray items = new JsonArray();
+        for (String name : List.of("strength", "swiftness", "leaping", "healing", "harming", "poison", "regeneration",
+                "weakness", "luck", "turtle_master")) {
+            items.add(JsonParser.parseString("{\"id\": \"minecraft:potion\", \"components\": "
+                    + "{\"minecraft:potion_contents\": {\"potion\": \"minecraft:" + name + "\"}}}"));
+        }
+        JsonObject stage = new JsonObject();
+        stage.add("items", items);
+        ResourceLocation id = id("pack", "brewing");
+        book.replaceDatapack(Map.of(id, StageDefinition.fromJson(id, stage)));
+        assertEquals(10, book.variants(potion).size());
+        ItemStack locked = PotionContents.createItemStack(Items.POTION, Potions.STRENGTH);
+        assertTrue(book.isStackRestricted(potion, null, locked, OWNED, Restriction.PICKUP));
+
+        ItemStack water = PotionContents.createItemStack(Items.POTION, Potions.WATER);
+        int[] blocked = new int[1];
+        int checks = 1_000;
+        double nanos = medianNanos(() -> {
+            for (int i = 0; i < checks; i++) {
+                if (book.isStackRestricted(potion, null, water, OWNED, Restriction.PICKUP)) {
+                    blocked[0]++;
+                }
+            }
+        }) / checks;
+        assertEquals(0, blocked[0], "water is free");
+        atMost("One lock check of a potion with ten locks on components", nanos, 5_000, "ns");
     }
 
     /** One stage in four locks a whole mod, one a tag, and two list their items one by one. */
@@ -174,6 +260,60 @@ class PerformanceTest {
         // Half of the locked items, and the buckets of half of the fluids.
         assertEquals(LOCKED_ITEMS / 2 + STAGES * FLUIDS_PER_STAGE / 2, client.hidden(CATALOG).of(ContentKind.ITEM).size());
         atMost("What to hide after one stage change", millis, 25, "ms");
+    }
+
+    /**
+     * What Chapters itself adds to JEI's work on recipes, with 40 000 recipes of which 20 000 make a locked item. The
+     * viewer is a fake that answers at once, so JEI's own part is not in these numbers: the client runs measure it.
+     */
+    @Test
+    void recipesOfLockedItems() {
+        FakeViewer viewer = new FakeViewer();
+        for (int i = 0; i < ITEMS.length; i++) {
+            viewer.add("type_" + i % 50, ITEMS[i].toString(), ITEMS[(i + 1) % ITEMS.length].toString());
+        }
+        List<String> locks = Arrays.stream(ITEMS, 0, LOCKED_ITEMS).map(ResourceLocation::toString).toList();
+        long budget = 8_000_000L;
+        RecipeHider<String, String, FakeViewer.FakeRecipe> hider = new RecipeHider<>(viewer, budget, budget / 2, System::nanoTime);
+        double[] longest = new double[1];
+        long[] hideNanos = new long[15];
+        long[] showNanos = new long[15];
+        for (int i = 0; i < 2 * hideNanos.length; i++) {
+            int run = i % hideNanos.length;
+            hideNanos[run] = finish(hider, () -> hider.hide(locks), longest);
+            // The recipe before the first locked item makes it as a second output.
+            assertEquals(LOCKED_ITEMS + 1, viewer.hiddenCount());
+            if (i == hideNanos.length - 1) {
+                longest[0] = 0;
+            }
+            showNanos[run] = finish(hider, () -> hider.show(locks), longest);
+            assertEquals(0, viewer.hiddenCount());
+        }
+        assertEquals(0, viewer.lookups, "nobody should wait for thousands of lookups");
+        Arrays.sort(hideNanos);
+        Arrays.sort(showNanos);
+        atMost("Recipes of 20 000 locked items: hiding, all slices", hideNanos[hideNanos.length / 2] / 1e6, 500, "ms");
+        atMost("Recipes of 20 000 locked items: showing, all slices", showNanos[showNanos.length / 2] / 1e6, 500, "ms");
+        atMost("Recipes of 20 000 locked items: longest slice", longest[0] / 1e6, 100, "ms");
+
+        finish(hider, () -> hider.hide(locks), longest);
+        List<String> one = List.of(locks.getFirst());
+        double single = millis(() -> {
+            finish(hider, () -> hider.show(one), longest);
+            finish(hider, () -> hider.hide(one), longest);
+        });
+        atMost("One item unlocked and locked again, 20 000 others locked", single, 10, "ms");
+    }
+
+    private static long finish(RecipeHider<?, ?, ?> hider, Runnable change, double[] longest) {
+        long start = System.nanoTime();
+        change.run();
+        while (hider.isBusy()) {
+            long slice = System.nanoTime();
+            hider.runSlice();
+            longest[0] = Math.max(longest[0], System.nanoTime() - slice);
+        }
+        return System.nanoTime() - start;
     }
 
     @Test

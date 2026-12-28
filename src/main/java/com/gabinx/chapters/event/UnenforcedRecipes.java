@@ -5,6 +5,7 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.stage.LockResolver;
+import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -17,9 +18,11 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Locked recipes that a machine of another mod makes anyway, because nothing in Chapters stands in its way. Counted by
@@ -43,7 +46,8 @@ public final class UnenforcedRecipes {
         }
     }
 
-    private static Map<String, Open> found = Map.of();
+    private static final ServerState.Part<AtomicReference<Map<String, Open>>> FOUND =
+            ServerState.part(() -> new AtomicReference<>(Map.of()));
 
     private UnenforcedRecipes() {
     }
@@ -60,13 +64,20 @@ public final class UnenforcedRecipes {
         }
     }
 
-    static void forgetServer() {
-        found = Map.of();
-    }
-
     /** By recipe type, sorted. */
     public static Map<String, Open> found() {
-        return found;
+        return FOUND.get().get();
+    }
+
+    /** For {@code /chapters problems}. */
+    public static List<String> lines() {
+        return found().entrySet().stream().map(type -> line(type.getKey(), type.getValue())).toList();
+    }
+
+    private static String line(String type, Open count) {
+        return type + ": " + count.listed() + " listed by a stage, " + count.outputs() + " with a locked output. Machines"
+                + " that use this recipe type make them for everybody. Lock the machine, or set preventStationCraft to"
+                + " false on these entries if that is fine";
     }
 
     private static void count(MinecraftServer server) {
@@ -83,14 +94,10 @@ public final class UnenforcedRecipes {
                 }
             }
         }
-        if (!open.equals(found)) {
-            open.forEach((type, count) -> Chapters.LOGGER.warn(
-                    "Locked recipes not enforced in {}: {} listed by a stage, {} with a locked output. Machines that use this"
-                            + " recipe type make them for everybody. Lock the machine, or set preventStationCraft to false"
-                            + " on these entries if that is fine",
-                    type, count.listed(), count.outputs()));
+        if (!open.equals(found())) {
+            open.forEach((type, count) -> Chapters.LOGGER.warn("Locked recipes not enforced in {}", line(type, count)));
         }
-        found = Collections.unmodifiableMap(open);
+        FOUND.get().set(Collections.unmodifiableMap(open));
     }
 
     private static boolean isOutputLocked(RecipeHolder<?> recipe, HolderLookup.Provider registries) {
@@ -102,7 +109,7 @@ public final class UnenforcedRecipes {
             return false;
         }
         return result != null && !result.isEmpty() && LockResolver.isItemRestricted(
-                result.getItem(), Set.of(), Restriction.STATION);
+                result, Set.of(), Restriction.STATION);
     }
 
     private static String typeOf(RecipeHolder<?> recipe) {

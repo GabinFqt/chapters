@@ -1,6 +1,7 @@
 package com.gabinx.chapters.compat.ftb;
 
 import com.gabinx.chapters.logic.ParsedStageCache;
+import com.gabinx.chapters.stage.ServerState;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
 import dev.ftb.mods.ftbteams.api.event.TeamEvent;
@@ -17,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Direct FTB Teams interactions. This class only loads when {@code ftbteams}
@@ -31,19 +33,25 @@ import java.util.UUID;
  * {@code HashSet} before mutating, and by detecting reads that hit the shared default via identity comparison.
  */
 final class FtbTeamsBridge {
-    private static final ParsedStageCache<UUID> PARSED_STAGES = new ParsedStageCache<>();
+    private static final ServerState.Part<ParsedStageCache<UUID>> PARSED_STAGES = ServerState.part(ParsedStageCache::new);
+
+    /** The team whose stages this class is writing, until {@link #isOwnWrite} has been asked. */
+    private static final ServerState.Part<AtomicReference<Team>> WRITING = ServerState.part(AtomicReference::new);
 
     private FtbTeamsBridge() {
     }
 
-    /** The stages of this team may have changed in a way that its set does not show. */
-    static void forgetParsed(Team team) {
-        PARSED_STAGES.invalidate(team.getId());
+    /**
+     * Whether the change that is being announced was made here, where the rules for stages have been followed. A party
+     * also gets what its new member already had. Asked once: a listener that hears of the same change may write too.
+     */
+    static boolean isOwnWrite(Team team) {
+        return WRITING.get().compareAndSet(team, null);
     }
 
-    /** The world is closing: its teams and their sets go with it. */
-    static void forgetAllParsed() {
-        PARSED_STAGES.clear();
+    /** The stages of this team may have changed in a way that its set does not show. */
+    static void forgetParsed(Team team) {
+        PARSED_STAGES.get().invalidate(team.getId());
     }
 
     static boolean hasTeam(ServerPlayer player) {
@@ -79,7 +87,7 @@ final class FtbTeamsBridge {
         if (team == null) {
             return null;
         }
-        return PARSED_STAGES.get(team.getId(), safeReadStages(team));
+        return PARSED_STAGES.get().get(team.getId(), safeReadStages(team));
     }
 
     /** Same as {@link #cachedStages(ServerPlayer)} for a player who may be offline. */
@@ -89,7 +97,7 @@ final class FtbTeamsBridge {
             return null;
         }
         Team team = FTBTeamsAPI.api().getManager().getTeamForPlayerID(playerId).orElse(null);
-        return team == null ? null : PARSED_STAGES.get(team.getId(), safeReadStages(team));
+        return team == null ? null : PARSED_STAGES.get().get(team.getId(), safeReadStages(team));
     }
 
     /**
@@ -150,6 +158,11 @@ final class FtbTeamsBridge {
         return addStage(teamById(teamId), stage);
     }
 
+    static Set<ResourceLocation> stagesOf(UUID teamId) {
+        Team team = teamById(teamId);
+        return team == null ? Set.of() : PARSED_STAGES.get().get(team.getId(), safeReadStages(team));
+    }
+
     @Nullable
     static Set<UUID> members(UUID teamId) {
         Team team = teamById(teamId);
@@ -203,7 +216,20 @@ final class FtbTeamsBridge {
         }
         team.setProperty(TeamProperties.TEAM_STAGES, new HashSet<>(shared));
         shared.clear();
-        // TeamStagesHelper still sends the shared set to the clients after this event, so send the right one later.
+        sendLater(team);
+    }
+
+    /** Takes stages out that another mod has just written. Call it while that change is being announced. */
+    static void takeOut(Team team, Set<ResourceLocation> stages) {
+        Set<String> next = isolatedCopy(team);
+        stages.forEach(stage -> next.remove(stage.toString()));
+        team.setProperty(TeamProperties.TEAM_STAGES, next);
+        forgetParsed(team);
+        sendLater(team);
+    }
+
+    /** {@code TeamStagesHelper} still sends the set it wrote to the clients after its event: this sends the right one. */
+    private static void sendLater(Team team) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server != null) {
             server.tell(new TickTask(server.getTickCount(), () -> team.syncOnePropertyToTeam(
@@ -234,6 +260,7 @@ final class FtbTeamsBridge {
     private static void commitStages(Team team, Set<String> next) {
         TeamPropertyCollection old = team.getProperties().copy();
         team.setProperty(TeamProperties.TEAM_STAGES, next);
+        WRITING.get().set(team);
         TeamEvent.PROPERTIES_CHANGED.invoker().accept(new TeamPropertiesChangedEvent(team, old));
         team.syncOnePropertyToTeam(TeamProperties.TEAM_STAGES, next);
     }

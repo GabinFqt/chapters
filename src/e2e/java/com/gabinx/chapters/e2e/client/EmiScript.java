@@ -71,6 +71,7 @@ final class EmiScript {
         settle();
         check("emi.rejoin.1", () -> EmiProbes.itemVisible(Items.PRISMARINE_SHARD), "an owned item should stay visible");
         check("emi.rejoin.2", EmiScript::planksHidden, "locked planks should stay hidden");
+        ViewerTiming.build("emi", EmiProbes::itemVisible, EmiProbes::ready, Items.BIRCH_PLANKS);
 
         // The way back when EMI's fields change: EMI's own plugin API and one reload per change.
         markLoad();

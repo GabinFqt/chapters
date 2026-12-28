@@ -70,6 +70,11 @@ public final class EffectiveStages {
         return ownership.publishesChanges(player);
     }
 
+    /** See {@link StageOwnership#sharesStages}. */
+    public static boolean sharesStages(ServerPlayer player, UUID playerId) {
+        return ownership.sharesStages(player, playerId);
+    }
+
     /** Whether the player's stages are those of a party, so a change reaches its other members. */
     public static boolean isSharedWithParty(ServerPlayer player) {
         return ownership.isSharedWithParty(player);

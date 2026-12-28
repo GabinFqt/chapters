@@ -11,31 +11,61 @@ import dev.emi.emi.search.EmiSearch;
 import net.minecraft.client.Minecraft;
 
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * The only place that touches EMI outside its public API. EMI's API can hide content while EMI reloads and has
- * nothing to do it later, but the lists it draws from are public static fields. Same names from EMI 1.1.13 to
- * 1.1.24. If one goes away, a {@link LinkageError} leaves this class and {@link ChaptersEmiView} falls back
- * to EMI reloads.
+ * The only place that touches EMI outside its public API. EMI's API can hide content while EMI reloads
+ * ({@code EmiRegistry.removeEmiStacks}, {@code removeRecipes}) and has nothing to do it later. The lists it draws from
+ * are public static fields, with the same names from EMI 1.1.13 to 1.1.24.
+ * <p>
+ * {@link #missing} looks for each of them once, before the first use, so that a later EMI without one of them makes
+ * {@link ChaptersEmiView} use EMI reloads from the start. {@link #reload} needs none of them.
  * <p>
  * EMI writes these fields from its own threads. A compare-and-set makes sure we never put back a list that EMI has
  * replaced in the meantime.
  */
 final class EmiInternals {
-    private static final VarHandle INDEX = staticField(EmiStackList.class, "stacks", List.class);
-    private static final VarHandle RECIPES = staticField(EmiRecipes.class, "manager", EmiRecipeManager.class);
+    private static final List<String> MISSING = new ArrayList<>();
+
+    private static final VarHandle INDEX = field(EmiStackList.class, "stacks", List.class);
+    private static final VarHandle RECIPES = field(EmiRecipes.class, "manager", EmiRecipeManager.class);
+
+    static {
+        field(EmiRecipes.class, "byWorkstation", Map.class);
+        method(EmiStackList.class, "bakeFiltered", void.class);
+        method(EmiSearch.class, "update", void.class);
+        method(EmiScreenManager.class, "repopulatePanels", void.class, SidebarType.class);
+        method(EmiScreenManager.class, "forceRecalculate", void.class);
+        method(EmiReloadManager.class, "isLoaded", boolean.class);
+    }
 
     private EmiInternals() {
     }
 
-    private static VarHandle staticField(Class<?> owner, String name, Class<?> type) {
+    /** What this EMI does not have. Nothing below may be called, except {@link #reload}, unless this is empty. */
+    static List<String> missing() {
+        return List.copyOf(MISSING);
+    }
+
+    private static VarHandle field(Class<?> owner, String name, Class<?> type) {
         try {
             return MethodHandles.lookup().findStaticVarHandle(owner, name, type);
-        } catch (ReflectiveOperationException e) {
-            throw new NoSuchFieldError(owner.getName() + "." + name + ": " + e);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            MISSING.add(owner.getSimpleName() + "." + name);
+            return null;
+        }
+    }
+
+    private static void method(Class<?> owner, String name, Class<?> result, Class<?>... parameters) {
+        try {
+            MethodHandles.lookup().findStatic(owner, name, MethodType.methodType(result, parameters));
+        } catch (ReflectiveOperationException | LinkageError e) {
+            MISSING.add(owner.getSimpleName() + "." + name + "()");
         }
     }
 

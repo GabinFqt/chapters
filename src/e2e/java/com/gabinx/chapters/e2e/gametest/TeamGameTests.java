@@ -28,6 +28,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -355,6 +356,29 @@ public class TeamGameTests {
         } finally {
             ChaptersConfig.SYNC_WITH_FTB_TEAMS.set(true);
         }
+        helper.succeed();
+    }
+
+    /** What the lock throws out of A's inventory is kept for A, and for those who share A's stages. */
+    @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
+    public static void droppedByLock_isForTheWholeParty(GameTestHelper helper) {
+        Party party = party(helper);
+        ServerPlayer a = party.a.player();
+        ServerPlayer b = party.b.player();
+        ServerPlayer stranger = solo(helper).player();
+        E2eSupport.give(a, Items.PRISMARINE_SHARD, 4);
+        E2eSupport.settle(a);
+        ItemEntity dropped = helper.getLevel().getEntitiesOfClass(
+                ItemEntity.class, a.getBoundingBox().inflate(3), entity -> entity.getItem().is(Items.PRISMARINE_SHARD)).getFirst();
+        E2eSupport.grant(a, E2eStages.FULL_PRISMARINE);
+        E2eSupport.grant(stranger, E2eStages.FULL_PRISMARINE);
+        dropped.playerTouch(b);
+        helper.assertTrue(dropped.isAlive(), "a team mate should wait for the pickup delay like anybody");
+        dropped.setPickUpDelay(0);
+        dropped.playerTouch(stranger);
+        helper.assertTrue(dropped.isAlive(), "a player of another team should not take it");
+        dropped.playerTouch(b);
+        helper.assertTrue(E2eSupport.count(b, Items.PRISMARINE_SHARD) == 4, "a team mate should be able to take it");
         helper.succeed();
     }
 

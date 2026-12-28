@@ -1,6 +1,7 @@
 package com.gabinx.chapters.compat;
 
 import com.gabinx.chapters.compat.emi.ChaptersEmiView;
+import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
 import com.gabinx.chapters.stage.ClientStageCache;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -19,6 +20,8 @@ public final class RecipeViewerClientHooks {
         NeoForge.EVENT_BUS.addListener(RecipeViewerClientHooks::onLoggingOut);
         if (ModList.get().isLoaded("emi")) {
             NeoForge.EVENT_BUS.addListener(ChaptersEmiView::onClientTick);
+        } else if (ModList.get().isLoaded("jei")) {
+            NeoForge.EVENT_BUS.addListener(ChaptersJeiModPlugin::onClientTick);
         }
     }
 

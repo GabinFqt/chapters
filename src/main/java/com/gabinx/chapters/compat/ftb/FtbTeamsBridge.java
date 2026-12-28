@@ -56,6 +56,11 @@ final class FtbTeamsBridge {
         return team != null && team.isPartyTeam();
     }
 
+    static boolean isTeamMate(ServerPlayer player, UUID other) {
+        Team team = teamOf(player);
+        return team != null && team.getMembers().contains(other);
+    }
+
     @Nullable
     static Team teamOf(ServerPlayer player) {
         if (!FTBTeamsAPI.api().isManagerLoaded()) {

@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -26,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** Whatever happened to the client's copy, the answer is the right index or nothing, and nothing asks the server. */
 class LockIndexCacheTest {
@@ -92,6 +96,30 @@ class LockIndexCacheTest {
         LockIndexCache cache = new LockIndexCache(file);
         cache.save(locks("a:one"));
         assertEquals(Optional.empty(), cache.load(locks("a:one").hash()));
+    }
+
+    /** A zip that cannot be written stands in for a read-only disk: the copy is good, only its date cannot change. */
+    @Test
+    void copyOnAReadOnlyDisk_isStillUsed() throws IOException {
+        EncodedLockIndex index = locks("a:one");
+        Path zip = directory.resolve("disk.zip");
+        try (FileSystem disk = FileSystems.newFileSystem(zip, Map.of("create", "true"))) {
+            Files.write(disk.getPath("/" + index.hash() + ".bin"), index.bytes());
+        }
+        assumeTrue(zip.toFile().setReadOnly() && !Files.isWritable(zip), "root can write anything");
+        try (FileSystem disk = FileSystems.newFileSystem(zip, Map.of())) {
+            assertTrue(disk.isReadOnly());
+            assertEquals(index.index(), new LockIndexCache(disk.getPath("/")).load(index.hash()).orElseThrow().index());
+        }
+    }
+
+    @Test
+    void failedSave_leavesNoFileBehind() throws IOException {
+        EncodedLockIndex index = locks("a:one");
+        // A folder with something in it cannot be replaced by the finished file.
+        Files.createDirectories(directory.resolve(index.hash() + ".bin").resolve("in the way"));
+        new LockIndexCache(directory).save(index);
+        assertEquals(index.hash() + ".bin", onlyFile().getFileName().toString());
     }
 
     @Test

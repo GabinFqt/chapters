@@ -125,6 +125,19 @@ class EmiFilterTest {
         assertEquals(List.of(diamond, stick), EmiRecipes.byWorkstation.getOrDefault(CRAFTING_TABLE, List.of()));
     }
 
+    /** Fails with the first EMI version that Chapters would have to reload at each stage change. */
+    @Test
+    void thisEmiHasEverythingTheFilterNeeds() {
+        assertEquals(List.of(), EmiInternals.missing());
+    }
+
+    @Test
+    void aListWithNothingHiddenInItIsNotCopied() {
+        List<EmiStack> all = List.of(STICK, CRAFTING_TABLE);
+        lockItem("minecraft:diamond");
+        assertSame(all, hidden.visibleStacks(all));
+    }
+
     @Test
     void aListThatEmiReplacedIsNotOverwritten() {
         List<EmiStack> old = List.of(DIAMOND, STICK);

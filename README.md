@@ -25,6 +25,8 @@ This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 
 
 You can soften a lock (keep it visible in JEI and EMI, or let the player hold the item). See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
 
+The server and every client need the same version of Chapters, on NeoForge 21.1.264 or later.
+
 Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) works if you do not want scripts. JEI, EMI, FTB Quests, FTB Teams, and Mekanism are optional.
 
 ## Example
@@ -94,7 +96,7 @@ Depend on the jar from Modrinth Maven (`https://api.modrinth.com/maven`): `maven
 
 ### Development
 
-Requirements: Java 21, NeoForge 21.1.x.
+Requirements: Java 21, NeoForge 21.1.264 or later.
 
 ```bash
 ./gradlew build
@@ -108,7 +110,7 @@ No mixin may stop the game. An injector captures no local variable and is not re
 
 ### Releases
 
-Tag this branch `v1.0`, `v1.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v1.*` tag runs GitHub Actions: first every job of `build.yml` (unit tests, GameTests, client harness), then, only if they all pass, the GitHub Release, Modrinth and CurseForge via `publishMods`. Use `v2.*` only on branch `26`.
+Tag this branch `v1.0`, `v1.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v1.*` tag runs GitHub Actions. A tag that differs from `mod_version` stops there. Then come every job of `build.yml` (unit tests, GameTests, client harness), and, only if they all pass, the GitHub Release, Modrinth and CurseForge via `publishMods`. Use `v2.*` only on branch `26`.
 
 Publishing uses the [`mod-publish-plugin`](https://modmuss50.github.io/mod-publish-plugin/).
 
@@ -137,6 +139,7 @@ Platforms with an empty project id are skipped.
 ./gradlew runClientE2eEmiJei
 ./gradlew runClientE2eMek
 ./gradlew runClientE2eMekEmi
+./scripts/dedicated-e2e.sh
 ```
 
 `runGameTestServer` is headless. It checks pickup, drops, crafting, fluids, the End, respawn, and `/reload`. Success is the log line `All N required tests passed`. CI also checks that N equals `EXPECTED_GAMETESTS` in `.github/workflows/build.yml`, so bump that value whenever you add or remove a GameTest.
@@ -145,13 +148,15 @@ Platforms with an empty project id are skipped.
 
 `runMekanismGameTestServer` starts Chapters with Mekanism, on the stages and tests of `src/e2emek`. It moves chemicals the way a player does (machine slots, Gauge Dropper), and checks the lock index and what Chapters expects of Mekanism's JEI and EMI ingredients. Its count is `EXPECTED_MEK_GAMETESTS`.
 
-`runClientE2e` opens a flat creative world and checks JEI, the recipe-viewer log lines, respawn, and rejoin. It writes `run-e2e/e2e-report.md`. It needs a display. GitHub Actions runs it under `xvfb`.
+`runClientE2e` opens a flat creative world and checks JEI, the recipe-viewer log lines, respawn, and rejoin. It writes `run-e2e/e2e-report.md`, with the time JEI takes to hide and show every vanilla item (`timing` rows, never a failure). It needs a display. GitHub Actions runs it under `xvfb`.
 
 `runClientE2eEmi` (EMI, no JEI) and `runClientE2eEmiJei` (both) do the same for EMI, with a shorter list of checks. Their reports are in `run-e2e-emi/` and `run-e2e-emi-jei/`.
 
 `runClientE2eMek` (JEI) and `runClientE2eMekEmi` (EMI) check that a locked Mekanism chemical and its recipes are hidden, and come back with the stage. Their reports are in `run-e2e-mek/` and `run-e2e-mek-emi/`.
 
-LAN with a second player and a dedicated server stay manual.
+`scripts/dedicated-e2e.sh` starts a dedicated server with the locks of `src/e2e/dedicated/first`, then a client that joins it over the network. The client checks the first login, a stage granted from the server console, a login that sends only the hash of the lock list, a damaged copy of that list, a second server with other locks at the same address, and the refusal of another version of Chapters. The report is `run-e2e-dedicated/e2e-report.md`. It needs a display. With `--server-only` it opens no window and only checks that both servers start, load their locks and listen.
+
+LAN with a second player stays manual.
 
 #### Pictures for the store pages
 

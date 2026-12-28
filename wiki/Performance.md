@@ -42,7 +42,7 @@ Run it yourself with `./gradlew test --tests '*PerformanceTest'`. The table is w
 
 ## What is not measured here
 
-- **JEI's and EMI's own time** to hide or show the ingredients and recipes they are given. On a large pack it is longer than everything Chapters does before it.
+- **JEI's and EMI's own time** to hide or show the ingredients and recipes they are given. On a large pack it is longer than everything Chapters does before it. The client tests time it on every push, for all vanilla items at once: open a run of the **Build** workflow on GitHub, download `client-e2e` (JEI) or `run-e2e-emi` (EMI), and read the `timing` rows of `e2e-report.md`. The same lines are in the log of the job. That machine has no graphics card and few mods, so compare runs with each other, not with your pack. JEI hides items at once and looks their recipes up in slices of 8 ms per client tick.
 - **The first run after the game starts.** Java is slower until it has run the code a few times. In a larger test pack, the first search for what to hide took about 10 ms, and the next ones 3 to 5 ms.
 - **What surrounds a check in the game**: finding the player's team in FTB Teams, reading the slots, finding the owner of a furnace, and the time that Minecraft and other mods take in the same action. The inventory check above is the decision alone.
 - **The network itself.** The size is before Minecraft compresses it.

@@ -11,6 +11,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.material.Fluid;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -93,14 +94,20 @@ final class HiddenEmiContent {
         return without(all, this::hides);
     }
 
-    /** The same list when nothing is hidden, so the usual case copies nothing. */
+    /** The same list when nothing in it is hidden, so the usual case copies nothing. */
     private static <T> List<T> without(List<T> all, Predicate<T> hidden) {
-        List<T> kept = new ArrayList<>(all.size());
+        List<T> kept = null;
+        int seen = 0;
         for (T entry : all) {
-            if (!hidden.test(entry)) {
+            boolean hide = hidden.test(entry);
+            if (hide && kept == null) {
+                kept = new ArrayList<>(all.size());
+                kept.addAll(all.subList(0, seen));
+            } else if (!hide && kept != null) {
                 kept.add(entry);
             }
+            seen++;
         }
-        return kept.size() == all.size() ? all : List.copyOf(kept);
+        return kept == null ? all : Collections.unmodifiableList(kept);
     }
 }

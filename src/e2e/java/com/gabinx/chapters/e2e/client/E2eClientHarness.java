@@ -47,7 +47,8 @@ import java.util.regex.Pattern;
 
 /**
  * Drives a fresh creative world through the JEI rows of the flags protocol, through {@link EmiScript} when EMI is
- * installed, or through {@link ChemicalScript} when Mekanism is, and writes {@code e2e-report.md}. The process exits 0 only when every row passes.
+ * installed, or through {@link ChemicalScript} when Mekanism is. With a server to join it runs {@link DedicatedScript}
+ * instead, without a world of its own. Writes {@code e2e-report.md}. The process exits 0 only when every row passes.
  */
 public final class E2eClientHarness {
     private static final String WORLD_NAME = "flags-e2e";
@@ -128,6 +129,16 @@ public final class E2eClientHarness {
 
     private static void boot(Minecraft minecraft) {
         bootTicks++;
+        if (DedicatedScript.wanted()) {
+            if (minecraft.isGameLoadFinished() && minecraft.getOverlay() == null) {
+                inWorld = true;
+                DedicatedScript.build();
+            } else if (bootTicks > 3600) {
+                row("0.boot", false, "timed out waiting for the title screen");
+                finish();
+            }
+            return;
+        }
         if (!createOpened) {
             createOpened = true;
             deleteWorld(minecraft);
@@ -507,6 +518,7 @@ public final class E2eClientHarness {
         settle();
         check("11I.9", () -> JeiProbes.itemVisible(Items.BIRCH_PLANKS) && !JeiProbes.itemVisible(Items.WHITE_WOOL),
                 "planks stay visible when only the big stage is removed");
+        ViewerTiming.build("jei", JeiProbes::itemVisible, () -> !ChaptersJeiModPlugin.hasPendingOutputs(), Items.WHITE_WOOL);
     }
 
     private static void buildPerfScript() {
@@ -573,7 +585,7 @@ public final class E2eClientHarness {
         return ms == null ? -1 : Double.parseDouble(ms);
     }
 
-    private static net.minecraft.resources.ResourceLocation id(String namespace, String path) {
+    static net.minecraft.resources.ResourceLocation id(String namespace, String path) {
         return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(namespace, path);
     }
 
@@ -671,11 +683,7 @@ public final class E2eClientHarness {
             Minecraft minecraft = Minecraft.getInstance();
             return minecraft.player == null && minecraft.screen instanceof TitleScreen;
         }, 600, "should reach the title screen"));
-        check(id + "-forgot", () -> ClientStageCache.snapshot().isEmpty()
-                        && ClientStageIndices.stages(ContentKind.ITEM).isEmpty()
-                        && ClientStageIndices.stages(ContentKind.ITEM, Restriction.USE).isEmpty()
-                        && ClientStageIndices.stages(ContentKind.FLUID).isEmpty(),
-                "the client should forget the stages and locks of the world it left");
+        checkForgot(id);
         STEPS.add(minecraft -> {
             minecraft.tell(() -> minecraft.createWorldOpenFlows().openWorld(worldFolder, () -> {
                 row(id, false, "could not reopen " + worldFolder);
@@ -690,7 +698,15 @@ public final class E2eClientHarness {
                 "a single-player world hands the index over and should write no copy of it");
     }
 
-    private static void quitToTitle(Minecraft minecraft) {
+    static void checkForgot(String id) {
+        check(id + "-forgot", () -> ClientStageCache.snapshot().isEmpty()
+                        && ClientStageIndices.stages(ContentKind.ITEM).isEmpty()
+                        && ClientStageIndices.stages(ContentKind.ITEM, Restriction.USE).isEmpty()
+                        && ClientStageIndices.stages(ContentKind.FLUID).isEmpty(),
+                "the client should forget the stages and locks of the world it left");
+    }
+
+    static void quitToTitle(Minecraft minecraft) {
         if (minecraft.level != null) {
             minecraft.level.disconnect();
         }
@@ -711,7 +727,7 @@ public final class E2eClientHarness {
                 && !(minecraft.screen instanceof DeathScreen);
     }
 
-    private static boolean settledInWorld() {
+    static boolean settledInWorld() {
         Minecraft minecraft = Minecraft.getInstance();
         return minecraft.player != null && minecraft.player.isAlive() && minecraft.level != null && minecraft.screen == null && viewerReady();
     }
@@ -785,14 +801,18 @@ public final class E2eClientHarness {
     }
 
     static void until(String id, BooleanSupplier condition, String why) {
-        STEPS.add(new Until(id, condition, 3600, why));
+        until(id, condition, 3600, why);
+    }
+
+    static void until(String id, BooleanSupplier condition, int ticks, String why) {
+        STEPS.add(new Until(id, condition, ticks, why));
     }
 
     static void settle() {
         STEPS.add(new Wait(20));
     }
 
-    private static void mark() {
+    static void mark() {
         STEPS.add(minecraft -> {
             LogTap.mark();
             return true;
@@ -872,7 +892,7 @@ public final class E2eClientHarness {
         return null;
     }
 
-    private static void row(String id, boolean pass, String detail) {
+    static void row(String id, boolean pass, String detail) {
         if (!pass) {
             failed = true;
         }

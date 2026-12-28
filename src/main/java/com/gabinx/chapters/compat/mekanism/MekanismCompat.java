@@ -1,7 +1,7 @@
 package com.gabinx.chapters.compat.mekanism;
 
 import com.gabinx.chapters.logic.ChemicalCatalog;
-import com.gabinx.chapters.logic.RegistryContentCatalog;
+import com.gabinx.chapters.stage.RegistryContentCatalog;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.fml.ModList;
 

@@ -36,6 +36,10 @@ final class CraftRefund {
         pending = new CraftRefund(grid);
     }
 
+    static void forgetServer() {
+        pending = null;
+    }
+
     static void settle() {
         CraftRefund refund = pending;
         if (refund != null) {

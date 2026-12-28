@@ -126,7 +126,7 @@ public final class InventoryAuditor {
 
     /**
      * The player did not choose to throw this, and may not be allowed to pick it up again for hours. So the stack waits:
-     * no despawn, no fire or lava, and nobody else picks it up. All of it is state that the game already checks, so a
+     * no despawn, no fire or lava, and nobody outside their team picks it up (see {@link PickupHandler}). All of it is state that the game already checks, so a
      * waiting stack costs nothing more than any other. The limit is for whatever gives a locked item again and again.
      */
     private static void keepForOwner(ServerPlayer player, ItemEntity entity) {

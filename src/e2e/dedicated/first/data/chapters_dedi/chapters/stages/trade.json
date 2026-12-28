@@ -1,0 +1,15 @@
+{
+  "items": [
+    "minecraft:emerald",
+    "#minecraft:planks"
+  ],
+  "fluids": [
+    "minecraft:lava"
+  ],
+  "recipes": [
+    "minecraft:spyglass"
+  ],
+  "dimensions": [
+    "minecraft:the_end"
+  ]
+}

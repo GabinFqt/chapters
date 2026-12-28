@@ -3,7 +3,7 @@
 ## Nothing is locked
 
 - Search `logs/latest.log` for `Stage definitions:` and `Skipped stage file`. A wrong id, an empty tag or a bad flag is listed there with its stage. See [[Stages-datapack]].
-- The Chapters jar is in `mods` on the server. For multiplayer JEI, the client needs it too. **1.x** for Minecraft 1.21, **2.x** for Minecraft 26.
+- The Chapters jar is in `mods` on the server and on every client. **1.x** for Minecraft 1.21, **2.x** for Minecraft 26.
 - KubeJS: the script is in `kubejs/server_scripts/`, and the log shows no script error. See [[KubeJS]].
 - A `defineStage` inside `ServerEvents.loaded` only runs when the server starts. Restart, or take it out of the event and run `/reload`. Then `/chapters check <player> <stage>`.
 - Datapack: the pack is enabled, `/reload` succeeded, and the file is `data/<namespace>/chapters/stages/<name>.json`. The stage id is `<namespace>:<name>`.
@@ -42,7 +42,15 @@ A KubeJS `defineStage` with the same id as a datapack file **replaces** the JSON
 
 - `hideInJei: false` leaves it visible. Pickup, crafting, or the inventory drop can still be on.
 - Gaining a stage that lists the content shows it in JEI and opens the gameplay together.
-- Client and server jars differ, or a sync was missed: reconnect, or `/chapters add` then `remove` once. See [[Limits]].
+- A sync was missed: reconnect, or `/chapters add` then `remove` once. See [[Limits]].
+
+## A player cannot join: Chapters is missing or has another version
+
+Chapters must be on the server and on every client, in the same version. NeoForge refuses the connection otherwise. This is also what a player sees who has Chapters and joins a server without it.
+
+## A dropped item is gone
+
+What a lock throws out of the inventory stays on the ground where the player stood, without despawning, until the player or a member of their FTB team can pick it up. It is gone if a hopper or a machine collected it, or if it fell into the void. Before you take a stage away from a player, or lock something new on a running server, tell players to put those items in a chest. See [[Limits]].
 
 ## `/give` keeps a locked item
 
@@ -83,7 +91,7 @@ If the player is already inside and also locked out of the Overworld, Chapters d
 
 ## JEI is stale
 
-Reconnect. Keep the same Chapters line on client and server. Toggle `/chapters add` and `remove` once after a big edit. `hideInJei: false` is a visibility choice, not a full unlock.
+Reconnect. Keep the same Chapters version on client and server. Toggle `/chapters add` and `remove` once after a big edit. `hideInJei: false` is a visibility choice, not a full unlock.
 
 ## Client crash with KubeJS (Better Advanced Tooltips)
 

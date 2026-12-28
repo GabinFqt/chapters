@@ -15,7 +15,7 @@
   "commands.chapters.reload.problems": "Reloaded. Stages: %s. Problems: %s, listed in the server log.",
   "commands.chapters.reload.kept": "Skipped the broken file %s. Its stage keeps the previous definition.",
   "commands.chapters.reload.skipped": "Skipped the broken file %s. What it locks is open.",
-  "commands.chapters.reload.failed": "The reload failed and nothing changed. The reason is in the server log.",
+  "commands.chapters.reload.failed": "The reload failed, and the datapack stages are the same as before. The reason is in the server log.",
   "chapters.problems.file": "[Chapters] The stage file %s is broken, so what it locks is open. The server log says why. Fix it, then run /chapters reload.",
   "chapters.problems.lock": "[Chapters] A lock is not enforced, probably because of another mod: %s",
   "chapters.problems.more": "[Chapters] Problems not shown here: %s. Search the server log for 'Skipped stage file' and 'Lock not enforced'.",

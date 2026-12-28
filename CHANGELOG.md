@@ -22,7 +22,7 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Measured at every build**: the wiki has a new page, [Performance](https://github.com/GabinFqt/chapters/wiki/Performance), with the numbers for 20 000 locked items. The build fails when one of them gets out of hand.
 
 ## Safer
-- **Thrown items**: an item that a lock throws out no longer despawns or burns, and only its owner can pick it up.
+- **Thrown items**: an item that a lock throws out no longer despawns or burns, and only its owner or a member of their FTB team can pick it up.
 - **Crafting grids of other mods**: when Chapters takes a locked output back, the ingredients return to the grid.
 - **Broken files**: operators are told in chat at login when a stage file is broken or a lock is not enforced. New option `strictLoading`, off by default, refuses to start the server instead.
 - **`/chapters reload`** reports what really happened: a failed reload, each broken file, the number of stages and problems.
@@ -30,8 +30,12 @@ Client and server need this same version: the lock list is sent in a new way.
 
 ## Fixes
 - **Locked dimension**: a player sent back to the Overworld spawn no longer lands inside a block.
+- **EMI**: if a later EMI version drops something Chapters needs, Chapters now sees it when the game starts, says so once in the log, and reloads EMI at each stage change. Before, that way back failed too.
+- **Changing worlds**: nothing of a single-player world, such as its stages, stays in memory for the next one.
 - **Other mods**: another mod that changes the same game code no longer crashes the game because of Chapters. Only that lock is lost, and the log names it (`Lock not enforced`).
 - **Tanks**: a tank that fails in the middle of a transfer no longer leaves pipes judged against the player who used it.
+- **For mods**: `StageDefinition`, the internal type that `ChaptersAPI.getDefinition` returns, is in another package. A mod that calls this method must be compiled again.
+- **Lock list copy**: a client whose game folder is on a read-only disk uses its copy of the lock list instead of downloading it at every login, and a failed save no longer leaves a file behind.
 - **Changing servers**: the client forgets stages and locks when it leaves a server.
 
 ---

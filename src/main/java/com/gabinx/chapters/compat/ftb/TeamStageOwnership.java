@@ -85,6 +85,11 @@ final class TeamStageOwnership extends PlayerStageOwnership {
     }
 
     @Override
+    public boolean sharesStages(ServerPlayer player, UUID playerId) {
+        return super.sharesStages(player, playerId) || isOn() && FtbTeamsBridge.isTeamMate(player, playerId);
+    }
+
+    @Override
     public boolean isSharedWithParty(ServerPlayer player) {
         return isOn() && FtbTeamsBridge.isInParty(player);
     }

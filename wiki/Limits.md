@@ -10,7 +10,7 @@ The crafting grid of another mod can show a locked result and let the player tak
 
 ## Vanilla stations
 
-On **1.21**, the same locks also apply to these blocks. On **26**, they all still craft.
+The same locks also apply to these blocks, on **1.21** and on **26** (from 1.8 and 2.8).
 
 | Block | Whose stages count |
 | --- | --- |
@@ -53,12 +53,6 @@ A locked item cannot be used, worn, or used to hit or break, from the first clic
 
 An item that reaches the inventory without a pickup or a click (`/give`, a quest reward, an armor stand, a respawn with `keepInventory`, a login) can stay there for up to a second. The player cannot use it, pay a villager with it, or fill a crafting grid with it in the meantime, whether from the recipe book or with the "+" button of JEI or EMI. The recipe transfer of another recipe viewer is not covered.
 
-### Items the lock throws out
-
-They wait on the ground for their owner. They do not despawn, fire, lava and explosions do not destroy them, and no other player can pick them up, not even one who has the stage. The owner can take them back once the item is unlocked.
-
-They can still be lost: a hopper or a machine can collect them, and the void destroys them. When 128 such stacks already lie around one place, the next ones are ordinary drops that despawn after 5 minutes. This is for a machine or a script that gives a locked item again and again.
-
 These are not checked:
 
 - Slots added by other mods, such as Curios or backpacks
@@ -66,6 +60,12 @@ These are not checked:
 - Items inside a shulker box, a bundle, or another container the player carries. The container is free, and its content is locked when it comes out
 - Blocks of a locked item that already stand in the world. Chapters locks the item, not the block
 - Machines that act as a player (fake players). No lock applies to them, for items, fluids, pickup, or crafting. See [[Restriction-flags]]
+
+### Items the lock throws out
+
+They wait on the ground for their owner. This includes items a player already had when they lose a stage, or when a `/reload` locks something new. They do not despawn, and fire, lava and explosions do not destroy them. The owner can take them back once the item is unlocked. With FTB Teams and shared stages, the other members of the owner's team can take them too. Nobody else can, not even a player who has the stage.
+
+They can still be lost: a hopper or a machine can collect them, and the void destroys them. When 128 such stacks already lie around one place, the next ones are ordinary drops that despawn after 5 minutes. This is for a machine or a script that gives a locked item again and again.
 
 ## Pipes and automation
 
@@ -84,7 +84,7 @@ These also get past a fluid lock:
 
 JEI is optional. Without it, the server locks still run. You only lose the hidden list.
 
-With JEI installed, and Chapters on the **client**, the client receives:
+With JEI installed, the client uses what the server sends to every player:
 
 1. The stages this player has
 2. The lock lists from the server (datapack + KubeJS)
@@ -102,7 +102,7 @@ When the player gains a stage that lists the content, JEI shows it again. A reci
 
 While still locked, JEI hides the content if **at least one** of its stages has `hideInJei: true`. A stage with `hideInJei: false` leaves it on screen and can still block pickup or crafting.
 
-Mismatched jars, or a sync that did not land after `/chapters reload`, looks like "JEI shows locked items" or the reverse. Reconnect, or toggle `/chapters add` and `remove` once. See [[Troubleshooting]].
+If JEI shows a locked item, or the reverse, after a `/chapters reload`, reconnect, or toggle `/chapters add` and `remove` once. See [[Troubleshooting]].
 
 On **1.21**, with JEI, Chapters, and Mekanism together, chemical recipes are included in that hide. On **26**, chemical gating is not in the jar.
 
@@ -120,7 +120,7 @@ These can still show locked content:
 
 With **JEI and EMI** together, EMI draws the lists and also shows the recipes of JEI plugins. Chapters hides them once, in EMI.
 
-If a later EMI version changes its internals, Chapters writes one warning in the log and reloads EMI at each stage change instead. That hides the same content, but EMI is empty for a few seconds each time, longer in a big pack.
+EMI has no official way to hide something while the game runs: its plugin API only does it while EMI loads. Chapters therefore changes EMI's own lists. It checks once, when the game starts, that this EMI version still has them. If not, or if a change fails later, Chapters writes one warning in the log and reloads EMI at each stage change instead. That hides the same content through the plugin API, but EMI is empty for a few seconds each time, longer in a big pack.
 
 ## Dimensions
 
@@ -164,6 +164,8 @@ On Minecraft **26** (Chapters **2.x**), chemical gating is not compiled in. `che
 
 ## Who needs the mod installed
 
-Server locks (pickup, drop, use, craft, travel, player fluid transfer) come from the **server** jar.
+Everybody: the **server** and **every client**, in the same version. **1.x** on Minecraft 1.21, **2.x** on Minecraft 26.
 
-JEI and EMI hiding needs Chapters on the **client**, same major line as the server: **1.x** on Minecraft 1.21, **2.x** on Minecraft 26.
+The server decides every lock (pickup, drop, use, craft, travel, player fluid transfer). The client jar hides the content in JEI and EMI, and refuses a locked use at once instead of a moment later.
+
+NeoForge refuses the connection when one side has Chapters and the other does not, or when the two versions do not talk the same way.

@@ -24,6 +24,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.ServerOpListEntry;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -38,6 +40,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 /** What a reload sends to players, and what the stage commands answer. */
 @GameTestHolder("chapters")
@@ -197,6 +201,29 @@ public class StageLoadingGameTests {
         helper.assertTrue(
                 answers.stream().noneMatch(key -> key.endsWith(".skipped") || key.endsWith(".kept") || key.endsWith(".failed")),
                 "a clean reload should report no file, said " + answers);
+        helper.succeed();
+    }
+
+    /** Own batch, for the same reason. Another mod's reload listener that fails makes the game give the reload up. */
+    @GameTest(template = "empty", batch = "chaptersfailedreload", timeoutTicks = 1200)
+    public static void failedReload_isReported(GameTestHelper helper) throws CommandSyntaxException {
+        E2eSupport.prepare(helper);
+        MinecraftServer server = helper.getLevel().getServer();
+        Set<ResourceLocation> before = Set.copyOf(StageManager.get().stageIds());
+        Consumer<AddReloadListenerEvent> failing = event -> event.addListener(
+                (barrier, resources, prepareProfiler, applyProfiler, background, game) ->
+                        CompletableFuture.failedFuture(new IllegalStateException("e2e: this listener fails")));
+        NeoForge.EVENT_BUS.addListener(failing);
+        try {
+            List<String> answers = reloadCommand(server);
+            helper.assertTrue(
+                    answers.equals(List.of("commands.chapters.reload.started", "commands.chapters.reload.failed")),
+                    "a failed reload should not be called a success, said " + answers);
+            helper.assertTrue(StageManager.get().stageIds().equals(before), "the stages should stay");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(failing);
+            reload(server, false);
+        }
         helper.succeed();
     }
 

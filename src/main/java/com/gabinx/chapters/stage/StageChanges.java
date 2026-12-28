@@ -156,4 +156,9 @@ public final class StageChanges {
     public static void forget(ServerPlayer player) {
         KNOWN.remove(player.getUUID());
     }
+
+    /** Players leave one by one before a server stops. This is for one that crashed. */
+    public static void forgetServer() {
+        KNOWN.clear();
+    }
 }

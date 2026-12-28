@@ -14,7 +14,6 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The dependency rule written in {@code com.gabinx.chapters.stage}'s {@code package-info.java}, read from the sources. */
 class PackageRulesTest {
@@ -29,8 +28,7 @@ class PackageRulesTest {
     private static final List<String> API_TYPES = List.of("api.event.", "api.TeamStageResult");
 
     private static final Map<String, List<String>> ALLOWED = Map.of(
-            // StageDefinition is what a stage file says. It belongs in logic and is still in stage.
-            "logic", List.of("logic.", "stage.StageDefinition"),
+            "logic", List.of("logic."),
             "stage", concat(List.of("stage.", "logic."), API_TYPES, SHARED),
             // network for the four deprecated sync methods.
             "api", concat(List.of("api.", "stage.", "logic.", "network."), SHARED),
@@ -51,7 +49,15 @@ class PackageRulesTest {
         assertEquals(List.of(), broken, "see stage/package-info.java for the rule and how to plug something in");
     }
 
-    /** What makes the two exceptions above harmless: neither can close a cycle. */
+    /** What keeps {@code logic} testable without a game: whatever the server knows comes in as a parameter. */
+    @Test
+    void logicDoesNotAskTheRunningServer() throws IOException {
+        for (Path file : sources("logic")) {
+            assertFalse(Files.readString(file).contains("ServerLifecycleHooks"), file.toString());
+        }
+    }
+
+    /** What makes the exception above harmless: it cannot close a cycle. */
     @Test
     void typesSharedDownwardsUseNothingFromAbove() throws IOException {
         for (Path file : sources("api")) {
@@ -60,8 +66,6 @@ class PackageRulesTest {
                 assertEquals(List.of(), references(file), path);
             }
         }
-        Path definition = sources("stage").stream().filter(f -> f.endsWith("StageDefinition.java")).findFirst().orElseThrow();
-        assertTrue(references(definition).stream().allMatch(used -> used.startsWith("logic.")), references(definition).toString());
     }
 
     private static List<String> references(Path file) throws IOException {

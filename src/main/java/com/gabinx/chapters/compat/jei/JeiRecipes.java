@@ -34,6 +34,8 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, IRecipeType<?>, Objec
     private final IRecipeManager manager;
     private final Map<ContentKind, JeiContent<?>> contents;
     private final JeiOutputs outputs;
+    @Nullable
+    private final JeiAddOns addOns;
     private final JeiCompleteLocks completeLocks;
     private final RecipeHider<Lock, IRecipeType<?>, Object> hider =
             new RecipeHider<>(this, BUDGET_NANOS, CHECK_BUDGET_NANOS, System::nanoTime);
@@ -45,6 +47,7 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, IRecipeType<?>, Objec
         ClientLevel level = Minecraft.getInstance().level;
         RecipeHash hash = new RecipeHash(level.registryAccess());
         this.outputs = new JeiOutputs(jei, contents, hash);
+        this.addOns = JeiAddOns.of(manager);
         this.completeLocks = new JeiCompleteLocks(allRecipes(), hash);
     }
 
@@ -136,6 +139,27 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, IRecipeType<?>, Objec
     @Override
     public void passDone() {
         outputs.passDone();
+    }
+
+    @Override
+    public boolean mayHaveUnlistedRecipes() {
+        return addOns == null || !addOns.isEmpty();
+    }
+
+    @Override
+    public void lookUpUnlisted(Lock lock, RecipeHider.Finds<Lock, IRecipeType<?>, Object> finds) {
+        if (addOns == null) {
+            lookUp(lock, finds);
+            return;
+        }
+        List<IFocus<?>> foci = contents.get(lock.kind()).outputFoci(lock.id());
+        if (!foci.isEmpty()) {
+            addOns.recipes(foci).forEach((type, recipes) -> finds.found(
+                    type,
+                    recipes,
+                    () -> manager.createRecipeLookup(type).limitFocus(foci).get().toList(),
+                    recipe -> lock));
+        }
     }
 
     @Override

@@ -2,9 +2,11 @@ package com.gabinx.chapters;
 
 import com.gabinx.chapters.logic.BlockLock;
 import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.LockIndex;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.network.EncodedLockIndex;
 import com.google.gson.JsonParser;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -16,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static com.gabinx.chapters.TutorialFixtures.id;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -59,6 +62,17 @@ class BlockLockTest {
         assertTrue(locked(book, Blocks.STONE, Restriction.PLACE));
         assertFalse(locked(book, Blocks.STONE, Restriction.INTERACT));
         assertFalse(locked(book, Blocks.DIRT, Restriction.BREAK));
+    }
+
+    /** A client refuses a click from this list alone, before the server answers. */
+    @Test
+    void clientsGetEveryFlagTheyPredict() {
+        StageBook book = book("{'blocks': ['minecraft:torch', {'id': 'minecraft:chest', 'preventBreak': false}]}");
+        LockIndex sent = EncodedLockIndex.decode(EncodedLockIndex.of(book.index()).bytes()).index();
+        Set<Identifier> both = Set.of(id("minecraft:torch"), id("minecraft:chest"));
+        assertEquals(both, sent.stages(ContentKind.BLOCK, Restriction.PLACE).keySet());
+        assertEquals(both, sent.stages(ContentKind.BLOCK, Restriction.INTERACT).keySet());
+        assertEquals(Set.of(id("minecraft:torch")), sent.stages(ContentKind.BLOCK, Restriction.BREAK).keySet());
     }
 
     @Test

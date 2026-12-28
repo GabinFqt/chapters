@@ -170,11 +170,6 @@ repositories {
             includeGroup("mezz.jei")
         }
     }
-    maven("https://jitpack.io") {
-        content {
-            includeGroup("com.github.rtyley")
-        }
-    }
     maven("https://modmaven.dev/") {
         content {
             includeGroup("mekanism")
@@ -350,6 +345,11 @@ spotless {
         trimTrailingWhitespace()
         endWithNewline()
     }
+}
+
+// KubeJS brings this library in its own jar. Its pom also asks for it from jitpack.io, which often refuses CI.
+configurations.configureEach {
+    exclude(group = "com.github.rtyley")
 }
 
 // Chapters with AE2, and Chapters with Curios and Sophisticated Backpacks: no other run loads them. One source set each,

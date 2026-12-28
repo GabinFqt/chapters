@@ -28,6 +28,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Joins the dedicated server that {@code scripts/dedicated-e2e.sh} started: the lock index over a real connection, the
@@ -44,8 +46,10 @@ final class DedicatedScript {
     private static final String RECEIVED = "Lock index received from the server";
     private static final String OWN_COPY = "read from the copy of an earlier login";
 
-    /** Hash of the locks that the first server sent. */
-    private static HashCode firstHash;
+    /** {@link #shownHash} with the locks of the first server. */
+    private static HashCode firstShown;
+    /** The copy of what the first server sent. */
+    private static Path firstCopy;
     private static int ticksOnDisconnectScreen;
 
     private DedicatedScript() {
@@ -64,7 +68,10 @@ final class DedicatedScript {
                 "every locked item, fluid and recipe should be hidden in JEI");
         HarnessSteps.until("1.4-saved", DedicatedScript::savedCopyMatches,
                 "the client should save the bytes it got, under their hash");
-        HarnessSteps.step(() -> firstHash = shownHash());
+        HarnessSteps.step(() -> {
+            firstShown = shownHash();
+            firstCopy = copyOf(firstShown).orElseThrow();
+        });
 
         // 2. A stage granted while the player is connected.
         HarnessSteps.step(() -> console("chapters add E2E " + SEA));
@@ -77,7 +84,7 @@ final class DedicatedScript {
         join("3.2-join");
         HarnessSteps.check("3.3-hash-only", () -> loggedOnce(OWN_COPY) && !logged(ASKED) && !logged(RECEIVED),
                 "the client should use its copy and the server should not send the index");
-        HarnessSteps.check("3.4-same", () -> shownHash().equals(firstHash), "the locks should be the same as before");
+        HarnessSteps.check("3.4-same", () -> shownHash().equals(firstShown), "the locks should be the same as before");
         HarnessSteps.until("3.5-hidden", () -> seaVisible() && tradeHidden(),
                 "the stage should still be owned, and the rest hidden");
         HarnessSteps.step(() -> console("chapters remove E2E " + SEA));
@@ -86,11 +93,11 @@ final class DedicatedScript {
         // 4. The copy was cut short, for example by a full disk.
         leave("4.1-leave");
         HarnessSteps.step(DedicatedScript::truncateCopy);
-        HarnessSteps.check("4.2-damaged", () -> !fileMatches(firstHash), "the copy should be damaged by now");
+        HarnessSteps.check("4.2-damaged", () -> !isGood(firstCopy), "the copy should be damaged by now");
         join("4.3-join");
         HarnessSteps.check("4.4-sent", () -> loggedOnce(ASKED) && loggedOnce(RECEIVED) && !logged(OWN_COPY),
                 "a damaged copy should not be used, and the index should be sent once");
-        HarnessSteps.check("4.5-same", () -> shownHash().equals(firstHash), "the locks should be the same as before");
+        HarnessSteps.check("4.5-same", () -> shownHash().equals(firstShown), "the locks should be the same as before");
         HarnessSteps.until("4.6-hidden", () -> !seaVisible() && tradeHidden(), "locked content should be hidden");
         HarnessSteps.until("4.7-repaired", DedicatedScript::savedCopyMatches, "the copy should be good again");
 
@@ -106,8 +113,8 @@ final class DedicatedScript {
                         && seaVisible() && JeiProbes.itemVisible(Items.EMERALD) && JeiProbes.itemVisible(Items.OAK_PLANKS)
                         && JeiProbes.fluidVisible(Fluids.LAVA) && JeiProbes.spyglassRecipeVisible(),
                 "only the locks of the second server should show");
-        HarnessSteps.check("5.5-hash", () -> !shownHash().equals(firstHash), "other locks should have another hash");
-        HarnessSteps.until("5.6-both-saved", () -> savedCopyMatches() && fileMatches(firstHash),
+        HarnessSteps.check("5.5-hash", () -> !shownHash().equals(firstShown), "other locks should have another hash");
+        HarnessSteps.until("5.6-both-saved", () -> savedCopyMatches() && isGood(firstCopy),
                 "the client should keep the copy of each server");
 
         // 6. A client with another version of Chapters is refused, and told which mod it is.
@@ -185,7 +192,10 @@ final class DedicatedScript {
         return LogTap.sinceMark().stream().filter(line -> line.contains(part)).count() == 1;
     }
 
-    /** Hash of the locks that the client applies now, encoded again from its memory. */
+    /**
+     * Hash of the locks that the client applies now, encoded again from its memory. Not the hash that the server sent:
+     * the test mod adds a kind of content on the client only.
+     */
     private static HashCode shownHash() {
         LockIndex.Builder shown = new LockIndex.Builder();
         for (ContentKind kind : ContentKind.values()) {
@@ -198,29 +208,44 @@ final class DedicatedScript {
     }
 
     private static boolean savedCopyMatches() {
-        return fileMatches(shownHash());
+        return copyOf(shownHash()).isPresent();
     }
 
-    private static boolean fileMatches(HashCode hash) {
+    /** The good copy that holds these locks. */
+    private static Optional<Path> copyOf(HashCode shown) {
+        Path directory = Minecraft.getInstance().gameDirectory.toPath().resolve("chapters/lock-index-cache");
+        if (!Files.isDirectory(directory)) {
+            return Optional.empty();
+        }
+        try (Stream<Path> files = Files.list(directory)) {
+            return files.filter(DedicatedScript::isGood)
+                    .filter(file -> EncodedLockIndex.of(EncodedLockIndex.decode(read(file)).index()).hash().equals(shown))
+                    .findFirst();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Named after the hash of its bytes, which is what the server offers. */
+    private static boolean isGood(Path file) {
+        return file.getFileName().toString().equals(EncodedLockIndex.hashOf(read(file)) + ".bin");
+    }
+
+    private static byte[] read(Path file) {
         try {
-            Path file = copyOf(hash);
-            return Files.exists(file) && EncodedLockIndex.hashOf(Files.readAllBytes(file)).equals(hash);
+            return Files.readAllBytes(file);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
     private static void truncateCopy() {
+        byte[] good = read(firstCopy);
         try {
-            byte[] good = Files.readAllBytes(copyOf(firstHash));
-            Files.write(copyOf(firstHash), java.util.Arrays.copyOf(good, good.length / 2));
+            Files.write(firstCopy, java.util.Arrays.copyOf(good, good.length / 2));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-    }
-
-    private static Path copyOf(HashCode hash) {
-        return Minecraft.getInstance().gameDirectory.toPath().resolve("chapters/lock-index-cache").resolve(hash + ".bin");
     }
 
     /** What a client with an older jar would answer when the server asks for its channels. */

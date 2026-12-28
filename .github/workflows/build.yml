@@ -272,6 +272,7 @@ jobs:
           name: ${{ matrix.dir }}
           path: |
             ${{ matrix.dir }}/e2e-report.md
+            ${{ matrix.dir }}/large.jfr
             ${{ matrix.dir }}/logs/
           if-no-files-found: ignore
 

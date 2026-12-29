@@ -6,6 +6,7 @@ import com.gabinx.chapters.command.ChaptersCommand;
 import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
 import com.gabinx.chapters.compat.accessories.AccessoriesCompat;
+import com.gabinx.chapters.compat.ae2.Ae2Compat;
 import com.gabinx.chapters.compat.create.CreateCompat;
 import com.gabinx.chapters.compat.curios.CuriosCompat;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
@@ -129,6 +130,7 @@ public final class Chapters {
         CuriosCompat.bootstrap();
         AccessoriesCompat.bootstrap();
         CreateCompat.bootstrap();
+        Ae2Compat.bootstrap();
 
         RecipeViewerBootstrap.logDetectedRecipeViewers();
     }
@@ -137,6 +139,7 @@ public final class Chapters {
         HookCheck.reportMissing(InstalledMods::isUsable);
         MekanismCompat.declareCovered();
         CreateCompat.declareCovered();
+        Ae2Compat.declareCovered();
         // Every mod is constructed. What comes later now always fails, and not only sometimes.
         ContentKind.values();
         Extensions.close();

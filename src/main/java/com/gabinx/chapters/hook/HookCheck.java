@@ -110,6 +110,8 @@ public final class HookCheck {
             new HookedClass("CraftingTermSlotMixin", "appeng.menu.slot.CraftingTermSlot", "ae2", List.of(
                     new Hook("chapters$refuseLockedCraft",
                             "refusing a locked craft in an AE2 terminal before it takes the ingredients (its output is still taken away)"))),
+            new HookedClass("InscriberBlockEntityMixin", "appeng.blockentity.misc.InscriberBlockEntity", "ae2", List.of(
+                    new Hook("chapters$hideLockedRecipe", "locked recipes in the AE2 Inscriber"))),
             new HookedClass("BasicRecipeTransferHandlerServerMixin", "mezz.jei.common.transfer.BasicRecipeTransferHandlerServer", "jei", List.of(
                     new Hook("chapters$dropLockedBeforeTransfer",
                             "filling a grid from JEI with a locked item (the inventory check still runs every second)"))),

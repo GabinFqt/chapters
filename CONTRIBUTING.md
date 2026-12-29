@@ -52,7 +52,7 @@ Two more are for the reader to check:
 On GitHub there are two tiers:
 
 - **Build**, on every push: the groups `fast` (compilation, unit tests, the two main servers), `mods` and `client`. Three jobs.
-- **Full**, before a branch goes into `main`: every group, the other recipe viewers, the benchmarks and the lowest versions included. Start it with `gh workflow run full.yml --ref <branch>`. Its last job, `all-green`, succeeds only when every other one did. It belongs to the commit, so a branch that goes into `main` with `git merge --ff-only` needs no other run. It also runs every night on `main`, and before a release.
+- **Full**, before a branch goes into `main`: every group, the other recipe viewers, the benchmarks and the lowest versions included. Pushing a branch as `ready/<name>` starts the run that counts for `main`: see below. Its last job, `all-green`, succeeds only when every other one did. It belongs to the commit, so a branch that goes into `main` with `git merge --ff-only` needs no other run. It also runs every night on `main`, and before a release.
 
 `gh api repos/GabinFqt/chapters/commits/<commit>/check-runs --jq '.check_runs[] | select(.name == "all-green") | .conclusion'` says whether a commit has passed it.
 

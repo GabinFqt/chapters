@@ -35,10 +35,12 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -106,6 +108,25 @@ public class EnchantmentGameTests {
         E2eSupport.grant(player, E2eStages.ENCHANT);
         helper.assertFalse(anvil(player, plain, locked, null).isEmpty(), "the stage should open the anvil");
         helper.succeed();
+    }
+
+    /** An empty result looks like a wrong pair. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 60)
+    public static void lockedAnvil_tellsThePlayer(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        E2ePlayers.Joined smith = E2ePlayers.join(helper, false);
+        // The game closes the menu of a block that is not there on the next tick.
+        helper.getLevel().setBlockAndUpdate(smith.player().blockPosition(), Blocks.ANVIL.defaultBlockState());
+        AnvilMenu menu = new AnvilMenu(1, smith.player().getInventory(),
+                ContainerLevelAccess.create(helper.getLevel(), smith.player().blockPosition()));
+        smith.player().containerMenu = menu;
+        smith.drainActionBar();
+        menu.getSlot(0).set(new ItemStack(Items.IRON_BOOTS));
+        menu.getSlot(1).set(book(helper, Enchantments.FROST_WALKER));
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(smith.drainActionBar().equals(List.of("chapters.refused.craft")), "the anvil should say it once");
+            helper.succeed();
+        });
     }
 
     private static ItemStack anvil(ServerPlayer player, ItemStack left, ItemStack right, String name) {

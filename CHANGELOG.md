@@ -26,6 +26,10 @@ Client and server need this same version: the lock list is sent in a new way.
 
 ## Easier to understand
 - **Players read which stage they need**: a refusal says `(needs Iron Age)`, and so do the tooltip of a locked item and Jade. New refusal messages for pickup and fluids.
+- **A padlock on locked items**: in slots, the hotbar and recipe viewers that still show them. Option `lockedIcon` turns it off, and a resource pack can replace `assets/chapters/textures/gui/sprites/padlock.png`.
+- **Recipe slots show what the player can use**: in JEI, EMI and REI, a slot that accepts several items shows the one the player carries, or else turns through the unlocked ones only. Its tooltip counts them (`5 of 12 unlocked`) and lists the locked ones last. Option `recipeSlotsShowUnlocked` turns it off. In JEI before 19.76, the locked ones have their padlock in the list but are not dark.
+- **A locked craft says so**: the result of a crafting grid, a smithing table, a stonecutter or an anvil was empty without a word. The refusal now shows above the hotbar once the grid has rested for half a second.
+- **An item thrown out of the inventory says why**, above the hotbar too.
 - **`name` and `hidden`** in a stage file or a script set that name, or keep the stage secret. Options `showStageNames` and `lockedTooltip` turn it off.
 - **`/chapters why`** explains a lock: its stages, which of them the player has, alone or through the party, and the flags that apply. For the item in the hand, or any item, fluid, chemical, recipe or dimension. `playersCanAskWhy` opens the first form to players.
 - **`/chapters problems`** shows in chat what is wrong with the stages: broken files, wrong ids, locks that another mod breaks. Click to copy.

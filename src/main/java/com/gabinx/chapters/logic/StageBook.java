@@ -240,6 +240,11 @@ public final class StageBook {
         return id == null ? null : locks.get(id);
     }
 
+    /** Whether an enchantment on the stack is locked, whatever the item is. */
+    boolean carriesRestricted(@Nullable ItemStack stack, Set<ResourceLocation> ownedStages, Restriction restriction) {
+        return stack != null && restrictedEnchantment(built, stack, ownedStages, restriction) != null;
+    }
+
     /** Whether some stage lists an enchantment of the stack. Like {@link #isListed}, before reading a player's stages. */
     public boolean carriesListed(ItemStack stack) {
         Map<ResourceLocation, ContentLock> locks = built.locks(ContentKind.ENCHANTMENT);

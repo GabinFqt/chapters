@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.hook.Guards;
+import com.gabinx.chapters.message.LockedGrids;
 import com.gabinx.chapters.stage.EnchantmentGate;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -8,6 +9,7 @@ import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.ItemCombinerMenu;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,7 +26,11 @@ public abstract class AnvilMenuMixin extends ItemCombinerMenu {
     @Inject(method = "createResult", at = @At("RETURN"))
     private void chapters$refuseLockedEnchantment(CallbackInfo ci) {
         if (this.player instanceof ServerPlayer serverPlayer) {
-            EnchantmentGate.clearLockedResult(serverPlayer, this, getResultSlot());
+            LockedGrids.changed(serverPlayer);
+            ItemStack refused = EnchantmentGate.clearLockedResult(serverPlayer, this, getResultSlot());
+            if (!refused.isEmpty()) {
+                LockedGrids.refused(serverPlayer, this, refused, null);
+            }
         }
     }
 }

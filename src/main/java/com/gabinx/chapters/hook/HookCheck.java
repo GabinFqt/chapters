@@ -1,5 +1,6 @@
 package com.gabinx.chapters.hook;
 
+import net.neoforged.fml.loading.FMLEnvironment;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
@@ -8,8 +9,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
@@ -25,12 +29,23 @@ import java.util.function.Predicate;
 public final class HookCheck {
     private static final Logger LOGGER = LoggerFactory.getLogger("chapters");
 
-    /** One injector: the method of the mixin, and the lock that does not work without it. */
-    public record Hook(String handler, String lock) {
+    /**
+     * One injector: the method of the mixin, and the lock that does not work without it.
+     *
+     * @param display whether it only shows something to the player: see {@link Guards#display}
+     */
+    public record Hook(String handler, String lock, boolean display) {
+        public Hook(String handler, String lock) {
+            this(handler, lock, false);
+        }
     }
 
     /** One mixin, the class it changes, and the mod that class comes from ({@code null} when it is always there). */
     public record HookedClass(String mixin, String target, String mod, List<Hook> hooks) {
+        /** Such a class only exists on a client. */
+        boolean isDisplay() {
+            return !hooks.isEmpty() && hooks.stream().allMatch(Hook::display);
+        }
     }
 
     /** Read once, when somebody asks. */
@@ -42,6 +57,7 @@ public final class HookCheck {
     private static final Map<String, ClassNode> APPLIED = new ConcurrentHashMap<>();
 
     private static volatile List<Hook> missingAtStartup = List.of();
+    private static volatile List<String> notShown = List.of();
 
     private HookCheck() {
     }
@@ -64,12 +80,26 @@ public final class HookCheck {
     /** Loads the hooked classes, which applies their mixins, then writes one warning for each hook that is missing. */
     public static void reportMissing(Predicate<String> isModLoaded) {
         List<Hook> found = new ArrayList<>();
+        Set<String> shown = new HashSet<>();
+        Set<String> lost = new TreeSet<>();
         for (HookedClass hooked : all()) {
             if (hooked.mod() != null && !isModLoaded.test(hooked.mod())) {
                 continue;
             }
+            if (hooked.isDisplay() && !FMLEnvironment.dist.isClient()) {
+                continue;
+            }
             load(hooked.target());
-            for (Hook hook : missing(hooked, APPLIED.remove(hooked.mixin()))) {
+            List<Hook> missing = missing(hooked, APPLIED.remove(hooked.mixin()));
+            for (Hook hook : hooked.hooks()) {
+                if (hook.display()) {
+                    (missing.contains(hook) ? lost : shown).add(hook.lock());
+                }
+            }
+            for (Hook hook : missing) {
+                if (hook.display()) {
+                    continue;
+                }
                 LOGGER.warn(
                         "Lock not enforced: {}. {}.{} found no place in {}, which another mod probably changes",
                         hook.lock(), hooked.mixin(), hook.handler(), hooked.target());
@@ -77,6 +107,15 @@ public final class HookCheck {
             }
         }
         missingAtStartup = List.copyOf(found);
+        // Two of them may do the same for two versions of a mod: one is enough.
+        lost.removeAll(shown);
+        lost.forEach(what -> LOGGER.info("Not shown with this version of the mod: {}", what));
+        notShown = List.copyOf(lost);
+    }
+
+    /** What {@link #reportMissing} found no place for among the hooks that only show something. No lock depends on it. */
+    public static List<String> notShown() {
+        return notShown;
     }
 
     /** Whether every hook of these mixins has its place in the game, once {@link #reportMissing} has looked. */

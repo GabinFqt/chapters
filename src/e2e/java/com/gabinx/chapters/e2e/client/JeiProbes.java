@@ -48,12 +48,16 @@ public final class JeiProbes {
                 .isIngredientVisible(VanillaTypes.ITEM_STACK, PotionContents.createItemStack(Items.POTION, potion));
     }
 
-    static boolean bookVisible(ResourceKey<Enchantment> enchantment, int level) {
-        IJeiRuntime runtime = E2eJeiPlugin.runtime();
+    static ItemStack book(ResourceKey<Enchantment> enchantment, int level) {
         var holder = Minecraft.getInstance().level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
                 .getHolderOrThrow(enchantment);
-        return runtime != null && runtime.getJeiHelpers().getIngredientVisibility().isIngredientVisible(VanillaTypes.ITEM_STACK,
-                EnchantedBookItem.createForEnchantment(new EnchantmentInstance(holder, level)));
+        return EnchantedBookItem.createForEnchantment(new EnchantmentInstance(holder, level));
+    }
+
+    static boolean bookVisible(ResourceKey<Enchantment> enchantment, int level) {
+        IJeiRuntime runtime = E2eJeiPlugin.runtime();
+        return runtime != null && runtime.getJeiHelpers().getIngredientVisibility()
+                .isIngredientVisible(VanillaTypes.ITEM_STACK, book(enchantment, level));
     }
 
     static boolean brewingVisible(Holder<Potion> potion) {

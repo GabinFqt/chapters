@@ -15,4 +15,7 @@ public @interface Guards {
     String OTHER_MACHINES = "locked recipes in machines of mods that Chapters does not know";
 
     String value();
+
+    /** For a picture or a text of the client, not a lock: without it the player sees less, and nothing is open. */
+    boolean display() default false;
 }

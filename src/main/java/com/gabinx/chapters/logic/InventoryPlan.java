@@ -56,15 +56,18 @@ public final class InventoryPlan {
                 continue;
             }
             // The verdict on an id does not cover stacks that are locked by their components or an enchantment.
-            boolean looksAtStack = anyEnchantments || anyVariants && book.hasVariants(itemId);
+            boolean hasVariants = anyVariants && book.hasVariants(itemId);
             Boolean drop = verdicts.get(itemId);
             if (drop == null) {
                 drop = book.isItemOrFluidBucketRestricted(
                         itemId, bucketFluidOf.apply(itemId), ownedStages, Restriction.INVENTORY);
                 verdicts.put(itemId, drop);
             }
-            if (drop || looksAtStack && book.isStackRestricted(
-                    itemId, null, stackIn.apply(i), ownedStages, Restriction.INVENTORY)) {
+            if (drop
+                    || hasVariants && book.isStackRestricted(
+                            itemId, null, stackIn.apply(i), ownedStages, Restriction.INVENTORY)
+                    // Alone, because with such a lock it is asked for every slot.
+                    || anyEnchantments && book.carriesRestricted(stackIn.apply(i), ownedStages, Restriction.INVENTORY)) {
                 slots.add(i);
             }
         }

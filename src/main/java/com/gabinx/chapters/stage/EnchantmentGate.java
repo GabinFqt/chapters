@@ -39,17 +39,20 @@ public final class EnchantmentGate {
     /**
      * Empties the result of an anvil that would add a locked enchantment, or raise it. One that the item has already does
      * not stop a repair or a new name: a pack may leave such an item to its owner.
+     *
+     * @return what the anvil would have made, or an empty stack when it may
      */
-    public static void clearLockedResult(ServerPlayer player, AbstractContainerMenu anvil, int resultSlot) {
+    public static ItemStack clearLockedResult(ServerPlayer player, AbstractContainerMenu anvil, int resultSlot) {
         ItemStack result = anvil.getSlot(resultSlot).getItem();
         Predicate<ResourceLocation> locked = result.isEmpty() ? null : lockedFor(player);
         if (locked == null || !addsAny(anvil.getSlot(0).getItem(), result, locked)) {
-            return;
+            return ItemStack.EMPTY;
         }
         anvil.getSlot(resultSlot).set(ItemStack.EMPTY);
         // The client worked the result out by itself.
         player.connection.send(new ClientboundContainerSetSlotPacket(
                 anvil.containerId, anvil.incrementStateId(), resultSlot, ItemStack.EMPTY));
+        return result;
     }
 
     private static boolean addsAny(ItemStack before, ItemStack after, Predicate<ResourceLocation> locked) {

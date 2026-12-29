@@ -49,6 +49,8 @@ final class ReiScript {
         check("rei.8", () -> !ReiProbes.potionVisible(Potions.STRENGTH) && ReiProbes.potionVisible(Potions.SWIFTNESS),
                 "only the potion that the stage names should be hidden");
 
+        SlotScript.build("rei", ReiSlot::new);
+
         // What the player scrolls, with the screen open while the stage comes and goes.
         step(() -> Minecraft.getInstance().setScreen(new InventoryScreen(Minecraft.getInstance().player)));
         settle();

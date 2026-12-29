@@ -1,6 +1,6 @@
 # Chapters
 
-Chapters locks items, fluids, recipes, dimensions, entities, blocks, screens, and structures behind **stages** until you grant them.
+Chapters locks items, fluids, recipes, dimensions, entities, blocks, screens, structures, and enchantments behind **stages** until you grant them.
 
 A stage is an id you choose, like `mypack:iron_age`. `/chapters`, KubeJS, and the FTB Quests Stage fields all use that same id.
 
@@ -56,6 +56,14 @@ Steve does not have the stage, so:
 /chapters add Steve mypack:iron_age
 ```
 
+Or let the game give it, without a quest mod: here with the first iron ingot that the player holds.
+
+```js
+ChaptersEvents.defineStage('mypack:iron_age', ['mod:@create'], { grantedBy: { items: ['minecraft:iron_ingot'] } })
+```
+
+An advancement, a kill and a dimension work too: [[Stages-datapack]].
+
 From a script, when you have a player (quest reward, advancement, custom command):
 
 ```js
@@ -83,6 +91,7 @@ Every lock is full until the stage is granted: hidden in JEI, EMI and REI, no pi
 | `'block:minecraft:anvil'` | Placing, breaking and using that block |
 | `'screen:mekanism:enrichment_chamber'` | Opening that machine |
 | `'structure:minecraft:desert_pyramid'` | Breaking, placing and opening anything inside it |
+| `'enchantment:minecraft:mending'` | That enchantment: in the enchanting table, on the anvil, and every item or book that carries it |
 | `'chemical:mekanism:hydrogen'` | That Mekanism chemical, when Mekanism is installed |
 
 Full prefix list: [[KubeJS]]. More scripts: [[Examples]].
@@ -102,11 +111,13 @@ Ops, as usual.
 | --- | --- |
 | `/chapters add <players> <stage>` | Grants the stage. `@a` works. So does the name or the UUID of a player who is [away](#players-who-are-away) |
 | `/chapters remove <players> <stage>` | Revokes it, for the same players. Also works for a stage the player still has after you deleted it from the datapack or scripts |
-| `/chapters why` | Why the item in your hand is locked. Also `why item <id> [player]`, and `fluid`, `chemical`, `recipe`, `dimension`, `entity`, `block`, `screen` |
+| `/chapters why` | Why the item in your hand is locked. Also `why item <id> [player]`, and `fluid`, `chemical`, `recipe`, `dimension`, `entity`, `block`, `screen`, `structure`, `enchantment`. Operators also read what gives the stage |
 | `/chapters problems` | What is wrong with the stages: broken files, wrong ids, locks that do not work. Click to copy |
+| `/chapters add @server <stage>`, `remove @server <stage>` | The same for a stage of the [whole server](Stages-datapack#a-stage-for-the-whole-server) |
+| `/chapters list @server` | The stages that the server has |
 | `/chapters list` | Every stage, and how many online players have it |
 | `/chapters list <player>` | Stages that player has |
-| `/chapters info <stage>` | Where the stage comes from, what it requires, how much it locks, and who has it online |
+| `/chapters info <stage>` | Where the stage comes from, what it requires, what gives it, how much it locks, and who has it online |
 | `/chapters check <player> <stage>` | `true` or `false` |
 | `/chapters stage …` | Builds a stage in the game and writes its file: [[Stages-in-game]] |
 | `/chapters import <mod>` | Writes the stages of Stagelock, History Stages or ProgressiveStages as stage files: [[Coming-from-other-stage-mods]] |

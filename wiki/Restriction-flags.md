@@ -63,7 +63,7 @@ Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse
 | `preventTravel` | Dimensions | Travel is cancelled, and a player already inside is sent back to the Overworld |
 | `preventAttack` | Entities | The player deals no damage to it: by hand, with a projectile or an explosion of theirs, or through their pet |
 | `preventInteract` | Entities, blocks, structures | No right click on it. Entities: no trading, taming, riding, feeding, shearing, or milking. Blocks: no answer to a click, so no screen, and no tool or other item works on it. Another block can still be put against it. Structures: the same for each block inside |
-| `preventSpawn` | Entities | It does not spawn while the nearest player lacks the stage: naturally, or from a spawner |
+| `preventSpawn` | Entities | It does not spawn while the nearest player lacks the stage: naturally, from a spawner, or with a patrol or a raid |
 | `preventLoot` | Items, filled buckets of a locked fluid, structures | **Off by default.** Taken out of the loot the player causes: chests, mob drops, fishing, ores. On a structure: its chests, pots and suspicious blocks give nothing |
 | `lootReplacement` | Items, filled buckets of a locked fluid | Not a flag but an item id: loot gives this item in its place. Turns `preventLoot` on for the entry. See [below](#something-else-instead) |
 | `preventTrade` | Items, filled buckets of a locked fluid | A villager or a wandering trader does not offer a trade that sells it or costs it, and a piglin does not give it for gold. See [below](#what-preventtrade-does) |
@@ -93,7 +93,7 @@ A filled bucket of a locked **fluid** is not covered here: `preventTransfer` on 
 
 One player decides: the one **nearest** to the place. Their stages count, and with FTB Teams those of their team. A player with the stage who stands further away changes nothing. In creative, the nearest player lets everything spawn.
 
-It is asked once, when the mob would appear: naturally, or from a spawner. A mob that already stands there stays, and so does one that comes with new terrain or a structure: it is made only once. Spawn eggs, commands, and the other ways a mob appears are free: see [[Limits]].
+It is asked once, when the mob would appear: naturally, from a spawner, or with a patrol or a raid. A mob that already stands there stays, and so does one that comes with new terrain or a structure: it is made only once. Spawn eggs, commands, and the other ways a mob appears are free: see [[Limits]].
 
 ### What `preventLoot` does
 
@@ -152,7 +152,7 @@ A fake player owns no stage, so Chapters looks at the stages of its **owner**, f
 
 ## Read this once
 
-A lock is a list of stages that mention a given item, fluid, recipe, dimension, entity, block, screen, or structure.
+A lock is a list of stages that mention a given item, fluid, recipe, dimension, entity, block, screen, structure, or enchantment.
 
 While the player has **none** of those stages, a behaviour is blocked if **any** of the stages has that flag on.
 
@@ -203,6 +203,7 @@ Every entry accepts every flag name. Handlers ignore the ones that are not their
 | Block (`'block:…'`) | `preventPlace`, `preventBreak`, `preventInteract` |
 | Screen (`'screen:…'`) | `preventOpen` |
 | Structure (`'structure:…'`) | `preventBreak`, `preventPlace`, `preventInteract`, `preventOpen`, `preventLoot`, `preventEnter` |
+| Enchantment (`'enchantment:…'`) | Those of an item, for every item and book that carries it. `preventStationCraft` is also the enchanting table and the anvil. `hideInViewers` hides the books |
 
 `preventTravel` on an item does nothing. `preventPickup` on a dimension does nothing. A dimension with `preventTravel: false` is still an unlock key, and travel stays allowed.
 

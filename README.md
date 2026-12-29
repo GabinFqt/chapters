@@ -4,7 +4,7 @@
   <img src="src/main/resources/chapters_logo.png" alt="Chapters logo" width="384">
 </p>
 
-Chapters locks items, fluids, recipes, dimensions, entities, blocks, screens, and structures behind **stages** until you grant them.
+Chapters locks items, fluids, recipes, dimensions, entities, blocks, screens, structures, and enchantments behind **stages** until you grant them.
 
 A stage is an id you choose, like `mypack:iron_age`. The `/chapters` commands, KubeJS, and the FTB Quests Stage fields all use that same id.
 
@@ -24,11 +24,14 @@ This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 
 - **Blocks.** The player cannot place, break, or use them. Their items are a separate line.
 - **Screens.** A container screen does not open, whatever opens it. This closes a machine of any mod.
 - **Structures.** Nothing inside is broken, placed, or opened. Players can still walk in, unless `preventEnter` keeps them out.
+- **Enchantments.** Not in the enchanting table, not added on an anvil, and a book or an item that carries one is locked.
 - **Trades.** Villagers, wandering traders and piglins do not offer a locked item, or ask for one.
 - **Machines.** A furnace, a machine of Mekanism or Create, and most machines of other mods refuse a locked recipe for the player who placed them.
 - **Loot.** `preventLoot` takes a locked item out of chests, mob drops, and fishing, and `lootReplacement` gives something else. Off by default. Loot tables can also ask for a stage.
-- **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions, entities, blocks, screens, or structures. `mod:@create` locks everything the mod has.
+- **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions, entities, blocks, screens, structures, or enchantments. `mod:@create` locks everything the mod has.
 - **Mekanism chemicals**, when Mekanism is installed. The player cannot move them by hand. JEI and EMI hide them. This exists on the 1.21 line only.
+
+A quest, a script or a command grants a stage. Without any of them, `grantedBy` gives it for an advancement, a kill, a dimension or an item, and `global` gives it to the whole server.
 
 You can soften a lock (keep it visible in JEI, EMI and REI, or let the player hold the item). See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
 

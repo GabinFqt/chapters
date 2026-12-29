@@ -207,6 +207,8 @@ public class PerfGameTests {
             }
         }
 
+        PerfNewStages.measure(helper, solo.player(), report);
+
         var server = solo.player().server;
         long reloadStart = System.nanoTime();
         // Read on a tick of the test: a failure thrown inside the reload's callback would be lost until the timeout.
@@ -414,6 +416,12 @@ public class PerfGameTests {
             Map.entry("machine_lookup_locked_ns", 1_000.0),
             Map.entry("structure_check_ns", 180.0),
             Map.entry("structure_check_outside_ns", 180.0),
+            Map.entry("earn_other_item_ns", 290.0),
+            Map.entry("earn_same_item_ns", 220.0),
+            Map.entry("server_stage_per_player_ms", 0.11),
+            Map.entry("enchanted_item_check_ns", 480.0),
+            Map.entry("plain_item_check_ns", 100.0),
+            Map.entry("enchanting_draw_us", 8.3),
             // These do not depend on the machine: a stage change sends the id of the stage, never the lock list.
             Map.entry("party_change_index_payloads", 0.0),
             Map.entry("party_change_kib", 0.1),

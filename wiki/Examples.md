@@ -2,7 +2,7 @@
 
 Each block is one pack decision. Stage ids are yours: rename `mypack:` to your pack.
 
-Grant a stage with `/chapters add <player> <stage>`, with `PlayerStages.of(player).add('…')`, or with an FTB Quests Stage Reward ([[FTB-integration]]).
+Grant a stage with `/chapters add <player> <stage>`, with `PlayerStages.of(player).add('…')`, or with an FTB Quests Stage Reward ([[FTB-integration]]). Or let the game give it, with `grantedBy`: see [the first dragon](#the-first-dragon-opens-the-end-for-everybody).
 
 Scripts go in `kubejs/server_scripts/`. Write `defineStage` at the top of the script, as in these samples, so that `/reload` applies your edits. Do not wrap it in `ServerEvents.loaded`: KubeJS fires that only when the server starts. See [[KubeJS]].
 
@@ -183,6 +183,49 @@ ChaptersEvents.defineStage(
 ```
 
 More mixes (holdable, not craftable, one item inside a tag): [[Restriction-flags]].
+
+---
+
+## The first dragon opens the End for everybody
+
+No quest mod, no script event. `global` makes it a stage of the server.
+
+```js
+ChaptersEvents.defineStage('mypack:after_the_dragon', [
+  'minecraft:elytra',
+  'mod:@ae2'
+], { global: true, grantedBy: { kills: ['minecraft:ender_dragon'] } })
+```
+
+Whoever kills the dragon first gives the stage to every player, those who join later too. Without `global`, it goes to that player and their FTB party alone.
+
+---
+
+## The first diamond opens the next tier
+
+```js
+ChaptersEvents.defineStage('mypack:diamond_age', ['minecraft:diamond_pickaxe', 'minecraft:enchanting_table'], {
+  requires: ['mypack:iron_age'],
+  grantedBy: { items: ['minecraft:diamond'] }
+})
+```
+
+A player who finds a diamond before `mypack:iron_age` loses nothing: the stage waits, and comes with `mypack:iron_age`. The other ways to earn a stage: [[Stages-datapack]].
+
+---
+
+## No Mending yet
+
+```js
+ChaptersEvents.defineStage('mypack:mending', ['enchantment:minecraft:mending'])
+```
+
+The enchanting table and the anvil do not give it, librarians do not sell it, and a book or a tool that has it already is a locked item. To let players keep and use what they have, and only close the ways to get more:
+
+```js
+ChaptersEvents.defineStage('mypack:mending', ['enchantment:minecraft:mending'],
+  { preventPickup: false, dropFromInventory: false, preventUse: false })
+```
 
 ---
 

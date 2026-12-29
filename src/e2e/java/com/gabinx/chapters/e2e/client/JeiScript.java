@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
@@ -102,6 +103,8 @@ final class JeiScript {
                 "only the potion that the stage names should be hidden");
         check("8A.2", () -> !JeiProbes.brewingVisible(Potions.STRENGTH) && JeiProbes.brewingVisible(Potions.SWIFTNESS),
                 "only the brewing recipes of the locked potion should be hidden");
+        check("8A.3", () -> !JeiProbes.bookVisible(Enchantments.FROST_WALKER, 1) && !JeiProbes.bookVisible(Enchantments.FROST_WALKER, 2)
+                && JeiProbes.bookVisible(Enchantments.MENDING, 1), "only the books of the locked enchantment should be hidden");
         // The server does not send the hand back after a refused use: a predicted success would leave a ghost bucket.
         check("7A.2-place", () -> clientRefusesBucket(Items.WATER_BUCKET, Blocks.STONE),
                 "the client should not predict that locked water is poured");
@@ -210,6 +213,9 @@ final class JeiScript {
         settle();
         check("8B.1", () -> JeiProbes.potionVisible(Potions.STRENGTH) && JeiProbes.brewingVisible(Potions.STRENGTH),
                 "the potion and its brewing recipes should be back with the stage");
+        command("chapters add @s chapters:e2e_enchant");
+        settle();
+        check("8B.2", () -> JeiProbes.bookVisible(Enchantments.FROST_WALKER, 2), "the books should be back with the stage");
         command("chapters remove @s chapters:e2e_rules");
         command("chapters remove @s chapters:e2e_rules_first");
         settle();

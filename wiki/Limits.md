@@ -344,15 +344,41 @@ From 1.10. What each flag stops: [[Restriction-flags]]. An item `@mod` line does
 
 **Right clicks.** A player who already rides the entity or trades with it when they lose the stage can finish. Dispensers and machines without a known owner still shear, milk and feed.
 
-**Spawns.** One question is asked when the mob would appear: does the nearest player of that dimension have the stage? This covers natural spawns, spawners and trial spawners, which all try again later. These still appear:
+**Spawns.** One question is asked when the mob would appear: does the nearest player of that dimension have the stage? This covers natural spawns, spawners, trial spawners, patrols and raids. A raid leaves out the locked mobs. One that has none left ends by itself, without a reward. These still appear:
 
 - Animals that come with new terrain, and mobs that come with a structure, such as villagers and guardians. They are made once: refused for the player who happens to be near, they would be missing for everybody, for good. `preventAttack` and `preventInteract` still protect them. To have none at all, change the structure or the biome with a datapack
 - Spawn eggs, commands, and mods that spawn mobs themselves
-- Phantoms, patrols, raids, village cats, the wandering trader, and zombie sieges
+- Phantoms, village cats, the wandering trader, and zombie sieges
 - Chicken jockeys and other riders, which come with a mob that is free
 - Everything, while no player is in that dimension
 
 A mob that spawned next to a player who has the stage can walk to one who has not.
+
+## Enchantments
+
+From 1.10. A locked enchantment (`enchantment:` in KubeJS, `enchantments` in a stage file) is locked in three places:
+
+- **Enchanting table**: it is never drawn, neither in the hint nor in the result. When nothing else fits the item, the button gives nothing and costs nothing.
+- **Anvil**: a result that would add it, or raise its level, does not appear. An item that has it already can still be repaired and named.
+- **What carries it**, a book or any item, is a locked item: no pickup, no use, no wearing, no trade, out of the inventory. The same flags as for an item soften that.
+
+What it does not do:
+
+- Take the enchantment off an item. The item is refused whole.
+- Look at the level. Every level is locked.
+- Change loot. A chest can still hold the book, which the player cannot take, unless you write `preventLoot: true`.
+- Stop the table of another mod that has its own screen and its own draw. What comes out is still a locked item.
+- Stop `/enchant`, or what mobs wear and hit with.
+
+JEI, EMI and REI hide the books with the enchantment. An `@mod` line for items does not lock the enchantments of the mod: write `enchantment:@mod`, or `mod:@mod` for everything.
+
+## Earning a stage
+
+What `grantedBy` does not see:
+
+- Kills by machines and other fake players, also with a known owner.
+- An item that stays out of the inventory: in a backpack, in a Curios slot, or on the cursor until it is put down.
+- A dimension or a mob that the player visited or killed before the stage had its `grantedBy`.
 
 ## Loot
 

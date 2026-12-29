@@ -56,7 +56,7 @@ On GitHub there are two tiers:
 
 `gh api repos/GabinFqt/chapters/commits/<commit>/check-runs --jq '.check_runs[] | select(.name == "all-green") | .conclusion'` says whether a commit has passed it.
 
-GitHub refuses a push to `main` whose last commit has not passed `all-green` (ruleset "main needs all-green"). So: push the branch, start Full on it, wait for `all-green`, then `git merge --ff-only` and push `main`. A change to the pages alone needs it too.
+GitHub refuses a push to `main` whose last commit has not passed `all-green` (ruleset "main needs all-green"). So: `git push origin <branch>:ready/<name>`, which starts Full, wait for `all-green`, then `git merge --ff-only` and push `main`, and delete `ready/<name>`. A Full run started by hand (`gh workflow run full.yml --ref <branch>`) tests the same things, but GitHub does not count its checks for `main`. A change to the pages alone needs it too.
 
 One run alone, with Gradle:
 

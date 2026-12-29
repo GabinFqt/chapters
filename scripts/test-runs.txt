@@ -16,7 +16,7 @@ bareGameTestServer         run-bare               4       fast            lowest
 
 mekanismGameTestServer     run-mek                25      mods            lowest-newer    21.1.194
 createGameTestServer       run-create             18      mods            lowest-newer    21.1.200
-ae2GameTestServer          run-ae2                8       mods            lowest-servers  -
+ae2GameTestServer          run-ae2                9       mods            lowest-servers  -
 curiosGameTestServer       run-curios             5       mods            lowest-servers  -
 accessoriesGameTestServer  run-accessories        2       mods            lowest-servers  -
 farmersGameTestServer      run-farmers            6       mods            lowest-servers  -

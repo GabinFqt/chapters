@@ -124,7 +124,7 @@ Publishing uses the [`mod-publish-plugin`](https://modmuss50.github.io/mod-publi
 1. Create the projects on [Modrinth](https://modrinth.com/dashboard/projects) and [CurseForge](https://authors.curseforge.com). CurseForge requires manual approval before the first publish.
 2. Fill `modrinth_project_id` and `curseforge_project_id` in [`gradle.properties`](gradle.properties).
 3. Create tokens. Modrinth: [personal access tokens](https://modrinth.com/settings/pats), scope `Create versions`. CurseForge: [API tokens](https://legacy.curseforge.com/account/api-tokens).
-4. Update [`CHANGELOG.md`](CHANGELOG.md). Its full content becomes the release notes. Paste [`DESCRIPTION.md`](DESCRIPTION.md) into the project pages when the storefront text changes.
+4. Update [`CHANGELOG.md`](CHANGELOG.md). Its full content becomes the release notes. When the storefront text changes, edit [`DESCRIPTION.md`](DESCRIPTION.md): the workflow **Store pages** (started by hand, from `main`) sends its summary and its Modrinth section to Modrinth, and its CurseForge section is pasted by hand into the CurseForge page.
 5. Load tokens from a gitignored [`.env`](.env.example), bump `mod_version`, then publish:
 
 ```bash

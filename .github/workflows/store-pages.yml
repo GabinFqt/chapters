@@ -1,0 +1,22 @@
+name: Store pages
+
+# Puts the summary and the description of DESCRIPTION.md on the Modrinth page. Started by hand only, from main.
+# CurseForge has no way to do this from a workflow: its section of DESCRIPTION.md is pasted by hand.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  modrinth:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Send the summary and the description
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: python3 scripts/store-pages.py --send

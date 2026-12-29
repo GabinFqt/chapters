@@ -11,7 +11,7 @@ Two commands, for operators, answer most questions without the log.
 - wrong ids, empty tags, unknown keys and flags
 - two stages that lock the same content with different flags
 - locks that another mod keeps from working
-- mods that Chapters could not connect to, and [recipe types that machines of other mods still craft](Limits#machines-that-still-craft)
+- mods that Chapters could not connect to, and [recipe types that machines of other mods still craft](Limits#machines-that-still-craft), unless `lockMachinesByOwner` or `lockMachinesOfOtherMods` is off
 - stages given to players that no file and no script defines
 
 It ends with the [machines of other mods](Limits#machines-of-other-mods) that Chapters was seen to stop, by recipe type, and with what the options of the server [leave open](Limits#what-is-open-unless-you-close-it). These are no problems, and are not counted.

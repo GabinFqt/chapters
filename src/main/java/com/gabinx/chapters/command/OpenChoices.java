@@ -23,9 +23,11 @@ final class OpenChoices {
                 "the server starts with a broken stage file, a failed script or a lock that is off", "strictLoading = true");
         add(open, ChaptersConfig.lockMachinesByOwner() && ChaptersConfig.machinesWorkForLastUser(),
                 "a machine also makes what the last player who used it with another stage may make", "machinesWorkForLastUser = false");
-        add(open, !ChaptersConfig.lockMachinesByOwner(), "furnaces, Crafters and machines craft everything", "lockMachinesByOwner = true");
+        add(open, !ChaptersConfig.lockMachinesByOwner(),
+                "furnaces, Crafters and machines craft locked recipes, because lockMachinesByOwner is off", "lockMachinesByOwner = true");
         add(open, ChaptersConfig.lockMachinesByOwner() && !ChaptersConfig.lockMachinesOfOtherMods(),
-                "the machines of mods that Chapters does not know craft everything", "lockMachinesOfOtherMods = true");
+                "machines of mods that Chapters does not know craft locked recipes, because lockMachinesOfOtherMods is off",
+                "lockMachinesOfOtherMods = true");
         add(open, !ChaptersConfig.fakePlayersFollowOwner(), "no lock stops a machine that acts as a player", "fakePlayersFollowOwner = true");
         add(open, !ChaptersConfig.checkCarriedContainers(),
                 "locked items can be carried in a shulker box, a bundle or a backpack", "checkCarriedContainers = true");

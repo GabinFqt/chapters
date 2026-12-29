@@ -156,7 +156,7 @@ What happens when a player gains a stage:
 
 | Mod | Sent to the client | Recipe viewers |
 | --- | --- | --- |
-| **Chapters** | The id of that stage. With FTB Teams, the stages of the team | JEI, EMI and REI get what changed, without a reload |
+| **Chapters** | The id of that stage, also to each member of an FTB team | JEI, EMI and REI get what changed, without a reload |
 | Stagelock | All the stages of the player | JEI gets the difference, EMI reloads |
 | History Stages | All the unlocked stages. The client then draws all its chunks again | JEI gets the difference, EMI reloads when hiding is on |
 | ProgressiveStages | The stages and all the locks again | JEI gets the difference, EMI reloads |
@@ -171,7 +171,7 @@ How to read this:
 
 ## How it is measured
 
-`PerformanceTest` runs in every build, on every push. Each time is the median of 25 runs after a warm-up, and the best of three such medians. The numbers above come from an Apple M1 Max with Java 21, on December 28, 2026.
+`PerformanceTest` runs in every build, on every push. Each time is the median of 25 runs after a warm-up, and the best of three such medians. The numbers above come from an Apple M1 Max with Java 21, on December 28 and 29, 2026.
 
 **How a limit is chosen**, for all the benchmarks of this page:
 

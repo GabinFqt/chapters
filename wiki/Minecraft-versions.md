@@ -57,7 +57,7 @@ The same table as [the one for Minecraft 1.21](Limits#versions-of-other-mods), f
 | Applied Energistics 2 | 26.1.10-beta | 26.1.15-beta | 27 |
 | Curios | 15.0.0 | 15.0.1 | 16 |
 
-The tests also run with Energized Power 2.15.21 and 3.0.17, and with Sophisticated Backpacks 3.26.31.
+The tests also run with Energized Power 2.15.21 and 3.0.17, with Lithium 0.24.1 and 0.24.7, and with Sophisticated Backpacks 3.26.31.
 
 ## Only on Minecraft 26
 

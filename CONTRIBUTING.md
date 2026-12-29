@@ -66,6 +66,7 @@ One run alone, with Gradle:
 ./gradlew runAe2GameTestServer
 ./gradlew runCuriosGameTestServer
 ./gradlew runEnergizedGameTestServer
+./gradlew runLithiumGameTestServer
 ./gradlew runClientE2e
 ./gradlew runClientE2eRei
 ./gradlew runClientE2eReiJei
@@ -79,7 +80,7 @@ One run alone, with Gradle:
 
 `runBareGameTestServer` starts Chapters alone, without KubeJS, JEI or the FTB mods, on the stages and tests of `src/e2ebare`. It covers what those mods hide, such as the moment tags are bound.
 
-`runAe2GameTestServer` starts Chapters with Applied Energistics 2 (`src/e2eae2`), crafts in a real terminal, runs an Inscriber, and lets a network craft with a Pattern Provider and a Molecular Assembler. `runCuriosGameTestServer` starts it with Curios and Sophisticated Backpacks (`src/e2ecurios`). `runEnergizedGameTestServer` (`src/e2eenergized`) starts it with Energized Power, a mod that Chapters has no code for, and runs its machines on a locked recipe.
+`runAe2GameTestServer` starts Chapters with Applied Energistics 2 (`src/e2eae2`), crafts in a real terminal, runs an Inscriber, and lets a network craft with a Pattern Provider and a Molecular Assembler. `runCuriosGameTestServer` starts it with Curios and Sophisticated Backpacks (`src/e2ecurios`). `runEnergizedGameTestServer` (`src/e2eenergized`) starts it with Energized Power, a mod that Chapters has no code for, and runs its machines on a locked recipe. `runLithiumGameTestServer` (`src/e2elithium`) starts it with Lithium, which stops the ticks of stations that wait, and checks that a refused one starts with the stage.
 
 `runClientE2e` opens a flat creative world and checks JEI, the recipe-viewer log lines, respawn, and rejoin. It writes `run-e2e/e2e-report.md`, with the time JEI takes to hide and show every vanilla item (`timing` rows, never a failure). It needs a display. GitHub Actions runs it under `xvfb`.
 

@@ -46,9 +46,9 @@ The same locks also apply to these blocks, from 1.8.
 
 The stonecutter still lists a locked recipe. Choosing it gives nothing. From 1.10, both say why above the hotbar, like the crafting grid. A result that was already on screen when the player lost the stage cannot be taken either.
 
-A locked furnace does not burn fuel and does not consume its input. A locked Crafter clicks and keeps its ingredients. Both start again as soon as the owner gains the stage. They keep following the owner's stages while the owner is offline.
+A locked furnace does not burn fuel and does not consume its input. A locked Crafter clicks and keeps its ingredients. When the owner gains the stage, the furnace starts by itself, also with Lithium, which stops the ticks of a furnace that has nothing to do. The Crafter crafts at its next redstone pulse. They keep following the owner's stages while the owner is offline.
 
-A potion has no recipe id, so a brewing stand only looks at what comes out: the item (a potion, a splash potion or a lingering potion), or one effect when the entry has `components`. A locked brew does not start, and one that was running stops. Food that is already on a campfire finishes, and a machine that puts food on one is free.
+A potion has no recipe id, so a brewing stand only looks at what comes out: the item (a potion, a splash potion or a lingering potion), or one effect when the entry has `components`. A locked brew does not start, and one that was running stops. It starts by itself with the stage, like a furnace. Food that is already on a campfire finishes, and a machine that puts food on one is free.
 
 A furnace, a brewing stand or a Crafter with **no known owner** is not locked, unless you [choose otherwise](#machines-without-a-known-owner):
 
@@ -540,4 +540,4 @@ A mod can need a newer NeoForge than Chapters does: Mekanism 10.7.15 needs 21.1.
 
 With a version outside the table, the game warns at startup and starts. Chapters then **leaves that mod alone**: JEI hides nothing, or the machines of Mekanism follow no lock. The locks of the game itself still work. The operators read it in chat at login, and in `/chapters problems`.
 
-Chapters has no code for these mods, so it takes any version and gives no warning. The tests run with the first and the last of them: Farmer's Delight 1.2.8 and 1.3.4, Energized Power 2.15.18 and 3.0.17, Sophisticated Backpacks 3.23.5 and 3.26.27.
+Chapters has no code for these mods, so it takes any version and gives no warning. The tests run with the first and the last of them: Farmer's Delight 1.2.8 and 1.3.4, Energized Power 2.15.18 and 3.0.17, Sophisticated Backpacks 3.23.5 and 3.26.27, Lithium 0.14.3 and 0.15.4.

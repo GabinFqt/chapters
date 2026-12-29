@@ -17,6 +17,7 @@ bareGameTestServer         run-bare               4       fast            lowest
 ae2GameTestServer          run-ae2                8       mods            lowest-servers  -
 curiosGameTestServer       run-curios             5       mods            lowest-servers  -
 energizedGameTestServer    run-energized          7       mods            lowest-servers  -
+lithiumGameTestServer      run-lithium            7       mods            lowest-servers  -
 
 clientE2e                  run-e2e                report  client          lowest-clients  -
 dedicated                  run-e2e-dedicated      report  client          -               -

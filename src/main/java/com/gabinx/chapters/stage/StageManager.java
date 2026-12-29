@@ -388,6 +388,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         if (server == null) {
             return;
         }
+        RefusedMachines.rulesHaveChanged();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Extensions.effects().enforceLocks(player);
         }

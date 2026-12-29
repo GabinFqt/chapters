@@ -407,10 +407,10 @@ configurations.configureEach {
     exclude(group = "com.github.rtyley")
 }
 
-// Chapters with AE2, with Curios and Sophisticated Backpacks, and with Energized Power, which it knows nothing about: no other
-// run loads them. One source set each, src/e2eae2, src/e2ecurios and src/e2eenergized, with its GameTests and stages, and the
-// players of src/e2e.
-val slotModRuns = listOf("ae2", "curios", "energized").associateWith { mod ->
+// Chapters with AE2, with Curios and Sophisticated Backpacks, with Energized Power, which it knows nothing about, and with
+// Lithium, which stops the ticks of machines that wait: no other run loads them. One source set each, src/e2eae2,
+// src/e2ecurios, src/e2eenergized and src/e2elithium, with its GameTests and stages, and the players of src/e2e.
+val slotModRuns = listOf("ae2", "curios", "energized", "lithium").associateWith { mod ->
     sourceSets.create("e2e$mod") {
         compileClasspath += sourceSets.main.get().compileClasspath
         compileClasspath += sourceSets.main.get().output
@@ -428,6 +428,7 @@ dependencies {
     "e2ecuriosImplementation"("maven.modrinth:sophisticated-core:${runVersion("sophisticated_core_version")}")
     "e2ecuriosImplementation"("maven.modrinth:sophisticated-backpacks:${runVersion("sophisticated_backpacks_version")}")
     "e2eenergizedImplementation"("maven.modrinth:energized-power:${runVersion("energized_power_version")}")
+    "e2elithiumImplementation"("maven.modrinth:lithium:${runVersion("lithium_version")}")
 }
 neoForge {
     slotModRuns.forEach { (mod, set) ->

@@ -94,6 +94,7 @@ Client and server need this same version: the lock list is sent in a new way. Th
 ## Fixes
 - **FTB Quests**: a Stage Barrier stayed closed for a player who had the stage when `syncWithFtbTeams` was off.
 - **End portal**: a player whose respawn point is in a locked dimension is no longer stuck in the End.
+- **Stations with Lithium**: a furnace or a brewing stand that was refused now starts by itself with the stage of its owner. Lithium had stopped its ticks, and it waited until something in it changed.
 - **Locked dimension**: a player sent back to the Overworld spawn no longer lands inside a block.
 - **Changing worlds and servers**: nothing of a world or a server, such as its stages and locks, stays in memory for the next one.
 - **Other mods**: another mod that changes the same game code no longer crashes the game because of Chapters. Only that lock is lost, and the log names it (`Lock not enforced`).

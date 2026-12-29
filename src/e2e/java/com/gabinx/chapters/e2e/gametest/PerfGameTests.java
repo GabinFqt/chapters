@@ -18,6 +18,7 @@ import com.gabinx.chapters.stage.GenericGate;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.MachineOwners;
 import com.gabinx.chapters.stage.OwnerRevision;
+import com.gabinx.chapters.stage.RefusedMachines;
 import com.gabinx.chapters.stage.StageManager;
 import com.gabinx.chapters.stage.StructureLocks;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
@@ -452,6 +453,14 @@ public class PerfGameTests {
                 ChaptersAPI.addStage(owner, perfStage(0));
                 ChaptersAPI.removeStage(owner, perfStage(0));
             }, tick));
+            // What the server does once after a change: nothing for the machines when the stages of their owner are the same.
+            report.add("refused_wake_nobody_ms", median(9, RefusedMachines::wake));
+            report.add("refused_wake_ms", medianAfter(9, () -> {
+                ChaptersAPI.removeStage(owner, perfStage(0));
+                tick.run();
+                ChaptersAPI.addStage(owner, perfStage(0));
+            }, RefusedMachines::wake));
+            ChaptersAPI.removeStage(owner, perfStage(0));
         } finally {
             GenericGate.endOfTick();
             E2eSupport.setRecipes(manager, ofThePack);
@@ -556,6 +565,8 @@ public class PerfGameTests {
             Map.entry("refused_after_seconds_ms", 0.41),
             Map.entry("refused_after_hopper_ms", 8.0),
             Map.entry("refused_after_own_stage_ms", 0.75),
+            Map.entry("refused_wake_nobody_ms", 0.005),
+            Map.entry("refused_wake_ms", 0.32),
             Map.entry("structure_check_ns", 180.0),
             Map.entry("structure_check_outside_ns", 180.0),
             Map.entry("earn_other_item_ns", 300.0),

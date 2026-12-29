@@ -139,7 +139,8 @@ public final class MachineOwners {
     }
 
     /**
-     * Whether the machine may not do something: see the rule above.
+     * Whether the machine may not do something: see the rule above. One that is refused hears of it when the stages of
+     * these players change: see {@link RefusedMachines}.
      *
      * @param placer {@code null} when nobody knows
      * @param locked whether it is locked for the player with this id
@@ -150,7 +151,11 @@ public final class MachineOwners {
         }
         UUID user = ChaptersConfig.machinesWorkForLastUser()
                 ? machine.getExistingDataOrNull(ChaptersRegistries.MACHINE_USER) : null;
-        return user == null || locked.test(user);
+        if (user != null && !locked.test(user)) {
+            return false;
+        }
+        RefusedMachines.add(machine, placer, user);
+        return true;
     }
 
     /**

@@ -27,8 +27,7 @@ class PendingChangesTest {
         pending.put(player, SECOND, Change.ADD);
         pending.put(EARLY, FIRST, Change.ADD_EARNED);
         PendingChanges loaded = PendingChanges.load(pending.save(new CompoundTag(), RegistryAccess.EMPTY), RegistryAccess.EMPTY);
-        assertEquals(List.of(Map.entry(FIRST, Change.ADD_REFUSED), Map.entry(SECOND, Change.ADD)), List.copyOf(loaded.take(player).entrySet()));
-        assertEquals(Map.of(), loaded.take(player));
-        assertEquals(Map.of(FIRST, Change.ADD_EARNED), loaded.take(EARLY));
+        assertEquals(List.of(Map.entry(FIRST, Change.ADD_REFUSED), Map.entry(SECOND, Change.ADD)), List.copyOf(loaded.of(player).entrySet()));
+        assertEquals(Map.of(FIRST, Change.ADD_EARNED), loaded.of(EARLY));
     }
 }

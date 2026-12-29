@@ -1,6 +1,7 @@
 package com.gabinx.chapters.e2e.gametest;
 
 import com.gabinx.chapters.api.ChaptersAPI;
+import com.gabinx.chapters.api.event.StageEvent;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
@@ -9,12 +10,15 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /** {@code /chapters add} and {@code remove} for a player who is away. The party case is in {@link TeamGameTests}. */
 @GameTestHolder("chapters")
@@ -96,6 +100,37 @@ public class OfflinePlayerGameTests {
         E2eSupport.logOut(again);
         ServerPlayer last = E2ePlayers.rejoin(helper, again).player();
         helper.assertFalse(ChaptersAPI.hasStage(last, E2eStages.RULES), "a stage that was given and taken should not come back");
+        helper.succeed();
+    }
+
+    /** Another mod breaks on one stage. The login fails, and the next one must still make the changes that were left. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void changeThatThrows_leavesTheOthers(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper).player();
+        UUID id = player.getUUID();
+        E2eSupport.logOut(player);
+        run(helper, "add " + id + " " + E2eStages.OR_A);
+        run(helper, "add " + id + " " + E2eStages.PLANKS);
+        Consumer<StageEvent.Adding> broken = event -> {
+            if (event.getEntity().getUUID().equals(id) && event.getStage().equals(E2eStages.OR_A)) {
+                throw new IllegalStateException("broken on purpose");
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, StageEvent.Adding.class, broken);
+        try {
+            E2ePlayers.rejoin(helper, player);
+        } catch (IllegalStateException expected) {
+            // What the listener threw.
+        } finally {
+            NeoForge.EVENT_BUS.unregister(broken);
+        }
+        ServerPlayer half = helper.getLevel().getServer().getPlayerList().getPlayer(id);
+        if (half != null) {
+            E2eSupport.logOut(half);
+        }
+        ServerPlayer back = E2ePlayers.rejoin(helper, player).player();
+        helper.assertTrue(ChaptersAPI.hasStage(back, E2eStages.PLANKS), "the change after the broken one should be made");
         helper.succeed();
     }
 

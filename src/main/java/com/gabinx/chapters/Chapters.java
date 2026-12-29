@@ -118,7 +118,8 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(DimensionHandler::onTravel);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> StageManager.get().onServerTick(event));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre event) -> GenericGate.refresh());
-        NeoForge.EVENT_BUS.addListener((LevelTickEvent.Post event) -> {
+        // Before any other mod does something at the end of the tick, which would pass for the machine that ticked last.
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (LevelTickEvent.Post event) -> {
             // In singleplayer the client ticks its own level at the same time, on its thread.
             if (!event.getLevel().isClientSide()) {
                 GenericGate.endOfTick();

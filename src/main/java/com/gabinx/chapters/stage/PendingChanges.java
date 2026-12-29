@@ -61,15 +61,6 @@ public final class PendingChanges extends SavedData {
         setDirty();
     }
 
-    Map<ResourceLocation, Change> take(UUID player) {
-        Map<ResourceLocation, Change> changes = byPlayer.remove(player);
-        if (changes == null) {
-            return Map.of();
-        }
-        setDirty();
-        return changes;
-    }
-
     /** The player got or lost the stage in another way, or an operator has changed their mind. */
     private boolean forget(UUID player, ResourceLocation stage) {
         Map<ResourceLocation, Change> changes = byPlayer.get(player);
@@ -107,7 +98,7 @@ public final class PendingChanges extends SavedData {
         }
     }
 
-    private Map<ResourceLocation, Change> of(UUID player) {
+    Map<ResourceLocation, Change> of(UUID player) {
         return byPlayer.getOrDefault(player, Map.of());
     }
 
@@ -121,25 +112,27 @@ public final class PendingChanges extends SavedData {
     }
 
     /**
-     * At login, once the player and their client know the stages they had. Costs one lookup when nothing waits.
+     * At login, once the player and their client know the stages they had. Costs one lookup when nothing waits. Each change
+     * leaves the list when its turn comes: if another mod throws at one of them, the ones after it wait for the next login.
      *
      * @return the stages that are refused for the first time, for the operators
      */
     public static List<ResourceLocation> apply(ServerPlayer player) {
         PendingChanges pending = get(player.server);
-        Map<ResourceLocation, Change> changes = pending.take(player.getUUID());
+        Map<ResourceLocation, Change> changes = new LinkedHashMap<>(pending.of(player.getUUID()));
         List<ResourceLocation> refused = new ArrayList<>();
         boolean anyAdded = false;
         for (Map.Entry<ResourceLocation, Change> change : changes.entrySet()) {
             ResourceLocation stage = change.getKey();
             boolean add = change.getValue() != Change.REMOVE;
             if (change.getValue() == Change.ADD_EARNED) {
-                pending.put(player.getUUID(), stage, Change.ADD_EARNED);
                 continue;
             }
+            pending.forget(player.getUUID(), stage);
             boolean changed = add ? StageChanges.add(player, stage) : StageChanges.remove(player, stage);
             if (add && !EffectiveStages.has(player, stage)) {
                 refused.add(stage);
+                pending.put(player.getUUID(), stage, Change.ADD_REFUSED);
                 continue;
             }
             anyAdded |= add && changed;
@@ -150,12 +143,12 @@ public final class PendingChanges extends SavedData {
             anyAdded = refused.removeIf(stage -> {
                 boolean added = StageChanges.add(player, stage);
                 if (added) {
+                    pending.forget(player.getUUID(), stage);
                     log(player, stage, true, true);
                 }
                 return added;
             });
         }
-        refused.forEach(stage -> pending.put(player.getUUID(), stage, Change.ADD_REFUSED));
         refused.removeIf(stage -> changes.get(stage) == Change.ADD_REFUSED);
         refused.forEach(stage -> Chapters.LOGGER.warn(
                 "Stage {} was refused to {}, for whom a command asked it while they were away. {} It is tried again at each login",

@@ -82,16 +82,19 @@ public class ItemFlagGameTests {
     }
 
     /** Two stacks leave in the same check, and the player reads one message. */
-    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 60)
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
     public static void thrownOut_tellsThePlayerOnce(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         E2ePlayers.Joined joined = E2ePlayers.join(helper);
-        joined.drainActionBar();
         E2eSupport.give(joined.player(), Items.QUARTZ, 16);
         E2eSupport.give(joined.player(), Items.PRISMARINE_SHARD, 16);
-        helper.runAfterDelay(30, () -> {
+        joined.drainActionBar();
+        helper.runAfterDelay(1, () -> E2eSupport.settle(joined.player()));
+        // The game sends the packets of a tick at its end.
+        helper.runAfterDelay(3, () -> {
             helper.assertTrue(E2eSupport.count(joined.player(), Items.QUARTZ) == 0, "quartz should be dropped");
-            helper.assertTrue(joined.drainActionBar().equals(List.of("chapters.refused.thrown_out")), "the player should be told once");
+            List<String> told = joined.drainActionBar();
+            helper.assertTrue(told.equals(List.of("chapters.refused.thrown_out")), "the player should be told once, and read " + told);
             helper.succeed();
         });
     }

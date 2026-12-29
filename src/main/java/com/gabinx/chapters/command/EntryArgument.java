@@ -3,12 +3,14 @@ package com.gabinx.chapters.command;
 import com.gabinx.chapters.logic.ContentCatalog;
 import com.gabinx.chapters.logic.ContentEntry;
 import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.StageGrants.Trigger;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.resources.ResourceLocation;
@@ -32,6 +34,16 @@ final class EntryArgument {
     static RequiredArgumentBuilder<CommandSourceStack, String> of(ContentKind kind) {
         return Commands.argument(NAME, StringArgumentType.greedyString())
                 .suggests((ctx, builder) -> suggest(kind, builder));
+    }
+
+    /** For what gives a stage: like the entries of its kind, without a {@code !}. */
+    static RequiredArgumentBuilder<CommandSourceStack, String> of(Trigger trigger) {
+        return trigger.kind() != null ? of(trigger.kind()) : Commands.argument(NAME, StringArgumentType.greedyString())
+                .suggests((ctx, builder) -> {
+                    offer(builder, "", builder.getRemaining(), ctx.getSource().getServer().getAdvancements()
+                            .getAllAdvancements().stream().map(AdvancementHolder::id));
+                    return builder.buildFuture();
+                });
     }
 
     static String get(CommandContext<CommandSourceStack> ctx) {

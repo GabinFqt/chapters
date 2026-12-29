@@ -38,6 +38,15 @@ public final class ChaptersRegistries {
                     .build()
     );
 
+    /** What {@code grantedBy} has given to the player, or keeps for them: see {@code StageTriggers}. Not what they have. */
+    public static final Supplier<AttachmentType<PlayerStages>> EARNED_STAGES = ATTACHMENTS.register(
+            "earned_stages",
+            () -> AttachmentType.builder(PlayerStages::empty)
+                    .serialize(PlayerStages.CODEC)
+                    .copyOnDeath()
+                    .build()
+    );
+
     /** Player who placed a machine: see {@code MachineOwners}. Absent when nobody knows, and then no lock stops it. */
     public static final Supplier<AttachmentType<UUID>> MACHINE_OWNER = ATTACHMENTS.register(
             "machine_owner",

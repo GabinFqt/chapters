@@ -3,11 +3,11 @@ package com.gabinx.chapters.logic;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,13 +23,20 @@ import java.util.function.BiConsumer;
  * What one stage locks, kind by kind, as written: tags and namespaces are not resolved here.
  *
  * @param requires stages a player must have before this one can be granted
+ * @param grants   what gives it without a quest mod
+ * @param global   whether it belongs to the server: once somebody has it, everybody has
  */
 public record StageDefinition(
         ResourceLocation id,
         Map<ContentKind, ContentEntries> content,
         StageDisplay display,
-        Set<ResourceLocation> requires) {
+        Set<ResourceLocation> requires,
+        StageGrants grants,
+        boolean global) {
     public static final String REQUIRES = "requires";
+    public static final String GLOBAL = "global";
+    /** How a stage is had, next to what it locks. A script writes these among the flags. */
+    private static final List<String> RULES = List.of(REQUIRES, StageGrants.KEY, GLOBAL);
 
     public StageDefinition {
         Objects.requireNonNull(id, "id");
@@ -38,7 +45,7 @@ public record StageDefinition(
     }
 
     public StageDefinition(ResourceLocation id, Map<ContentKind, ContentEntries> content) {
-        this(id, content, StageDisplay.DEFAULT, Set.of());
+        this(id, content, StageDisplay.DEFAULT, Set.of(), StageGrants.NONE, false);
     }
 
     /** The entries of one kind, empty when the stage has none. */
@@ -50,7 +57,7 @@ public record StageDefinition(
         EntryOptions stageDefaults = json.get("restrictions") instanceof JsonObject restrictions
                 ? EntryOptions.ofStage(restrictions)
                 : EntryOptions.DEFAULT;
-        Builder builder = new Builder(id).display(StageDisplay.fromJson(json)).requires(json.get(REQUIRES));
+        Builder builder = new Builder(id).display(StageDisplay.fromJson(json)).rules(json);
         forEachEntry(json.getAsJsonArray(ContentEntry.WHOLE_MOD_LIST), stageDefaults, builder::addWholeMod);
         for (ContentKind kind : ContentKind.values()) {
             if (kind.namespaceListKey() != null) {
@@ -67,6 +74,17 @@ public record StageDefinition(
             }
         }
         return builder.build();
+    }
+
+    /** Takes {@link #RULES} out of what a script writes among the flags. */
+    public static JsonObject takeRules(JsonObject flags) {
+        JsonObject rules = new JsonObject();
+        for (String key : RULES) {
+            if (flags.has(key)) {
+                rules.add(key, flags.remove(key));
+            }
+        }
+        return rules;
     }
 
     /**
@@ -113,6 +131,8 @@ public record StageDefinition(
         private final Map<ContentKind, Lists> content = new LinkedHashMap<>();
         private final Set<ResourceLocation> requires = new LinkedHashSet<>();
         private StageDisplay display = StageDisplay.DEFAULT;
+        private StageGrants grants = StageGrants.NONE;
+        private boolean global;
 
         private record Lists(List<ContentEntry> listed, List<ContentEntry> excluded) {
         }
@@ -126,9 +146,11 @@ public record StageDefinition(
             return this;
         }
 
-        /** The {@code requires} list of a stage, or {@code null}. Anything else is reported by {@link StageJsonCheck}. */
-        public Builder requires(@Nullable JsonElement stages) {
-            if (stages instanceof JsonArray list) {
+        /** Reads {@link #RULES}, of which any can be missing. What is wrong is reported by {@link StageJsonCheck}. */
+        public Builder rules(JsonObject json) {
+            grants = StageGrants.fromJson(json.get(StageGrants.KEY));
+            global = json.get(GLOBAL) instanceof JsonPrimitive value && value.isBoolean() && value.getAsBoolean();
+            if (json.get(REQUIRES) instanceof JsonArray list) {
                 for (JsonElement stage : list) {
                     ResourceLocation required =
                             stage.isJsonPrimitive() ? ResourceLocation.tryParse(stage.getAsString().trim()) : null;
@@ -227,7 +249,7 @@ public record StageDefinition(
                     entries.put(kind, new ContentEntries(lists.listed, lists.excluded));
                 }
             });
-            return new StageDefinition(id, entries, display, requires);
+            return new StageDefinition(id, entries, display, requires, grants, global);
         }
     }
 }

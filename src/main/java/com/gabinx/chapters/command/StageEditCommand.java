@@ -3,11 +3,15 @@ package com.gabinx.chapters.command;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.authoring.GeneratedPack;
 import com.gabinx.chapters.authoring.StageDrafts;
+import com.gabinx.chapters.logic.ContentEntry;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.EntryOptions;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
+import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageFile;
+import com.gabinx.chapters.logic.StageGrants;
+import com.gabinx.chapters.logic.StageGrants.Trigger;
 import com.gabinx.chapters.logic.StageProblems;
 import com.gabinx.chapters.stage.StageManager;
 import com.google.gson.JsonObject;
@@ -72,6 +76,10 @@ final class StageEditCommand {
                 .then(Commands.literal("requires")
                         .then(Commands.literal("add").then(StageArgument.stage().executes(ctx -> require(ctx, true))))
                         .then(Commands.literal("remove").then(StageArgument.stage().executes(ctx -> require(ctx, false)))))
+                .then(grantedBy())
+                .then(Commands.literal("global")
+                        .then(Commands.literal("on").executes(ctx -> global(ctx.getSource(), true)))
+                        .then(Commands.literal("off").executes(ctx -> global(ctx.getSource(), false))))
                 .then(Commands.literal("name")
                         .then(Commands.argument("name", StringArgumentType.greedyString()).executes(StageEditCommand::name)))
                 .then(Commands.literal("show").executes(ctx -> show(ctx.getSource())))
@@ -79,6 +87,20 @@ final class StageEditCommand {
                         .executes(ctx -> save(ctx.getSource(), false))
                         .then(Commands.literal("force").executes(ctx -> save(ctx.getSource(), true))))
                 .then(Commands.literal("discard").executes(ctx -> discard(ctx.getSource())));
+    }
+
+    /** {@code granted-by add|remove advancements|kills|dimensions|items <entry>}. */
+    private static LiteralArgumentBuilder<CommandSourceStack> grantedBy() {
+        LiteralArgumentBuilder<CommandSourceStack> grantedBy = Commands.literal("granted-by");
+        for (boolean gives : new boolean[] {true, false}) {
+            LiteralArgumentBuilder<CommandSourceStack> change = Commands.literal(gives ? "add" : "remove");
+            for (Trigger trigger : Trigger.values()) {
+                change.then(Commands.literal(trigger.key()).then(EntryArgument.of(trigger)
+                        .executes(ctx -> grant(ctx, trigger, EntryArgument.get(ctx), gives))));
+            }
+            grantedBy.then(change);
+        }
+        return grantedBy;
     }
 
     static CommandSyntaxException error(String key, Object... args) {
@@ -286,6 +308,29 @@ final class StageEditCommand {
         return 1;
     }
 
+    private static int grant(CommandContext<CommandSourceStack> ctx, Trigger trigger, String text, boolean gives)
+            throws CommandSyntaxException {
+        StageFile file = openedBy(ctx.getSource());
+        ContentEntry entry = trigger.entry(text);
+        if (entry == null) {
+            throw error("commands.chapters.edit.bad_grant", text);
+        }
+        String shown = trigger.key() + " " + entry.text();
+        if (!file.grant(trigger, text, gives)) {
+            throw error(gives ? "commands.chapters.edit.already" : "commands.chapters.edit.no_entry", shown);
+        }
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                gives ? "commands.chapters.edit.added" : "commands.chapters.edit.removed", shown), false);
+        return 1;
+    }
+
+    private static int global(CommandSourceStack source, boolean global) throws CommandSyntaxException {
+        openedBy(source).global(global);
+        source.sendSuccess(() -> Component.translatable(
+                global ? "commands.chapters.edit.global" : "commands.chapters.edit.not_global"), false);
+        return 1;
+    }
+
     private static int name(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         String name = StringArgumentType.getString(ctx, "name").trim();
         openedBy(ctx.getSource()).name(name);
@@ -304,7 +349,8 @@ final class StageEditCommand {
                         new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, file.text()))), false);
         JsonObject json = file.json();
         json.keySet().stream()
-                .filter(key -> List.of("name", "hidden", "requires", "restrictions").contains(key))
+                .filter(key -> List.of("name", "hidden", StageDefinition.GLOBAL, StageDefinition.REQUIRES, StageGrants.KEY, "restrictions")
+                        .contains(key))
                 .forEach(key -> source.sendSuccess(() -> Component.literal("  " + key + ": " + json.get(key)), false));
         for (StageFile.Entry entry : entries.subList(0, Math.min(entries.size(), MAX_ENTRIES))) {
             String options = entry.options().isEmpty() ? "" : " " + entry.options();

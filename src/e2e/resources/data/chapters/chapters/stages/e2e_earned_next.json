@@ -1,0 +1,6 @@
+{
+  "requires": ["chapters:e2e_earned"],
+  "grantedBy": {
+    "items": ["minecraft:goat_horn"]
+  }
+}

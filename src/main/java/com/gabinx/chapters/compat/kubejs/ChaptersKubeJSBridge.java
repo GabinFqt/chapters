@@ -42,7 +42,7 @@ public final class ChaptersKubeJSBridge {
 
     /** One stage as the script wrote it. */
     private record Raw(
-            List<Object> entries, EntryOptions defaults, StageDisplay display, @Nullable JsonElement requires) {
+            List<Object> entries, EntryOptions defaults, StageDisplay display, JsonObject rules) {
     }
 
     private ChaptersKubeJSBridge() {
@@ -53,18 +53,18 @@ public final class ChaptersKubeJSBridge {
     }
 
     public static void defineStage(ResourceLocation id, Collection<?> entries, RestrictionFlags defaults) {
-        defineStage(id, entries, EntryOptions.of(defaults), StageDisplay.DEFAULT, null);
+        defineStage(id, entries, EntryOptions.of(defaults), StageDisplay.DEFAULT, new JsonObject());
     }
 
-    /** @param requires a list of stage ids, or {@code null} */
+    /** @param rules what {@link StageDefinition#takeRules} gives */
     public static void defineStage(
             ResourceLocation id,
             Collection<?> entries,
             EntryOptions defaults,
             StageDisplay display,
-            @Nullable JsonElement requires) {
+            JsonObject rules) {
         Scripted scripted = SCRIPTED.get();
-        scripted.stages.put(id, new Raw(new ArrayList<>(entries), defaults, display, requires));
+        scripted.stages.put(id, new Raw(new ArrayList<>(entries), defaults, display, rules));
         if (scripted.previousScriptBody != null) {
             scripted.fromScriptBody.add(id);
         } else {
@@ -145,8 +145,8 @@ public final class ChaptersKubeJSBridge {
 
     private static StageDefinition buildDefinition(
             ResourceLocation id, Raw stage, Consumer<String> problems) {
-        StageJsonCheck.checkStageIds("\"" + StageDefinition.REQUIRES + "\"", stage.requires(), problems);
-        var definition = new StageDefinition.Builder(id).display(stage.display()).requires(stage.requires());
+        StageJsonCheck.checkRules(stage.rules(), problems);
+        var definition = new StageDefinition.Builder(id).display(stage.display()).rules(stage.rules());
         for (Object lock : stage.entries()) {
             if (lock == null) {
                 continue;

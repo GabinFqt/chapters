@@ -4,9 +4,11 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.logic.StageGrants;
 import com.gabinx.chapters.message.StageNames;
 import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
+import com.gabinx.chapters.stage.ServerStages;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.ChatFormatting;
@@ -189,9 +191,15 @@ final class WhyCommand {
             boolean operator) {
         Component name = operator ? StageListCommand.named(stage) : forPlayer(stage);
         String state = player == null ? "" : !has ? ".missing"
+                : ServerStages.view().contains(stage) ? ".server"
                 : EffectiveStages.isSharedWithParty(player) ? ".party" : ".own";
         source.sendSuccess(() -> Component.translatable(key + state, name)
                 .withStyle(has ? ChatFormatting.GREEN : ChatFormatting.GRAY), false);
+        StageGrants grants = StageManager.get().get(stage).map(StageDefinition::grants).orElse(StageGrants.NONE);
+        if (operator && !has && !grants.isEmpty()) {
+            source.sendSuccess(() -> Component.translatable(
+                    "commands.chapters.why.granted_by", StageListCommand.ways(grants)).withStyle(ChatFormatting.GRAY), false);
+        }
     }
 
     private static Component forPlayer(ResourceLocation stage) {

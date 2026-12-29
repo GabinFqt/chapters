@@ -23,6 +23,15 @@
       "description": "Stages that a player must have before this one can be given. While one is missing, it is refused.",
       "$ref": "#/definitions/stages"
     },
+    "grantedBy": {
+      "description": "What gives the stage, without a quest mod: any one of these is enough. For several things at once, or ten of them, write an advancement. Without all the stages it requires, the stage waits for the last of them.",
+      "$ref": "#/definitions/grants"
+    },
+    "global": {
+      "description": "true: the stage belongs to the whole server. Once somebody gets it, every player and team has it, those who come later too.",
+      "type": "boolean",
+      "default": false
+    },
     "items": {
       "description": "Item ids, #tags, or @mod for a whole mod. @mod also locks the fluids and Mekanism chemicals of the mod. mod:@create is the same as create in mods. A ! in front leaves something out of the #tags and @mods of this list.",
       "type": "array",
@@ -156,6 +165,41 @@
       "type": "array",
       "items": {
         "$ref": "#/definitions/id"
+      }
+    },
+    "grants": {
+      "type": "object",
+      "properties": {
+        "advancements": {
+          "description": "Advancement ids, such as minecraft:story/smelt_iron. One that the player has already counts at their next login.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "kills": {
+          "description": "Entity types, #tags, or @mod: the player kills one, also with an arrow or a pet.",
+          "$ref": "#/definitions/idsOrGroups"
+        },
+        "dimensions": {
+          "description": "Dimension ids, #tags, or @mod: the player enters one.",
+          "$ref": "#/definitions/idsOrGroups"
+        },
+        "items": {
+          "description": "Item ids, #tags, or @mod: one is in the inventory of the player, wherever it comes from. Counts once for each player.",
+          "$ref": "#/definitions/idsOrGroups"
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "idsOrGroups": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^\\s*([#]\\s*)?([a-z0-9_.-]+:)?[a-z0-9/._-]+\\s*$|^\\s*@\\s*[a-z0-9_.-]+\\s*$"
       }
     },
     "idOrGroup": {

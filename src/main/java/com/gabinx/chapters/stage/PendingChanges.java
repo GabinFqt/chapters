@@ -26,6 +26,8 @@ import java.util.UUID;
  * <p>
  * An addition that is refused at that login stays here, and is tried again at the next ones: the operator who asked for
  * it was told that it would be made.
+ * <p>
+ * A stage that a player has earned too early waits here as well, until they have what it requires.
  */
 public final class PendingChanges extends SavedData {
     private static final String FILE = "chapters_pending_changes";
@@ -33,11 +35,14 @@ public final class PendingChanges extends SavedData {
     private static final String STAGE = "stage";
     private static final String ADD = "add";
     private static final String REFUSED = "refused";
+    private static final String EARNED = "earned";
 
     enum Change {
         ADD,
         /** An addition that did not work at the last login. */
         ADD_REFUSED,
+        /** What {@code grantedBy} gave before the player had all that the stage requires. */
+        ADD_EARNED,
         REMOVE
     }
 
@@ -80,6 +85,30 @@ public final class PendingChanges extends SavedData {
 
     public static void onStageAdded(StageEvent.Added event) {
         forget(event.getEntity(), event.getStage());
+        giveEarned(event.getEntity());
+    }
+
+    /** For a stage that the player has earned and cannot have yet. */
+    public static void keepEarned(ServerPlayer player, ResourceLocation stage) {
+        PendingChanges pending = get(player.server);
+        if (!pending.of(player.getUUID()).containsKey(stage)) {
+            pending.put(player.getUUID(), stage, Change.ADD_EARNED);
+        }
+    }
+
+    /** The stage they just got may be the last one that another one waited for. */
+    private static void giveEarned(ServerPlayer player) {
+        // A copy: each stage that is added leaves the list, and may bring the next one.
+        for (Map.Entry<ResourceLocation, Change> change : List.copyOf(get(player.server).of(player.getUUID()).entrySet())) {
+            if (change.getValue() == Change.ADD_EARNED && StageChanges.missingRequirements(
+                    change.getKey(), EffectiveStages.view(player)).isEmpty()) {
+                StageChanges.add(player, change.getKey());
+            }
+        }
+    }
+
+    private Map<ResourceLocation, Change> of(UUID player) {
+        return byPlayer.getOrDefault(player, Map.of());
     }
 
     public static void onStageRemoved(StageEvent.Removed event) {
@@ -104,6 +133,10 @@ public final class PendingChanges extends SavedData {
         for (Map.Entry<ResourceLocation, Change> change : changes.entrySet()) {
             ResourceLocation stage = change.getKey();
             boolean add = change.getValue() != Change.REMOVE;
+            if (change.getValue() == Change.ADD_EARNED) {
+                pending.put(player.getUUID(), stage, Change.ADD_EARNED);
+                continue;
+            }
             boolean changed = add ? StageChanges.add(player, stage) : StageChanges.remove(player, stage);
             if (add && !EffectiveStages.has(player, stage)) {
                 refused.add(stage);
@@ -127,6 +160,8 @@ public final class PendingChanges extends SavedData {
         refused.forEach(stage -> Chapters.LOGGER.warn(
                 "Stage {} was refused to {}, for whom a command asked it while they were away. {} It is tried again at each login",
                 stage, player.getGameProfile().getName(), reason(stage)));
+        // Their party may have got the rest while they were away.
+        giveEarned(player);
         return refused;
     }
 
@@ -161,6 +196,7 @@ public final class PendingChanges extends SavedData {
                     ResourceLocation stage = ResourceLocation.tryParse(change.getString(STAGE));
                     if (stage != null) {
                         loaded.put(player, stage, !change.getBoolean(ADD) ? Change.REMOVE
+                                : change.getBoolean(EARNED) ? Change.ADD_EARNED
                                 : change.getBoolean(REFUSED) ? Change.ADD_REFUSED : Change.ADD);
                     }
                 }
@@ -182,6 +218,9 @@ public final class PendingChanges extends SavedData {
                 entry.putBoolean(ADD, change != Change.REMOVE);
                 if (change == Change.ADD_REFUSED) {
                     entry.putBoolean(REFUSED, true);
+                }
+                if (change == Change.ADD_EARNED) {
+                    entry.putBoolean(EARNED, true);
                 }
                 list.add(entry);
             });

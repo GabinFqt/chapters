@@ -30,13 +30,15 @@ public final class StageBook {
      * @param removesLoot whether some item, filled bucket or structure has {@link Restriction#LOOT} on
      * @param hidesTrades whether some item or filled bucket has {@link Restriction#TRADE} on
      * @param keepsOut    whether some structure has {@link Restriction#ENTER} on
+     * @param grants      what gives stages
      */
     private record Built(
             Map<ResourceLocation, ContentLock>[] locks,
             LockIndex index,
             boolean removesLoot,
             boolean hidesTrades,
-            boolean keepsOut) {
+            boolean keepsOut,
+            GrantIndex grants) {
         Map<ResourceLocation, ContentLock> locks(ContentKind kind) {
             return locks[kind.ordinal()];
         }
@@ -110,7 +112,8 @@ public final class StageBook {
         boolean hidesTrades = canRestrict(locksByKind[ContentKind.ITEM.ordinal()], Restriction.TRADE)
                 || canRestrict(locksByKind[ContentKind.FLUID.ordinal()], Restriction.TRADE);
         boolean keepsOut = canRestrict(locksByKind[ContentKind.STRUCTURE.ordinal()], Restriction.ENTER);
-        built = new Built(locksByKind, index.build(), removesLoot, hidesTrades, keepsOut);
+        built = new Built(locksByKind, index.build(), removesLoot, hidesTrades, keepsOut,
+                new GrantIndex(merged.values(), catalog));
     }
 
     private static boolean canRestrict(Map<ResourceLocation, ContentLock> locks, Restriction restriction) {
@@ -120,6 +123,11 @@ public final class StageBook {
     /** The stages of every locked id, by kind. What clients mirror. */
     public LockIndex index() {
         return built.index;
+    }
+
+    /** What gives stages, by the id of what a player does it with. */
+    public GrantIndex grants() {
+        return built.grants;
     }
 
     public synchronized Map<ResourceLocation, StageDefinition> allDefinitions() {
@@ -301,6 +309,9 @@ public final class StageBook {
      */
     public synchronized boolean needsRunningServer() {
         for (StageDefinition def : allDefinitionsLocked().values()) {
+            if (def.grants().of(StageGrants.Trigger.DIMENSIONS).stream().anyMatch(entry -> entry.by() != ContentEntry.Selector.ID)) {
+                return true;
+            }
             for (ContentKind kind : ContentKind.values()) {
                 for (ContentEntry entry : def.entries(kind).listed()) {
                     if (entry.options().components() != null

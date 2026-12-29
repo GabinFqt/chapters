@@ -1,6 +1,7 @@
 package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.api.extension.StageOwnership;
+import com.gabinx.chapters.logic.BothSets;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,7 +13,7 @@ import java.util.UUID;
 
 /**
  * Single source of truth for "what stages does this player effectively have?". Every lock check and every write goes
- * through here, to the {@link StageOwnership} in place.
+ * through here, to the {@link StageOwnership} in place. What the server owns counts for everybody: see {@link ServerStages}.
  */
 public final class EffectiveStages {
     private static final StageOwnership OWN_STAGES = new PlayerStageOwnership();
@@ -38,7 +39,7 @@ public final class EffectiveStages {
     /** See {@link StageOwnership#view(ServerPlayer)}: no copy, for lock checks. For a machine, see {@link FakePlayers}. */
     public static Set<ResourceLocation> view(ServerPlayer player) {
         Set<ResourceLocation> behind = FakePlayers.stagesBehind(player);
-        return behind != null ? behind : ownership.view(player);
+        return behind != null ? behind : withServer(ownership.view(player));
     }
 
     /**
@@ -47,18 +48,23 @@ public final class EffectiveStages {
      */
     @Nullable
     static Set<ResourceLocation> forLocks(ServerPlayer player) {
-        return player.isFakePlayer() ? FakePlayers.stagesBehind(player) : ownership.view(player);
+        return player.isFakePlayer() ? FakePlayers.stagesBehind(player) : withServer(ownership.view(player));
+    }
+
+    /** {@code null} stays {@code null}: a player whose stages nobody knows is still not known. */
+    private static Set<ResourceLocation> withServer(@Nullable Set<ResourceLocation> own) {
+        return BothSets.of(own, ServerStages.view());
     }
 
     /** See {@link StageOwnership#view(MinecraftServer, UUID)}: for the machines of a player who may be offline. */
     @Nullable
     public static Set<ResourceLocation> view(MinecraftServer server, UUID playerId) {
-        return ownership.view(server, playerId);
+        return withServer(ownership.view(server, playerId));
     }
 
     public static boolean has(ServerPlayer player, ResourceLocation stage) {
         Set<ResourceLocation> behind = FakePlayers.stagesBehind(player);
-        return behind != null ? behind.contains(stage) : ownership.has(player, stage);
+        return behind != null ? behind.contains(stage) : ServerStages.view().contains(stage) || ownership.has(player, stage);
     }
 
     /** @return {@code true} if the stage was actually added (was not present before) */
@@ -79,7 +85,7 @@ public final class EffectiveStages {
 
     /** Stages of a team found by {@link #teamMembers}, which may have nobody online. */
     public static Set<ResourceLocation> ofTeam(UUID teamId) {
-        return ownership.teamStages(teamId);
+        return withServer(ownership.teamStages(teamId));
     }
 
     /** See {@link StageOwnership#addToTeam}. */
@@ -90,7 +96,7 @@ public final class EffectiveStages {
     /** See {@link StageOwnership#storedAway}. */
     @Nullable
     public static Set<ResourceLocation> storedAway(UUID playerId) {
-        return ownership.storedAway(playerId);
+        return withServer(ownership.storedAway(playerId));
     }
 
     static void changeAway(UUID playerId, ResourceLocation stage, boolean add) {

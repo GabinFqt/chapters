@@ -43,7 +43,8 @@ public final class ChaptersEventsBinding {
      * <p>
      * Optional third argument: stage-wide restriction defaults, e.g.
      * {@code defineStage('mypack:tier1', ['minecraft:diamond'], { hideInViewers: false })}. Like a stage file, it also
-     * takes the {@code name} that players read, {@code hidden}, and the stages that this one {@code requires}.
+     * takes the {@code name} that players read, {@code hidden}, the stages that this one {@code requires}, what it is
+     * {@code grantedBy}, and {@code global: true} for a stage of the whole server.
      */
     public void defineStage(String id, Collection<?> locks) {
         defineStage(id, locks, null);
@@ -65,7 +66,7 @@ public final class ChaptersEventsBinding {
 
         EntryOptions defaults = EntryOptions.DEFAULT;
         StageDisplay display = StageDisplay.DEFAULT;
-        JsonElement requires = null;
+        JsonObject rules = new JsonObject();
         if (restrictions != null) {
             JsonElement el = GSON.toJsonTree(restrictions);
             if (el.isJsonObject()) {
@@ -73,7 +74,7 @@ public final class ChaptersEventsBinding {
                 Consumer<String> problems = problem -> Chapters.LOGGER.warn("Stage {}: {}", stageId, problem);
                 StageDisplay.check(flags, problems);
                 display = StageDisplay.takeFrom(flags);
-                requires = flags.remove(StageDefinition.REQUIRES);
+                rules = StageDefinition.takeRules(flags);
                 StageJsonCheck.checkFlags("restrictions", flags, problems);
                 defaults = EntryOptions.ofStage(flags);
             } else {
@@ -81,7 +82,7 @@ public final class ChaptersEventsBinding {
             }
         }
 
-        ChaptersKubeJSBridge.defineStage(stageId, entries, defaults, display, requires);
+        ChaptersKubeJSBridge.defineStage(stageId, entries, defaults, display, rules);
     }
 
     public void clearStage(String id) {

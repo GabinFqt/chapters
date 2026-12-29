@@ -1,8 +1,10 @@
 package com.gabinx.chapters.stage;
 
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
@@ -22,6 +24,7 @@ public final class ServerState {
 
     private final StageManager stages = new StageManager();
     private final TickingMachine tickingMachine = new TickingMachine();
+    private volatile Set<ResourceLocation> serverStages = Set.of();
     private final Map<Part<?>, Object> parts = new ConcurrentHashMap<>();
 
     private ServerState() {
@@ -58,6 +61,15 @@ public final class ServerState {
     /** A field and not a {@link #part}: it is read for every block entity that ticks. */
     TickingMachine tickingMachine() {
         return tickingMachine;
+    }
+
+    /** See {@link ServerStages}. A field too: every lock check reads it. */
+    Set<ResourceLocation> serverStages() {
+        return serverStages;
+    }
+
+    void setServerStages(Set<ResourceLocation> stages) {
+        serverStages = stages;
     }
 
     /** One object per server, made when it is first asked for. Keep the part in a constant. */

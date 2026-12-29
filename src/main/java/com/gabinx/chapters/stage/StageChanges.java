@@ -10,12 +10,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.NeoForge;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -43,6 +45,9 @@ public final class StageChanges {
      *         player lacks, or a listener refused it
      */
     public static boolean add(ServerPlayer player, ResourceLocation stage) {
+        if (ServerStages.isGlobal(stage)) {
+            return addToServer(player.server, player, EffectiveStages.view(player), stage) == TeamStageResult.ADDED;
+        }
         if (EffectiveStages.has(player, stage)) {
             // Changes nothing now, but in a party it records that this member earned the stage too.
             return EffectiveStages.add(player, stage);
@@ -70,6 +75,72 @@ public final class StageChanges {
     }
 
     /**
+     * Gives a stage marked {@code global} to the server, which is to everybody.
+     *
+     * @param player for whom it is asked, whom a listener can refuse it to. {@code null} for nobody, and then no
+     *               {@link StageEvent.Adding} is posted
+     * @param owned  the stages that count for what it requires
+     */
+    private static TeamStageResult addToServer(
+            MinecraftServer server, @Nullable ServerPlayer player, Set<ResourceLocation> owned, ResourceLocation stage) {
+        if (ServerStages.view().contains(stage)) {
+            return TeamStageResult.ALREADY_PRESENT;
+        }
+        Set<ResourceLocation> missing = missingRequirements(stage, owned);
+        if (!missing.isEmpty()) {
+            refuse(stage, "the server", missing);
+            return TeamStageResult.UNAVAILABLE;
+        }
+        if (player != null && NeoForge.EVENT_BUS.post(new StageEvent.Adding(player, stage, false)).isCanceled()) {
+            return TeamStageResult.UNAVAILABLE;
+        }
+        List<ServerPlayer> online = List.copyOf(server.getPlayerList().getPlayers());
+        online.forEach(StageChanges::rememberIfUnknown);
+        ServerStages.add(server, stage);
+        publish(online, true);
+        return TeamStageResult.ADDED;
+    }
+
+    /** {@link #addToServer} without a player: only the stages of the server count for what the stage requires. */
+    public static TeamStageResult addToServer(MinecraftServer server, ResourceLocation stage) {
+        return ServerStages.isGlobal(stage)
+                ? addToServer(server, null, ServerStages.view(), stage) : TeamStageResult.UNAVAILABLE;
+    }
+
+    /**
+     * Also for a stage that is not {@code global} any more. A player who had it before it was global keeps it.
+     *
+     * @return {@code true} if the server had the stage
+     */
+    public static boolean removeFromServer(MinecraftServer server, ResourceLocation stage) {
+        List<ServerPlayer> online = List.copyOf(server.getPlayerList().getPlayers());
+        online.forEach(StageChanges::rememberIfUnknown);
+        if (!ServerStages.remove(server, stage)) {
+            return false;
+        }
+        publish(online, true);
+        return true;
+    }
+
+    /**
+     * For a mod that writes straight into a team, as in {@link #refusedOnTeam}: a stage that is {@code global} belongs to
+     * the server.
+     *
+     * @return the stages to take out of the team, which {@link #addToServer} then gets
+     */
+    public static Set<ResourceLocation> globalOnTeam(Collection<ServerPlayer> online, Set<ResourceLocation> now) {
+        Set<ResourceLocation> written = new LinkedHashSet<>();
+        for (ResourceLocation stage : now) {
+            // One that the team had before the pack made it global stays where it is.
+            boolean isNew = online.stream().noneMatch(player -> KNOWN.get().getOrDefault(player.getUUID(), Set.of()).contains(stage));
+            if (isNew && ServerStages.isGlobal(stage)) {
+                written.add(stage);
+            }
+        }
+        return written;
+    }
+
+    /**
      * Adds a stage to the FTB team with this id. When no team has it, or team stages are off, the id is that of an
      * online player. The write to a team reaches its online members through {@link #publish}.
      */
@@ -77,6 +148,9 @@ public final class StageChanges {
         Set<UUID> members = EffectiveStages.teamMembers(teamId);
         if (members != null) {
             Set<ResourceLocation> owned = EffectiveStages.ofTeam(teamId);
+            if (ServerStages.isGlobal(stage)) {
+                return addToServer(server, null, owned, stage);
+            }
             Set<ResourceLocation> missing = missingRequirements(stage, owned);
             if (!owned.contains(stage) && !missing.isEmpty()) {
                 refuse(stage, "team " + teamId, missing);
@@ -118,6 +192,16 @@ public final class StageChanges {
      */
     public static Away changeAway(MinecraftServer server, UUID playerId, ResourceLocation stage, boolean add) {
         Set<ResourceLocation> owned = EffectiveStages.storedAway(playerId);
+        if (add && ServerStages.isGlobal(stage)) {
+            return switch (addToServer(server, null, owned == null ? ServerStages.view() : owned, stage)) {
+                case ADDED -> Away.CHANGED;
+                case ALREADY_PRESENT -> Away.UNCHANGED;
+                case UNAVAILABLE -> Away.REFUSED;
+            };
+        }
+        if (!add && removeFromServer(server, stage)) {
+            return Away.CHANGED;
+        }
         if (owned == null) {
             PendingChanges.get(server).put(playerId, stage, add ? PendingChanges.Change.ADD : PendingChanges.Change.REMOVE);
             return Away.AT_LOGIN;
@@ -156,7 +240,7 @@ public final class StageChanges {
             return Set.of();
         }
         Map<ResourceLocation, Set<ResourceLocation>> refused =
-                StageAccounts.refusedOnTeam(before, now, StageChanges::requirements);
+                StageAccounts.refusedOnTeam(before, now, StageChanges::requirementsOfTeam);
         refused.forEach((stage, missing) -> refuse(stage, "team " + teamId, missing));
         return refused.keySet();
     }
@@ -173,6 +257,11 @@ public final class StageChanges {
         return StageManager.get().get(stage).map(StageDefinition::requires).orElse(Set.of());
     }
 
+    /** Without those that the server has, which no team needs to have of its own. */
+    public static Set<ResourceLocation> requirementsOfTeam(ResourceLocation stage) {
+        return missingRequirements(stage, ServerStages.view());
+    }
+
     /** In the log, because a quest reward or a script that grants too early shows nothing by itself. */
     public static void refuse(ResourceLocation stage, String owner, Set<ResourceLocation> missing) {
         Chapters.LOGGER.warn("Stage {} was not given to {}: it requires {}", stage, owner, missing);
@@ -180,6 +269,16 @@ public final class StageChanges {
 
     /** @return {@code true} if the stage was removed; {@code false} if it was not there or a listener refused it */
     public static boolean remove(ServerPlayer player, ResourceLocation stage) {
+        if (ServerStages.view().contains(stage)) {
+            if (NeoForge.EVENT_BUS.post(new StageEvent.Removing(player, stage, false)).isCanceled()) {
+                return false;
+            }
+            removeFromServer(player.server, stage);
+            if (!EffectiveStages.has(player, stage)) {
+                return true;
+            }
+            // They had it themselves before the pack made it global.
+        }
         if (!EffectiveStages.has(player, stage)) {
             // Still drops a copy left in the player file, which the player does not have as long as a team decides.
             return EffectiveStages.remove(player, stage);
@@ -206,6 +305,11 @@ public final class StageChanges {
      * player who is not known yet is still logging in: login syncs them, and what they already had is not news.
      */
     public static void publish(Collection<ServerPlayer> players) {
+        publish(players, false);
+    }
+
+    /** @param ofServer whether it was the server that got or lost a stage, and not a team */
+    private static void publish(Collection<ServerPlayer> players, boolean ofServer) {
         // Also with nobody online: a team keeps its machines.
         OwnerRevision.next();
         Map<ServerPlayer, StageDiff> changed = new LinkedHashMap<>();
@@ -228,7 +332,7 @@ public final class StageChanges {
         });
         // Last, once every member is up to date: a listener may change stages again and come back here.
         changed.forEach((player, diff) -> {
-            boolean fromTeam = EffectiveStages.isSharedWithParty(player);
+            boolean fromTeam = EffectiveStages.isSharedWithParty(player) && !ofServer;
             diff.added().forEach(stage -> NeoForge.EVENT_BUS.post(new StageEvent.Added(player, stage, fromTeam)));
             diff.removed().forEach(stage -> NeoForge.EVENT_BUS.post(new StageEvent.Removed(player, stage, fromTeam)));
         });
@@ -253,9 +357,14 @@ public final class StageChanges {
         }
     }
 
+    /** False while they log in: their stages are not sent yet. */
+    public static boolean isKnown(ServerPlayer player) {
+        return KNOWN.get().containsKey(player.getUUID());
+    }
+
     /** For a script or mod that grants a stage from its own login listener, before ours has run. */
     private static void rememberIfUnknown(ServerPlayer player) {
-        if (!KNOWN.get().containsKey(player.getUUID())) {
+        if (!isKnown(player)) {
             remember(player);
         }
     }

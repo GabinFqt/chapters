@@ -20,6 +20,7 @@
     "FlintAndSteelItemMixin",
     "FluidUtilMixin",
     "HopperBlockEntityMixin",
+    "InventoryChangeTriggerMixin",
     "MerchantContainerMixin",
     "MerchantMenuMixin",
     "NaturalSpawnerMixin",

@@ -75,6 +75,24 @@ public final class StageRuleCheck {
         }
     }
 
+    /** What a stage keeps away from the player cannot give it. Only plain ids: a tag may have something else to earn it with. */
+    public static void checkGrants(StageBook book, StageProblems problems) {
+        Set<ResourceLocation> all = book.stageIds();
+        for (StageDefinition stage : book.allDefinitions().values()) {
+            Set<ResourceLocation> others = new HashSet<>(all);
+            others.remove(stage.id());
+            stage.grants().entries().forEach((trigger, entries) -> {
+                for (ContentEntry entry : entries) {
+                    if (entry.by() == ContentEntry.Selector.ID && trigger.stoppedBy().stream()
+                            .anyMatch(flag -> book.isRestricted(trigger.kind(), entry.id(), others, flag))) {
+                        problems.add(stage.id(), StageGrants.KEY + " " + trigger.key() + ": it locks '" + entry.id()
+                                + "' itself, so nobody can get it that way");
+                    }
+                }
+            });
+        }
+    }
+
     /** The way from a stage back to itself along {@code requires}, or an empty list. */
     private static List<ResourceLocation> loopFrom(ResourceLocation start, Map<ResourceLocation, StageDefinition> all) {
         List<ResourceLocation> path = new ArrayList<>(List.of(start));

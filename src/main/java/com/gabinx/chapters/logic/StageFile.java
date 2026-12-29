@@ -30,7 +30,8 @@ public final class StageFile {
             "https://raw.githubusercontent.com/GabinFqt/chapters/main/schema/chapters-stage.schema.json";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final List<String> FIRST_KEYS =
-            List.of("$schema", "name", "hidden", StageDefinition.REQUIRES, "restrictions");
+            List.of(
+            "$schema", "name", "hidden", StageDefinition.GLOBAL, StageDefinition.REQUIRES, StageGrants.KEY, "restrictions");
 
     private final JsonObject json;
 
@@ -111,6 +112,41 @@ public final class StageFile {
         JsonArray list = new JsonArray();
         stages.forEach(id -> list.add(id.toString()));
         setOrRemove(StageDefinition.REQUIRES, list);
+        return true;
+    }
+
+    /** Whether the stage belongs to the whole server. */
+    public void global(boolean global) {
+        if (global) {
+            json.addProperty(StageDefinition.GLOBAL, true);
+        } else {
+            json.remove(StageDefinition.GLOBAL);
+        }
+    }
+
+    /**
+     * Adds or removes something that gives the stage.
+     *
+     * @return whether that changed anything. Never for a text that means nothing to this trigger
+     */
+    public boolean grant(StageGrants.Trigger trigger, String text, boolean gives) {
+        ContentEntry entry = trigger.entry(text);
+        if (entry == null) {
+            return false;
+        }
+        Set<String> entries = new LinkedHashSet<>();
+        StageGrants.fromJson(json.get(StageGrants.KEY)).of(trigger).forEach(other -> entries.add(other.text()));
+        if (gives ? !entries.add(entry.text()) : !entries.remove(entry.text())) {
+            return false;
+        }
+        JsonObject grants = json.get(StageGrants.KEY) instanceof JsonObject given ? given : new JsonObject();
+        JsonArray list = new JsonArray();
+        entries.forEach(list::add);
+        grants.remove(trigger.key());
+        if (!list.isEmpty()) {
+            grants.add(trigger.key(), list);
+        }
+        setOrRemove(StageGrants.KEY, grants);
         return true;
     }
 

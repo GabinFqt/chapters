@@ -95,6 +95,12 @@ public final class RegistryContentCatalog implements ContentCatalog {
     }
 
     @Override
+    public boolean advancementExists(ResourceLocation id) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        return server != null && server.getAdvancements().get(id) != null;
+    }
+
+    @Override
     public DataResult<Predicate<ItemStack>> itemVariant(String components) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         return server == null

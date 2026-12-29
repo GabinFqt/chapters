@@ -202,8 +202,8 @@ public final class StageChanges {
     }
 
     /**
-     * Syncs, audits and tells listeners about every player whose stages are no longer the known ones. A player who is
-     * not known yet is still logging in: login syncs them, and what they already had is not news.
+     * Syncs, audits after a loss, and tells listeners about every player whose stages are no longer the known ones. A
+     * player who is not known yet is still logging in: login syncs them, and what they already had is not news.
      */
     public static void publish(Collection<ServerPlayer> players) {
         // Also with nobody online: a team keeps its machines.
@@ -213,20 +213,35 @@ public final class StageChanges {
             Set<ResourceLocation> before = KNOWN.get().get(player.getUUID());
             Set<ResourceLocation> now = EffectiveStages.view(player);
             if (before != null && !before.equals(now)) {
-                changed.put(player, StageDiff.between(before, now));
+                StageDiff diff = StageDiff.between(before, now);
+                changed.put(player, diff);
                 remember(player);
-                Extensions.effects().sendStages(player);
+                tell(player, diff);
             }
         }
-        for (ServerPlayer player : changed.keySet()) {
-            Extensions.effects().enforceLocks(player);
-        }
+        // More stages never lock anything, and what the player had is known. Only somebody who has lost a stage can hold
+        // what they may not hold any more: it was taken away, or a party that they joined or left does not have it.
+        changed.forEach((player, diff) -> {
+            if (!diff.removed().isEmpty()) {
+                Extensions.effects().enforceLocks(player);
+            }
+        });
         // Last, once every member is up to date: a listener may change stages again and come back here.
         changed.forEach((player, diff) -> {
             boolean fromTeam = EffectiveStages.isSharedWithParty(player);
             diff.added().forEach(stage -> NeoForge.EVENT_BUS.post(new StageEvent.Added(player, stage, fromTeam)));
             diff.removed().forEach(stage -> NeoForge.EVENT_BUS.post(new StageEvent.Removed(player, stage, fromTeam)));
         });
+    }
+
+    /** Nearly always one stage, whose id is all that is sent then: a client has the stages the player was known to have. */
+    private static void tell(ServerPlayer player, StageDiff diff) {
+        if (diff.added().size() + diff.removed().size() > 1) {
+            Extensions.effects().sendStages(player);
+            return;
+        }
+        diff.added().forEach(stage -> Extensions.effects().sendStageChange(player, stage, true));
+        diff.removed().forEach(stage -> Extensions.effects().sendStageChange(player, stage, false));
     }
 
     /** Takes the current stages as known, without telling anyone. */

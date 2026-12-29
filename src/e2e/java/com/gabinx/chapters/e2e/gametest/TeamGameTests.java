@@ -5,6 +5,7 @@ import com.gabinx.chapters.ChaptersRegistries;
 import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.api.TeamStageResult;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
+import com.gabinx.chapters.e2e.E2eExtension;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
@@ -30,7 +31,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -204,23 +208,77 @@ public class TeamGameTests {
     }
 
     @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
-    public static void party_syncsFullPayloadNotDelta(GameTestHelper helper) {
+    public static void party_syncsOneStageByItsId(GameTestHelper helper) {
         Party party = party(helper);
         party.a.drainPayloads();
         party.b.drainPayloads();
         E2eSupport.grant(party.a.player(), E2eStages.FULL_PRISMARINE);
-        boolean full = false;
-        boolean delta = false;
-        for (CustomPacketPayload payload : party.b.drainPayloads()) {
-            if (payload instanceof ClientboundStagesPayload stages && stages.stages().contains(E2eStages.FULL_PRISMARINE)) {
-                full = true;
-            }
-            if (payload instanceof ClientboundStageDeltaPayload added && added.added() && E2eStages.FULL_PRISMARINE.equals(added.stage())) {
-                delta = true;
-            }
+        E2eSupport.revoke(party.a.player(), E2eStages.FULL_PRISMARINE);
+        List<CustomPacketPayload> sent = party.b.drainPayloads().stream().filter(payload ->
+                payload instanceof ClientboundStagesPayload || payload instanceof ClientboundStageDeltaPayload).toList();
+        helper.assertTrue(sent.equals(List.of(
+                        new ClientboundStageDeltaPayload(E2eStages.FULL_PRISMARINE, true),
+                        new ClientboundStageDeltaPayload(E2eStages.FULL_PRISMARINE, false))),
+                "B should get the one stage each time, got " + sent);
+        helper.succeed();
+    }
+
+    /**
+     * Whoever loses a stage has their locks applied at once, however they lose it, and nobody else. The items go before
+     * the check of the next second.
+     */
+    @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
+    public static void party_auditsWhoLosesAStage(GameTestHelper helper) {
+        teamsReady(helper);
+        ServerPlayer a = E2ePlayers.join(helper).player();
+        ServerPlayer b = E2ePlayers.join(helper).player();
+        // B keeps the second stage without the one it requires: a party holds it back.
+        for (ResourceLocation stage : List.of(E2eStages.RULES_FIRST, E2eStages.RULES, E2eStages.TEASE_QUARTZ)) {
+            E2eSupport.grant(b, stage);
         }
-        helper.assertTrue(full, "B should receive a full stage sync");
-        helper.assertFalse(delta, "a party change should not also send a per-player delta");
+        E2eSupport.revoke(b, E2eStages.RULES_FIRST);
+        ItemStack strength = PotionContents.createItemStack(Items.POTION, Potions.STRENGTH);
+        b.getInventory().add(strength.copy());
+        Team team = createParty(a);
+        int ofA = E2eExtension.timesEnforced(a);
+        join(helper, team, b);
+        helper.assertTrue(E2eSupport.count(b, Items.POTION) == 0, "the party holds the stage of the potion back");
+        helper.assertTrue(E2eExtension.timesEnforced(a) == ofA, "A has only gained what B brought");
+
+        int ofB = E2eExtension.timesEnforced(b);
+        E2eSupport.grant(a, E2eStages.FULL_PRISMARINE);
+        ChaptersAPI.addTeamStage(a.server, team.getId(), E2eStages.PLANKS);
+        TeamStagesHelper.addTeamStages(team, List.of(E2eStages.OR_A.toString(), E2eStages.OR_B.toString()));
+        helper.assertTrue(ChaptersAPI.hasStage(b, E2eStages.OR_B), "the party should have all of them");
+        helper.assertTrue(E2eExtension.timesEnforced(a) == ofA && E2eExtension.timesEnforced(b) == ofB,
+                "a stage that is gained should apply no lock again");
+
+        E2eSupport.give(b, Items.PRISMARINE_SHARD, 4);
+        E2eSupport.give(a, Items.QUARTZ, 4);
+        leave(team, b.getUUID());
+        helper.assertTrue(E2eSupport.count(b, Items.PRISMARINE_SHARD) == 0, "B leaves without what A earned");
+        helper.assertTrue(E2eExtension.timesEnforced(a) == ofA + 1, "the party loses what B had brought");
+        helper.succeed();
+    }
+
+    /** What a lock had thrown out and nobody could pick up comes back with a stage that a team mate earns. */
+    @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
+    public static void party_gainBringsStacksBack(GameTestHelper helper) {
+        Party party = party(helper);
+        ServerPlayer b = party.b.player();
+        for (List<ResourceLocation> gained : List.of(
+                List.of(E2eStages.FULL_PRISMARINE), List.of(E2eStages.FULL_PRISMARINE, E2eStages.PLANKS))) {
+            E2eSupport.give(b, Items.PRISMARINE_SHARD, 3);
+            E2eSupport.settle(b);
+            ItemEntity dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, b.getBoundingBox().inflate(3),
+                    entity -> entity.getItem().is(Items.PRISMARINE_SHARD) && b.getUUID().equals(entity.getTarget())).getFirst();
+            dropped.setPos(dropped.getX(), helper.getLevel().getMinBuildHeight() - 100, dropped.getZ());
+            dropped.tick();
+            TeamStagesHelper.addTeamStages(party.team, gained.stream().map(ResourceLocation::toString).toList());
+            helper.assertTrue(E2eSupport.count(b, Items.PRISMARINE_SHARD) == 3, "the stack should come back with " + gained);
+            b.getInventory().clearContent();
+            E2eSupport.revoke(b, E2eStages.FULL_PRISMARINE);
+        }
         helper.succeed();
     }
 

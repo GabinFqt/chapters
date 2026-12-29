@@ -1,6 +1,6 @@
 # Chapters examples
 
-Copy what you need into the instance. The [wiki](https://github.com/GabinFqt/chapters/wiki) walks through the same ideas one case at a time.
+Copy what you need into the instance. The [documentation](https://gabinfqt.github.io/chapters/) walks through the same ideas one case at a time.
 
 ## KubeJS
 

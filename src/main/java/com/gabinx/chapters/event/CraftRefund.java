@@ -59,7 +59,7 @@ final class CraftRefund {
 
     private int outputOwned() {
         ItemStack carried = player.containerMenu.getCarried();
-        return InventoryAuditor.countOf(player, output)
+        return LockedDrops.countOf(player, output)
                 + (ItemStack.isSameItemSameComponents(carried, output) ? carried.getCount() : 0);
     }
 

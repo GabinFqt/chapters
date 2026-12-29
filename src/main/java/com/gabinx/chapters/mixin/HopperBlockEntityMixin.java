@@ -1,6 +1,6 @@
 package com.gabinx.chapters.mixin;
 
-import com.gabinx.chapters.event.InventoryAuditor;
+import com.gabinx.chapters.event.LockedDrops;
 import com.gabinx.chapters.hook.Guards;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -23,7 +23,7 @@ public abstract class HopperBlockEntityMixin {
             cancellable = true
     )
     private static void chapters$leaveKeptStack(Container hopper, ItemEntity item, CallbackInfoReturnable<Boolean> cir) {
-        if (InventoryAuditor.isKeptForOwner(item)) {
+        if (LockedDrops.isKeptForOwner(item)) {
             cir.setReturnValue(false);
         }
     }

@@ -42,7 +42,7 @@ public final class PickupHandler {
                 DELAYED.get().set(entity);
             }
         } else if (event.canPickup().isDefault()
-                && InventoryAuditor.isKeptForOwner(entity)
+                && LockedDrops.isKeptForOwner(entity)
                 && !wasJustThrown(entity)
                 && isKeptFor(player, entity)) {
             event.setCanPickup(TriState.TRUE);
@@ -78,7 +78,7 @@ public final class PickupHandler {
      * would come back and be thrown out again, forever. It stays on the ground until the item is unlocked.
      */
     private static boolean isPutBackByLock(ServerPlayer player, ItemEntity entity) {
-        return InventoryAuditor.wasDroppedByLock(entity)
+        return LockedDrops.wasDroppedByLock(entity)
                 && LockResolver.isRestricted(player, entity.getItem(), Restriction.INVENTORY);
     }
 }

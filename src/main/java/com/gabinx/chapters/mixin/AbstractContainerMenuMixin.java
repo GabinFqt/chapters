@@ -1,7 +1,7 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.event.CraftingHandler;
-import com.gabinx.chapters.event.InventoryAuditor;
+import com.gabinx.chapters.event.InventoryClicks;
 import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.stage.ChemicalInteractionActor;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -24,7 +24,7 @@ public abstract class AbstractContainerMenuMixin {
     )
     private void chapters$refuseLockedClick(int slotId, int button, ClickType clickType, Player player, CallbackInfo ci) {
         AbstractContainerMenu menu = (AbstractContainerMenu) (Object) this;
-        if (InventoryAuditor.refusesClick(menu, slotId, button, clickType, player)
+        if (InventoryClicks.refusesClick(menu, slotId, button, clickType, player)
                 || CraftingHandler.refusesTake(menu, slotId, clickType, player)) {
             ci.cancel();
         }

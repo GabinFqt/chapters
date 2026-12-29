@@ -8,12 +8,15 @@ import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.logic.UnknownOwner;
 import com.gabinx.chapters.stage.LockResolver;
+import net.minecraft.commands.CommandSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
@@ -26,6 +29,9 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorwing.farmersdelight.common.block.entity.CookingPotBlockEntity;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The cooking pot of Farmer's Delight, which Chapters knows nothing about. It keeps a {@code CachedCheck}, like most
@@ -51,7 +57,7 @@ public class CookingPotGameTests {
         E2eSupport.prepare(helper);
         // Open in a new world, held in one that a run before this one left: the world remembers it.
         helper.assertTrue(UnenforcedRecipes.found().containsKey(COOKING)
-                != UnenforcedRecipes.heldByGenericGate().containsKey(COOKING), "the report should count the type once");
+                != UnenforcedRecipes.heldOnSomeMachines().containsKey(COOKING), "the report should count the type once");
         ServerPlayer without = E2ePlayers.join(helper).player();
         ServerPlayer with = E2ePlayers.join(helper).player();
         E2eSupport.grant(with, KITCHEN);
@@ -64,7 +70,10 @@ public class CookingPotGameTests {
                     helper.assertTrue(locked.getMeal().isEmpty(), "the other should not");
                     helper.assertTrue(locked.getInventory().getStackInSlot(0).getCount() == 1, "nor lose what is in it");
                     helper.assertFalse(UnenforcedRecipes.found().containsKey(COOKING), "the report should drop the type");
-                    helper.assertTrue(UnenforcedRecipes.heldByGenericGate().containsKey(COOKING), "and call it covered");
+                    helper.assertTrue(UnenforcedRecipes.heldOnSomeMachines().containsKey(COOKING), "and call it seen");
+                    List<String> report = problems(helper);
+                    helper.assertTrue(report.stream().anyMatch(line -> line.contains(COOKING) && line.contains("farmersdelight:cooking_pot")),
+                            "another machine can still make them, so the report should name the one that was seen: " + report);
                     E2eSupport.grant(without, KITCHEN);
                 })
                 .thenIdle(COOKED)
@@ -150,6 +159,34 @@ public class CookingPotGameTests {
             ChaptersConfig.MACHINES_WITHOUT_OWNER.set(UnknownOwner.ALLOW);
         }
         helper.succeed();
+    }
+
+    /** What {@code /chapters problems} says in chat. */
+    private static List<String> problems(GameTestHelper helper) {
+        List<String> lines = new ArrayList<>();
+        MinecraftServer server = helper.getLevel().getServer();
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSource(new CommandSource() {
+            @Override
+            public void sendSystemMessage(Component message) {
+                lines.add(message.getString());
+            }
+
+            @Override
+            public boolean acceptsSuccess() {
+                return true;
+            }
+
+            @Override
+            public boolean acceptsFailure() {
+                return true;
+            }
+
+            @Override
+            public boolean shouldInformAdmins() {
+                return false;
+            }
+        }), "chapters problems");
+        return lines;
     }
 
     private static void use(GameTestHelper helper, ServerPlayer player, CookingPotBlockEntity pot) {

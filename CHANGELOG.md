@@ -81,7 +81,7 @@ Client and server need this same version: the lock list is sent in a new way.
 - **A limit for thrown items**: 128 stacks at most wait on the ground for each player, and 128 more are kept with the world. What another mod refuses to let out is kept too, and no longer lost.
 - **Open locks at the start**: once the server runs, one warning in the log names the broken stage files and the locks that are off, before anybody joins.
 - **Same stage in a file and a script**: only the script counts, and the log and `/chapters problems` now say so.
-- **Machines that still craft**: the log, the operators at login and `/chapters problems` tell which recipe types may still make locked recipes. A type leaves the list when a machine that Chapters can stop has asked for it.
+- **Machines that still craft**: the log, the operators at login and `/chapters problems` tell which recipe types may still make locked recipes. Once a machine that Chapters can stop has asked for a type, the report names that machine instead: another one of the same type can still be open.
 - **FTB mods and Curios**: operators are told in chat when Chapters could not connect to one of them.
 
 ## Fixes

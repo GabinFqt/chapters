@@ -9,6 +9,7 @@ import com.gabinx.chapters.stage.GenericGate;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
+import it.unimi.dsi.fastutil.HashCommon;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -21,18 +22,21 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 /**
  * Locked recipes that a machine of another mod may make anyway, because nothing in Chapters is known to stand in its way:
- * what is in {@link CoveredRecipeTypes} has machines that ask, and {@link GenericGate} remembers which types it has seen
- * a machine look up. Counted by recipe type and told to the pack author, who can run the machine once, lock it, or set
- * {@code preventStationCraft} to {@code false} to say that it is meant. Looks at every recipe once per load of the
- * stages, and never after.
+ * what is in {@link CoveredRecipeTypes} has machines that ask, and {@link GenericGate} remembers which blocks it has seen
+ * look up which type. Counted by recipe type and told to the pack author, who can run the machine once, lock it, or set
+ * {@code preventStationCraft} to {@code false} to say that it is meant. A type whose machines were seen is told too, with
+ * their names, because another machine can still make its recipes. Looks at every recipe once per load of the stages, and
+ * never after.
  */
 public final class UnenforcedRecipes {
     /** The types that a grid, a menu or a block of the game uses, each behind its own check. */
@@ -69,26 +73,26 @@ public final class UnenforcedRecipes {
         }
     }
 
-    /** By recipe type, sorted. A type leaves as soon as the generic gate has seen a machine ask for it. */
+    /** The types that no machine was seen to ask for, sorted. */
     public static Map<String, Open> found() {
         return split(false);
     }
 
-    /** Same for the types that the generic gate holds. */
-    public static Map<String, Open> heldByGenericGate() {
+    /** The other types: the generic gate stops the machines that it has seen, and knows of no other. */
+    public static Map<String, Open> heldOnSomeMachines() {
         return split(true);
     }
 
     private static Map<String, Open> split(boolean held) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         Map<String, Open> some = new TreeMap<>(FOUND.get().get());
-        some.keySet().removeIf(type -> isHeld(server, type) != held);
+        some.keySet().removeIf(type -> machinesOf(server, type).isEmpty() == held);
         return some;
     }
 
-    private static boolean isHeld(@Nullable MinecraftServer server, String type) {
+    private static Set<ResourceLocation> machinesOf(@Nullable MinecraftServer server, String type) {
         ResourceLocation id = ResourceLocation.tryParse(type);
-        return server != null && id != null && GenericGate.covers(server, id);
+        return server == null || id == null ? Set.of() : GenericGate.seenAsking(server, id);
     }
 
     /** For {@code /chapters problems}. */
@@ -96,11 +100,25 @@ public final class UnenforcedRecipes {
         return found().entrySet().stream().map(type -> line(type.getKey(), type.getValue())).toList();
     }
 
+    /** For {@code /chapters problems} too, which does not count them: nothing is known to be open. */
+    public static List<String> linesOfSeenMachines() {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        return heldOnSomeMachines().entrySet().stream()
+                .map(type -> lineOfSeenMachines(type.getKey(), type.getValue(), machinesOf(server, type.getKey()))).toList();
+    }
+
+    private static String lineOfSeenMachines(String type, Open count, Set<ResourceLocation> machines) {
+        return type + ": " + count.total() + " locked, stopped on "
+                + machines.stream().map(ResourceLocation::toString).collect(Collectors.joining(", "))
+                + ". Another machine that makes them is not known to be stopped: run it once, and it is named here if it is";
+    }
+
     private static String line(String type, Open count) {
         return type + ": " + count.listed() + " listed by a stage, " + count.outputs() + " with a locked output. "
                 + (GenericGate.isOn()
-                        ? "No machine has asked the game for this recipe type yet. Run one: this line goes away if the"
-                                + " generic gate can stop it. If it stays, the machine makes them for everybody: lock the machine,"
+                        ? "No machine was seen to ask the game for this recipe type. Run each"
+                                + " machine that has it once: those that Chapters can stop are then named at the end of"
+                                + " /chapters problems. The others make them for everybody: lock the machine,"
                         : "Machines that use this recipe type make them for everybody. Lock the machine,")
                 + " or set preventStationCraft to false on these entries if that is fine";
     }
@@ -109,20 +127,29 @@ public final class UnenforcedRecipes {
         Map<String, Open> open = new TreeMap<>();
         StageBook book = StageManager.get().book();
         if (!book.hasNoCraftLocks()) {
+            Map<ResourceLocation, Long> recipesOfType = new HashMap<>();
             for (RecipeHolder<?> recipe : server.getRecipeManager().getRecipes()) {
                 if (isEnforced(recipe.value().getType())) {
                     continue;
                 }
+                ResourceLocation type = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.value().getType());
+                if (type != null) {
+                    // A sum, because the recipes come in no fixed order.
+                    recipesOfType.merge(type, HashCommon.mix((long) recipe.id().hashCode()), Long::sum);
+                }
                 boolean listed = book.isRestricted(ContentKind.RECIPE, recipe.id(), Set.of(), Restriction.STATION);
                 if (listed || isOutputLocked(recipe, server.registryAccess())) {
-                    open.merge(typeOf(recipe), listed ? new Open(1, 0) : new Open(0, 1), Open::plus);
+                    open.merge(type == null ? recipe.value().getClass().getSimpleName() : type.toString(),
+                            listed ? new Open(1, 0) : new Open(0, 1), Open::plus);
                 }
             }
+            GenericGate.recipesAre(server, recipesOfType);
         }
         if (!open.equals(FOUND.get().get())) {
             open.forEach((type, count) -> {
-                if (isHeld(server, type)) {
-                    Chapters.LOGGER.info("Locked recipes in {}: {}, covered by the generic gate", type, count.total());
+                Set<ResourceLocation> machines = machinesOf(server, type);
+                if (!machines.isEmpty()) {
+                    Chapters.LOGGER.info("Locked recipes in {}", lineOfSeenMachines(type, count, machines));
                 } else {
                     Chapters.LOGGER.warn("Locked recipes not known to be enforced in {}", line(type, count));
                 }
@@ -149,10 +176,5 @@ public final class UnenforcedRecipes {
         }
         return result != null && !result.isEmpty() && LockResolver.isItemRestricted(
                 result, Set.of(), Restriction.STATION);
-    }
-
-    private static String typeOf(RecipeHolder<?> recipe) {
-        ResourceLocation type = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.value().getType());
-        return type == null ? recipe.value().getClass().getSimpleName() : type.toString();
     }
 }

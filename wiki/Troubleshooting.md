@@ -14,7 +14,7 @@ Two commands, for operators, answer most questions without the log.
 - mods that Chapters could not connect to, and [recipe types that machines of other mods still craft](Limits#machines-that-still-craft)
 - stages given to players that no file and no script defines
 
-It ends with what the options of the server [leave open](Limits#what-is-open-unless-you-close-it). That is no problem, and is not counted.
+It ends with the [machines of other mods](Limits#machines-of-other-mods) that Chapters was seen to stop, by recipe type, and with what the options of the server [leave open](Limits#what-is-open-unless-you-close-it). These are no problems, and are not counted.
 
 Click a line to copy it, or the title to copy the whole report. That is the best thing to paste in an issue. It checks the files as they are on disk, so a file you have just fixed is said to need a `/chapters reload`.
 

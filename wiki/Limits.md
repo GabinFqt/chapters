@@ -243,7 +243,7 @@ Hoppers leave them, and so do the magnets and collectors that respect the pickup
 2. What comes after that, and what falls into the void, is not on the ground: the world keeps it, up to 128 stacks for each player. They get it back as soon as they may hold it.
 3. When that is full too, the next stacks are ordinary drops that despawn after 5 minutes. A stack inside a shulker box, a bundle or a backpack stays there instead.
 
-A stack that is picked up or destroyed makes room for another one. Stacks thrown out before 1.10 do not count.
+A stack that is picked up or destroyed makes room for another one. So does one that nobody has seen for a day of server time, once the limit is reached: its chunk may have been deleted. It counts again if its chunk loads. Stacks thrown out before 1.10 do not count.
 
 They can still be lost: a machine that ignores both marks can collect them, and `/kill` or a mod that clears items on the ground deletes them.
 

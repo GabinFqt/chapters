@@ -113,6 +113,8 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(CarriedContainers::onPickedUp);
         NeoForge.EVENT_BUS.addListener(ReturnedItems::onLeaveLevel);
         NeoForge.EVENT_BUS.addListener(WaitingStacks::onLeaveLevel);
+        // Last, when no other mod has refused the entity.
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, WaitingStacks::onJoinLevel);
         NeoForge.EVENT_BUS.addListener(DimensionHandler::onTravel);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> StageManager.get().onServerTick(event));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre event) -> GenericGate.refresh());

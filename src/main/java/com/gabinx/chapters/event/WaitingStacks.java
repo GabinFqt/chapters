@@ -3,24 +3,27 @@ package com.gabinx.chapters.event;
 import com.gabinx.chapters.Chapters;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Which stacks on the ground wait for which player, in every dimension and also where nothing is loaded. Such a stack
  * never despawns, so a player who walks away and gets a locked item again would otherwise leave more of them for ever.
+ * <p>
+ * A stack can also go without a word: somebody deletes a region file, or the server stops before it has written the chunk.
+ * So one that nobody has seen for a day of server time gives its place to another one when the limit is reached. If it
+ * still exists after all, it counts again as soon as its chunk loads.
  */
 public final class WaitingStacks extends SavedData {
     private static final String FILE = "chapters_waiting_stacks";
@@ -28,7 +31,11 @@ public final class WaitingStacks extends SavedData {
     /** For each player: three full inventories fit. What comes after goes to {@link ReturnedItems}. */
     static final int MAX_FOR_PLAYER = 128;
 
-    private final Map<UUID, Set<UUID>> byOwner = new HashMap<>();
+    /** In ticks. Long enough that nobody can leave many more stacks than the limit in chunks that are not loaded. */
+    static final long FORGOTTEN_AFTER = 24 * 60 * 60 * 20;
+
+    /** For each owner the ids of the stacks, with the game time at which each was last seen to exist. */
+    private final Map<UUID, Map<UUID, Long>> byOwner = new HashMap<>();
 
     static WaitingStacks get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE);
@@ -37,29 +44,70 @@ public final class WaitingStacks extends SavedData {
     /** Fires for every entity that goes away. Not destroyed means that its chunk unloads or that it changes dimension. */
     public static void onLeaveLevel(EntityLeaveLevelEvent event) {
         if (event.getEntity() instanceof ItemEntity entity
-                && entity.getTarget() != null
                 && entity.getRemovalReason() != null
-                && entity.getRemovalReason().shouldDestroy()
-                && event.getLevel().getServer() != null
-                && LockedDrops.wasDroppedByLock(entity)) {
-            get(event.getLevel().getServer()).remove(entity.getTarget(), entity);
+                && event.getLevel() instanceof ServerLevel level
+                && LockedDrops.isKeptForOwner(entity)) {
+            if (entity.getRemovalReason().shouldDestroy()) {
+                get(level.getServer()).remove(entity.getTarget(), entity.getUUID());
+            } else {
+                get(level.getServer()).add(entity.getTarget(), entity.getUUID(), level.getGameTime());
+            }
         }
     }
 
-    boolean hasRoom(UUID owner) {
-        Set<UUID> waiting = byOwner.get(owner);
-        return waiting == null || waiting.size() < MAX_FOR_PLAYER;
+    /** Fires for every entity that appears, also with its chunk. A stack that the lock throws out now is not marked yet. */
+    public static void onJoinLevel(EntityJoinLevelEvent event) {
+        if (event.getEntity() instanceof ItemEntity entity
+                && event.getLevel() instanceof ServerLevel level
+                && LockedDrops.isKeptForOwner(entity)) {
+            get(level.getServer()).add(entity.getTarget(), entity.getUUID(), level.getGameTime());
+        }
     }
 
-    void add(UUID owner, Entity stack) {
-        if (byOwner.computeIfAbsent(owner, id -> new HashSet<>()).add(stack.getUUID())) {
+    static boolean hasRoom(ServerPlayer owner) {
+        MinecraftServer server = owner.server;
+        return get(server).hasRoom(owner.getUUID(), server.overworld().getGameTime(), stack -> {
+            for (ServerLevel level : server.getAllLevels()) {
+                if (level.getEntity(stack) != null) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
+    /** @param isLoaded whether a stack with this id lies in a loaded chunk. Only asked at the limit, about old ones */
+    boolean hasRoom(UUID owner, long now, Predicate<UUID> isLoaded) {
+        Map<UUID, Long> waiting = byOwner.get(owner);
+        if (waiting == null || waiting.size() < MAX_FOR_PLAYER) {
+            return true;
+        }
+        Iterator<Map.Entry<UUID, Long>> stacks = waiting.entrySet().iterator();
+        while (stacks.hasNext()) {
+            Map.Entry<UUID, Long> stack = stacks.next();
+            // Later than now when somebody has put an older level.dat back.
+            boolean isLater = stack.getValue() > now;
+            if (!isLater && now - stack.getValue() < FORGOTTEN_AFTER) {
+                continue;
+            }
+            if (isLater || isLoaded.test(stack.getKey())) {
+                stack.setValue(now);
+            } else {
+                stacks.remove();
+            }
             setDirty();
         }
+        return waiting.size() < MAX_FOR_PLAYER;
     }
 
-    private void remove(UUID owner, Entity stack) {
-        Set<UUID> waiting = byOwner.get(owner);
-        if (waiting != null && waiting.remove(stack.getUUID())) {
+    void add(UUID owner, UUID stack, long now) {
+        byOwner.computeIfAbsent(owner, id -> new HashMap<>()).put(stack, now);
+        setDirty();
+    }
+
+    private void remove(UUID owner, UUID stack) {
+        Map<UUID, Long> waiting = byOwner.get(owner);
+        if (waiting != null && waiting.remove(stack) != null) {
             if (waiting.isEmpty()) {
                 byOwner.remove(owner);
             }
@@ -71,9 +119,10 @@ public final class WaitingStacks extends SavedData {
         WaitingStacks loaded = new WaitingStacks();
         for (String key : tag.getAllKeys()) {
             try {
-                Set<UUID> waiting = new HashSet<>();
-                for (Tag entry : tag.getList(key, Tag.TAG_INT_ARRAY)) {
-                    waiting.add(NbtUtils.loadUUID(entry));
+                Map<UUID, Long> waiting = new HashMap<>();
+                CompoundTag stacks = tag.getCompound(key);
+                for (String stack : stacks.getAllKeys()) {
+                    waiting.put(UUID.fromString(stack), stacks.getLong(stack));
                 }
                 loaded.byOwner.put(UUID.fromString(key), waiting);
             } catch (IllegalArgumentException e) {
@@ -86,9 +135,9 @@ public final class WaitingStacks extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         byOwner.forEach((owner, waiting) -> {
-            ListTag list = new ListTag();
-            waiting.forEach(id -> list.add(NbtUtils.createUUID(id)));
-            tag.put(owner.toString(), list);
+            CompoundTag stacks = new CompoundTag();
+            waiting.forEach((stack, seen) -> stacks.putLong(stack.toString(), seen));
+            tag.put(owner.toString(), stacks);
         });
         return tag;
     }

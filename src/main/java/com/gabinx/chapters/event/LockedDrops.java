@@ -107,7 +107,7 @@ public final class LockedDrops {
      * locked item again and again.
      */
     private static boolean canThrowOut(ServerPlayer player) {
-        return WaitingStacks.get(player.server).hasRoom(player.getUUID()) && player.level().getEntitiesOfClass(
+        return WaitingStacks.hasRoom(player) && player.level().getEntitiesOfClass(
                 ItemEntity.class, player.getBoundingBox().inflate(16), LockedDrops::isKeptForOwner).size()
                 < MAX_AROUND;
     }
@@ -125,7 +125,7 @@ public final class LockedDrops {
         entity.setInvulnerable(true);
         entity.setNeverPickUp();
         entity.setTarget(player.getUUID());
-        WaitingStacks.get(player.server).add(player.getUUID(), entity);
+        WaitingStacks.get(player.server).add(player.getUUID(), entity.getUUID(), player.level().getGameTime());
     }
 
     static int countOf(ServerPlayer player, ItemStack kind) {

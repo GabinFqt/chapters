@@ -2,8 +2,6 @@ package com.gabinx.chapters.event;
 
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -13,21 +11,44 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaitingStacksTest {
-    /** The stacks lie in chunks that may stay unloaded for weeks: only this file can tell how many there are. */
+    private static final UUID OWNER = UUID.randomUUID();
+    private static final long NOW = 1_000;
+    private static final long LATER = NOW + WaitingStacks.FORGOTTEN_AFTER;
+
+    /** The stacks lie in chunks that may stay unloaded for long: only this file can tell how many there are. */
     @Test
     void theLimitHoldsAfterARestart() {
-        UUID owner = UUID.randomUUID();
-        CompoundTag saved = new CompoundTag();
-        ListTag list = new ListTag();
-        for (int i = 0; i < WaitingStacks.MAX_FOR_PLAYER; i++) {
-            list.add(NbtUtils.createUUID(UUID.randomUUID()));
-        }
-        saved.put(owner.toString(), list);
-        saved.put("nobody", new ListTag());
+        CompoundTag saved = full().save(new CompoundTag(), RegistryAccess.EMPTY);
+        saved.put("nobody", new CompoundTag());
         WaitingStacks loaded = WaitingStacks.load(saved, RegistryAccess.EMPTY);
-        assertFalse(loaded.hasRoom(owner));
-        assertTrue(loaded.hasRoom(UUID.randomUUID()));
+        assertFalse(loaded.hasRoom(OWNER, LATER - 1, stack -> false));
+        assertTrue(loaded.hasRoom(UUID.randomUUID(), NOW, stack -> false));
         assertEquals(WaitingStacks.MAX_FOR_PLAYER,
-                loaded.save(new CompoundTag(), RegistryAccess.EMPTY).getList(owner.toString(), 11).size());
+                loaded.save(new CompoundTag(), RegistryAccess.EMPTY).getCompound(OWNER.toString()).size());
+    }
+
+    @Test
+    void stacksThatAreLostMakeRoomAfterADay() {
+        assertTrue(full().hasRoom(OWNER, LATER, stack -> false));
+
+        WaitingStacks loaded = full();
+        assertFalse(loaded.hasRoom(OWNER, LATER, stack -> true), "those in loaded chunks still wait");
+        assertFalse(loaded.hasRoom(OWNER, LATER + 1, stack -> false), "and were seen just now");
+    }
+
+    /** Somebody has put an older level.dat back. */
+    @Test
+    void aClockThatGoesBackDelaysThatOnce() {
+        WaitingStacks waiting = full();
+        assertFalse(waiting.hasRoom(OWNER, 0, stack -> false));
+        assertTrue(waiting.hasRoom(OWNER, WaitingStacks.FORGOTTEN_AFTER, stack -> false));
+    }
+
+    private static WaitingStacks full() {
+        WaitingStacks waiting = new WaitingStacks();
+        for (int i = 0; i < WaitingStacks.MAX_FOR_PLAYER; i++) {
+            waiting.add(OWNER, UUID.randomUUID(), NOW);
+        }
+        return waiting;
     }
 }

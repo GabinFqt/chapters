@@ -4,13 +4,13 @@ import com.gabinx.chapters.Chapters;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -24,8 +24,11 @@ public final class OwnerStages extends SavedData {
     private static final Factory<OwnerStages> FACTORY = new Factory<>(OwnerStages::new, OwnerStages::load);
 
     private final Map<UUID, PlayerStages> byOwner = new HashMap<>();
-    /** Owners whose entry could not be read. They get another one at their next login. */
-    private final Set<UUID> damaged = new HashSet<>();
+    /**
+     * Entries that could not be read, as they were. Their owners get another one at their next login. Until then they are
+     * written back, or a restart before that login would forget that these players own a machine.
+     */
+    private final Map<UUID, Tag> damaged = new HashMap<>();
 
     public static OwnerStages get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE);
@@ -39,6 +42,7 @@ public final class OwnerStages extends SavedData {
     }
 
     public void remember(UUID owner, Set<ResourceLocation> stages) {
+        damaged.remove(owner);
         PlayerStages known = byOwner.get(owner);
         if (known == null || !known.view().equals(stages)) {
             byOwner.put(owner, new PlayerStages(stages));
@@ -49,7 +53,7 @@ public final class OwnerStages extends SavedData {
 
     /** Refreshes a player who already placed a machine; others are not worth storing. */
     public void refresh(UUID owner, Set<ResourceLocation> stages) {
-        if (byOwner.containsKey(owner) || damaged.remove(owner)) {
+        if (byOwner.containsKey(owner) || damaged.containsKey(owner)) {
             remember(owner, stages);
         }
     }
@@ -62,7 +66,7 @@ public final class OwnerStages extends SavedData {
                 PlayerStages.CODEC.parse(NbtOps.INSTANCE, tag.get(key))
                         .ifSuccess(stages -> loaded.byOwner.put(owner, stages))
                         .ifError(error -> {
-                            loaded.damaged.add(owner);
+                            loaded.damaged.put(owner, tag.get(key));
                             Chapters.LOGGER.warn("Could not read the stages of {} in {}. Their machines may craft everything"
                                     + " until they log in: {}", owner, FILE, error.message());
                         });
@@ -84,6 +88,7 @@ public final class OwnerStages extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        damaged.forEach((owner, entry) -> tag.put(owner.toString(), entry));
         byOwner.forEach((owner, stages) ->
                 tag.put(owner.toString(), PlayerStages.CODEC.encodeStart(NbtOps.INSTANCE, stages).getOrThrow()));
         return tag;

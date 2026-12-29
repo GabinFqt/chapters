@@ -5,6 +5,7 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.EntryOptions;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageFile;
+import com.gabinx.chapters.logic.StageGrants.Trigger;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -40,7 +41,7 @@ final class StagelockReader {
         });
         out.difference("Stage ids without a namespace got 'stagelock:'. Change the rewards of your quests to the full ids.");
         out.difference("Rules written in KubeJS are not in a file, so they are not here.");
-        out.difference("Players do not keep their stages, and stages for the whole server do not exist: give them again with /chapters add.");
+        out.difference("Nobody keeps their stages: give them again with /chapters add, and those of the server with /chapters add @server.");
         out.difference("When several rules cover the same thing through a tag, a mod and an id, Stagelock wants the stages of all of"
                 + " them and Chapters any one. Only lines with the same text were put together.");
         out.difference("'@mod' in items also locks the fluids and Mekanism chemicals of that mod.");
@@ -84,7 +85,14 @@ final class StagelockReader {
                 file.require(other, true);
             }
         }
-        unknown(path, json, Set.of("id", "display_name", "description", "icon", "requires"));
+        if (json.get("unlock") instanceof JsonObject unlock) {
+            file.global(unlock.has("scope") && unlock.get("scope").getAsString().equals("global"));
+            for (JsonElement advancement : listOf(unlock.get("advancements"))) {
+                out.grant(path, file, Trigger.ADVANCEMENTS, advancement.getAsString());
+            }
+            unknown(path + " unlock", unlock, Set.of("advancements", "scope"));
+        }
+        unknown(path, json, Set.of("id", "display_name", "description", "icon", "requires", "unlock"));
     }
 
     private void rule(String where, JsonElement element) {
@@ -109,24 +117,38 @@ final class StagelockReader {
                 write(where, ContentKind.DIMENSION, rule, "dimensions", Map.of(), needs);
             }
             case "entity" -> entity(where, rule, actions, needs);
+            case "enchantment" -> enchantment(where, rule, actions, needs);
             default -> out.note(where, "Chapters has nothing for the type " + type + ", so the rule is NOT translated");
         }
     }
 
     private void item(String where, JsonObject rule, JsonObject actions, Needs needs) {
         known(where, rule, "items", "except", "actions", "hide_name", "hidden_name", "tooltip");
+        write(where, ContentKind.ITEM, rule, "items", itemFlags(where, actions), needs);
+    }
+
+    /** There too, what carries a locked enchantment is a locked item. */
+    private void enchantment(String where, JsonObject rule, JsonObject actions, Needs needs) {
+        known(where, rule, "enchantments", "check_books", "actions");
+        if (rule.has("check_books") && !rule.get("check_books").getAsBoolean()) {
+            out.note(where, "'check_books: false' left books alone. In Chapters a book with the enchantment is locked too");
+        }
+        write(where, ContentKind.ENCHANTMENT, rule, "enchantments", itemFlags(where, actions), needs);
+    }
+
+    private Map<Restriction, Boolean> itemFlags(String where, JsonObject actions) {
         knownActions(where, actions, "pickup", "use", "place", "attack", "mine", "equip", "hold", "craft", "viewer");
         String hold = actions.has("hold") ? actions.get("hold").getAsString() : "drop";
         if (hold.equals("destroy")) {
             out.note(where, "'hold: destroy' drops the item in Chapters");
         }
         boolean kept = hold.equals("allow");
-        write(where, ContentKind.ITEM, rule, "items", StageImport.flags(
+        return StageImport.flags(
                 Restriction.PICKUP, !kept || blocks(actions, "pickup"),
                 Restriction.INVENTORY, !kept,
                 Restriction.USE, any(where, actions, "preventUse", "use", "place", "attack", "mine", "equip"),
                 Restriction.CRAFT, blocks(actions, "craft"),
-                Restriction.JEI, hides(actions.get("viewer"))), needs);
+                Restriction.JEI, hides(actions.get("viewer")));
     }
 
     private void recipe(String where, JsonObject rule, Needs needs) {
@@ -173,7 +195,8 @@ final class StagelockReader {
         known(where, rule, "entities", "except", "actions");
         knownActions(where, actions, "attack", "interact", "spawn");
         if (actions.has("spawn")) {
-            out.note(where, "'spawn': Chapters asks the nearest player and stops natural spawns and spawners only, whatever the range");
+            out.note(where, "'spawn': Chapters asks the nearest player, whatever the range, and stops natural spawns, spawners, patrols and"
+                    + " raids only");
         }
         write(where, ContentKind.ENTITY, rule, "entities", StageImport.flags(
                 Restriction.ATTACK, blocks(actions, "attack"),

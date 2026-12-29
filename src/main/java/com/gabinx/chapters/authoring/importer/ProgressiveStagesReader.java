@@ -6,6 +6,7 @@ import com.gabinx.chapters.authoring.importer.StageImport.Lock;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageFile;
+import com.gabinx.chapters.logic.StageGrants.Trigger;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
@@ -34,8 +35,8 @@ final class ProgressiveStagesReader {
             Restriction.JEI, false, Restriction.LOOT, true);
     private static final Map<Restriction, Boolean> ONLY_CLICKS =
             StageImport.flags(Restriction.PLACE, false, Restriction.BREAK, false);
-    /** How a stage is earned, what it gives and what it looks like. Said once for the whole pack. */
-    private static final Set<String> SILENT = Set.of("schema", "display", "guide", "triggers", "rewards", "cost", "unlock", "grants");
+    /** What a stage costs, what it gives and what it looks like. Said once for the whole pack. */
+    private static final Set<String> SILENT = Set.of("schema", "display", "guide", "rewards", "cost", "unlock", "grants");
 
     /** Keys of a table with locks, next to the list that is read at that moment. */
     private static final Set<String> READ_BESIDES = Set.of("always_unlocked", "priority", "locked_ids", "locked_items");
@@ -59,9 +60,10 @@ final class ProgressiveStagesReader {
         stagesOf(read).entrySet().stream()
                 .sorted((one, other) -> Boolean.compare(one.getKey().startsWith("data/"), other.getKey().startsWith("data/")))
                 .forEach(entry -> out.attempt(entry.getKey(), () -> stage(entry.getKey(), entry.getValue(), seen)));
-        out.difference("Chapters does not decide when a stage is earned: triggers, rewards and costs are not translated. Use a"
-                + " quest, an advancement or a script.");
-        out.difference("Players do not keep their stages: give them again with /chapters add.");
+        out.difference(StageImport.EARNED);
+        out.difference("Rewards and costs are not translated. Use a quest, an advancement or a script.");
+        out.difference("Nobody keeps their stages: give them again with /chapters add, and those of the server with"
+                + " /chapters add @server.");
         out.difference("When stages lock the same thing through a tag, a mod and an id, ProgressiveStages wants all of them and"
                 + " Chapters any one. Only lines with the same text were put together.");
         out.difference("'mod:' in items also locks the fluids and Mekanism chemicals of the mod.");
@@ -112,7 +114,48 @@ final class ProgressiveStagesReader {
         if (stage != null) {
             describe(path, stage, file);
         }
+        for (Object rule : listOf(tables.get("triggers"))) {
+            if (rule instanceof UnmodifiableConfig config) {
+                out.attempt(path + " [[triggers]]", () -> trigger(path + " [[triggers]]", config, file));
+            }
+        }
         locks(path, tables, Needs.of(id));
+    }
+
+    /** One rule, of which any gives the stage. It has its only condition in itself, or a list of them. */
+    private void trigger(String where, UnmodifiableConfig rule, StageFile file) {
+        List<?> conditions = rule.contains("conditions") ? listOf(rule.get("conditions")) : List.of(rule);
+        String mode = rule.contains("mode") ? rule.<Object>get("mode").toString() : "all_of";
+        if (conditions.size() > 1 && !mode.toLowerCase(Locale.ROOT).startsWith("any")) {
+            out.note(where, "several conditions together are not translated. Write an advancement");
+            return;
+        }
+        for (Object condition : conditions) {
+            if (condition instanceof UnmodifiableConfig one) {
+                condition(where, one, file);
+            }
+        }
+    }
+
+    private void condition(String where, UnmodifiableConfig condition, StageFile file) {
+        String type = String.valueOf(condition.<Object>get("type")).toLowerCase(Locale.ROOT);
+        Trigger trigger = switch (type) {
+            case "advancement" -> Trigger.ADVANCEMENTS;
+            case "kill" -> Trigger.KILLS;
+            case "dimension" -> Trigger.DIMENSIONS;
+            case "craft", "pickup", "has_item" -> Trigger.ITEMS;
+            default -> null;
+        };
+        Object count = condition.get("count");
+        Object subject = trigger == null ? null : condition.get(
+                trigger == Trigger.KILLS ? "entity" : trigger == Trigger.ITEMS ? "item" : type);
+        if (subject == null || count instanceof Number number && number.longValue() > 1) {
+            out.note(where, "the condition " + type + (count == null ? "" : " with count " + count) + " is not translated");
+            return;
+        }
+        Set<String> selector = new LinkedHashSet<>();
+        addSelector(where, subject, selector);
+        selector.forEach(text -> out.grant(where, file, trigger, text));
     }
 
     private void describe(String path, UnmodifiableConfig stage, StageFile file) {
@@ -132,7 +175,8 @@ final class ProgressiveStagesReader {
                 }
             }
         }
-        Set<String> known = Set.of("id", "display_name", "description", "icon", "unlock_message", "dependency", "dependencies",
+        file.global(stage.contains("scope") && stage.<Object>get("scope").toString().equalsIgnoreCase("server"));
+        Set<String> known = Set.of("scope", "id", "display_name", "description", "icon", "unlock_message", "dependency", "dependencies",
                 "dependency_mode", "category", "tags", "color", "priority");
         for (UnmodifiableConfig.Entry entry : stage.entrySet()) {
             String key = entry.getKey();
@@ -168,7 +212,8 @@ final class ProgressiveStagesReader {
                         out.note(path, StageImport.STRUCTURES_ARE_OPEN);
                     }
                 }
-                case "stage", "unlocks" -> {
+                case "enchants" -> list(path, tables, name, "locked", ContentKind.ENCHANTMENT, Map.of(), needs, "", "");
+                case "stage", "triggers", "unlocks" -> {
                 }
                 default -> {
                     if (!SILENT.contains(name) && !isEmpty(tables.get(name))) {
@@ -178,7 +223,7 @@ final class ProgressiveStagesReader {
             }
         }
         if (table(tables, "entities") != null || table(tables, "mobs") != null) {
-            out.note(path, "Chapters stops natural spawns and spawners next to a player without the stage. Eggs, commands and the"
+            out.note(path, "Chapters stops natural spawns, spawners, patrols and raids next to a player without the stage. Eggs, commands and the"
                     + " mobs that come with terrain or a structure are free");
         }
     }

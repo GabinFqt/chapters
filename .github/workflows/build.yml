@@ -3,13 +3,29 @@ name: Build
 on:
   push:
     branches: ['**']
+    # A push that only touches the documentation runs nothing but Docs. The tests read examples/ and schema/.
+    paths: &code
+      - '**'
+      - '!wiki/**'
+      - '!docs-site/**'
+      - '!mkdocs.yml'
+      - '!**.md'
+      - 'examples/**'
+      - 'schema/**'
   pull_request:
+    paths: *code
   # The release workflow runs these same jobs before it publishes.
   workflow_call:
+
+# A new push stops the run of the one before on the same branch. Every commit of the two main lines keeps its own run.
+concurrency:
+  group: build-${{ contains(fromJSON('["refs/heads/main", "refs/heads/26"]'), github.ref) && github.run_id || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   gradle:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -25,7 +41,7 @@ jobs:
 
   gametest:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     env:
       # Exact count, so a test that silently stops registering fails CI. Bump it with every GameTest you add or remove.
       EXPECTED_GAMETESTS: "180"
@@ -41,7 +57,7 @@ jobs:
   # Chapters alone, without KubeJS, JEI or the FTB mods.
   gametest-bare:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     env:
       # Same rule as above, for src/e2ebare.
       EXPECTED_BARE_GAMETESTS: "4"
@@ -58,7 +74,7 @@ jobs:
   # Two mods ask for a newer NeoForge than Chapters does.
   lowest-versions:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -102,7 +118,7 @@ jobs:
   # The recipe viewers on their oldest versions.
   client-e2e-lowest:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -124,7 +140,7 @@ jobs:
 
   client-e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -137,7 +153,7 @@ jobs:
   # A client that joins a dedicated server over the network, which no client job above does.
   client-e2e-dedicated:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -153,7 +169,7 @@ jobs:
   # Same harness with EMI: alone, then with JEI, where EMI takes over JEI's screens.
   client-e2e-emi:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -173,7 +189,7 @@ jobs:
   # Same harness with REI: alone, then with JEI, where each of them draws its own list.
   client-e2e-rei:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +209,7 @@ jobs:
   # A server with 2 000 items, 60 stages and 5 000 recipes of the test mod. PerfGameTests has the limits.
   server-performance:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -215,7 +231,7 @@ jobs:
   # How long JEI, EMI and REI take to follow the locks of a pack with 20 000 locked items. LargePackScript has the limits.
   client-large:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -248,7 +264,7 @@ jobs:
   # Chapters with Mekanism, which no job above loads: chemical locks on a server, then in JEI and in EMI on a client.
   gametest-mekanism:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2emek.
       EXPECTED_MEK_GAMETESTS: "25"
@@ -264,7 +280,7 @@ jobs:
   # Chapters with Farmer's Delight, which it has no code for.
   gametest-farmers:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2efarmers.
       EXPECTED_FARMERS_GAMETESTS: "6"
@@ -280,7 +296,7 @@ jobs:
   # Chapters with Energized Power, which it has no code for.
   gametest-energized:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2eenergized.
       EXPECTED_ENERGIZED_GAMETESTS: "5"
@@ -296,7 +312,7 @@ jobs:
   # Chapters with AE2 and its crafting terminal.
   gametest-ae2:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2eae2.
       EXPECTED_AE2_GAMETESTS: "4"
@@ -312,7 +328,7 @@ jobs:
   # Chapters with Curios and Sophisticated Backpacks.
   gametest-curios:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2ecurios.
       EXPECTED_CURIOS_GAMETESTS: "5"
@@ -328,7 +344,7 @@ jobs:
   # Chapters with Accessories.
   gametest-accessories:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2eaccessories.
       EXPECTED_ACCESSORIES_GAMETESTS: "2"
@@ -344,7 +360,7 @@ jobs:
   # Chapters with Create and its machines.
   gametest-create:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2ecreate.
       EXPECTED_CREATE_GAMETESTS: "18"
@@ -359,7 +375,7 @@ jobs:
 
   client-e2e-mekanism:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:

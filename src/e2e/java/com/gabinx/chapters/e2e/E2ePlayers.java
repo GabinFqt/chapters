@@ -7,10 +7,15 @@ import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
 import com.gabinx.chapters.network.StageSync;
 import com.mojang.authlib.GameProfile;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.ConnectionProtocol;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -80,6 +85,20 @@ public final class E2ePlayers {
                 }
             }
             return false;
+        }
+    }
+
+    /** What the payload weighs on the network, before the game compresses it. */
+    @SuppressWarnings("unchecked")
+    public static int bytesOf(CustomPacketPayload payload) {
+        var codec = (StreamCodec<FriendlyByteBuf, CustomPacketPayload>) NetworkRegistry.getCodec(
+                payload.type().id(), ConnectionProtocol.PLAY, PacketFlow.CLIENTBOUND);
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        try {
+            codec.encode(buf, payload);
+            return buf.readableBytes();
+        } finally {
+            buf.release();
         }
     }
 

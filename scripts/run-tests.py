@@ -6,8 +6,8 @@ python3 scripts/run-tests.py clientE2eEmi       a single run, by its name
 python3 scripts/run-tests.py --at-once 4 client client-viewers
 python3 scripts/run-tests.py --list
 
-A run that fails does not stop the others. Each one leaves its log and its report in build/test-runs/<group>/<run>/, and
-a line in the table at the end, which GitHub shows on the page of the workflow run.
+Each run starts in an empty game folder. One that fails does not stop the others. Each one leaves its log and its report
+in build/test-runs/<group>/<run>/, and a line in the table at the end, which GitHub shows on the page of the workflow run.
 """
 import argparse
 import os
@@ -123,16 +123,16 @@ def start(run, environment):
     log = run.out / "console.log"
     if run.name == "build":
         (ROOT / "build/perf/perf-unit.tsv").unlink(missing_ok=True)
-        code = execute(["./gradlew", "build", "--no-daemon"], log, timeout=15 * 60)
+        # The two other jars that a release publishes too, so that it takes all three from here.
+        code = execute(["./gradlew", "build", "mainSourcesJar", "apiJavadocJar", "--no-daemon"], log, timeout=15 * 60)
         results = [ElementTree.parse(file).getroot() for file in (ROOT / "build/test-results/test").glob("*.xml")]
         run.detail = f"{sum(int(result.get('tests')) for result in results)} unit tests"
         return [] if code == 0 else ["the build failed" if code else "it took too long"]
 
     folder = ROOT / run.folder
-    # What an earlier run left must not pass for the result of this one.
-    for old in [folder / "logs/latest.log", folder / "e2e-report.md", *folder.glob("perf-*.tsv")]:
-        old.unlink(missing_ok=True)
-    folder.mkdir(exist_ok=True)
+    # Empty, as on GitHub: an old report must not pass for the new one, and some tests start without the client's cache.
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir()
     command = ["./scripts/dedicated-e2e.sh"] if run.name == "dedicated" \
         else ["bash", f"build/moddev/run{run.name[0].upper()}{run.name[1:]}.sh"]
     code = execute(with_screen(command) if run.is_client else command, log, environment)

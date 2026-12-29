@@ -790,8 +790,14 @@ tasks.withType<ProcessResources>().configureEach {
     }
 }
 
+// release.yml publishes the very jars that its tests built: -PtestedJars=<their folder>. Then nothing is compiled again.
+fun published(jar: TaskProvider<out AbstractArchiveTask>): Provider<RegularFile> {
+    val folder = findProperty("testedJars")?.toString() ?: return jar.flatMap { it.archiveFile }
+    return layout.projectDirectory.dir(folder).file(jar.flatMap { it.archiveFileName })
+}
+
 publishMods {
-    file = tasks.jar.flatMap { it.archiveFile }
+    file = published(tasks.jar)
     type = STABLE
     modLoaders.add("neoforge")
     displayName = "${property("mod_name")} ${property("mod_version")}"
@@ -868,9 +874,9 @@ val mainSourcesJar = tasks.register<Jar>("mainSourcesJar") {
 publishing {
     publications.create<MavenPublication>("mod") {
         artifactId = property("mod_id").toString()
-        artifact(tasks.jar)
-        artifact(mainSourcesJar)
-        artifact(apiJavadocJar)
+        artifact(published(tasks.jar)) { extension = "jar" }
+        artifact(published(mainSourcesJar)) { classifier = "sources"; extension = "jar" }
+        artifact(published(apiJavadocJar)) { classifier = "javadoc"; extension = "jar" }
         pom {
             name = property("mod_name").toString()
             description = property("mod_description").toString()

@@ -1,7 +1,7 @@
 # Every test run of Chapters. The workflows and scripts/check-all.sh read this file, through scripts/run-tests.py.
 #
-# run     the name of the run in build.gradle.kts. "build" is ./gradlew build, with the unit tests, and "dedicated" is
-#         scripts/dedicated-e2e.sh
+# run     the name of the run in build.gradle.kts. "build" is ./gradlew build, with the unit tests and the jars of a
+#         release, and "dedicated" is scripts/dedicated-e2e.sh
 # folder  where the game runs, below the project
 # tests   the exact number of GameTests, so that a test that silently stops registering fails the run: change it with every
 #         GameTest you add or remove. "report" is a client, whose e2e-report.md has to say PASS

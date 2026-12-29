@@ -138,7 +138,7 @@ No mixin may stop the game, or fail in silence. `MixinRulesTest` reads the sourc
 
 ### Releases
 
-Tag this branch `v1.0`, `v1.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v1.*` tag runs GitHub Actions. A tag that differs from `mod_version` stops there. Then comes the whole **Full** workflow, and, only if every job of it passes, the GitHub Release, Modrinth and CurseForge via `publishMods`. Use `v2.*` only on branch `26`.
+Tag this branch `v1.0`, `v1.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v1.*` tag runs GitHub Actions. A tag that differs from `mod_version` stops there. Then comes the whole **Full** workflow, and, only if every job of it passes, the GitHub Release, Modrinth and CurseForge via `publishMods`. What it publishes is the jar that the `fast` group of that run built and tested (`-PtestedJars=<folder>`), so nothing is compiled a second time. Use `v2.*` only on branch `26`.
 
 Publishing uses the [`mod-publish-plugin`](https://modmuss50.github.io/mod-publish-plugin/).
 
@@ -159,6 +159,8 @@ The release workflow then publishes the jar, its sources and the Javadoc of the 
 ### Testing
 
 `./gradlew test` runs the unit tests. The other runs start the game, and [`scripts/test-runs.txt`](scripts/test-runs.txt) lists them all with the job that does each. To do what a job does, name its group: `python3 scripts/run-tests.py mods`. It builds the game once, starts each run even when one before it failed, checks the number of tests, and shows a table at the end. The logs are in `build/test-runs/`.
+
+`./scripts/check-all.sh` does every group with the usual versions: the servers, then four clients at a time in their windows, then the benchmarks alone. Leave the machine alone during those. It does not replace **Full**, which runs on Linux without a graphics card.
 
 On GitHub there are two tiers:
 

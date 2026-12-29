@@ -41,3 +41,11 @@ runs:
         name: measures-${{ inputs.group }}
         path: build/measures/
         if-no-files-found: ignore
+
+    # What release.yml publishes when every group has passed.
+    - uses: actions/upload-artifact@v6
+      if: inputs.group == 'fast'
+      with:
+        name: jars
+        path: build/libs/
+        if-no-files-found: error

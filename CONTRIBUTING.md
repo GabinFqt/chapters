@@ -25,7 +25,7 @@ The lowest versions of NeoForge and of the other mods are in [`lowest-versions.p
 No mixin may stop the game, or fail in silence. `MixinRulesTest` reads the sources and checks these rules:
 
 - An injector is never required. `chapters.mixins.json` says it once (`defaultRequire: 0`), and no injector writes `require`. When another mod changes the same method, only that lock is lost.
-- Every injector has `@Guards` with the lock it carries, which `HookCheck` reads from the class files. At startup, one that found no place is a warning in the log, a line for the operators and a line in `/chapters problems`.
+- Every injector has `@Guards` with the lock it carries, which `HookCheck` reads from the class files. At startup, one that found no place is a warning in the log, a line for the operators and a line in `/chapters problems`. One that only draws something for the player says `display = true`.
 - No `@Overwrite` and no `@Redirect`: two mods cannot share them.
 - `@Local` finds a variable by its type, never by its position. When there is no such variable, or more than one, the injector finds no place, like above.
 - A mixin for another mod sits in `mixin/compat/<mod id>`, and is applied only when that mod is installed in a version that Chapters supports.

@@ -1,0 +1,53 @@
+package com.gabinx.chapters.compat;
+
+import com.gabinx.chapters.message.client.LockIcon;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.List;
+
+/**
+ * Client only: every item that a recipe slot accepts, as a grid in its tooltip, with the locked ones dark. It takes the
+ * place of the grid of EMI and REI in a slot that has locked items. JEI draws its own.
+ */
+public record AcceptedItems(List<ItemStack> items) implements TooltipComponent, ClientTooltipComponent {
+    private static final int CELL = 18;
+    private static final int COLUMNS = 9;
+    private static final int MOST = COLUMNS * 6;
+
+    @Override
+    public int getHeight() {
+        return (drawn() + COLUMNS - 1) / COLUMNS * CELL + 2;
+    }
+
+    @Override
+    public int getWidth(Font font) {
+        return Math.min(items.size(), COLUMNS) * CELL;
+    }
+
+    @Override
+    public void renderImage(Font font, int left, int top, GuiGraphics graphics) {
+        boolean cut = items.size() > MOST;
+        for (int i = 0; i < drawn(); i++) {
+            int x = left + i % COLUMNS * CELL + 1;
+            int y = top + i / COLUMNS * CELL + 1;
+            if (cut && i == MOST - 1) {
+                graphics.drawString(font, "+" + (items.size() - i), x, y + 4, 0xFFAAAAAA);
+                return;
+            }
+            ItemStack stack = items.get(i);
+            graphics.renderItem(stack, x, y);
+            graphics.renderItemDecorations(font, stack, x, y);
+            if (RecipeSlots.isLocked(stack)) {
+                LockIcon.darken(graphics, x, y);
+            }
+        }
+    }
+
+    private int drawn() {
+        return Math.min(items.size(), MOST);
+    }
+}

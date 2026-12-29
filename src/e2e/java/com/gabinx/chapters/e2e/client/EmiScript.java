@@ -36,6 +36,8 @@ final class EmiScript {
                 && !EmiProbes.fluidVisible(Fluids.LAVA) && !EmiProbes.itemVisible(Items.LAVA_BUCKET),
                 "locked fluids and their buckets should be hidden");
 
+        SlotScript.build("emi", EmiSlot::new);
+
         markLoad();
         command("chapters add @s chapters:e2e_full_prismarine");
         settle();

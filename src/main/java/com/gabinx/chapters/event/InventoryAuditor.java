@@ -3,6 +3,7 @@ package com.gabinx.chapters.event;
 import com.gabinx.chapters.logic.InventoryPlan;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
+import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
@@ -82,15 +83,23 @@ public final class InventoryAuditor {
                 EffectiveStages.view(player),
                 itemId -> LockResolver.bucketFluidId(BuiltInRegistries.ITEM.get(itemId)),
                 slot -> slot == carriedIndex ? player.containerMenu.getCarried() : inventory.getItem(slot));
+        // Named once, however many stacks leave: the last message would hide the others.
+        ItemStack thrownOut = ItemStack.EMPTY;
         for (int slot : toDrop) {
             boolean carried = slot == carriedIndex;
             ItemStack stack = carried ? player.containerMenu.getCarried() : inventory.getItem(slot);
             if (stack.isEmpty()) {
                 continue;
             }
-            LockedDrops.takeOut(player, carried
+            boolean gone = LockedDrops.takeOut(player, carried
                     ? SlotAccess.of(player.containerMenu::getCarried, player.containerMenu::setCarried)
                     : SlotAccess.forContainer(inventory, slot));
+            if (gone && thrownOut.isEmpty()) {
+                thrownOut = stack;
+            }
+        }
+        if (!thrownOut.isEmpty()) {
+            LockMessages.thrownOut(player, thrownOut);
         }
         // An item the player may keep can still be worn when its stage is removed: no equipment event tells us.
         ItemUseHandler.takeOffLocked(player);

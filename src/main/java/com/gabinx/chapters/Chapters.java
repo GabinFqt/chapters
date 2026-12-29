@@ -36,6 +36,7 @@ import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.message.ChaptersMessages;
+import com.gabinx.chapters.message.client.LockIcon;
 import com.gabinx.chapters.message.client.LockTooltip;
 import com.gabinx.chapters.stage.Extensions;
 import com.gabinx.chapters.stage.GenericGate;
@@ -126,6 +127,7 @@ public final class Chapters {
         if (FMLEnvironment.dist == Dist.CLIENT) {
             RecipeViewerClientHooks.register();
             LockTooltip.register(NeoForge.EVENT_BUS);
+            LockIcon.register(modBus);
         }
 
         ChaptersMessages.register(modBus, NeoForge.EVENT_BUS);

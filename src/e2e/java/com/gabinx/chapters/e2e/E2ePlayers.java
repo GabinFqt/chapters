@@ -17,9 +17,12 @@ import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -65,6 +68,22 @@ public final class E2ePlayers {
                 }
             }
             return payloads;
+        }
+
+        /** The key of each message above the hotbar. One that names a stage holds the refusal as its first argument. */
+        public List<String> drainActionBar() {
+            channel.runPendingTasks();
+            List<String> keys = new ArrayList<>();
+            Object message;
+            while ((message = channel.readOutbound()) != null) {
+                if (message instanceof ClientboundSystemChatPacket packet && packet.overlay()
+                        && packet.content().getContents() instanceof TranslatableContents said) {
+                    boolean named = said.getKey().equals("chapters.refused.needs");
+                    keys.add(named && said.getArgs()[0] instanceof Component refused
+                            && refused.getContents() instanceof TranslatableContents inner ? inner.getKey() : said.getKey());
+                }
+            }
+            return keys;
         }
 
         public boolean drainedStagesContain(net.minecraft.resources.ResourceLocation stage) {

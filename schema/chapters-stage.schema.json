@@ -102,8 +102,15 @@
         "$ref": "#/definitions/entry"
       }
     },
+    "enchantments": {
+      "description": "Enchantment ids, #tags, or @mod: the enchanting table does not offer them, the anvil does not add them, and an item or a book that carries one is locked like an item of the stage. A ! in front leaves something out.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/entry"
+      }
+    },
     "mods": {
-      "description": "Mod ids: everything of the mod is locked, its items, fluids, chemicals, recipes, blocks, entities, screens, dimensions, structures and what other mods add to this list of kinds. A ! in the list of a kind leaves something out.",
+      "description": "Mod ids: everything of the mod is locked, its items, fluids, chemicals, recipes, blocks, entities, screens, dimensions, structures, enchantments and what other mods add to this list of kinds. A ! in the list of a kind leaves something out.",
       "type": "array",
       "items": {
         "$ref": "#/definitions/mod"

@@ -4,6 +4,7 @@ import com.gabinx.chapters.authoring.StageDrafts;
 import com.gabinx.chapters.logic.ContentEntry;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.EntryOptions;
+import com.gabinx.chapters.logic.StackEnchantments;
 import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageFile;
 import com.gabinx.chapters.logic.StageJsonCheck;
@@ -83,6 +84,8 @@ final class StageAddCommand {
         } else if (kind == ContentKind.FLUID) {
             shortcut(kind, to, "looking-at", StageAddCommand::fluidLookedAt);
             shortcut(kind, to, "hand", StageAddCommand::fluidInHand);
+        } else if (kind == ContentKind.ENCHANTMENT) {
+            shortcut(kind, to, "hand", StageAddCommand::enchantmentInHand);
         } else if (kind == ContentKind.DIMENSION) {
             shortcut(kind, to, "here", ctx -> ctx.getSource().getLevel().dimension().location());
         } else if (kind == ContentKind.STRUCTURE) {
@@ -192,6 +195,15 @@ final class StageAddCommand {
             throw nothing(ContentKind.FLUID);
         }
         return StageDefinition.fluidKindRegistryKey(fluid.getFluid());
+    }
+
+    /** The first one of a book or a piece of gear. */
+    private static ResourceLocation enchantmentInHand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ResourceLocation enchantment = StackEnchantments.first(held(ctx), any -> true);
+        if (enchantment == null) {
+            throw nothing(ContentKind.ENCHANTMENT);
+        }
+        return enchantment;
     }
 
     private static ResourceLocation entityLookedAt(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

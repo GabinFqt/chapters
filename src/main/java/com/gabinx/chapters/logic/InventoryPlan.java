@@ -34,7 +34,7 @@ public final class InventoryPlan {
         return slotsToDrop(slotItemIds, book, ownedStages, bucketFluidOf, slot -> null);
     }
 
-    /** @param stackIn the stack of a slot, asked only for an item that has locks on some of its stacks */
+    /** @param stackIn the stack of a slot, asked only when more than its item can be locked */
     public static List<Integer> slotsToDrop(
             List<ResourceLocation> slotItemIds,
             StageBook book,
@@ -49,20 +49,21 @@ public final class InventoryPlan {
         // A full inventory repeats the same few items; check each distinct id once.
         Map<ResourceLocation, Boolean> verdicts = new HashMap<>();
         boolean anyVariants = book.hasAnyVariants();
+        boolean anyEnchantments = book.hasEnchantmentLocks();
         for (int i = 0; i < slotItemIds.size(); i++) {
             ResourceLocation itemId = slotItemIds.get(i);
             if (itemId == null) {
                 continue;
             }
-            // The verdict on an id does not cover stacks that are locked by their components.
-            boolean hasVariants = anyVariants && book.hasVariants(itemId);
+            // The verdict on an id does not cover stacks that are locked by their components or an enchantment.
+            boolean looksAtStack = anyEnchantments || anyVariants && book.hasVariants(itemId);
             Boolean drop = verdicts.get(itemId);
             if (drop == null) {
                 drop = book.isItemOrFluidBucketRestricted(
                         itemId, bucketFluidOf.apply(itemId), ownedStages, Restriction.INVENTORY);
                 verdicts.put(itemId, drop);
             }
-            if (drop || hasVariants && book.isStackRestricted(
+            if (drop || looksAtStack && book.isStackRestricted(
                     itemId, null, stackIn.apply(i), ownedStages, Restriction.INVENTORY)) {
                 slots.add(i);
             }

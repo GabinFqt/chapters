@@ -27,8 +27,8 @@ public final class StageBook {
 
     /**
      * @param locks       by kind ordinal: content id → lock. A flat array, so a lookup costs one array read
-     * @param removesLoot whether some item, filled bucket or structure has {@link Restriction#LOOT} on
-     * @param hidesTrades whether some item or filled bucket has {@link Restriction#TRADE} on
+     * @param removesLoot whether some item, filled bucket, enchantment or structure has {@link Restriction#LOOT} on
+     * @param hidesTrades whether some item, filled bucket or enchantment has {@link Restriction#TRADE} on
      * @param keepsOut    whether some structure has {@link Restriction#ENTER} on
      * @param grants      what gives stages
      */
@@ -108,9 +108,11 @@ public final class StageBook {
         }
         boolean removesLoot = canRestrict(locksByKind[ContentKind.ITEM.ordinal()], Restriction.LOOT)
                 || canRestrict(locksByKind[ContentKind.FLUID.ordinal()], Restriction.LOOT)
+                || canRestrict(locksByKind[ContentKind.ENCHANTMENT.ordinal()], Restriction.LOOT)
                 || canRestrict(locksByKind[ContentKind.STRUCTURE.ordinal()], Restriction.LOOT);
         boolean hidesTrades = canRestrict(locksByKind[ContentKind.ITEM.ordinal()], Restriction.TRADE)
-                || canRestrict(locksByKind[ContentKind.FLUID.ordinal()], Restriction.TRADE);
+                || canRestrict(locksByKind[ContentKind.FLUID.ordinal()], Restriction.TRADE)
+                || canRestrict(locksByKind[ContentKind.ENCHANTMENT.ordinal()], Restriction.TRADE);
         boolean keepsOut = canRestrict(locksByKind[ContentKind.STRUCTURE.ordinal()], Restriction.ENTER);
         built = new Built(locksByKind, index.build(), removesLoot, hidesTrades, keepsOut,
                 new GrantIndex(merged.values(), catalog));
@@ -221,12 +223,37 @@ public final class StageBook {
             return true;
         }
         return bucketFluidId != null
-                && isRestricted(current.locks(ContentKind.FLUID).get(bucketFluidId), ownedStages, restriction);
+                        && isRestricted(current.locks(ContentKind.FLUID).get(bucketFluidId), ownedStages, restriction)
+                || stack != null && restrictedEnchantment(current, stack, ownedStages, restriction) != null;
+    }
+
+    /** The lock of an enchantment on the stack, or {@code null}. One question when no enchantment is locked. */
+    @Nullable
+    private static ContentLock restrictedEnchantment(
+            Built current, ItemStack stack, Set<ResourceLocation> ownedStages, Restriction restriction) {
+        Map<ResourceLocation, ContentLock> locks = current.locks(ContentKind.ENCHANTMENT);
+        if (locks.isEmpty()) {
+            return null;
+        }
+        ResourceLocation id =
+                StackEnchantments.first(stack, enchantment -> isRestricted(locks.get(enchantment), ownedStages, restriction));
+        return id == null ? null : locks.get(id);
+    }
+
+    /** Whether some stage lists an enchantment of the stack. Like {@link #isListed}, before reading a player's stages. */
+    public boolean carriesListed(ItemStack stack) {
+        Map<ResourceLocation, ContentLock> locks = built.locks(ContentKind.ENCHANTMENT);
+        return !locks.isEmpty() && StackEnchantments.first(stack, locks::containsKey) != null;
     }
 
     /** Whether any item has locks on some of its stacks. One question for a whole inventory, and nearly always no. */
     public boolean hasAnyVariants() {
         return !built.index().variants().isEmpty();
+    }
+
+    /** Whether the id of an item never tells the whole answer, because an enchantment on it can be locked. */
+    boolean hasEnchantmentLocks() {
+        return !hasNoLocks(ContentKind.ENCHANTMENT);
     }
 
     /** Whether some stacks of the item have a lock of their own, so that its id alone does not tell. */
@@ -241,10 +268,12 @@ public final class StageBook {
         return lock == null ? List.of() : lock.variants();
     }
 
-    /** True when no item and no fluid is gated, so inventory checks can stop early. */
+    /** True when no item, no fluid and no enchantment is gated, so inventory checks can stop early. */
     public boolean hasNoItemOrFluidLocks() {
         Built current = built;
-        return current.locks(ContentKind.ITEM).isEmpty() && current.locks(ContentKind.FLUID).isEmpty();
+        return current.locks(ContentKind.ITEM).isEmpty()
+                && current.locks(ContentKind.FLUID).isEmpty()
+                && current.locks(ContentKind.ENCHANTMENT).isEmpty();
     }
 
     /** True when no lock can stop a craft, so the station checks can stop early. Fluids count for filled buckets. */
@@ -269,7 +298,8 @@ public final class StageBook {
 
     /**
      * What a player gets in place of a stack for which {@link #isStackRestricted} is true, or {@code null} for nothing.
-     * The lock that refuses the stack says it: the one on the item, then on such stacks, then on the fluid in the bucket.
+     * The lock that refuses the stack says it: the one on the item, then on such stacks, on the fluid in the bucket, and on
+     * an enchantment.
      */
     @Nullable
     public ResourceLocation lootReplacement(
@@ -288,7 +318,11 @@ public final class StageBook {
             return variant.lock().lootReplacement();
         }
         ContentLock inBucket = bucketFluidId == null ? null : current.locks(ContentKind.FLUID).get(bucketFluidId);
-        return isRestricted(inBucket, ownedStages, restriction) ? inBucket.lootReplacement() : null;
+        if (isRestricted(inBucket, ownedStages, restriction)) {
+            return inBucket.lootReplacement();
+        }
+        ContentLock enchantment = restrictedEnchantment(current, stack, ownedStages, restriction);
+        return enchantment == null ? null : enchantment.lootReplacement();
     }
 
     /** What the lock of this content gives in loot, whoever asks. {@code null} for nothing. */

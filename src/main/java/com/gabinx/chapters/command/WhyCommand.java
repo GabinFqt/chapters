@@ -2,6 +2,7 @@ package com.gabinx.chapters.command;
 
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.logic.StackEnchantments;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageGrants;
@@ -77,10 +78,13 @@ final class WhyCommand {
             return 0;
         }
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        List<LockExplanation> ofStack = StageManager.get().book().variants(id).stream()
+        StageBook book = StageManager.get().book();
+        List<LockExplanation> ofStack = new ArrayList<>();
+        book.variants(id).stream()
                 .filter(variant -> variant.matches().test(stack))
-                .map(variant -> LockExplanation.of(id, variant.lock(), EffectiveStages.view(player)))
-                .toList();
+                .forEach(variant -> ofStack.add(LockExplanation.of(id, variant.lock(), EffectiveStages.view(player))));
+        StackEnchantments.all(stack).forEach(enchantment -> ofStack.add(
+                LockExplanation.of(book, ContentKind.ENCHANTMENT, enchantment, EffectiveStages.view(player))));
         int locked = explain(source, player, ContentKind.ITEM, id, stack.getHoverName(), ofStack);
         explainBlockOf(source, player, stack.getItem());
         return locked;
@@ -117,7 +121,7 @@ final class WhyCommand {
         return locked;
     }
 
-    /** @param ofStack the locks on the components of the stack that is asked about */
+    /** @param ofStack the locks on the components and the enchantments of the stack that is asked about */
     private static int explain(
             CommandSourceStack source,
             @Nullable ServerPlayer player,

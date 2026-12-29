@@ -54,6 +54,8 @@ public final class E2eStages {
     public static final ResourceLocation EARNED_NEXT = id("e2e_earned_next");
     /** Of the whole server, and given by a killed turtle. Locks nautilus shells. */
     public static final ResourceLocation SERVER = id("e2e_server");
+    /** Locks the frost walker enchantment. */
+    public static final ResourceLocation ENCHANT = id("e2e_enchant");
 
     private E2eStages() {
     }

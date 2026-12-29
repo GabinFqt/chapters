@@ -42,6 +42,11 @@ public final class ClientStageIndices {
         return ClientState.view().isVariantRestricted(itemId, stack, restriction);
     }
 
+    /** See {@link ClientStageView#carriesRestricted}. */
+    public static boolean carriesRestricted(ItemStack stack, Restriction restriction) {
+        return ClientState.view().carriesRestricted(stack, restriction);
+    }
+
     /** What the recipe viewer hides for the mirrored stages; see {@link ClientStageView#hidden}. */
     public static ClientStageView.Hidden hidden(ContentCatalog catalog) {
         return ClientState.view().hidden(catalog);

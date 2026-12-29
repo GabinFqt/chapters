@@ -42,6 +42,10 @@ public final class ContentKind {
     /** What is inside the pieces of a structure. A client does not know where structures are, so it gets no list. */
     public static final ContentKind STRUCTURE = named("structure").groups().needsServer().registerBuiltIn();
 
+    /** On the enchanting table, on the anvil, and on every item that carries one: that item is locked like an {@link #ITEM}. */
+    public static final ContentKind ENCHANTMENT = named("enchantment")
+            .groups().needsServer().clientFlags(Restriction.JEI, Restriction.USE).registerBuiltIn();
+
     private enum Trait {
         /** {@code #tag} and {@code @mod} entries work, not only plain ids. */
         GROUPS,

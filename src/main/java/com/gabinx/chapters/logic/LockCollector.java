@@ -90,8 +90,9 @@ final class LockCollector {
         }
         RestrictionFlags flags = entry.options().flags();
         // A replacement given to a whole stage is not about its structures, whose chests would be empty with this flag.
-        ResourceLocation replacement =
-                kind == ContentKind.ITEM || kind == ContentKind.FLUID ? entry.options().lootReplacement() : null;
+        ResourceLocation replacement = kind == ContentKind.ITEM || kind == ContentKind.FLUID || kind == ContentKind.ENCHANTMENT
+                ? entry.options().lootReplacement()
+                : null;
         return new Listing(replacement == null ? flags : flags.with(Restriction.LOOT), with, replacement);
     }
 

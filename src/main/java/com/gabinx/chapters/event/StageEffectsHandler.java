@@ -14,6 +14,7 @@ public final class StageEffectsHandler implements StageEffects {
     public void sendStages(ServerPlayer player) {
         StageSync.sendStages(player);
         ReturnedItems.giveBack(player);
+        MerchantTrades.sendAgain(player);
     }
 
     @Override

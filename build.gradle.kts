@@ -762,6 +762,8 @@ dependencies {
     runtimeOnly("dev.ftb.mods:ftb-library-neoforge:${runVersion("ftblibrary_version")}")
     runtimeOnly("dev.ftb.mods:ftb-teams-neoforge:${runVersion("ftbteams_version")}")
     runtimeOnly("dev.ftb.mods:ftb-quests-neoforge:${runVersion("ftbquests_version")}")
+    // For the test that claims a real Stage Reward. The mod itself only knows the stages of FTB Library.
+    "e2eCompileOnly"("dev.ftb.mods:ftb-quests-neoforge:${property("ftbquests_version")}") { isTransitive = false }
 }
 
 tasks.withType<ProcessResources>().configureEach {

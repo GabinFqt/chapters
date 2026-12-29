@@ -20,15 +20,16 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class FakePlayers {
     /**
-     * The last answer of {@link #ownerOf}. A machine asks many times for one action, about each lock and for the message,
+     * The last owner that {@link #ownerOf} found. A machine asks many times for one action, about each lock and for the message,
      * and the search goes through the player list, saved data and the block at its place. The answer counts for the same
-     * tick, place and {@link OwnerRevision} only. So it can be wrong for the rest of the tick in which the machine that
-     * a fake player stands in was removed, and for nothing else.
+     * tick, place and {@link OwnerRevision} only: at worst, a machine that was removed keeps its owner until the tick
+     * ends. That nobody is known is never kept, because no lock applies then, and a machine placed in the same tick or
+     * another {@code machinesWithoutOwner} can change it.
      */
     private static final ServerState.Part<AtomicReference<Found>> LAST = ServerState.part(AtomicReference::new);
 
     private record Found(
-            UUID fake, ResourceKey<Level> level, BlockPos pos, int tick, int revision, @Nullable UUID owner) {
+            UUID fake, ResourceKey<Level> level, BlockPos pos, int tick, int revision, UUID owner) {
         boolean isFor(ServerPlayer player, int nowTick, int nowRevision) {
             return tick == nowTick
                     && revision == nowRevision
@@ -51,12 +52,15 @@ public final class FakePlayers {
         Found found = last.get();
         int tick = fake.server.getTickCount();
         int revision = OwnerRevision.now();
-        if (found == null || !found.isFor(fake, tick, revision)) {
-            found = new Found(
-                    fake.getUUID(), fake.level().dimension(), fake.blockPosition(), tick, revision, findOwner(fake));
-            last.set(found);
+        if (found != null && found.isFor(fake, tick, revision)) {
+            return found.owner;
         }
-        return found.owner;
+        UUID owner = findOwner(fake);
+        if (owner != null) {
+            last.set(new Found(
+                    fake.getUUID(), fake.level().dimension(), fake.blockPosition(), tick, revision, owner));
+        }
+        return owner;
     }
 
     @Nullable

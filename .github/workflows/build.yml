@@ -34,10 +34,17 @@ jobs:
         with:
           tasks: build
 
-      # PerformanceTest fails the build above when a limit is passed. This only shows the numbers.
+      # PerformanceTest has already measured again what was too slow, and failed the build above if it still was.
       - name: Show the performance numbers
         if: always()
-        run: cat build/perf/performance.md >> "$GITHUB_STEP_SUMMARY" || true
+        run: python3 scripts/measures.py unit build/perf/perf-unit.tsv
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: measures-unit
+          path: build/measures/
+          if-no-files-found: ignore
 
   gametest:
     runs-on: ubuntu-latest
@@ -206,7 +213,8 @@ jobs:
           run: ./gradlew ${{ matrix.task }} --no-daemon
           dir: ${{ matrix.dir }}
 
-  # A server with 2 000 items, 60 stages and 5 000 recipes of the test mod. PerfGameTests has the limits.
+  # A server with 2 000 items, 60 stages and 5 000 recipes of the test mod. PerfGameTests has the limits, and
+  # scripts/measures.py says which of them fail the job.
   server-performance:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -219,14 +227,17 @@ jobs:
           dir: run-perf
           expected: 2
 
-      - name: Show the numbers
+      - name: Compare the numbers with their limits
+        run: >
+          python3 scripts/measures.py server run-perf/perf-server.tsv run-perf/perf-players.tsv
+          --again ./gradlew runPerfGameTestServer --no-daemon
+
+      - uses: actions/upload-artifact@v6
         if: always()
-        run: |
-          {
-            echo "| Server | Measured | Limit |"
-            echo "| --- | ---: | ---: |"
-            awk -F '\t' '{ print "| " $1 " | " $2 " | " $3 " |" }' run-perf/perf-server.tsv run-perf/perf-players.tsv
-          } | tee -a "$GITHUB_STEP_SUMMARY" || true
+        with:
+          name: measures-server
+          path: build/measures/
+          if-no-files-found: ignore
 
   # How long JEI, EMI and REI take to follow the locks of a pack with 20 000 locked items. LargePackScript has the limits.
   client-large:
@@ -250,16 +261,17 @@ jobs:
           run: ./gradlew ${{ matrix.task }} --no-daemon
           dir: ${{ matrix.dir }}
 
-      - name: Show the numbers
+      - name: Compare the numbers with their limits
+        run: >
+          python3 scripts/measures.py ${{ matrix.task }} ${{ matrix.dir }}/perf-large.tsv
+          --again xvfb-run -a --server-args="-screen 0 1280x720x24" ./gradlew ${{ matrix.task }} --no-daemon
+
+      - uses: actions/upload-artifact@v6
         if: always()
-        run: |
-          {
-            echo "$(nproc) CPUs: $(lscpu | sed -n 's/^Model name: *//p')"
-            echo
-            echo "| Id | Result | Detail |"
-            echo "| --- | --- | --- |"
-            grep "^| timing.large" ${{ matrix.dir }}/e2e-report.md
-          } | tee -a "$GITHUB_STEP_SUMMARY" || true
+        with:
+          name: measures-${{ matrix.task }}
+          path: build/measures/
+          if-no-files-found: ignore
 
   # Chapters with Mekanism, which no job above loads: chemical locks on a server, then in JEI and in EMI on a client.
   gametest-mekanism:

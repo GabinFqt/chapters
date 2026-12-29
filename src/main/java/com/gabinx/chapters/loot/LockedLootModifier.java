@@ -3,6 +3,7 @@ package com.gabinx.chapters.loot;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
+import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
 import com.gabinx.chapters.stage.StructureLocks;
@@ -51,7 +52,7 @@ public final class LockedLootModifier extends LootModifier {
     @Override
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> loot, LootContext context) {
         StageBook book = StageManager.get().book();
-        if (loot.isEmpty() || book.leavesLootAlone() && book.leavesTradesAlone()) {
+        if (loot.isEmpty() || book.leavesLootAlone() && book.leavesTradesAlone() || EffectiveStages.areOutOfReach()) {
             return loot;
         }
         Piglin piglin = LootPlayer.barteringPiglin(context);

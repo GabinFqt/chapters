@@ -1,9 +1,12 @@
 package com.gabinx.chapters.compat.ftb;
 
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.api.ChaptersExtensions;
 import com.gabinx.chapters.event.LoadingProblems;
 import com.gabinx.chapters.hook.InstalledMods;
+import com.gabinx.chapters.stage.EffectiveStages;
+import net.neoforged.fml.ModList;
 
 /**
  * Single entry point for FTB Library / FTB Teams compatibility.
@@ -31,6 +34,10 @@ public final class FtbCompat {
                 && LoadingProblems.connect("FTB Library (stage rewards, tasks and barriers of FTB Quests)",
                         () -> FtbLibraryHook.installStageProvider())) {
             Chapters.LOGGER.info("Chapters: registered as FTB Library stage provider");
+        }
+        if (ModList.get().isLoaded(FTB_TEAMS)) {
+            // An unsupported version, or one that could not be connected: the stages are still on the teams.
+            EffectiveStages.outOfReachWhile(() -> !teamsActive && ChaptersConfig.syncWithFtbTeams());
         }
         if (InstalledMods.isUsable(FTB_TEAMS)
                 && LoadingProblems.connect("FTB Teams (stages shared in a party)", () -> {

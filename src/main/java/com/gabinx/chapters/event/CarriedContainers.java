@@ -132,7 +132,8 @@ public final class CarriedContainers {
     private static boolean isOff(ServerPlayer player) {
         return !ChaptersConfig.checkCarriedContainers()
                 || StageManager.get().book().hasNoItemOrFluidLocks()
-                || LockResolver.isFree(player);
+                || LockResolver.isFree(player)
+                || EffectiveStages.areOutOfReach();
     }
 
     private static boolean hasMenuOpen(ServerPlayer player) {

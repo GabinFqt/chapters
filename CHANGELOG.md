@@ -88,6 +88,7 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Damaged save**: when the world cannot read the stages it keeps for the owner of a machine, it gets them again at the next login of that player, also after a restart. Until then their machines are not locked.
 - **Players who are away**: when another mod fails on one change at their login, the other changes that wait are still made at the next one.
 - **FTB mods and Curios**: operators are told in chat when Chapters could not connect to one of them.
+- **FTB Teams in a version that Chapters does not support**: the stages of a team stay on it, but nobody can read them. Until it is back in a supported version, locked items stay with the players instead of being thrown out, and the log and `/chapters problems` say so.
 
 ## Fixes
 - **FTB Quests**: a Stage Barrier stayed closed for a player who had the stage when `syncWithFtbTeams` was off.

@@ -3,6 +3,7 @@ package com.gabinx.chapters.event;
 import com.gabinx.chapters.api.extension.ExtraSlots;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
+import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.Extensions;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
@@ -48,7 +49,9 @@ public final class ExtraSlotAudit {
 
     /** The same as for armour: a stack the player may hold goes to the inventory, any other one is thrown out. */
     public static void audit(ServerPlayer player) {
-        if (StageManager.get().book().hasNoItemOrFluidLocks() || LockResolver.isFree(player)) {
+        if (StageManager.get().book().hasNoItemOrFluidLocks()
+                || LockResolver.isFree(player)
+                || EffectiveStages.areOutOfReach()) {
             return;
         }
         for (IItemHandlerModifiable slots : slotsOf(player)) {

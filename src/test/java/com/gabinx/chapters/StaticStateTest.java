@@ -32,6 +32,7 @@ class StaticStateTest {
             Map.entry("ServerState.current", "the state of the server itself"),
             Map.entry("ClientState.current", "the state of the connection itself"),
             Map.entry("EffectiveStages.ownership", "plugged in while the mod is constructed"),
+            Map.entry("EffectiveStages.outOfReach", "plugged in while the mod is constructed"),
             Map.entry("Extensions.SLOTS", "registered while mods are constructed"),
             Map.entry("Extensions.EFFECTS", "registered while mods are constructed"),
             Map.entry("Extensions.SOURCES", "registered while mods are constructed"),

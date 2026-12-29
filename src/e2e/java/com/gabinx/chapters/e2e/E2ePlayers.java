@@ -1,6 +1,7 @@
 package com.gabinx.chapters.e2e;
 
 import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.network.ClientboundIndexChangePayload;
 import com.gabinx.chapters.network.ClientboundIndexOfferPayload;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
@@ -86,6 +87,11 @@ public final class E2ePlayers {
             }
             return false;
         }
+    }
+
+    /** Whether the payload has locks in it: all of them, or those that a reload changed. */
+    public static boolean bringsLocks(CustomPacketPayload payload) {
+        return payload instanceof ClientboundStageIndicesPayload || payload instanceof ClientboundIndexChangePayload;
     }
 
     /** What the payload weighs on the network, before the game compresses it. */

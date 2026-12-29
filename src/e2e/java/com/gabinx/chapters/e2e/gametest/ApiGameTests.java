@@ -13,7 +13,6 @@ import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.e2e.StageEventLog;
 import com.gabinx.chapters.logic.LockIndex;
-import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.stage.ClientStageCache;
 import com.gabinx.chapters.stage.ClientStageIndices;
 import com.gabinx.chapters.stage.StageManager;
@@ -122,7 +121,7 @@ public class ApiGameTests {
         E2eExtension.slotOf(player).setStackInSlot(0, new ItemStack(Items.MUSIC_DISC_5));
         ChaptersAPI.removeStage(player, E2eExtension.MOD_STAGE);
         helper.assertTrue(E2eExtension.slotOf(player).getStackInSlot(0).isEmpty(), "the slot of the mod should be emptied");
-        helper.assertTrue(E2eExtension.wasEnforced(player), "the mod should be told to apply its locks");
+        helper.assertTrue(E2eExtension.timesEnforced(player) == 1, "the mod should be told to apply its locks");
 
         try {
             ChaptersExtensions.registerSlots(any -> List.of());
@@ -218,6 +217,8 @@ public class ApiGameTests {
     public static void kubejs_eventsQueriesAndReload(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         E2ePlayers.Joined joined = E2ePlayers.join(helper);
+        // Asks for the index now. During a tick the game holds an answer back, and it would count as one of a reload.
+        joined.drainPayloads();
         ServerPlayer player = joined.player();
         String listeners = """
                 ChaptersEvents.stageAdded('chapters:e2e_planks', event => {
@@ -287,10 +288,8 @@ public class ApiGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(resourceReload.get().isDone(), "the resource reload should end"))
                 .thenExecuteAfter(2, () -> {
                     helper.assertTrue(isDefined(BODY), "/reload should run the script body too");
-                    long sent = joined.drainPayloads().stream()
-                            .filter(ClientboundStageIndicesPayload.class::isInstance)
-                            .count();
-                    helper.assertTrue(sent == 1, "a reload with script stages should send the lock index once, sent " + sent);
+                    long sent = joined.drainPayloads().stream().filter(E2ePlayers::bringsLocks).count();
+                    helper.assertTrue(sent == 1, "a reload with script stages should send its locks once, sent " + sent);
                     deleteScript();
                     // Must stay the last reload: after a script reload alone, this KubeJS build sends null to the next login.
                     resourceReload.set(reloadResources(helper));

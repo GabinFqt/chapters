@@ -1,8 +1,12 @@
 name: Full
 
-# Every test run of the mod, before a branch goes into main: gh workflow run full.yml --ref <branch>
+# Every test run of the mod, before a branch goes into main: git push origin <branch>:ready/<name>
 # Its last job, all-green, is the one to look at. A push starts only the three groups of build.yml.
 on:
+  # A branch pushed as ready/<name> is one that asks to go into main: GitHub counts for main only the checks
+  # of a run that a push started, not those of a run started by hand.
+  push:
+    branches: ['ready/**']
   workflow_dispatch:
     inputs:
       trend:

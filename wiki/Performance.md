@@ -15,8 +15,8 @@ The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and
 | One check of an entity, with 2 000 locked types | Each hit, right click, or place where a mob would spawn | 0.00003 ms (33 ns) | 0.000075 ms |
 | One loot roll of 27 stacks, half of them removed by `preventLoot` | A chest is opened for the first time, a mob dies | 0.0025 ms | 0.005 ms |
 | Reading the stages of an FTB team that owns 10 000 | Before a check on content that some stage lists | 0.00003 ms (34 ns) | 0.000085 ms |
-| One lit furnace, output in no stage | Every tick | 0.00006 ms (61 ns) | 0.00016 ms |
-| One lit furnace, output locked by a stage its owner has | Every tick | 0.00006 ms (60 ns) | 0.00016 ms |
+| One lit furnace, output in no stage | Every tick | 0.00002 ms (20 ns) | 0.00016 ms |
+| One lit furnace, output locked by a stage its owner has | Every tick | 0.00003 ms (33 ns) | 0.00016 ms |
 | Inventory check, all 42 slots | Once per second for each player | 0.0012 ms | 0.0035 ms |
 | Rebuild of all the locks | Server start, `/reload`, new script stages | 11 ms | 28 ms |
 | Preparing the lock list for clients | Once after each rebuild, on a server | 13 ms | 33 ms |
@@ -50,7 +50,7 @@ What a pack can add in 1.10 costs this:
 - `structure:`: nothing on a tick. When a player clicks, breaks or places a block, Chapters asks the game which structures are in that chunk, and keeps the answer for a second while the clicks stay in that chunk. When no stage locks a structure, it only looks at an empty table.
 - `grantedBy`: nothing on a tick. The game says when an advancement is done, a mob dies, a dimension changes or a slot of the inventory changes, and one lookup answers whether a stage wants it: about 0.0001 ms. When no stage uses the list, an empty table is read. A login and a `/reload` look once at the advancements named, the dimension and the inventory.
 - `global`: one more lookup in a check, only while the server has such a stage. Giving one costs 0.015 to 0.045 ms for each player online.
-- `enchantment:`: an item without an enchantment costs nothing more. One with three enchantments took 0.00007 to 0.0002 ms for a check, against 0.00004 ms for a plain one. The inventory check, once a second, only reads the enchantments of stacks that somebody has changed: with a full inventory it took 0.028 ms instead of 0.017 ms. The enchanting table filters its list when it draws, 0.002 to 0.003 ms, and the anvil looks at its result when that changes. Nothing on a tick.
+- `enchantment:`: an item without an enchantment costs nothing more. One with three enchantments took 0.00007 to 0.0002 ms for a check, against 0.00004 ms for a plain one. The inventory check, once a second, only reads the enchantments of stacks that somebody has changed: with a full inventory it takes 0.004 ms instead of 0.003 ms, once Java has optimized the code. The first checks after a start take about 0.025 ms either way. The enchanting table filters its list when it draws, 0.002 to 0.003 ms, and the anvil looks at its result when that changes. Nothing on a tick.
 - `preventSpawn` for patrols and raids: the same lookup, for each mob about to join.
 - `preventEnter`: once a second for each player, that same question for where they stand: 0.00003 to 0.0003 ms, with one piece to compare. The game keeps the structures around a loaded chunk in memory, and no block is read. When no stage uses the flag, one variable is read.
 - A machine of **another mod**: one field is written before each block entity ticks, and only while something locks a craft. Otherwise one variable is read. When a machine finds a recipe in its tick, that recipe gets the check of a furnace. A search that finds nothing costs nothing more, and neither do machines that ask for no recipe.

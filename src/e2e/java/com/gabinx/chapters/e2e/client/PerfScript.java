@@ -1,8 +1,12 @@
 package com.gabinx.chapters.e2e.client;
 
+import com.gabinx.chapters.compat.RecipeSlots;
+import com.gabinx.chapters.e2e.ChaptersE2e;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -59,6 +63,10 @@ final class PerfScript {
     static void build() {
         Item bulk = BuiltInRegistries.ITEM.get(id("chapters_e2e", "perf_0"));
         perf("boot_locks_ms", (System.nanoTime() - bootStartNs) / 1_000_000.0);
+        add(minecraft -> {
+            timeSlot();
+            return true;
+        });
         startFrames();
         command("chapters add @s chapters:e2e_perf_bulk");
         until("perf-add", () -> JeiProbes.itemVisible(bulk), 2400, "bulk stage should reveal a perf item");
@@ -98,6 +106,25 @@ final class PerfScript {
             perf("respawn_max_frame_ms", maxFrameNs / 1_000_000.0);
             return true;
         });
+    }
+
+    /** A recipe slot that accepts every item of the pack: a viewer may ask on every frame what it shows. */
+    private static void timeSlot() {
+        List<ItemStack> accepted = new ArrayList<>(List.of(new ItemStack(Items.STICK)));
+        for (int i = 0; i < ChaptersE2e.PERF_ITEMS; i++) {
+            accepted.add(new ItemStack(BuiltInRegistries.ITEM.get(id("chapters_e2e", "perf_" + i))));
+        }
+        int times = 200;
+        for (int warm = 0; warm < times; warm++) {
+            RecipeSlots.shown(accepted, stack -> stack);
+        }
+        long start = System.nanoTime();
+        int shown = 0;
+        for (int i = 0; i < times; i++) {
+            shown += RecipeSlots.shown(accepted, stack -> stack).size();
+        }
+        perf("slot_of_" + accepted.size() + "_ms", (System.nanoTime() - start) / 1_000_000.0 / times);
+        perf("slot_of_" + accepted.size() + "_shown", shown / (double) times);
     }
 
     private static void startFrames() {

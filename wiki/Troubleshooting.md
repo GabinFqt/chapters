@@ -78,9 +78,10 @@ Write `"hidden": true` in the stage to keep that one secret, or turn the option 
 	showStageNames = false
 	lockedTooltip = false
 	lockedIcon = false
+	recipeSlotsShowUnlocked = false
 ```
 
-`showStageNames` is about names, in messages and tooltips. `lockedTooltip` removes the "Locked" line from tooltips, and from Jade. `lockedIcon` removes the padlock from the icon of a locked item. A client reads its own file for the tooltip and the padlock.
+`showStageNames` is about names, in messages and tooltips. `lockedTooltip` removes the "Locked" line from tooltips, and from Jade. `lockedIcon` removes the padlock from the icon of a locked item. `recipeSlotsShowUnlocked` gives the recipe slots of JEI, EMI and REI back to the viewer: they turn through locked items too, and the tooltip no longer counts. A client reads its own file for the tooltip, the padlock and the recipe slots.
 
 A resource pack can replace the padlock: `assets/chapters/textures/gui/sprites/padlock.png`, 8 x 9 pixels.
 

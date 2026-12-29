@@ -282,6 +282,8 @@ While still locked, JEI hides the content if **at least one** of its stages has 
 
 A lock on **some stacks** of an item (`components`, `predicates`) hides them, and the recipes that make them, in JEI and in REI. EMI hides the stacks, and keeps the recipes that make them. The player still cannot pick them up, keep them or use them.
 
+A **recipe slot** that accepts several items shows the one the player carries, or else turns through the unlocked ones, in JEI, EMI and REI. This is about items: a slot of fluids or chemicals is as the viewer draws it. In EMI, a click on the slot still opens everything it accepts. Before JEI 19.76, the locked items in the tooltip have their padlock but are not dark. Option `recipeSlotsShowUnlocked`.
+
 If JEI shows a locked item, or the reverse, after a `/chapters reload`, reconnect, or toggle `/chapters add` and `remove` once. See [[Troubleshooting]].
 
 With JEI and Mekanism together, chemical recipes are included in that hide.

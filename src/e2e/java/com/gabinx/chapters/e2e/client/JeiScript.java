@@ -108,6 +108,8 @@ final class JeiScript {
         check("7A.2-fill", () -> clientRefusesBucket(Items.BUCKET, Blocks.WATER),
                 "the client should not predict that locked water is picked up");
 
+        SlotScript.build("jei", JeiSlot::new);
+
         // The client predicts preventUse from the synced index. Creative is exempt, so check it in survival.
         command("gamemode creative");
         command("item replace entity @s weapon.mainhand with minecraft:sponge");

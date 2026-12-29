@@ -29,6 +29,8 @@
   "chapters.tooltip.locked_by": "Locked: %s",
   "chapters.tooltip.block_locked": "Its block is locked",
   "chapters.tooltip.block_locked_by": "Its block is locked: %s",
+  "chapters.tooltip.accepts": "%s of %s unlocked",
+  "chapters.tooltip.accepts_none": "None of these %s is unlocked yet",
   "config.jade.plugin_chapters.locked": "Locked blocks",
   "chapters.problems.file": "[Chapters] The stage file %s is broken, so what it locks is open. /chapters problems says why. Fix it, then run /chapters reload.",
   "chapters.problems.file_kept": "[Chapters] The stage file %s is broken, so its stage keeps the last definition that worked. /chapters problems says why. Fix it, then run /chapters reload.",

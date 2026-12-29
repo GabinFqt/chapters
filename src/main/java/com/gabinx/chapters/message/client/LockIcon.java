@@ -39,10 +39,25 @@ public final class LockIcon {
         if (!ChaptersConfig.lockedIcon() || !ChaptersClientAPI.isLocked(stack)) {
             return false;
         }
+        draw(graphics, x, y, COUNT_DEPTH);
+        return true;
+    }
+
+    /** Over a locked item among others that are free: the item goes dark, and the padlock stays bright. */
+    public static void darken(GuiGraphics graphics, int x, int y) {
         graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, COUNT_DEPTH);
+        graphics.pose().translate(0, 0, COUNT_DEPTH + 50);
+        graphics.fill(x, y, x + 16, y + 16, 0xA0000000);
+        graphics.pose().popPose();
+        if (ChaptersConfig.lockedIcon()) {
+            draw(graphics, x, y, COUNT_DEPTH + 100);
+        }
+    }
+
+    private static void draw(GuiGraphics graphics, int x, int y, int depth) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, depth);
         graphics.blitSprite(SPRITE, x, y, WIDTH, HEIGHT);
         graphics.pose().popPose();
-        return true;
     }
 }

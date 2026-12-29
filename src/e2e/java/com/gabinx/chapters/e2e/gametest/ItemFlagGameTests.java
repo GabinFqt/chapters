@@ -13,6 +13,8 @@ import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.List;
+
 /**
  * Sections 1 to 4 and 9 of the flags protocol, minus JEI (that needs the client harness).
  * {@code preventCraft} locks the recipe output, so the amethyst check crafts shards out of a block.
@@ -76,6 +78,21 @@ public class ItemFlagGameTests {
                 helper.assertFalse(unlocked.isAlive(), "unlocked quartz should be picked up");
                 helper.succeed();
             });
+        });
+    }
+
+    /** Two stacks leave in the same check, and the player reads one message. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 60)
+    public static void thrownOut_tellsThePlayerOnce(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        E2ePlayers.Joined joined = E2ePlayers.join(helper);
+        joined.drainActionBar();
+        E2eSupport.give(joined.player(), Items.QUARTZ, 16);
+        E2eSupport.give(joined.player(), Items.PRISMARINE_SHARD, 16);
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(E2eSupport.count(joined.player(), Items.QUARTZ) == 0, "quartz should be dropped");
+            helper.assertTrue(joined.drainActionBar().equals(List.of("chapters.refused.thrown_out")), "the player should be told once");
+            helper.succeed();
         });
     }
 

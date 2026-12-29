@@ -6,6 +6,7 @@ import com.gabinx.chapters.command.ChaptersCommand;
 import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
 import com.gabinx.chapters.compat.accessories.AccessoriesCompat;
+import com.gabinx.chapters.compat.ae2.Ae2Compat;
 import com.gabinx.chapters.compat.create.CreateCompat;
 import com.gabinx.chapters.compat.curios.CuriosCompat;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
@@ -27,6 +28,7 @@ import com.gabinx.chapters.event.ReturnedItems;
 import com.gabinx.chapters.event.ScreenLockHandler;
 import com.gabinx.chapters.event.ServerStopHandler;
 import com.gabinx.chapters.event.StageEffectsHandler;
+import com.gabinx.chapters.event.StructureEntryHandler;
 import com.gabinx.chapters.event.StructureLockHandler;
 import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.gabinx.chapters.event.WaitingStacks;
@@ -87,6 +89,7 @@ public final class Chapters {
         EntityHandler.register(NeoForge.EVENT_BUS);
         BlockLockHandler.register(NeoForge.EVENT_BUS);
         StructureLockHandler.register(NeoForge.EVENT_BUS);
+        NeoForge.EVENT_BUS.addListener(StructureEntryHandler::onTick);
         NeoForge.EVENT_BUS.addListener(ScreenLockHandler::onOpened);
         NeoForge.EVENT_BUS.addListener(StageDrafts::onMenuOpened);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onCrafted);
@@ -132,6 +135,7 @@ public final class Chapters {
         CuriosCompat.bootstrap();
         AccessoriesCompat.bootstrap();
         CreateCompat.bootstrap();
+        Ae2Compat.bootstrap();
 
         RecipeViewerBootstrap.logDetectedRecipeViewers();
     }
@@ -140,6 +144,7 @@ public final class Chapters {
         HookCheck.reportMissing(InstalledMods::isUsable);
         MekanismCompat.declareCovered();
         CreateCompat.declareCovered();
+        Ae2Compat.declareCovered();
         // Every mod is constructed. What comes later now always fails, and not only sometimes.
         ContentKind.values();
         Extensions.close();

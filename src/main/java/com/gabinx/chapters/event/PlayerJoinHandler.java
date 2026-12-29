@@ -30,6 +30,7 @@ public final class PlayerJoinHandler {
             StageChanges.forget(player);
             StageSync.forget(player);
             CarriedContainers.forget(player);
+            StructureEntryHandler.forget(player);
         }
     }
 

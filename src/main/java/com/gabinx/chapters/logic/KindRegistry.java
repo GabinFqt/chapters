@@ -12,8 +12,9 @@ import java.util.stream.Stream;
  * the added kinds are put in order of their name: the same mods give the same ids in every run.
  */
 final class KindRegistry {
-    /** Keys of a stage file that are not the list of a kind. */
-    private static final Set<String> RESERVED = Set.of("restrictions", "requires", "namespaces");
+    /** Keys of a stage file that are not the list of a kind, and the prefix that is not one. */
+    private static final Set<String> RESERVED = Set.of(
+            "restrictions", "requires", "namespaces", ContentEntry.WHOLE_MOD_LIST, "mod");
 
     private final List<ContentKind> first = new ArrayList<>();
     private final List<ContentKind> added = new ArrayList<>();

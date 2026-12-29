@@ -21,6 +21,10 @@ public record RestrictionFlags(int bits) {
         return (bits & restriction.mask()) == restriction.mask();
     }
 
+    RestrictionFlags with(Restriction restriction) {
+        return new RestrictionFlags(bits | restriction.bit());
+    }
+
     /**
      * OR-merge: a restriction stays enabled if either side enables it. Merges the effective values: one side's craft
      * flag must not turn on the other side's station flag.

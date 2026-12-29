@@ -117,6 +117,9 @@ public class MachineUserGameTests {
         helper.assertFalse(places(helper, machine, Items.SPONGE), "the machine of a player should not use what they may not");
         E2eSupport.grant(owner, E2eStages.USE);
         helper.assertTrue(places(helper, machine, Items.SPONGE), "the stage of the owner should open it");
+        ServerPlayer another = FakePlayerFactory.get(helper.getLevel(), E2ePlayers.join(helper).player().getGameProfile());
+        helper.assertFalse(places(helper, another, Items.SPONGE), "the machine of somebody else has another owner");
+        helper.assertTrue(places(helper, machine, Items.SPONGE), "and the first one keeps its own");
         helper.succeed();
     }
 

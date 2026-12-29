@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Exact count, so a test that silently stops registering fails CI. Bump it with every GameTest you add or remove.
-      EXPECTED_GAMETESTS: "172"
+      EXPECTED_GAMETESTS: "184"
     steps:
       - uses: actions/checkout@v5
 
@@ -68,16 +68,16 @@ jobs:
             expected: 4
           - task: runGameTestServer
             dir: run-gametest
-            expected: 172
+            expected: 184
           - task: runAe2GameTestServer
             dir: run-ae2
-            expected: 3
+            expected: 4
           - task: runMekanismGameTestServer -Pneo=21.1.194
             dir: run-mek
             expected: 25
           - task: runCreateGameTestServer -Pneo=21.1.200
             dir: run-create
-            expected: 17
+            expected: 18
           - task: runCuriosGameTestServer
             dir: run-curios
             expected: 5
@@ -299,7 +299,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2eae2.
-      EXPECTED_AE2_GAMETESTS: "3"
+      EXPECTED_AE2_GAMETESTS: "4"
     steps:
       - uses: actions/checkout@v5
 
@@ -347,7 +347,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2ecreate.
-      EXPECTED_CREATE_GAMETESTS: "17"
+      EXPECTED_CREATE_GAMETESTS: "18"
     steps:
       - uses: actions/checkout@v5
 

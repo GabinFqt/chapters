@@ -227,7 +227,7 @@ Do not take the input of a refused recipe. Do not store the answer in a cache th
 | --- | --- |
 | `registerSlots(player -> handlers)` | Slots your mod gives to players. Chapters throws a locked item out of them, at login and when stages or locks change |
 | `registerStages(source)` | Stages from your mod, such as from its config. `stages()` gives the JSON of each, as in a stage file. Change `revision()` when they change: Chapters asks for that number once a tick |
-| `registerEffects(effects)` | Something to do at once when a player's stages change, or when the locks change. To only hear about stages, use the events |
+| `registerEffects(effects)` | Something to do at once when a player's stages change, or when the locks change. `enforceLocks` is called after a loss, not after a gain. To only hear about stages, use the events |
 | `registerOwnership(ownership)` | Whose stages count for a player, for a mod with its own teams. There can only be one: it throws when another mod, such as FTB Teams, already does it |
 
 ```java

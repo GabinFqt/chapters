@@ -4,6 +4,7 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.LockIndex;
 import com.gabinx.chapters.logic.LockRules;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.logic.RestrictionFlags;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageContentCheck;
 import com.gabinx.chapters.logic.StageDefinition;
@@ -154,6 +155,45 @@ class StageRulesTest {
         StageJsonCheck.check(json("{'requires': 'test:b', 'items': ['!!mod:gem', {'id': 'mod:gem', 'withStages': ['no id']}]}"),
                 shape.forStage(A));
         assertEquals(3, shape.count(), shape.lines().toString());
+    }
+
+    @Test
+    void aWholeModIsLockedInEveryKind() {
+        catalog.add(ContentKind.BLOCK, id("mod:anvil")).add(ContentKind.SCREEN, id("mod:press"))
+                .add(ContentKind.ENTITY, id("mod:robot")).add(ContentKind.FLUID, id("mod:oil"));
+        stage(A, "{'mods': ['mod'], 'entities': ['!@mod'], 'items': ['!mod:gem']}");
+        stage(B, "{'items': ['@mod']}");
+        LockIndex index = book().index();
+        assertEquals(Set.of(A), index.stages(ContentKind.BLOCK).get(id("mod:anvil")));
+        assertEquals(Set.of(A), index.stages(ContentKind.SCREEN).get(id("mod:press")));
+        assertEquals(Set.of(A), index.stages(ContentKind.RECIPE).get(id("mod:craft_wrench")));
+        assertEquals(Set.of(A, B), index.stages(ContentKind.FLUID).get(id("mod:oil")));
+        assertEquals(Set.of(A, B), index.stages(ContentKind.ITEM).get(ORE));
+        assertEquals(Set.of(B), index.stages(ContentKind.ITEM).get(GEM));
+        assertEquals(Map.of(), index.stages(ContentKind.ENTITY), "left out");
+        assertEquals(List.of(), contentProblems());
+
+        StageDefinition.Builder script = new StageDefinition.Builder(A);
+        script.add(ContentKind.ITEM, "mod:@mod", RestrictionFlags.ALL);
+        assertEquals(StageDefinition.fromJson(A, json("{'mods': ['mod']}")).content(), script.build().content());
+
+        stages.clear();
+        stage(A, "{'mods': ['nothere'], 'items': ['mod:nothere']}");
+        String problems = String.join("\n", contentProblems());
+        assertTrue(problems.contains("'mod:@nothere' matches nothing") && problems.contains("write 'mod:@nothere'"), problems);
+    }
+
+    @Test
+    void aStageWithoutANamespaceIsReportedWithItsRealId() {
+        stage(id("iron_age"), "{}");
+        stage(A, "{'requires': ['b']}");
+        stage(B, "{}");
+        StageProblems rules = new StageProblems();
+        StageRuleCheck.check(stages, rules);
+        String found = String.join("\n", rules.lines());
+        assertEquals(2, rules.count(), found);
+        assertTrue(found.contains("it is really 'minecraft:iron_age'"), found);
+        assertTrue(found.contains("an id without a namespace means 'minecraft:', so write 'test:b'"), found);
     }
 
     private List<String> contentProblems() {

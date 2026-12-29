@@ -1,6 +1,7 @@
 package com.gabinx.chapters.logic;
 
 import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -23,8 +24,12 @@ final class LockCollector {
 
     private final Map<Map<ResourceLocation, Set<ResourceLocation>>, Set<ResourceLocation>> stageSets = new HashMap<>();
 
-    /** @param with the stages needed next to the one that lists the content */
-    private record Listing(RestrictionFlags flags, Set<ResourceLocation> with) {
+    /**
+     * @param with            the stages needed next to the one that lists the content
+     * @param lootReplacement {@code null} for none
+     */
+    private record Listing(
+            RestrictionFlags flags, Set<ResourceLocation> with, @Nullable ResourceLocation lootReplacement) {
         /** For one stage that lists the same content twice: every restriction and every condition counts. */
         Listing or(Listing other) {
             if (equals(other)) {
@@ -32,7 +37,8 @@ final class LockCollector {
             }
             Set<ResourceLocation> both = new LinkedHashSet<>(with);
             both.addAll(other.with);
-            return new Listing(flags.or(other.flags), both);
+            return new Listing(
+                    flags.or(other.flags), both, lootReplacement != null ? lootReplacement : other.lootReplacement);
         }
     }
 
@@ -72,17 +78,21 @@ final class LockCollector {
         return switch (entry.by()) {
             case ID -> Set.of(entry.id());
             case TAG -> catalog.inTag(kind, entry.id());
-            case MOD -> catalog.inNamespace(kind, entry.namespace());
+            case MOD, WHOLE_MOD -> catalog.inNamespace(kind, entry.namespace());
         };
     }
 
-    private static Listing listing(ContentEntry entry, ResourceLocation stage) {
+    private Listing listing(ContentEntry entry, ResourceLocation stage) {
         Set<ResourceLocation> with = entry.options().with();
         if (with.contains(stage)) {
             with = new LinkedHashSet<>(with);
             with.remove(stage);
         }
-        return new Listing(entry.options().flags(), with);
+        RestrictionFlags flags = entry.options().flags();
+        // A replacement given to a whole stage is not about its structures, whose chests would be empty with this flag.
+        ResourceLocation replacement =
+                kind == ContentKind.ITEM || kind == ContentKind.FLUID ? entry.options().lootReplacement() : null;
+        return new Listing(replacement == null ? flags : flags.with(Restriction.LOOT), with, replacement);
     }
 
     private void put(
@@ -115,7 +125,7 @@ final class LockCollector {
         whole.forEach((id, byStage) -> {
             Set<ResourceLocation> stages = stagesOf(byStage);
             stagesById.put(id, stages);
-            locks.put(id, new ContentLock(stages, flagsOf(byStage), List.of()));
+            locks.put(id, new ContentLock(stages, flagsOf(byStage), List.of(), replacementOf(byStage)));
         });
         index.put(kind, stagesById);
         for (Restriction flag : kind.clientFlags()) {
@@ -124,11 +134,12 @@ final class LockCollector {
         if (!variants.isEmpty()) {
             Map<ResourceLocation, List<VariantLock>> byItem = new TreeMap<>();
             variants.forEach((id, byComponents) -> byItem.put(id, byComponents.entrySet().stream()
-                    .map(entry -> new VariantLock(entry.getKey(), stagesOf(entry.getValue()), flagsOf(entry.getValue())))
+                    .map(entry -> new VariantLock(
+                            entry.getKey(), stagesOf(entry.getValue()), flagsOf(entry.getValue()), replacementOf(entry.getValue())))
                     .toList()));
             index.putVariants(byItem);
             ItemVariant.readAll(byItem, catalog::itemVariant).forEach((id, read) -> locks.merge(
-                    id, new ContentLock(Set.of(), RestrictionFlags.ALL, read), (lock, added) -> lock.with(read)));
+                    id, new ContentLock(Set.of(), RestrictionFlags.ALL, read, null), (lock, added) -> lock.with(read)));
         }
         return Collections.unmodifiableMap(locks);
     }
@@ -146,6 +157,17 @@ final class LockCollector {
             flags = flags == null ? listing.flags : flags.or(listing.flags);
         }
         return flags;
+    }
+
+    /** The first stage that has one decides. */
+    @Nullable
+    private static ResourceLocation replacementOf(Map<ResourceLocation, Listing> byStage) {
+        for (Listing listing : byStage.values()) {
+            if (listing.lootReplacement != null) {
+                return listing.lootReplacement;
+            }
+        }
+        return null;
     }
 
     private Map<ResourceLocation, Set<ResourceLocation>> stagesWith(

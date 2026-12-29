@@ -1,10 +1,15 @@
 {
   "recipes": [
-    "ae2:inscriber/silicon_print"
+    "ae2:inscriber/silicon_print",
+    "ae2:transform/fluix_crystals"
   ],
   "items": [
     {
       "id": "ae2:printed_logic_processor",
+      "dropFromInventory": false
+    },
+    {
+      "id": "ae2:flawed_budding_quartz",
       "dropFromInventory": false
     },
     {

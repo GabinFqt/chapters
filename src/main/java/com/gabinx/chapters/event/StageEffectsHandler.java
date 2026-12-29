@@ -13,6 +13,7 @@ public final class StageEffectsHandler implements StageEffects {
     @Override
     public void sendStages(ServerPlayer player) {
         StageSync.sendStages(player);
+        ReturnedItems.giveBack(player);
     }
 
     @Override
@@ -20,6 +21,7 @@ public final class StageEffectsHandler implements StageEffects {
         StageSync.sendStageChange(player, stage, added);
         if (added) {
             ReturnedItems.giveBack(player);
+            MerchantTrades.sendAgain(player);
         }
     }
 
@@ -38,5 +40,6 @@ public final class StageEffectsHandler implements StageEffects {
         InventoryAuditor.auditAll(player);
         DimensionHandler.auditNow(player);
         ScreenLockHandler.closeIfLocked(player);
+        MerchantTrades.sendAgain(player);
     }
 }

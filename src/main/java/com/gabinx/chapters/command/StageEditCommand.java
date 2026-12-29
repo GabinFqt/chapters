@@ -3,6 +3,8 @@ package com.gabinx.chapters.command;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.authoring.GeneratedPack;
 import com.gabinx.chapters.authoring.StageDrafts;
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.EntryOptions;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageFile;
@@ -22,6 +24,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -201,6 +204,9 @@ final class StageEditCommand {
     private static int flag(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         StageFile file = openedBy(ctx.getSource());
         String[] words = StringArgumentType.getString(ctx, "entry flag on|off").trim().split("\\s+");
+        if (words.length == 3 && words[1].equals(EntryOptions.LOOT_REPLACEMENT)) {
+            return replaceLoot(ctx.getSource(), file, words[0], words[2]);
+        }
         if (words.length != 3 || !words[2].equals("on") && !words[2].equals("off")) {
             throw error("commands.chapters.edit.flag_usage");
         }
@@ -218,15 +224,38 @@ final class StageEditCommand {
         return 1;
     }
 
+    private static int replaceLoot(CommandSourceStack source, StageFile file, String entry, String written)
+            throws CommandSyntaxException {
+        ResourceLocation item = written.equals("off") ? null : ResourceLocation.tryParse(written);
+        if (item == null ? !written.equals("off") : !BuiltInRegistries.ITEM.containsKey(item)) {
+            throw error("commands.chapters.edit.replacement_usage");
+        }
+        if (entry.equals(WHOLE_STAGE)) {
+            file.lootReplacementOfStage(item);
+        } else if (file.lootReplacement(entry, item) == 0) {
+            throw error("commands.chapters.edit.no_entry", entry);
+        }
+        source.sendSuccess(() -> item == null
+                ? Component.translatable("commands.chapters.edit.no_replacement", entry)
+                : Component.translatable("commands.chapters.edit.replacement", entry, item.toString()), false);
+        return 1;
+    }
+
     /** The three words of one text argument, one after the other. */
     private static CompletableFuture<Suggestions> suggestFlag(
             CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
         String typed = builder.getRemaining();
-        int words = typed.split(" ", -1).length;
+        String[] typedWords = typed.split(" ", -1);
+        int words = typedWords.length;
         SuggestionsBuilder word = builder.createOffset(builder.getStart() + typed.lastIndexOf(' ') + 1);
+        if (words == 3 && typedWords[1].equals(EntryOptions.LOOT_REPLACEMENT)) {
+            word.suggest("off");
+            return EntryArgument.suggestIds(ContentKind.ITEM, word);
+        }
         return SharedSuggestionProvider.suggest(switch (words) {
             case 1 -> Stream.concat(Stream.of(WHOLE_STAGE), entriesOf(ctx.getSource()));
-            case 2 -> Arrays.stream(Restriction.values()).map(Restriction::key);
+            case 2 -> Stream.concat(
+                    Arrays.stream(Restriction.values()).map(Restriction::key), Stream.of(EntryOptions.LOOT_REPLACEMENT));
             case 3 -> Stream.of("on", "off");
             default -> Stream.<String>empty();
         }, word);

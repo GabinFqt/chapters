@@ -1,0 +1,7 @@
+{
+  "items": [
+    "minecraft:phantom_membrane",
+    { "id": "minecraft:turtle_scute", "lootReplacement": "minecraft:rabbit_hide" },
+    { "id": "minecraft:ghast_tear", "lootReplacement": "minecraft:turtle_scute" }
+  ]
+}

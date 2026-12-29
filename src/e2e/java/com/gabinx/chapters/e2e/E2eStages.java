@@ -41,6 +41,11 @@ public final class E2eStages {
     /** Desert pyramids, villages but the snowy ones, and igloos, whose chests open and are empty. */
     public static final ResourceLocation STRUCTURES = id("e2e_structures");
 
+    /** Outposts, which nobody without it may walk into. */
+    public static final ResourceLocation OUTPOST = id("e2e_outpost");
+    /** Phantom membranes. Turtle scutes become rabbit hides in loot, and ghast tears turtle scutes, so hides too. */
+    public static final ResourceLocation TRADES = id("e2e_trades");
+
     private E2eStages() {
     }
 

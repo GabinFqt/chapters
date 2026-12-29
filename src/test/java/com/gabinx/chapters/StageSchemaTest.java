@@ -35,7 +35,7 @@ class StageSchemaTest {
     @Test
     void theSchemaTakesTheEntriesOfTheParser() {
         String pattern = schema.getAsJsonObject("definitions").getAsJsonObject("idOrGroup").get("pattern").getAsString();
-        for (String entry : List.of("a:b", "stick", "#a:b", "@create", "!a:b", "! #a:b", "!@create", "a b", "!!a:b", "@", "A:b")) {
+        for (String entry : List.of("a:b", "stick", "#a:b", "@create", "!a:b", "! #a:b", "!@create", "mod:@create", "a b", "!!a:b", "@", "A:b")) {
             List<String> problems = new ArrayList<>();
             StageJsonCheck.checkEntry("items", entry, ContentKind.ITEM, problems::add);
             assertEquals(problems.isEmpty(), Pattern.compile(pattern).matcher(entry).find(), entry);

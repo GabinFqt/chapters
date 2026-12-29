@@ -15,6 +15,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SmithingMenu;
 import net.minecraft.world.inventory.StonecutterMenu;
@@ -24,6 +25,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
@@ -32,6 +34,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
 
 /**
  * Craft locks outside the crafting grid: two menus that know their player, two blocks that know who placed them.
@@ -49,6 +53,23 @@ public class StationGameTests {
         E2eSupport.grant(player, E2eStages.STATIONS);
         helper.assertTrue(smithNetheriteHoe(player).is(Items.NETHERITE_HOE), "the stage should open the smithing recipe");
         helper.succeed();
+    }
+
+    /** The result is empty without a word, like that of a wrong recipe. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 60)
+    public static void lockedStation_tellsThePlayer(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        E2ePlayers.Joined smith = E2ePlayers.join(helper);
+        smithNetheriteHoe(smith.player());
+        smith.drainActionBar();
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(smith.drainActionBar().equals(List.of("chapters.refused.recipe")), "the smithing table should say it once");
+            cutCopper(smith.player(), "cut_copper_from_copper_block_stonecutting");
+        });
+        helper.runAfterDelay(40, () -> {
+            helper.assertTrue(smith.drainActionBar().equals(List.of("chapters.refused.recipe")), "the stonecutter should say it once");
+            helper.succeed();
+        });
     }
 
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
@@ -232,6 +253,7 @@ public class StationGameTests {
 
     private static ItemStack smithNetheriteHoe(ServerPlayer player) {
         SmithingMenu menu = new SmithingMenu(43, player.getInventory(), access(player));
+        open(player, menu, Blocks.SMITHING_TABLE);
         menu.getSlot(SmithingMenu.TEMPLATE_SLOT).set(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE));
         menu.getSlot(SmithingMenu.BASE_SLOT).set(new ItemStack(Items.DIAMOND_HOE));
         menu.getSlot(SmithingMenu.ADDITIONAL_SLOT).set(new ItemStack(Items.NETHERITE_INGOT));
@@ -240,6 +262,7 @@ public class StationGameTests {
 
     private static ItemStack cutCopper(ServerPlayer player, String recipe) {
         StonecutterMenu menu = new StonecutterMenu(44, player.getInventory(), access(player));
+        open(player, menu, Blocks.STONECUTTER);
         menu.getSlot(StonecutterMenu.INPUT_SLOT).set(new ItemStack(Items.COPPER_BLOCK));
         ResourceLocation id = ResourceLocation.withDefaultNamespace(recipe);
         for (int i = 0; i < menu.getNumRecipes(); i++) {
@@ -249,6 +272,12 @@ public class StationGameTests {
             }
         }
         throw new IllegalStateException("the stonecutter should still list " + id);
+    }
+
+    /** The game closes the menu of a block that is not there on the next tick. */
+    private static void open(ServerPlayer player, AbstractContainerMenu menu, Block block) {
+        player.serverLevel().setBlockAndUpdate(player.blockPosition(), block.defaultBlockState());
+        player.containerMenu = menu;
     }
 
     private static void pulse(GameTestHelper helper, BlockPos pos) {

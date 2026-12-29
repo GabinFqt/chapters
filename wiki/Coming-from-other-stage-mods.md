@@ -57,7 +57,7 @@ What the import does with the differences:
 - **Every lock counts there, any one stage opens here.** When two stages lock the same line, those mods ask for both. The import writes that with `withStages`. It only compares lines with the same text: an item that one stage locks by its id and another one by its tag opens with either stage.
 - **How a stage is earned is not imported**: triggers, research, costs, rewards. Give the stages with a quest, an advancement or a script.
 - **Flags** are set so that each entry stops what it stopped before. Where one flag of Chapters covers several of theirs, it is on when one of them was, and the report says so.
-- **Structures** of History Stages and ProgressiveStages become `structure:` entries, and the lock is not the same: those mods keep the player out, Chapters lets them in and protects what is inside. The report says so.
+- **Structures** of History Stages and ProgressiveStages become `structure:` entries, and the lock is not the same: those mods keep the player out, Chapters lets them in and protects what is inside, until you add `preventEnter: true`. The report says so.
 - **Ids without a namespace** get the name of the mod: `iron_age` becomes `stagelock:iron_age`. Change the rewards of your quests to the full ids.
 
 ## The same thing, by another name
@@ -76,7 +76,7 @@ What the import does with the differences:
 | A mob | `'entity:minecraft:villager'` |
 | A block: placing, breaking, clicking | `'block:minecraft:anvil'`, from 1.10 |
 | A menu: a machine or container screen | `'screen:minecraft:anvil'`, from 1.10 |
-| What is inside a structure | `'structure:minecraft:desert_pyramid'`, from 1.10. Players can walk in |
+| What is inside a structure | `'structure:minecraft:desert_pyramid'`, from 1.10. Players can walk in, unless `preventEnter` is on |
 | A fluid | `'fluid:minecraft:lava'`, and included in `'@create'` |
 | Hidden in the recipe viewer | On by default, in JEI, EMI and, from 1.10, REI. `hideInViewers: false` shows it |
 | Stages from FTB Quests | The Stage fields of FTB Quests, with the full id. See [[FTB-integration]] |

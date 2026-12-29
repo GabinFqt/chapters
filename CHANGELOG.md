@@ -9,19 +9,23 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Leave something out**: `!create:wrench` next to `@create` or a `#tag` keeps that item free.
 - **Blocks**: `block:minecraft:anvil`, or `blocks` in a stage file. A player cannot place, break or click a locked block. Flags choose which: `preventPlace`, `preventBreak`, `preventInteract`. The item stays free unless you lock it too.
 - **Screens**: `screen:mekanism:enrichment_chamber`, or `screens` in a stage file. The container screen does not open, whatever opens it. This locks a machine of any mod, for the player. New flag `preventOpen`. `/chapters why screen` completes the ids.
-- **Structures**: `structure:minecraft:desert_pyramid`, or `structures` in a stage file, with `#tags`, `@mod` and `!`. Nothing inside is broken, placed, clicked or opened, and with `preventLoot` its chests give nothing. Players can still walk in.
+- **Structures**: `structure:minecraft:desert_pyramid`, or `structures` in a stage file, with `#tags`, `@mod` and `!`. Nothing inside is broken, placed, clicked or opened, and with `preventLoot` its chests give nothing. Players can still walk in, unless you set `preventEnter: true`: who does is put back to where they last stood outside, within a second.
+- **Everything of a mod**: `mod:@create`, or `"mods": ["create"]` in a stage file, locks its items, fluids, recipes, blocks, entities, screens and the rest in one line. `@create` still means its items, fluids and chemicals.
 - **Recipes by mod or type**: `recipe:@create` and `recipe_type:create:crushing`, or `recipe_types` in a stage file.
 - All of this works in stage files and in KubeJS. The log names the mistakes, and messages, tooltips, `/chapters why` and `/chapters info` explain the result.
 
 ## Mobs and loot
 - **Entities**: `entity:minecraft:villager` in a script, or `entities` in a stage file, with `#tags`, `@mod` and `!`. Until the stage is there, the player cannot hurt the mob (`preventAttack`, projectiles and pets included) or right click it (`preventInteract`), and it does not spawn while the nearest player lacks the stage (`preventSpawn`): naturally, from a spawner or from a trial spawner. Mobs that come with new terrain or a structure are free. An item `@mod` line does not cover the mobs of the mod.
 - **Loot**: `preventLoot: true` on a stage or an entry takes a locked item out of chests, mob drops, fishing and ores. It is off by default, because the item is lost: packs that do not write it keep the loot they had.
+- **Something else instead**: `lootReplacement: "minecraft:coal"` on an entry or a stage gives that item in place of the locked one, in chests, mob drops, fishing, ores and piglin barter.
+- **Trades**: villagers and wandering traders no longer offer a player what sells or costs a locked item, and piglins do not give it to them. Everybody else still sees these trades, and so does the player once the stage has come. Flag `preventTrade`, on by default.
 - **Loot tables and advancements** can ask for a stage: `{"condition": "chapters:has_stage", "stage": "mypack:iron_age"}`.
 
 ## Easier to understand
 - **Players read which stage they need**: a refusal says `(needs Iron Age)`, and so do the tooltip of a locked item and Jade. New refusal messages for pickup and fluids.
 - **A padlock on locked items**: in slots, the hotbar and recipe viewers that still show them. Option `lockedIcon` turns it off, and a resource pack can replace `assets/chapters/textures/gui/sprites/padlock.png`.
-- **A locked craft says so**: the result of a crafting grid was empty without a word. The refusal now shows above the hotbar once the grid has rested for half a second.
+- **A locked craft says so**: the result of a crafting grid, a smithing table or a stonecutter was empty without a word. The refusal now shows above the hotbar once the grid has rested for half a second.
+- **An item thrown out of the inventory says why**, above the hotbar too.
 - **`name` and `hidden`** in a stage file or a script set that name, or keep the stage secret. Options `showStageNames` and `lockedTooltip` turn it off.
 - **`/chapters why`** explains a lock: its stages, which of them the player has, alone or through the party, and the flags that apply. For the item in the hand, or any item, fluid, chemical, recipe or dimension. `playersCanAskWhy` opens the first form to players.
 - **`/chapters problems`** shows in chat what is wrong with the stages: broken files, wrong ids, locks that another mod breaks. Click to copy.
@@ -29,6 +33,7 @@ Client and server need this same version: the lock list is sent in a new way.
 
 ## Easier to write
 - **Unknown stage**: a quest reward, a script, a command or another mod that gives a stage nobody defined is now reported in the log, once, with the id you probably meant.
+- **Stage id without a namespace**: `iron_age` is really `minecraft:iron_age`. The log and `/chapters problems` now say so.
 - **JSON schema** for stage files: completion and checks in your editor. See [Stages-datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack).
 - **`hideInViewers`** is the new name of `hideInJei`, since it covers EMI and REI too. The old name still works.
 - **`/chapters stage`** builds a stage in the game: `create`, then `add hand`, `add block looking-at`, `add entity looking-at`, `add screen open`, `add dimension here`, or any id, tag or mod. `flag`, `requires`, `name`, `show` and `save`. It writes a stage file in a datapack of the world, locks at once without a `/reload`, and never replaces a file you made or edited unless you say `force`. See [Build a stage in the game](https://github.com/GabinFqt/chapters/wiki/Stages-in-game).
@@ -51,7 +56,7 @@ Client and server need this same version: the lock list is sent in a new way.
 - To keep the old behaviour for an entry, set `preventStationCraft: false` on it.
 - **Whose stages count for a machine**: one rule for furnaces, the Crafter, the brewing stand, Mekanism, Create and the machines of other mods. A machine works for whoever placed it, and for the last player who clicked it with a stage that it lacked. Nobody takes a result out of a furnace or a Mekanism machine that is locked for them. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits#whose-stages-count-for-a-machine).
 - **Machines that act as a player**, such as a Deployer, follow the locks of their owner when the owner is known, and what they place belongs to that owner. New option `fakePlayersFollowOwner`, on by default.
-- **AE2**: the crafting terminals no longer craft a locked item or recipe, and a refused craft costs nothing.
+- **AE2**: the crafting terminals no longer craft a locked item or recipe, and a refused craft costs nothing. The Inscriber refuses a locked recipe for the player who placed it. Inscribers placed before this version are not locked.
 - **Containers**: a locked item inside a shulker box, a bundle or a backpack that a player carries is thrown out too. New option `checkCarriedContainers`, on by default, and item tag `chapters:unchecked_containers` for containers to leave alone.
 - **Curios and Accessories**: a locked item no longer goes into one of their slots, and one that is there is taken off.
 - **Sophisticated Backpacks**: the pickup upgrade leaves a locked item on the ground.

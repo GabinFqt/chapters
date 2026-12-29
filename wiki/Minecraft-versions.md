@@ -30,6 +30,7 @@ One wiki serves both lines of Chapters. This page is the list of what differs. T
 | `/chapters add` and `remove` for [players who are away](Home#players-who-are-away) | Yes | Not yet |
 | `partyKeepsBroughtStages` | Yes | Not yet |
 | [Structures](Limits#structures) (`structure:`, `structures`) | Yes | Not yet |
+| `mod:@create`, `mods`, `lootReplacement`, `preventTrade`, `preventEnter`, the [Inscriber of AE2](Limits#the-inscriber-of-ae2) | Yes | Not yet |
 | `preventSpawn` on spawners and trial spawners | Yes | Not yet. Natural spawns only |
 | Crafting terminals of Applied Energistics 2 | Yes | Yes |
 | Curios slots, pickup upgrade of Sophisticated Backpacks | Yes | Yes |

@@ -21,7 +21,7 @@ public final class BlockLock {
         return block.asItem() instanceof BlockItem item ? item.getBlock() : block;
     }
 
-    /** @param owned asked only when a stage lists the block */
+    /** @param owned asked only when a stage lists the block. {@code null} from it: no lock applies to whoever acts */
     public static boolean isRestricted(
             StageBook book, Block block, Supplier<Set<ResourceLocation>> owned, Restriction restriction) {
         if (isIdRestricted(book, block, owned, restriction)) {
@@ -34,7 +34,10 @@ public final class BlockLock {
     private static boolean isIdRestricted(
             StageBook book, Block block, Supplier<Set<ResourceLocation>> owned, Restriction restriction) {
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
-        return book.isListed(ContentKind.BLOCK, id)
-                && book.isRestricted(ContentKind.BLOCK, id, owned.get(), restriction);
+        if (!book.isListed(ContentKind.BLOCK, id)) {
+            return false;
+        }
+        Set<ResourceLocation> stages = owned.get();
+        return stages != null && book.isRestricted(ContentKind.BLOCK, id, stages, restriction);
     }
 }

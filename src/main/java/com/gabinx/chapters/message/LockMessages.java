@@ -68,6 +68,11 @@ public final class LockMessages {
         tell(player, "pickup", stack.getItem(), stack.getHoverName(), LockResolver.stagesUnlockingItem(player, stack));
     }
 
+    /** The item left the inventory, where the player may not keep it. */
+    public static void thrownOut(ServerPlayer player, ItemStack stack) {
+        tell(player, "thrown_out", stack.getItem(), stack.getHoverName(), LockResolver.stagesUnlockingItem(player, stack));
+    }
+
     public static void fluid(Player player, Fluid fluid) {
         tell(player, "fluid", fluid, fluid.getFluidType().getDescription(), LockResolver.stagesUnlockingFluid(player, fluid));
     }
@@ -118,6 +123,12 @@ public final class LockMessages {
     /** The player may not touch what is inside the structure. */
     public static void structure(ServerPlayer player, ResourceLocation structure) {
         tell(player, "structure", structure, Component.literal(structure.toString()),
+                LockResolver.stagesUnlocking(player, ContentKind.STRUCTURE, structure));
+    }
+
+    /** The player was put back outside the structure. */
+    public static void entering(ServerPlayer player, ResourceLocation structure) {
+        tell(player, "enter", structure, Component.literal(structure.toString()),
                 LockResolver.stagesUnlocking(player, ContentKind.STRUCTURE, structure));
     }
 

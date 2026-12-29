@@ -45,8 +45,8 @@ public final class E2eExtension {
 
     /** One slot of another mod for each player. */
     private static final Map<UUID, ItemStackHandler> SLOTS = new ConcurrentHashMap<>();
-    /** The players whose locks were applied again. */
-    private static final Set<UUID> ENFORCED = ConcurrentHashMap.newKeySet();
+    /** How often the locks of a player were applied again. */
+    private static final Map<UUID, Integer> ENFORCED = new ConcurrentHashMap<>();
     private static final Stages STAGES = new Stages();
 
     private E2eExtension() {
@@ -75,7 +75,7 @@ public final class E2eExtension {
     private static final class Effects implements StageEffects {
         @Override
         public void enforceLocks(ServerPlayer player) {
-            ENFORCED.add(player.getUUID());
+            ENFORCED.merge(player.getUUID(), 1, Integer::sum);
         }
     }
 
@@ -83,8 +83,8 @@ public final class E2eExtension {
         return SLOTS.computeIfAbsent(player.getUUID(), id -> new ItemStackHandler(1));
     }
 
-    public static boolean wasEnforced(ServerPlayer player) {
-        return ENFORCED.contains(player.getUUID());
+    public static int timesEnforced(ServerPlayer player) {
+        return ENFORCED.getOrDefault(player.getUUID(), 0);
     }
 
     public static void defineLaterStage(boolean defined) {

@@ -110,6 +110,10 @@ public class AuthoringGameTests {
 
             run(player, "stage flag entity:minecraft:pig preventSpawn off");
             run(player, "stage flag * preventPickup off");
+            run(player, "stage flag minecraft:armadillo_scute lootReplacement minecraft:dirt");
+            helper.assertTrue(refusal(player, "stage flag * lootReplacement minecraft:nothing").endsWith("replacement_usage"),
+                    "an unknown item cannot replace anything");
+            run(player, "stage add mod:@chapters_no_such_mod");
             run(player, "stage requires add " + COPIED);
             run(player, "stage name Built Age");
             run(player, "stage add minecraft:stick");
@@ -140,6 +144,8 @@ public class AuthoringGameTests {
         helper.assertTrue(stages.get(BUILT).isPresent(), "the stage should be loaded");
         locked(helper, ContentKind.ITEM, "minecraft:armadillo_scute", true);
         locked(helper, ContentKind.ITEM, "minecraft:iron_sword", true);
+        helper.assertTrue(ResourceLocation.parse("minecraft:dirt").equals(stages.book().lootReplacement(
+                ContentKind.ITEM, ResourceLocation.parse("minecraft:armadillo_scute"))), "loot should give dirt for the scute");
         locked(helper, ContentKind.ITEM, "minecraft:stick", false);
         locked(helper, ContentKind.FLUID, "minecraft:lava", true);
         locked(helper, ContentKind.DIMENSION, player.level().dimension().location().toString(), true);

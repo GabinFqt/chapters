@@ -19,11 +19,18 @@ public record ClientboundIndexOfferPayload(HashCode hash) implements CustomPacke
             new Type<>(ResourceLocation.fromNamespaceAndPath(Chapters.MOD_ID, "index_offer"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ClientboundIndexOfferPayload> STREAM_CODEC =
-            StreamCodec.of((buf, payload) -> buf.writeBytes(payload.hash.asBytes()), buf -> {
-                byte[] hash = new byte[HASH_BYTES];
-                buf.readBytes(hash);
-                return new ClientboundIndexOfferPayload(HashCode.fromBytes(hash));
-            });
+            StreamCodec.of(
+                    (buf, payload) -> writeHash(buf, payload.hash), buf -> new ClientboundIndexOfferPayload(readHash(buf)));
+
+    static void writeHash(RegistryFriendlyByteBuf buf, HashCode hash) {
+        buf.writeBytes(hash.asBytes());
+    }
+
+    static HashCode readHash(RegistryFriendlyByteBuf buf) {
+        byte[] hash = new byte[HASH_BYTES];
+        buf.readBytes(hash);
+        return HashCode.fromBytes(hash);
+    }
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -38,6 +45,7 @@ public record ClientboundIndexOfferPayload(HashCode hash) implements CustomPacke
         LockIndexCache.inGameDirectory().load(payload.hash).ifPresentOrElse(
                 saved -> {
                     Chapters.LOGGER.debug("Lock index {} read from the copy of an earlier login", payload.hash);
+                    ClientboundIndexChangePayload.setCurrent(context, saved);
                     context.enqueueWork(() -> ClientboundStageIndicesPayload.apply(saved.index(), context));
                 },
                 () -> {

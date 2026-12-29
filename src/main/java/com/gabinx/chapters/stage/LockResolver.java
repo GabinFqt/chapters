@@ -36,7 +36,7 @@ public final class LockResolver {
 
     /** Item restriction, counting a filled bucket as restricted while its fluid is. */
     public static boolean isRestricted(ServerPlayer player, ItemStack stack, Restriction restriction) {
-        if (stack.isEmpty() || restriction == null || isMachine(player)) {
+        if (stack.isEmpty() || restriction == null) {
             return false;
         }
         Item item = stack.getItem();
@@ -45,7 +45,8 @@ public final class LockResolver {
                 && !book.isListed(ContentKind.FLUID, bucketFluidId(item))) {
             return false;
         }
-        return isItemRestricted(stack, EffectiveStages.view(player), restriction);
+        Set<ResourceLocation> owned = EffectiveStages.forLocks(player);
+        return owned != null && isItemRestricted(stack, owned, restriction);
     }
 
     /** Same rule as {@link #isRestricted(ServerPlayer, ItemStack, Restriction)} with the player's stages already read. */
@@ -53,6 +54,14 @@ public final class LockResolver {
         Item item = stack.getItem();
         return StageManager.get().book().isStackRestricted(
                 BuiltInRegistries.ITEM.getKey(item), bucketFluidId(item), stack, owned, restriction);
+    }
+
+    /** What loot gives this player in place of a stack that {@code restriction} refuses, {@code null} for nothing. */
+    @Nullable
+    public static ResourceLocation lootReplacement(ServerPlayer player, ItemStack stack, Restriction restriction) {
+        Item item = stack.getItem();
+        return StageManager.get().book().lootReplacement(
+                BuiltInRegistries.ITEM.getKey(item), bucketFluidId(item), stack, EffectiveStages.view(player), restriction);
     }
 
     /** Without the stack, a lock on some stacks of the item does not count. */
@@ -74,10 +83,11 @@ public final class LockResolver {
         if (player instanceof ServerPlayer serverPlayer) {
             StageBook book = StageManager.get().book();
             // Most items are in no stage: answer those before reading the player's stages.
-            return book.isListed(ContentKind.ITEM, itemId)
-                    && !isFree(player)
-                    && book.isStackRestricted(
-                            itemId, null, stack, EffectiveStages.view(serverPlayer), Restriction.USE);
+            if (!book.isListed(ContentKind.ITEM, itemId) || isBuilder(player)) {
+                return false;
+            }
+            Set<ResourceLocation> owned = EffectiveStages.forLocks(serverPlayer);
+            return owned != null && book.isStackRestricted(itemId, null, stack, owned, Restriction.USE);
         }
         return player.level().isClientSide()
                 && player.isLocalPlayer()
@@ -109,7 +119,11 @@ public final class LockResolver {
      * things look at stages and not at the game mode: what JEI and EMI hide, and a machine that follows its owner.
      */
     public static boolean isFree(Player player) {
-        return isMachine(player) || player.isCreative() || player.isSpectator();
+        return isBuilder(player) || isMachine(player);
+    }
+
+    private static boolean isBuilder(Player player) {
+        return player.isCreative() || player.isSpectator();
     }
 
     /** Fluid kind held by a filled bucket item, else {@code null}. */
@@ -167,7 +181,7 @@ public final class LockResolver {
 
     /** For content of any kind, on both sides. On a client only for the flags the kind sends there. */
     public static boolean isBlocked(Player player, ContentKind kind, ResourceLocation id, Restriction restriction) {
-        if (isFree(player)) {
+        if (isBuilder(player)) {
             return false;
         }
         if (player instanceof ServerPlayer serverPlayer) {
@@ -187,12 +201,12 @@ public final class LockResolver {
 
     /** Whether {@code player} may not do this to {@code block}. The client predicts it from the mirrored indices. */
     public static boolean isBlockLocked(Player player, Block block, Restriction restriction) {
-        if (isFree(player)) {
+        if (isBuilder(player)) {
             return false;
         }
         if (player instanceof ServerPlayer serverPlayer) {
             return BlockLock.isRestricted(
-                    StageManager.get().book(), block, () -> EffectiveStages.view(serverPlayer), restriction);
+                    StageManager.get().book(), block, () -> EffectiveStages.forLocks(serverPlayer), restriction);
         }
         if (!player.level().isClientSide()) {
             return false;
@@ -207,10 +221,11 @@ public final class LockResolver {
     private static boolean isContentRestricted(
             ServerPlayer player, ContentKind kind, @Nullable ResourceLocation id, Restriction restriction) {
         StageBook book = StageManager.get().book();
-        return restriction != null
-                && book.isListed(kind, id)
-                && !isMachine(player)
-                && book.isRestricted(kind, id, EffectiveStages.view(player), restriction);
+        if (restriction == null || !book.isListed(kind, id)) {
+            return false;
+        }
+        Set<ResourceLocation> owned = EffectiveStages.forLocks(player);
+        return owned != null && book.isRestricted(kind, id, owned, restriction);
     }
 
     /**
@@ -264,7 +279,8 @@ public final class LockResolver {
 
         @Override
         public Set<ResourceLocation> toGain(Set<ResourceLocation> defining) {
-            return isMachine(player) ? Set.of() : LockRules.stagesToGain(defining, EffectiveStages.view(player));
+            Set<ResourceLocation> owned = EffectiveStages.forLocks(player);
+            return owned == null ? Set.of() : LockRules.stagesToGain(defining, owned);
         }
     }
 

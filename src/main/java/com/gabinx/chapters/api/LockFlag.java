@@ -21,12 +21,16 @@ public enum LockFlag {
     /** Right clicks on an entity, clicks on a block, those that open its screen too. */
     PREVENT_INTERACT(Restriction.INTERACT),
     PREVENT_SPAWN(Restriction.SPAWN),
-    /** The only flag that is off until a pack turns it on. */
+    /** Off until a pack turns it on. */
     PREVENT_LOOT(Restriction.LOOT),
     PREVENT_PLACE(Restriction.PLACE),
     PREVENT_BREAK(Restriction.BREAK),
     /** Screens, whatever opens them. */
-    PREVENT_OPEN(Restriction.OPEN);
+    PREVENT_OPEN(Restriction.OPEN),
+    /** Trades with villagers and wandering traders, and what piglins give for gold. */
+    PREVENT_TRADE(Restriction.TRADE),
+    /** Walking into a structure. Off until a pack turns it on. */
+    PREVENT_ENTER(Restriction.ENTER);
 
     private final Restriction restriction;
 

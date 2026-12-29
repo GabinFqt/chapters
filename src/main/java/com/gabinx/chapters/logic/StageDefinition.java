@@ -47,11 +47,11 @@ public record StageDefinition(
     }
 
     public static StageDefinition fromJson(ResourceLocation id, JsonObject json) {
-        RestrictionFlags stageDefaults = RestrictionFlags.ALL;
-        if (json.has("restrictions") && json.get("restrictions").isJsonObject()) {
-            stageDefaults = RestrictionFlags.fromJson(json.getAsJsonObject("restrictions"));
-        }
+        EntryOptions stageDefaults = json.get("restrictions") instanceof JsonObject restrictions
+                ? EntryOptions.ofStage(restrictions)
+                : EntryOptions.DEFAULT;
         Builder builder = new Builder(id).display(StageDisplay.fromJson(json)).requires(json.get(REQUIRES));
+        forEachEntry(json.getAsJsonArray(ContentEntry.WHOLE_MOD_LIST), stageDefaults, builder::addWholeMod);
         for (ContentKind kind : ContentKind.values()) {
             if (kind.namespaceListKey() != null) {
                 forEachEntry(json.getAsJsonArray(kind.namespaceListKey()), stageDefaults,
@@ -74,14 +74,13 @@ public record StageDefinition(
      * reported by {@link StageJsonCheck}.
      */
     private static void forEachEntry(
-            JsonArray list, RestrictionFlags stageDefaults, BiConsumer<String, EntryOptions> out) {
+            JsonArray list, EntryOptions stageDefaults, BiConsumer<String, EntryOptions> out) {
         if (list == null) {
             return;
         }
-        EntryOptions plain = EntryOptions.of(stageDefaults);
         for (JsonElement element : list) {
             if (element.isJsonPrimitive()) {
-                out.accept(element.getAsString(), plain);
+                out.accept(element.getAsString(), stageDefaults);
             } else if (element.isJsonObject()) {
                 JsonObject entry = element.getAsJsonObject();
                 JsonElement raw = isPrimitive(entry.get("id")) ? entry.get("id") : entry.get("item");
@@ -147,11 +146,14 @@ public record StageDefinition(
 
         /**
          * Adds an id, or for the kinds that have groups a {@code #tag} or a whole {@code @mod}. There, a {@code !} in
-         * front takes the content out of the groups of the same kind.
+         * front takes the content out of the groups of the same kind. Among the items, {@code mod:@} is for every kind.
          */
         public void add(ContentKind kind, String raw, EntryOptions options) {
             String entry = raw.trim();
-            if (kind.hasGroups() && entry.startsWith("!")) {
+            String wholeMod = kind == ContentKind.ITEM ? ContentEntry.wholeMod(entry) : null;
+            if (wholeMod != null) {
+                addWholeMod(wholeMod, options);
+            } else if (kind.hasGroups() && entry.startsWith("!")) {
                 String left = entry.substring(1).trim();
                 if (left.startsWith("@")) {
                     String namespace = namespaceOf(left);
@@ -180,6 +182,21 @@ public record StageDefinition(
                 boolean follows = kind == ContentKind.ITEM && covered.followsItemNamespaces() && options.components() == null;
                 if (covered == kind || follows) {
                     lists(covered).listed.add(entry);
+                }
+            }
+        }
+
+        /** Adds what a mod has of every kind, those of other mods too. A kind without groups only takes ids. */
+        private void addWholeMod(String raw, EntryOptions options) {
+            String namespace = namespaceOf(raw);
+            if (namespace == null) {
+                return;
+            }
+            ContentEntry entry = new ContentEntry(ContentEntry.Selector.WHOLE_MOD, null, namespace, options);
+            for (ContentKind kind : ContentKind.values()) {
+                // Components only say something about items.
+                if (kind.hasGroups() && (kind == ContentKind.ITEM || options.components() == null)) {
+                    lists(kind).listed.add(entry);
                 }
             }
         }

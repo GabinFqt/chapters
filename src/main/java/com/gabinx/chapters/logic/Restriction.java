@@ -28,7 +28,11 @@ public enum Restriction {
     LOOT("preventLoot", false),
     PLACE("preventPlace"),
     BREAK("preventBreak"),
-    OPEN("preventOpen");
+    OPEN("preventOpen"),
+    /** What a villager, a wandering trader or a piglin gives for it, and what it buys. */
+    TRADE("preventTrade"),
+    /** For structures. Off unless a pack asks for it: it is the only lock that looks at where players stand. */
+    ENTER("preventEnter", false);
 
     private final String key;
     @Nullable

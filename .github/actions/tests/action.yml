@@ -12,6 +12,34 @@ runs:
         distribution: temurin
         java-version: '21'
 
+    # GitHub keeps 10 GB for the repository and one of these takes 0.7, so the groups with the same NeoForge share one. The
+    # few mods that only one of them has are downloaded.
+    - id: game
+      shell: bash
+      run: |
+        case "${{ inputs.group }}" in
+          lowest-newer) echo "versions=newer" ;;
+          lowest-*) echo "versions=lowest" ;;
+          *) echo "versions=usual" ;;
+        esac >> "$GITHUB_OUTPUT"
+
+    # The game that NeoForge prepared, the mods and what Gradle makes of its own scripts: main writes them, every branch reads
+    # them. Without the assets of the game, which come faster from Mojang.
+    - id: cache
+      uses: actions/cache/restore@v5
+      with:
+        path: |
+          ~/.gradle/wrapper/dists
+          ~/.gradle/caches/modules-2
+          ~/.gradle/caches/jars-*
+          ~/.gradle/caches/*/generated-gradle-jars
+          ~/.gradle/caches/*/kotlin-dsl
+          ~/.gradle/caches/*/transforms
+          ~/.gradle/caches/neoformruntime/artifacts
+          ~/.gradle/caches/neoformruntime/intermediate_results
+        key: game-${{ steps.game.outputs.versions }}-${{ hashFiles('gradle.properties', 'lowest-versions.properties', 'build.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
+        restore-keys: game-${{ steps.game.outputs.versions }}-
+
     - name: Virtual screen for the clients
       shell: bash
       run: |
@@ -25,6 +53,22 @@ runs:
       run: |
         chmod +x ./gradlew
         python3 scripts/run-tests.py ${{ inputs.group }}
+
+    # Only after a success: a key is written once, so half a game would stay.
+    - if: steps.cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@v5
+      with:
+        # The same list as above, or nobody finds it.
+        path: |
+          ~/.gradle/wrapper/dists
+          ~/.gradle/caches/modules-2
+          ~/.gradle/caches/jars-*
+          ~/.gradle/caches/*/generated-gradle-jars
+          ~/.gradle/caches/*/kotlin-dsl
+          ~/.gradle/caches/*/transforms
+          ~/.gradle/caches/neoformruntime/artifacts
+          ~/.gradle/caches/neoformruntime/intermediate_results
+        key: ${{ steps.cache.outputs.cache-primary-key }}
 
     # One folder for each run, also after a failure: the report says what went wrong.
     - uses: actions/upload-artifact@v6

@@ -10,7 +10,7 @@ A stage is an id you choose, like `mypack:iron_age`. The `/chapters` commands, K
 
 The jar ships **no** stages. You write them.
 
-**Guide, recipes, and troubleshooting: [GitHub Wiki](https://github.com/GabinFqt/chapters/wiki)**
+**Guide, recipes, and troubleshooting: [documentation](https://gabinfqt.github.io/chapters/)**
 
 This page is the **Minecraft 26** line (Chapters **2.x**, Java 25). Minecraft 1.21 uses Chapters **1.x**.
 
@@ -32,11 +32,11 @@ This page is the **Minecraft 26** line (Chapters **2.x**, Java 25). Minecraft 1.
 
 A quest, a script or a command grants a stage. Without any of them, `grantedBy` gives it for an advancement, a kill, a dimension or an item, and `global` gives it to the whole server.
 
-You can soften a lock (keep it visible in JEI and REI, or let the player hold the item). See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
+You can soften a lock (keep it visible in JEI and REI, or let the player hold the item). See [Restriction flags](https://gabinfqt.github.io/chapters/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
 
 The server and every client need the same version of Chapters, on NeoForge 26.1.2.84 or later.
 
-Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) works if you do not want scripts, and you can [build it with commands](https://github.com/GabinFqt/chapters/wiki/Stages-in-game) from the items in your hand. JEI, REI, FTB Quests, FTB Teams, AE2, and Curios are optional: see the [versions that work](https://github.com/GabinFqt/chapters/wiki/Minecraft-versions#versions-of-other-mods).
+Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://gabinfqt.github.io/chapters/Stages-datapack) works if you do not want scripts, and you can [build it with commands](https://gabinfqt.github.io/chapters/Stages-in-game) from the items in your hand. JEI, REI, FTB Quests, FTB Teams, AE2, and Curios are optional: see the [versions that work](https://gabinfqt.github.io/chapters/Minecraft-versions#versions-of-other-mods).
 
 ## Example
 
@@ -58,17 +58,17 @@ Run `/reload` (or `/chapters reload`, which is the same thing). It re-reads data
 
 Nothing from Create, and no Nether, until that stage is granted.
 
-With **FTB Quests**, add a Stage Reward and type `mypack:iron_age`. No extra plugin. With **FTB Teams**, the whole party gets the stage. Details: [FTB](https://github.com/GabinFqt/chapters/wiki/FTB-integration).
+With **FTB Quests**, add a Stage Reward and type `mypack:iron_age`. No extra plugin. With **FTB Teams**, the whole party gets the stage. Details: [FTB](https://gabinfqt.github.io/chapters/FTB-integration).
 
-Copy-paste recipes: [Examples](https://github.com/GabinFqt/chapters/wiki/Examples). Sample scripts in this repo: [`examples/kubejs`](examples/kubejs/).
+Copy-paste recipes: [Examples](https://gabinfqt.github.io/chapters/Examples). Sample scripts in this repo: [`examples/kubejs`](examples/kubejs/).
 
 ## What stays possible
 
 - The autocrafting of AE2 refuses a locked recipe for whoever placed its machines. So do the machines of other mods that ask the game for their recipe. Those with a list of their own can still craft it: `/chapters problems` lists the recipe types concerned. Lock the item, or the screen of the machine, when those must stay closed.
 - Pipes and other automation can still move locked fluids. A player clicking a tank is blocked.
-- EMI, Mekanism, Create and Accessories have no build for Minecraft 26.1.2, so Chapters does nothing for them here. A `chemical:` entry is accepted and locks nothing. The whole list is in [Minecraft 1.21 and 26](https://github.com/GabinFqt/chapters/wiki/Minecraft-versions).
+- EMI, Mekanism, Create and Accessories have no build for Minecraft 26.1.2, so Chapters does nothing for them here. A `chemical:` entry is accepted and locks nothing. The whole list is in [Minecraft 1.21 and 26](https://gabinfqt.github.io/chapters/Minecraft-versions).
 
-Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
+Full list: [Limits](https://gabinfqt.github.io/chapters/Limits).
 
 ## Commands
 
@@ -82,33 +82,33 @@ Full list: [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 | `/chapters list <player>` | Stages that player has |
 | `/chapters info <stage>` | Where the stage comes from, what it requires, how much it locks, and who has it online |
 | `/chapters check <player> <stage>` | `true` or `false` |
-| `/chapters stage …` | Builds a stage in the game and writes its file. See [Build a stage in the game](https://github.com/GabinFqt/chapters/wiki/Stages-in-game) |
-| `/chapters import <mod>` | Writes the stages of Stagelock, History Stages or ProgressiveStages as stage files. See [Coming from another stage mod](https://github.com/GabinFqt/chapters/wiki/Coming-from-other-stage-mods) |
+| `/chapters stage …` | Builds a stage in the game and writes its file. See [Build a stage in the game](https://gabinfqt.github.io/chapters/Stages-in-game) |
+| `/chapters import <mod>` | Writes the stages of Stagelock, History Stages or ProgressiveStages as stage files. See [Coming from another stage mod](https://gabinfqt.github.io/chapters/Coming-from-other-stage-mods) |
 | `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`), then reports broken files and problems |
 
 ## Wiki
 
 | Page | Use it when |
 | --- | --- |
-| [Home](https://github.com/GabinFqt/chapters/wiki) | You are wiring Chapters into a pack |
-| [Examples](https://github.com/GabinFqt/chapters/wiki/Examples) | You want a script for one case |
-| [KubeJS](https://github.com/GabinFqt/chapters/wiki/KubeJS) | You need a prefix or a method |
-| [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags) | You want to soften a lock |
-| [FTB](https://github.com/GabinFqt/chapters/wiki/FTB-integration) | You use Quests or Teams |
-| [Limits](https://github.com/GabinFqt/chapters/wiki/Limits) | You need to know what is still unguarded |
-| [Datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack) | You do not want KubeJS |
-| [Build a stage in the game](https://github.com/GabinFqt/chapters/wiki/Stages-in-game) | You want to build a stage from what you hold or look at |
-| [Coming from another stage mod](https://github.com/GabinFqt/chapters/wiki/Coming-from-other-stage-mods) | Your pack used one |
-| [Performance](https://github.com/GabinFqt/chapters/wiki/Performance) | You want to know what Chapters costs on a large pack |
-| [Troubleshooting](https://github.com/GabinFqt/chapters/wiki/Troubleshooting) | A lock does not do what you expected |
-| [For mod developers](https://github.com/GabinFqt/chapters/wiki/For-mod-developers) | Your mod grants stages, or reacts to them |
-| [Minecraft 1.21 and 26](https://github.com/GabinFqt/chapters/wiki/Minecraft-versions) | You want to know what is different on Minecraft 26 |
+| [Home](https://gabinfqt.github.io/chapters/) | You are wiring Chapters into a pack |
+| [Examples](https://gabinfqt.github.io/chapters/Examples) | You want a script for one case |
+| [KubeJS](https://gabinfqt.github.io/chapters/KubeJS) | You need a prefix or a method |
+| [Restriction flags](https://gabinfqt.github.io/chapters/Restriction-flags) | You want to soften a lock |
+| [FTB](https://gabinfqt.github.io/chapters/FTB-integration) | You use Quests or Teams |
+| [Limits](https://gabinfqt.github.io/chapters/Limits) | You need to know what is still unguarded |
+| [Datapack](https://gabinfqt.github.io/chapters/Stages-datapack) | You do not want KubeJS |
+| [Build a stage in the game](https://gabinfqt.github.io/chapters/Stages-in-game) | You want to build a stage from what you hold or look at |
+| [Coming from another stage mod](https://gabinfqt.github.io/chapters/Coming-from-other-stage-mods) | Your pack used one |
+| [Performance](https://gabinfqt.github.io/chapters/Performance) | You want to know what Chapters costs on a large pack |
+| [Troubleshooting](https://gabinfqt.github.io/chapters/Troubleshooting) | A lock does not do what you expected |
+| [For mod developers](https://gabinfqt.github.io/chapters/For-mod-developers) | Your mod grants stages, or reacts to them |
+| [Minecraft 1.21 and 26](https://gabinfqt.github.io/chapters/Minecraft-versions) | You want to know what is different on Minecraft 26 |
 
 ## For mod developers
 
 Depend on the jar from Modrinth Maven (`https://api.modrinth.com/maven`): `maven.modrinth:chapters:<version>`. From 2.10, GitHub Packages has it with its sources and Javadoc: `com.gabinx.chapters:chapters:<version>`.
 
-`ChaptersAPI` grants stages and tells what is locked for a player. `StageEvent` on the NeoForge event bus tells when a player gains or loses a stage. Only the `com.gabinx.chapters.api` packages are stable. Details: [For mod developers](https://github.com/GabinFqt/chapters/wiki/For-mod-developers).
+`ChaptersAPI` grants stages and tells what is locked for a player. `StageEvent` on the NeoForge event bus tells when a player gains or loses a stage. Only the `com.gabinx.chapters.api` packages are stable. Details: [For mod developers](https://gabinfqt.github.io/chapters/For-mod-developers).
 
 ## For contributors
 

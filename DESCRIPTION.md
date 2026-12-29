@@ -19,7 +19,7 @@ The slug stays `chapters` on both sites, so every existing link keeps working.
 
 **Game stages for Minecraft 1.21.1 and 26.1 on NeoForge.** Chapters locks items, recipes, blocks, machines, mobs, structures, enchantments, fluids, and dimensions behind **stages**, and unlocks them when a quest, an advancement, a kill, a command, or a script grants the stage. It is the progression gating that GameStages and ItemStages gave to older versions, in one mod.
 
-**Guide, examples, and troubleshooting: [GitHub Wiki](https://github.com/GabinFqt/chapters/wiki)**
+**Guide, examples, and troubleshooting: [documentation](https://gabinfqt.github.io/chapters/)**
 
 ### Why this one
 
@@ -51,11 +51,11 @@ The slug stays `chapters` on both sites, so every existing link keeps working.
 
 Stages can come in order (`requires`), and one entry can ask for several stages at once.
 
-Every lock can be softened with a flag: keep an item visible in JEI, let the player hold it but not use it, and so on. See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags).
+Every lock can be softened with a flag: keep an item visible in JEI, let the player hold it but not use it, and so on. See [Restriction flags](https://gabinfqt.github.io/chapters/Restriction-flags).
 
 ### Example
 
-A stage is an id you choose, like `mypack:iron_age`. Commands, KubeJS, and the FTB Quests Stage fields all use that same id. The jar ships no stage: you write them, in a KubeJS script or in a [datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack).
+A stage is an id you choose, like `mypack:iron_age`. Commands, KubeJS, and the FTB Quests Stage fields all use that same id. The jar ships no stage: you write them, in a KubeJS script or in a [datapack](https://gabinfqt.github.io/chapters/Stages-datapack).
 
 With KubeJS, put this in `kubejs/server_scripts/stages.js`:
 
@@ -75,11 +75,11 @@ Run `/reload`. Nothing from Create, no steel ingot, and no Nether until the stag
 
 With **FTB Quests**, add a Stage Reward and type `mypack:iron_age`. With **FTB Teams**, the whole party gets it.
 
-Scripts can also react to a stage (`ChaptersEvents.stageAdded`) and ask what is locked. Mods get the same through a small API. See [KubeJS](https://github.com/GabinFqt/chapters/wiki/KubeJS) and [For mod developers](https://github.com/GabinFqt/chapters/wiki/For-mod-developers).
+Scripts can also react to a stage (`ChaptersEvents.stageAdded`) and ask what is locked. Mods get the same through a small API. See [KubeJS](https://gabinfqt.github.io/chapters/KubeJS) and [For mod developers](https://gabinfqt.github.io/chapters/For-mod-developers).
 
 ### What stays possible
 
-Chapters says what it does not stop. The full list is on the [Limits](https://github.com/GabinFqt/chapters/wiki/Limits) page.
+Chapters says what it does not stop. The full list is on the [Limits](https://gabinfqt.github.io/chapters/Limits) page.
 
 - **Machines with their own recipe list** can still craft a locked recipe, such as those of Immersive Engineering and Modern Industrialization. `/chapters problems` lists the recipe types where no machine was seen to ask, and names the machines that were. Lock the item as well, or the screen of the machine.
 - **By-products.** In a machine of a mod that Chapters does not know, only the recipe and its main item are checked.
@@ -91,20 +91,20 @@ Chapters says what it does not stop. The full list is on the [Limits](https://gi
 
 `/chapters add`, `remove`, `list`, `info`, `check`, `why`, `problems`, `reload`. `add` and `remove` accept several players, such as `@a`, and players who are away.
 
-`/chapters stage` builds a stage in the game, from the item in your hand or the block you look at. `/chapters import` translates the stages of Stagelock, History Stages and ProgressiveStages. See [Stages in game](https://github.com/GabinFqt/chapters/wiki/Stages-in-game) and [Coming from other stage mods](https://github.com/GabinFqt/chapters/wiki/Coming-from-other-stage-mods).
+`/chapters stage` builds a stage in the game, from the item in your hand or the block you look at. `/chapters import` translates the stages of Stagelock, History Stages and ProgressiveStages. See [Stages in game](https://gabinfqt.github.io/chapters/Stages-in-game) and [Coming from other stage mods](https://gabinfqt.github.io/chapters/Coming-from-other-stage-mods).
 
 ### Versions
 
 | Minecraft | Jar | Differences |
 | --- | --- | --- |
 | **1.21.1** (NeoForge 21.1, Java 21) | Chapters **1.x** | Everything above |
-| **26.1** (NeoForge 26.1, Java 25) | Chapters **2.x** | Listed on the wiki page [Minecraft versions](https://github.com/GabinFqt/chapters/wiki/Minecraft-versions) |
+| **26.1** (NeoForge 26.1, Java 25) | Chapters **2.x** | Listed on the wiki page [Minecraft versions](https://gabinfqt.github.io/chapters/Minecraft-versions) |
 
 The client and the server need the same version of Chapters.
 
 ### Links
 
-- **Wiki:** https://github.com/GabinFqt/chapters/wiki
+- **Documentation:** https://gabinfqt.github.io/chapters/
 - **Source and issues:** https://github.com/GabinFqt/chapters
 - **License:** MIT
 
@@ -116,7 +116,7 @@ Copy from the next line through the end of this section.
 
 **Game stages for Minecraft 1.21.1 and 26.1 on NeoForge.** Chapters locks items, recipes, blocks, machines, mobs, structures, enchantments, fluids, and dimensions behind **stages**, and unlocks them when a quest, an advancement, a kill, a command, or a script grants the stage. It is the progression gating that GameStages and ItemStages gave to older versions, in one mod.
 
-**Guide, examples, and troubleshooting:** https://github.com/GabinFqt/chapters/wiki
+**Guide, examples, and troubleshooting:** https://gabinfqt.github.io/chapters/
 
 ## Why this one
 
@@ -191,7 +191,7 @@ The client and the server need the same version of Chapters.
 
 ## Links
 
-- **Wiki:** https://github.com/GabinFqt/chapters/wiki
+- **Documentation:** https://gabinfqt.github.io/chapters/
 - **Source and issues:** https://github.com/GabinFqt/chapters
 - **License:** MIT
 
@@ -204,7 +204,7 @@ The client and the server need the same version of Chapters.
 | Categories | Game Mechanics, Management, Utility (as today) | Utility & QoL, KubeJS (as today), plus Server Utility and API and Library |
 | Issues link | https://github.com/GabinFqt/chapters/issues (set) | https://github.com/GabinFqt/chapters/issues (missing today) |
 | Source link | https://github.com/GabinFqt/chapters (set) | https://github.com/GabinFqt/chapters (set) |
-| Wiki link | https://github.com/GabinFqt/chapters/wiki (set) | https://github.com/GabinFqt/chapters/wiki (set) |
+| Wiki link | https://gabinfqt.github.io/chapters/ (today: the GitHub Wiki, which sends readers there) | Same |
 | Optional dependencies | KubeJS, JEI, EMI, REI, Jade, FTB Quests, FTB Teams, Mekanism, Create, Applied Energistics 2, Curios, Accessories, Sophisticated Backpacks | Same |
 | Gallery | Three pictures, listed below | Same |
 

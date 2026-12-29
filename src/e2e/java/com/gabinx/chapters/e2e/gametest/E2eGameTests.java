@@ -252,6 +252,9 @@ public final class E2eGameTests {
         instance(event, alone(event, "brokenscript"), "scripted_stage_script_value_that_throws_leaves_the_last_good_stage", 100, ScriptedStageGameTests::scriptValueThatThrows_leavesTheLastGoodStage);
         instance(event, alone(event, "newrecipes"), "station_new_recipes", 40, StationGameTests::refusedFurnace_findsARecipeThatComesLater);
         instance(event, alone(event, "openchoices"), "problems_open_choices", 40, MessageGameTests::problems_nameWhatTheOptionsLeaveOpen);
+        instance(event, alone(event, "openmachineson"), "open_machines_are_one_warning", 40, OpenMachinesGameTests::openRecipeTypes_areOneWarning);
+        instance(event, alone(event, "openmachinesoff"), "open_machines_are_no_problem_without_machine_locks", 40, OpenMachinesGameTests::openRecipeTypes_areNoProblemWithoutMachineLocks);
+        instance(event, alone(event, "openmachinesother"), "open_machines_are_no_problem_without_locks_on_other_mods", 40, OpenMachinesGameTests::openRecipeTypes_areNoProblemWithoutLocksOnOtherMods);
         instance(event, normal, "foreign_grid_shift_click_merged_before_the_event_is_undone", 40, ForeignGridGameTests::shiftClick_mergedBeforeTheEvent_isUndone);
         instance(event, normal, "foreign_grid_slot_of_the_game_is_refused_before_the_craft", 40, ForeignGridGameTests::slotOfTheGame_isRefusedBeforeTheCraft);
         instance(event, normal, "foreign_grid_shift_click_merged_after_the_event_gives_nothing", 40, ForeignGridGameTests::shiftClick_mergedAfterTheEvent_givesNothing);

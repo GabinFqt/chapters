@@ -11,7 +11,7 @@
 #
 # run                      folder                 tests   group           lowest          neo
 build                      -                      -       fast            -               -
-gameTestServer             run-gametest           217     fast            lowest-servers  -
+gameTestServer             run-gametest           220     fast            lowest-servers  -
 bareGameTestServer         run-bare               4       fast            lowest-servers  -
 
 ae2GameTestServer          run-ae2                8       mods            lowest-servers  -

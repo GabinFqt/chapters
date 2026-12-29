@@ -34,6 +34,7 @@ Client and server need this same version: the lock list is sent in a new way. Th
 - **`/chapters why`** explains a lock: its stages, which of them the player has, alone or through the party, and the flags that apply. For the item in the hand, or any item, fluid, recipe, dimension, entity, block or screen. `playersCanAskWhy` opens the first form to players.
 - **`/chapters problems`** shows in chat what is wrong with the stages: broken files, wrong ids, locks that another mod breaks. Click to copy.
 - **What is open**: `/chapters problems` ends with what the options of the server leave open. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits#what-is-open-unless-you-close-it).
+- **Open machines are a choice, not a problem**: with `lockMachinesByOwner` or `lockMachinesOfOtherMods` off, recipe types that machines may craft are no longer counted as problems or told at login. One line names the option. With both on, the log has one warning for all these types.
 - **`/chapters list`** and **`/chapters info <stage>`** show every stage, what it locks and who has it.
 
 ## Easier to write

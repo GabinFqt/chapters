@@ -1,6 +1,7 @@
 package com.gabinx.chapters.event;
 
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
@@ -37,8 +38,9 @@ import java.util.stream.Collectors;
  * what is in {@link CoveredRecipeTypes} has machines that ask, and {@link GenericGate} remembers which blocks it has seen
  * look up which type. Counted by recipe type and told to the pack author, who can run the machine once, lock it, or set
  * {@code preventStationCraft} to {@code false} to say that it is meant. A type whose machines were seen is told too, with
- * their names, because another machine can still make its recipes. Looks at every recipe once per load of the stages, and
- * never after.
+ * their names, because another machine can still make its recipes. While an option leaves these machines open, that is a
+ * choice of the pack and no type is told: {@code /chapters problems} names the option. Looks at every recipe once per load
+ * of the stages, and never after.
  */
 public final class UnenforcedRecipes {
     /** The types that a grid, a menu or a block of the game uses, each behind its own check. */
@@ -57,8 +59,16 @@ public final class UnenforcedRecipes {
         }
     }
 
-    private static final ServerState.Part<AtomicReference<Map<String, Open>>> FOUND =
-            ServerState.part(() -> new AtomicReference<>(Map.of()));
+    /**
+     * What the last look at the recipes found.
+     *
+     * @param openedBy the option that left the machines open at that time, or {@code null}, also when no craft is locked
+     */
+    private record Count(Map<String, Open> types, @Nullable String openedBy) {
+    }
+
+    private static final ServerState.Part<AtomicReference<Count>> FOUND =
+            ServerState.part(() -> new AtomicReference<>(new Count(Map.of(), null)));
 
     private UnenforcedRecipes() {
     }
@@ -86,10 +96,19 @@ public final class UnenforcedRecipes {
     }
 
     private static Map<String, Open> split(boolean held) {
+        if (!GenericGate.isOn()) {
+            return Map.of();
+        }
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        Map<String, Open> some = new TreeMap<>(FOUND.get().get());
+        Map<String, Open> some = new TreeMap<>(FOUND.get().get().types());
         some.keySet().removeIf(type -> machinesOf(server, type).isEmpty() == held);
         return some;
+    }
+
+    /** The types of {@link #found} in one line, each with its number of recipes. */
+    static String summary(Map<String, Open> types) {
+        return types.entrySet().stream().map(type -> type.getKey() + " (" + type.getValue().total() + ")")
+                .collect(Collectors.joining(", "));
     }
 
     private static Set<Identifier> machinesOf(@Nullable MinecraftServer server, String type) {
@@ -117,19 +136,18 @@ public final class UnenforcedRecipes {
 
     private static String line(String type, Open count) {
         return type + ": " + count.listed() + " listed by a stage, " + count.outputs() + " with a locked output. "
-                + (GenericGate.isOn()
-                        ? "No machine was seen to ask the game for this recipe type. Run each"
-                                + " machine that has it once: those that Chapters can stop are then named at the end of"
-                                + " /chapters problems. The others make them for everybody: lock the machine,"
-                        : "Machines that use this recipe type make them for everybody. Lock the machine,")
-                + " or set preventStationCraft to false on these entries if that is fine";
+                + "No machine was seen to ask the game for this recipe type. Run each machine that has it once: those that"
+                + " Chapters can stop are then named at the end of /chapters problems. The others make them for everybody:"
+                + " lock the machine, or set preventStationCraft to false on these entries if that is fine";
     }
 
     private static void count(MinecraftServer server) {
         Map<String, Open> open = new TreeMap<>();
         ContextMap context = SlotDisplayContext.fromLevel(server.overworld());
         StageBook book = StageManager.get().book();
+        String openedBy = null;
         if (!book.hasNoCraftLocks()) {
+            openedBy = openingOption();
             Map<Identifier, Long> recipesOfType = new HashMap<>();
             for (RecipeHolder<?> recipe : server.getRecipeManager().getRecipes()) {
                 if (isEnforced(recipe.value().getType())) {
@@ -149,17 +167,38 @@ public final class UnenforcedRecipes {
             }
             GenericGate.recipesAre(server, recipesOfType);
         }
-        if (!open.equals(FOUND.get().get())) {
-            open.forEach((type, count) -> {
-                Set<Identifier> machines = machinesOf(server, type);
-                if (!machines.isEmpty()) {
-                    Chapters.LOGGER.info("Locked recipes in {}", lineOfSeenMachines(type, count, machines));
-                } else {
-                    Chapters.LOGGER.warn("Locked recipes not known to be enforced in {}", line(type, count));
-                }
-            });
+        Count now = new Count(Collections.unmodifiableMap(open), openedBy);
+        if (!now.equals(FOUND.get().getAndSet(now))) {
+            log(openedBy);
         }
-        FOUND.get().set(Collections.unmodifiableMap(open));
+    }
+
+    /** One line, however many types there are: {@code /chapters problems} has the rest. */
+    private static void log(@Nullable String openedBy) {
+        if (openedBy != null) {
+            Chapters.LOGGER.info("{} craft locked recipes, because {} is off in chapters-common.toml",
+                    ChaptersConfig.lockMachinesByOwner() ? "Machines of mods that Chapters does not know" : "Machines", openedBy);
+            return;
+        }
+        Map<String, Open> unseen = found();
+        if (!unseen.isEmpty()) {
+            Chapters.LOGGER.warn("Locked recipes not known to be enforced in {} recipe types: {}. /chapters problems says what to do",
+                    unseen.size(), summary(unseen));
+        }
+        Map<String, Open> seen = heldOnSomeMachines();
+        if (!seen.isEmpty()) {
+            Chapters.LOGGER.info("Locked recipes stopped on the machines that were seen, in {} recipe types: {}."
+                    + " /chapters problems names the machines", seen.size(), summary(seen));
+        }
+    }
+
+    /** The option that keeps {@link GenericGate} from stopping any machine, or {@code null} when it does its work. */
+    @Nullable
+    private static String openingOption() {
+        if (!ChaptersConfig.lockMachinesByOwner()) {
+            return "lockMachinesByOwner";
+        }
+        return ChaptersConfig.lockMachinesOfOtherMods() ? null : "lockMachinesOfOtherMods";
     }
 
     private static boolean isEnforced(RecipeType<?> type) {

@@ -177,10 +177,9 @@ public final class LoadingProblems {
         for (String mod : NOT_CONNECTED) {
             lines.add(Component.translatable("chapters.problems.integration", mod));
         }
-        if (!UnenforcedRecipes.found().isEmpty()) {
-            lines.add(Component.translatable("chapters.problems.unenforced", UnenforcedRecipes.found().entrySet().stream()
-                    .map(type -> type.getKey() + " (" + type.getValue().total() + ")")
-                    .collect(Collectors.joining(", "))));
+        Map<String, UnenforcedRecipes.Open> unenforced = UnenforcedRecipes.found();
+        if (!unenforced.isEmpty()) {
+            lines.add(Component.translatable("chapters.problems.unenforced", UnenforcedRecipes.summary(unenforced)));
         }
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         int refused = server == null ? 0 : PendingChanges.refused(server).size();

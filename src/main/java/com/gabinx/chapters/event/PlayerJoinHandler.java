@@ -21,6 +21,7 @@ public final class PlayerJoinHandler {
                 LoadingProblems.tellOperators(player.server, Component.translatable(
                         "chapters.problems.refused", refused.toString(), player.getGameProfile().getName()));
             }
+            StageTriggers.onLogin(player);
             DimensionHandler.auditNow(player);
         }
     }

@@ -31,6 +31,8 @@ public final class E2eStages {
 
     /** Cows and goats, with every flag. Mooshrooms are in the tag and left out. */
     public static final ResourceLocation BEASTS = id("e2e_beasts");
+    /** Pillagers, the only mob of patrols and of the first wave of a raid. */
+    public static final ResourceLocation RAIDERS = id("e2e_raiders");
     /** Echo shards, raw gold and ancient debris, with {@code preventLoot}. The loot table of the same name has a shard. */
     public static final ResourceLocation TREASURE = id("e2e_treasure");
     /** Blocks, whose items stay free. */
@@ -45,6 +47,15 @@ public final class E2eStages {
     public static final ResourceLocation OUTPOST = id("e2e_outpost");
     /** Phantom membranes. Turtle scutes become rabbit hides in loot, and ghast tears turtle scutes, so hides too. */
     public static final ResourceLocation TRADES = id("e2e_trades");
+
+    /** Given by an advancement of the same name, a killed rabbit, the Nether, or a disc fragment. */
+    public static final ResourceLocation EARNED = id("e2e_earned");
+    /** Given by a goat horn, and requires {@link #EARNED}. */
+    public static final ResourceLocation EARNED_NEXT = id("e2e_earned_next");
+    /** Of the whole server, and given by a killed turtle. Locks nautilus shells. */
+    public static final ResourceLocation SERVER = id("e2e_server");
+    /** Locks the frost walker enchantment. */
+    public static final ResourceLocation ENCHANT = id("e2e_enchant");
 
     /** Each has one smelting and one crafting recipe. Those of both take the same ingredient, a disc fragment. */
     public static final ResourceLocation TWIN_A = id("e2e_twin_a");

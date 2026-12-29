@@ -61,6 +61,13 @@ final class FtbTeamsListeners {
         FtbTeamsBridge.adoptSharedDefault(team);
         List<ServerPlayer> online = onlineMembers(team);
         if (!ownWrite) {
+            Set<ResourceLocation> global = StageChanges.globalOnTeam(
+                    online, toResourceLocations(FtbTeamsBridge.readStageStrings(team)));
+            if (!global.isEmpty()) {
+                FtbTeamsBridge.takeOut(team, global);
+                MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+                global.forEach(stage -> StageChanges.addToTeam(server, team.getId(), stage));
+            }
             Set<ResourceLocation> refused = StageChanges.refusedOnTeam(
                     online, team.getId(), toResourceLocations(FtbTeamsBridge.readStageStrings(team)));
             if (!refused.isEmpty()) {
@@ -151,7 +158,7 @@ final class FtbTeamsListeners {
             return Set.of();
         }
         Map<ResourceLocation, Set<ResourceLocation>> refused =
-                StageAccounts.refusedOnTeam(before, merged, StageChanges::requirements);
+                StageAccounts.refusedOnTeam(before, merged, StageChanges::requirementsOfTeam);
         refused.forEach((stage, missing) -> StageChanges.refuse(stage, "party " + party.getShortName(), missing));
         return refused.keySet();
     }
@@ -202,7 +209,7 @@ final class FtbTeamsListeners {
         }
         Set<ResourceLocation> heldBack = brought.takeHeldBack(player);
         Set<ResourceLocation> lost =
-                brought.leave(player, stages, ChaptersConfig.partyKeepsBroughtStages(), StageChanges::requirements);
+                brought.leave(player, stages, ChaptersConfig.partyKeepsBroughtStages(), StageChanges::requirementsOfTeam);
         if (partyIsGone) {
             return heldBack;
         }

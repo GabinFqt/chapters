@@ -12,6 +12,7 @@ import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -21,7 +22,9 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.animal.MushroomCow;
 import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.entity.monster.Pillager;
 import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.NaturalSpawner;
@@ -29,6 +32,7 @@ import net.minecraft.world.level.biome.MobSpawnSettings;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
+import net.minecraft.world.level.levelgen.PatrolSpawner;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.NeoForge;
@@ -39,6 +43,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -233,6 +238,55 @@ public class EntityGameTests {
         helper.assertFalse(cow.isSpawnCancelled(), "a cow that comes by " + type + " should not be refused");
         helper.getLevel().addWorldGenChunkEntities(Stream.of(cow));
         return removeCows(helper, GRASS.east(2));
+    }
+
+    /** The two ways the game sends pillagers. A raid waits for the end of each raider it counted, so it must count none. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void lockedEntity_doesNotComeWithAPatrolOrARaid(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        helper.setBlock(GRASS.below(), Blocks.GRASS_BLOCK);
+
+        helper.assertTrue(pillagersFromPatrol(helper) == 0, "a patrol came for a player without the stage");
+        helper.assertTrue(pillagersFromRaid(helper) == 0, "a raid brought pillagers for a player without the stage");
+        E2eSupport.grant(player, E2eStages.RAIDERS);
+        helper.assertTrue(pillagersFromPatrol(helper) == 1, "no patrol for a player with the stage");
+        helper.assertTrue(pillagersFromRaid(helper) > 0, "no pillagers in a raid for a player with the stage");
+        helper.succeed();
+    }
+
+    private static int pillagersFromPatrol(GameTestHelper helper) {
+        callPrivate(PatrolSpawner.class, new PatrolSpawner(), "spawnPatrolMember",
+                new Class<?>[] {ServerLevel.class, BlockPos.class, RandomSource.class, boolean.class},
+                helper.getLevel(), helper.absolutePos(GRASS), helper.getLevel().random, true);
+        return removePillagers(helper);
+    }
+
+    /** One wave of a raid that the level does not know, so that nothing else happens to it. */
+    private static int pillagersFromRaid(GameTestHelper helper) {
+        Raid raid = new Raid(1, helper.getLevel(), helper.absolutePos(GRASS));
+        callPrivate(Raid.class, raid, "spawnGroup", new Class<?>[] {BlockPos.class}, helper.absolutePos(GRASS));
+        int counted = (int) raid.getAllRaiders().stream().filter(raider -> raider.getType() == EntityType.PILLAGER).count();
+        raid.getAllRaiders().forEach(Entity::discard);
+        int came = removePillagers(helper);
+        helper.assertTrue(counted == came || came == 0, "the raid counts " + counted + " for " + came + " pillagers");
+        return counted;
+    }
+
+    private static int removePillagers(GameTestHelper helper) {
+        List<Pillager> pillagers = helper.getLevel().getEntitiesOfClass(Pillager.class, helper.getBounds());
+        pillagers.forEach(Entity::discard);
+        return pillagers.size();
+    }
+
+    private static void callPrivate(Class<?> type, Object target, String name, Class<?>[] parameters, Object... arguments) {
+        try {
+            Method method = type.getDeclaredMethod(name, parameters);
+            method.setAccessible(true);
+            method.invoke(target, arguments);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not call " + name, e);
+        }
     }
 
     private static CompoundTag cowAt(GameTestHelper helper) {

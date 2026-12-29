@@ -1,6 +1,9 @@
 package com.gabinx.chapters.e2e.gametest;
 
+import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
+import com.gabinx.chapters.compat.kubejs.bindings.ChaptersEventsBinding;
+import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.logic.ContentKind;
@@ -9,6 +12,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -36,6 +41,26 @@ public class ScriptedStageGameTests {
                 helper.assertTrue(StageManager.get().problemCount() == before, "and none once the script no longer defines it");
                 helper.succeed();
             });
+        });
+    }
+
+    /** The third argument of {@code defineStage} takes the rules of a stage file, nested ones included. */
+    @GameTest(template = "empty", batch = "chaptersscriptrules", timeoutTicks = 100)
+    public static void scriptedStage_isEarnedByEverybody(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ResourceLocation stage = ResourceLocation.fromNamespaceAndPath("chapters", "e2e_scripted_rules");
+        new ChaptersEventsBinding().defineStage(stage.toString(), List.of("minecraft:structure_void"),
+                Map.of("global", true, "grantedBy", Map.of("items", List.of("minecraft:echo_shard"))));
+        ServerPlayer player = E2ePlayers.join(helper).player();
+        helper.runAfterDelay(3, () -> {
+            player.getInventory().add(new ItemStack(Items.ECHO_SHARD));
+            // What the tick of a player does: a mock connection has none.
+            player.inventoryMenu.broadcastChanges();
+            boolean owned = ChaptersAPI.getServerStages().contains(stage);
+            ChaptersAPI.removeServerStage(player.server, stage);
+            ChaptersKubeJSBridge.clearStage(stage);
+            helper.assertTrue(owned, "the shard should give the stage to the server");
+            helper.succeed();
         });
     }
 

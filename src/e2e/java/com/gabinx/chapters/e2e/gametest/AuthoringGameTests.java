@@ -8,6 +8,8 @@ import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.e2e.StageSchema;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.logic.StageGrants.Trigger;
 import com.gabinx.chapters.stage.StageManager;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -116,6 +118,13 @@ public class AuthoringGameTests {
             run(player, "stage add mod:@chapters_no_such_mod");
             run(player, "stage requires add " + COPIED);
             run(player, "stage name Built Age");
+            run(player, "stage granted-by add kills #minecraft:raiders");
+            run(player, "stage granted-by add advancements minecraft:story/smelt_iron");
+            helper.assertTrue(refusal(player, "stage granted-by add advancements #minecraft:story").endsWith("bad_grant"),
+                    "advancements have no tags");
+            run(player, "stage granted-by add items minecraft:stick");
+            run(player, "stage granted-by remove items minecraft:stick");
+            run(player, "stage global on");
             run(player, "stage add minecraft:stick");
             run(player, "stage remove minecraft:stick");
             run(player, "stage show");
@@ -142,6 +151,10 @@ public class AuthoringGameTests {
     private static void assertLocks(GameTestHelper helper, ServerPlayer player) {
         StageManager stages = StageManager.get();
         helper.assertTrue(stages.get(BUILT).isPresent(), "the stage should be loaded");
+        StageDefinition built = stages.get(BUILT).orElseThrow();
+        helper.assertTrue(built.global() && built.grants().entries().keySet().equals(Set.of(Trigger.ADVANCEMENTS, Trigger.KILLS))
+                && stages.book().grants().givenBy(Trigger.KILLS, ResourceLocation.parse("minecraft:witch")).contains(BUILT),
+                "the stage should be of the server, and given by raiders and iron");
         locked(helper, ContentKind.ITEM, "minecraft:armadillo_scute", true);
         locked(helper, ContentKind.ITEM, "minecraft:iron_sword", true);
         helper.assertTrue(ResourceLocation.parse("minecraft:dirt").equals(stages.book().lootReplacement(

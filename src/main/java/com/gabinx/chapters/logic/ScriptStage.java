@@ -20,7 +20,8 @@ public final class ScriptStage {
     private static final Gson GSON = new Gson();
     /** What a stage file has next to its {@code restrictions}, and a script among them. */
     private static final List<String> OF_THE_STAGE =
-            List.of(StageDefinition.REQUIRES, StageDisplay.NAME, StageDisplay.HIDDEN);
+            List.of(
+            StageDefinition.REQUIRES, StageGrants.KEY, StageDefinition.GLOBAL, StageDisplay.NAME, StageDisplay.HIDDEN);
 
     private ScriptStage() {
     }

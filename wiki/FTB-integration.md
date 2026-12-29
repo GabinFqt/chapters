@@ -37,6 +37,8 @@ A solo player keeps stages on their own personal team until they join a party.
 
 `/chapters reload` re-reads datapack JSON and server scripts. It does not clear stages stored on teams. Use FTB Teams' own commands to wipe team stages.
 
+A stage marked [`global`](Stages-datapack#a-stage-for-the-whole-server) belongs to no party: whoever gets it, also as a team reward, gives it to the whole server.
+
 ### What a leaving player keeps
 
 A player who leaves, or is kicked, keeps:

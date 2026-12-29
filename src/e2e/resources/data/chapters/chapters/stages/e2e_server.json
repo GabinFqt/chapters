@@ -1,0 +1,7 @@
+{
+  "global": true,
+  "grantedBy": {
+    "kills": ["minecraft:turtle"]
+  },
+  "items": ["minecraft:nautilus_shell"]
+}

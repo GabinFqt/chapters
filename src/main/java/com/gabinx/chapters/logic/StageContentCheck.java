@@ -42,6 +42,7 @@ public final class StageContentCheck {
                 }
             }
             wholeMods(def, catalog, out);
+            grants(def, catalog, out);
             def.content().forEach((kind, entries) -> {
                 lootReplacements(entries, catalog, out);
                 exclusions(kind, entries, out);
@@ -114,6 +115,19 @@ public final class StageContentCheck {
                 out.accept("'" + ContentEntry.WHOLE_MOD_PREFIX + namespace + "' matches nothing: the game has no content of such a mod");
             }
         }
+    }
+
+    private static void grants(StageDefinition def, ContentCatalog catalog, Consumer<String> out) {
+        def.grants().entries().forEach((trigger, entries) -> {
+            for (ContentEntry entry : entries) {
+                boolean found = trigger.kind() == null ? catalog.advancementExists(entry.id())
+                        : entry.by() == ContentEntry.Selector.ID ? catalog.exists(trigger.kind(), entry.id())
+                        : !GrantIndex.idsOf(trigger, entry, catalog).isEmpty();
+                if (!found) {
+                    out.accept(StageGrants.KEY + " " + trigger.key() + ": the game has no '" + entry.text() + "'");
+                }
+            }
+        });
     }
 
     private static void lootReplacements(ContentEntries entries, ContentCatalog catalog, Consumer<String> out) {

@@ -40,6 +40,9 @@ public final class LockKind {
     /** What is inside a structure. Not sent to clients. */
     public static final LockKind STRUCTURE = new LockKind(ContentKind.STRUCTURE);
 
+    /** An item that carries a locked one is locked too: ask {@link ChaptersAPI#isItemLocked} about the stack. */
+    public static final LockKind ENCHANTMENT = new LockKind(ContentKind.ENCHANTMENT);
+
     private final ContentKind kind;
 
     LockKind(ContentKind kind) {

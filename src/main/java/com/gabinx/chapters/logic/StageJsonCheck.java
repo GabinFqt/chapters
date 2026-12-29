@@ -27,7 +27,8 @@ public final class StageJsonCheck {
 
     /** These three are public for the test that compares them with {@code schema/chapters-stage.schema.json}. */
     public static final Set<String> FILE_KEYS =
-            with(listKeys(), ContentEntry.WHOLE_MOD_LIST, "restrictions", StageDefinition.REQUIRES, "name", "hidden", "$schema");
+            with(listKeys(), ContentEntry.WHOLE_MOD_LIST, "restrictions", StageDefinition.REQUIRES, StageGrants.KEY,
+                    StageDefinition.GLOBAL, "name", "hidden", "$schema");
     public static final Set<String> FLAG_KEYS = with(FLAGS, EntryOptions.LOOT_REPLACEMENT);
     public static final Set<String> ENTRY_KEYS = with(
             with(FLAG_KEYS, "id", "item", EntryOptions.WITH_STAGES), EntryOptions.COMPONENT_KEYS.toArray(String[]::new));
@@ -69,7 +70,7 @@ public final class StageJsonCheck {
                 checkList(kind.namespaceListKey(), kind, json, StageJsonCheck::isNamespace, problems);
             }
         }
-        checkStageIds("\"" + StageDefinition.REQUIRES + "\"", json.get(StageDefinition.REQUIRES), problems);
+        checkRules(json, problems);
         StageDisplay.check(json, problems);
         JsonElement restrictions = json.get("restrictions");
         if (restrictions == null) {
@@ -79,6 +80,16 @@ public final class StageJsonCheck {
             checkFlags("restrictions", restrictions.getAsJsonObject(), problems);
         } else {
             problems.accept("\"restrictions\" must be an object, found " + shapeOf(restrictions) + ", so it is ignored");
+        }
+    }
+
+    /** Checks the keys that say how a stage is had, and leaves the others alone. */
+    private static void checkRules(JsonObject json, Consumer<String> problems) {
+        checkStageIds("\"" + StageDefinition.REQUIRES + "\"", json.get(StageDefinition.REQUIRES), problems);
+        StageGrants.check(json.get(StageGrants.KEY), problems);
+        JsonElement global = json.get(StageDefinition.GLOBAL);
+        if (global != null && !(global.isJsonPrimitive() && global.getAsJsonPrimitive().isBoolean())) {
+            problems.accept("\"" + StageDefinition.GLOBAL + "\" must be true or false, found " + global + ", so it is ignored");
         }
     }
 

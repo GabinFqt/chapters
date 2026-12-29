@@ -51,7 +51,9 @@ record LockExplanation(
             ContentKind.BLOCK, EnumSet.of(Restriction.PLACE, Restriction.BREAK, Restriction.INTERACT),
             ContentKind.SCREEN, EnumSet.of(Restriction.OPEN),
             ContentKind.STRUCTURE, EnumSet.of(Restriction.PLACE, Restriction.BREAK, Restriction.INTERACT, Restriction.OPEN,
-                    Restriction.LOOT, Restriction.ENTER));
+                    Restriction.LOOT, Restriction.ENTER),
+            ContentKind.ENCHANTMENT, EnumSet.of(Restriction.PICKUP, Restriction.INVENTORY, Restriction.USE, Restriction.CRAFT,
+                    Restriction.STATION, Restriction.JEI, Restriction.LOOT, Restriction.TRADE));
 
     static LockExplanation of(StageBook book, ContentKind kind, ResourceLocation id, Set<ResourceLocation> owned) {
         // Asked for a player without any stage: these are the flags of the lock itself.

@@ -72,6 +72,7 @@ if (!stages.isEmpty()) event.player.displayClientMessage(Text.red(`${event.item.
 | `hasStage(player, id)` | `true` / `false` |
 | `getStages(player)` | A copy of the player's stages |
 | `addTeamStage(server, teamId, id)` | Grant to an FTB team, even with nobody online |
+| `addServerStage(server, id)`, `removeServerStage(server, id)`, `getServerStages()` | For a stage marked `global`, which every player has once the server has it. `addStage` with such a stage gives it to the server too. From 1.10 |
 | `getMissingRequirements(player, id)` | The stages it `requires` and the player lacks. Until this is empty, a grant is refused |
 | `getStageIds()`, `getStage(id)` | What the stage files and scripts define |
 
@@ -157,7 +158,7 @@ if (SPELL.isBlocked(player, spellId, LockFlag.PREVENT_USE)) {
 }
 ```
 
-It is one hash lookup, on both sides, and `false` for a player in creative or spectator. `getStagesUnlocking(player, id)` gives the stages for a message. The kinds of Chapters are there too: `LockKind.ITEM`, `FLUID`, `CHEMICAL`, `RECIPE`, `DIMENSION`, `ENTITY`, `BLOCK`, `SCREEN`, `STRUCTURE`. If your mod spawns mobs itself, ask `LockKind.ENTITY` with `LockFlag.PREVENT_SPAWN` for the player it spawns them for. If your machine opens its screen with `player.openMenu`, a pack can already lock it with `screen:`.
+It is one hash lookup, on both sides, and `false` for a player in creative or spectator. `getStagesUnlocking(player, id)` gives the stages for a message. The kinds of Chapters are there too: `LockKind.ITEM`, `FLUID`, `CHEMICAL`, `RECIPE`, `DIMENSION`, `ENTITY`, `BLOCK`, `SCREEN`, `STRUCTURE`, `ENCHANTMENT`. If your mod spawns mobs itself, ask `LockKind.ENTITY` with `LockFlag.PREVENT_SPAWN` for the player it spawns them for. If your machine opens its screen with `player.openMenu`, a pack can already lock it with `screen:`.
 
 ## Lock your machines
 

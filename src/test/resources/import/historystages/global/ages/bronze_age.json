@@ -20,6 +20,7 @@
     "interactionlock": ["minecraft:zombie", "minecraft:villager"],
     "spawnlock": ["minecraft:ghast", { "id": "minecraft:phantom", "conditions": { "time": "night" } }]
   },
+  "enchantments": ["minecraft:mending", { "id": "minecraft:sharpness", "min_level": 4 }],
   "structures": ["minecraft:desert_pyramid", "#minecraft:village"],
   "zones": [{ "id": "castle" }],
   "fixed_lock_actions": { "items": { "loot": false } },

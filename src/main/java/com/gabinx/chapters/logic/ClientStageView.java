@@ -5,6 +5,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -18,6 +19,8 @@ import java.util.function.Predicate;
  * Client-side mirror of owned stages + lock index; computes sets hidden from recipe viewers.
  */
 public final class ClientStageView {
+    private static final ResourceLocation ENCHANTED_BOOK = ResourceLocation.withDefaultNamespace("enchanted_book");
+
     private final Set<ResourceLocation> stages = new LinkedHashSet<>();
     private volatile LockIndex index = LockIndex.EMPTY;
     /** {@link LockIndex#variants()} of the index, read with the registries of this connection. */
@@ -77,6 +80,13 @@ public final class ClientStageView {
             }
         }
         return false;
+    }
+
+    /** Whether the stack carries an enchantment whose lock is active for the mirrored stages and has this flag on. */
+    public synchronized boolean carriesRestricted(ItemStack stack, Restriction restriction) {
+        Map<ResourceLocation, Set<ResourceLocation>> locks = index.stages(ContentKind.ENCHANTMENT, restriction);
+        return !locks.isEmpty() && StackEnchantments.first(stack, enchantment -> locks.containsKey(enchantment)
+                && LockRules.isLocked(index.stages(ContentKind.ENCHANTMENT).get(enchantment), stages)) != null;
     }
 
     public LockIndex index() {
@@ -158,10 +168,23 @@ public final class ClientStageView {
                             && LockRules.isLocked(variant.lock().stages(), stages))
                     .toList();
             if (!active.isEmpty() && !hidden.get(ContentKind.ITEM).contains(itemId)) {
-                hiddenVariants.put(itemId, active);
+                hiddenVariants.put(itemId, new ArrayList<>(active));
             }
         });
+        if (!hidden.get(ContentKind.ITEM).contains(ENCHANTED_BOOK)) {
+            for (ResourceLocation enchantment : hidden.get(ContentKind.ENCHANTMENT)) {
+                hiddenVariants.computeIfAbsent(ENCHANTED_BOOK, book -> new ArrayList<>())
+                        .add(bookOf(enchantment, index.stages(ContentKind.ENCHANTMENT).get(enchantment)));
+            }
+        }
         return new Hidden(hidden, hiddenVariants);
+    }
+
+    /** Viewers list one book for each enchantment. To them a locked enchantment is a lock on these books. */
+    private static ItemVariant bookOf(ResourceLocation enchantment, Set<ResourceLocation> stages) {
+        return new ItemVariant(
+                new VariantLock(enchantment.toString(), stages, RestrictionFlags.ALL),
+                stack -> StackEnchantments.first(stack, enchantment::equals) != null);
     }
 
     /**

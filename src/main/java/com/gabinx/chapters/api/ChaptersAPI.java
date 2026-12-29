@@ -2,6 +2,7 @@ package com.gabinx.chapters.api;
 
 import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
+import com.gabinx.chapters.stage.ServerStages;
 import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.resources.ResourceLocation;
@@ -71,7 +72,30 @@ public final class ChaptersAPI {
     }
 
     /**
-     * Removes a stage.
+     * Gives a stage marked {@code global} to the server, so that every player has it, and those who come later.
+     * {@link #addStage} does the same for such a stage, with the stages of that player for what it {@code requires}. Here
+     * only stages of the server count for that. No {@code StageEvent.Adding} is posted, because the request names no
+     * player.
+     *
+     * @return {@link TeamStageResult#UNAVAILABLE} when the stage is not {@code global}, or {@code requires} one that the
+     *         server lacks
+     */
+    public static TeamStageResult addServerStage(MinecraftServer server, ResourceLocation stageId) {
+        return StageChanges.addToServer(server, stageId);
+    }
+
+    /** @return {@code false} when the server did not have it */
+    public static boolean removeServerStage(MinecraftServer server, ResourceLocation stageId) {
+        return StageChanges.removeFromServer(server, stageId);
+    }
+
+    /** The stages that the server has, and every player with it. */
+    public static Set<ResourceLocation> getServerStages() {
+        return ServerStages.view();
+    }
+
+    /**
+     * Removes a stage. One of the server goes for everybody.
      *
      * @return {@code false} when the player did not have it or a {@code StageEvent.Removing} listener refused it
      */

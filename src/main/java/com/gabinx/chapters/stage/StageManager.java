@@ -334,6 +334,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         StageProblems problems = new StageProblems();
         StageRuleCheck.check(book.allDefinitions(), problems);
         StageRuleCheck.checkReplaced(book, problems);
+        StageRuleCheck.checkGrants(book, problems);
         StageRuleCheck.checkFlags(book, problems);
         ruleProblems = log(problems);
     }

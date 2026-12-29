@@ -57,10 +57,13 @@ Omit any key you do not use.
 | `blocks` | Block ids (`minecraft:anvil`), `#` block tags, or `@` for every block of a mod: no placing, breaking or clicking them. Their items stay free. See [[Limits]] |
 | `screens` | Menu type ids (`minecraft:anvil`, `mekanism:enrichment_chamber`), or `@` for every container screen of a mod. See [[Limits]] |
 | `structures` | Structure ids (`minecraft:desert_pyramid`), `#` structure tags (`#minecraft:village`), or `@` for every structure of a mod: nothing inside is broken, placed, clicked or opened. See [[Limits]] |
+| `enchantments` | Enchantment ids (`minecraft:mending`), `#` enchantment tags (`#minecraft:curse`), or `@` for every enchantment of a mod: not in the enchanting table, not added on an anvil, and what carries one is a locked item. From 1.10. See [[Limits]] |
 | `namespaces` | Mod ids. Same as writing `@mod` under items: items, fluids, and chemicals |
 | `fluid_namespaces` | Extra mod ids, fluids only |
 | `chemical_namespaces` | Extra mod ids, chemicals only |
 | `requires` | Stage ids a player must have before this stage can be given. See [below](#a-stage-that-requires-others) |
+| `grantedBy` | What gives the stage: an advancement, a kill, a dimension or an item. See [below](#a-stage-that-the-game-gives) |
+| `global` | `true`: the stage belongs to the whole server. See [below](#a-stage-for-the-whole-server) |
 | `restrictions` | Stage-wide flags. All `true` if you omit it, except `preventLoot` and `preventEnter`. Also `lootReplacement`, for the item that loot gives in place of the locked ones. See [[Restriction-flags]] |
 
 ### Prefixes
@@ -149,11 +152,65 @@ From 1.10.
 }
 ```
 
-While the player lacks one of these stages, this one is **refused**: `/chapters add`, a script, an FTB Quests reward and another mod get "no", and the log names what is missing. It is not kept for later, so give it again once the player has the others.
+While the player lacks one of these stages, this one is **refused**: `/chapters add`, a script, an FTB Quests reward and another mod get "no", and the log names what is missing. It is not kept for later, so give it again once the player has the others. Only a stage that [the game gives](#a-stage-that-the-game-gives) waits.
 
 - With FTB Teams, the stages of the team count.
 - The rule is only read when a stage is given. A player who loses `stone_age` later keeps this stage, and so do players who had it before you wrote the rule. A player who joins a party brings all their stages.
 - An FTB Quests Stage Reward set as a **team** reward follows the rule too: Chapters takes the stage out of the team again at once. The quest reward itself is spent, so make the quest depend on the one that gives `stone_age`.
+
+## A stage that the game gives
+
+From 1.10. With `grantedBy`, a player gets the stage without a quest, a script or a command:
+
+```json
+{
+  "grantedBy": {
+    "advancements": ["minecraft:nether/summon_wither"],
+    "kills": ["minecraft:wither", "#c:bosses"],
+    "dimensions": ["minecraft:the_end"],
+    "items": ["minecraft:nether_star"]
+  },
+  "items": ["minecraft:beacon"]
+}
+```
+
+**Any one** of them is enough. Leave out the lists that you do not need.
+
+| List | The player gets the stage when |
+| --- | --- |
+| `advancements` | They finish one of these advancements, also one without a picture. Ids only |
+| `kills` | They kill one of these entities. The game decides who did it, as in the death message: arrows, pets, and a push off a cliff count. Machines do not |
+| `dimensions` | They enter one of these dimensions |
+| `items` | One of these items comes into their inventory: crafted, picked up, out of a chest, given |
+
+The last three also take `#tags` and `@mod`.
+
+- **Several things at once, or ten of something**: write an advancement with these criteria, and name it in `advancements`. It needs no `display`.
+- **With FTB Teams** the whole party gets the stage, as with a Stage Reward.
+- **`requires` is respected, and nothing is lost.** When the player lacks a required stage, this one waits, also through a restart. They get it as soon as they have the last of the stages that it requires.
+- **For players who are ahead.** An advancement that a player already has, the dimension they are in and the items they hold count at their next login, or at once after a `/reload`. What they killed or visited before does not.
+- **After `/chapters remove`**, a new kill, another visit or the advancement done again gives the stage back. An item, and what counts at a login, gives a stage once for each player: the stage does not come back because the item is still in a pocket.
+- A stage that locks the item, mob or dimension that gives it can never be earned that way. `/chapters problems` says so.
+
+`/chapters info <stage>` shows what gives a stage, and so does `/chapters why` to operators.
+
+## A stage for the whole server
+
+From 1.10.
+
+```json
+{
+  "global": true,
+  "grantedBy": { "kills": ["minecraft:ender_dragon"] },
+  "dimensions": ["minecraft:the_end"]
+}
+```
+
+The server owns this stage. Once somebody gets it, by `grantedBy`, a quest, a script or a command, **every** player and team has it, and so has whoever joins later. It is stored with the world, in `<world>/data/chapters_server_stages.dat`.
+
+- `/chapters add @server <stage>` gives it without a player, `remove @server` takes it away, and `list @server` shows them. `/chapters add Steve <stage>` does the same as `@server` for such a stage. Removing it from one player removes it for everybody.
+- Its `requires` counts the stages of the player who brings it. With `@server`, only stages of the server count.
+- Making a stage `global` later: the players who have it keep it, and the server gets it when it is given again. Taking `global` out later: the server keeps a stage that it had, until `remove @server`.
 
 ## A stage in a loot table
 
@@ -221,7 +278,7 @@ You can also name it in one file, with `"$schema"` and that address. Chapters ig
 Every start and every `/reload` checks the stages and writes what it found in `logs/latest.log`. `/chapters problems` shows the same in chat:
 
 - A file that is not valid JSON or not an object, or a key that should be a list and is not, is skipped as a whole. The other files still load. The line starts with `Skipped stage file` and names the file and the key. The stage keeps the last definition that worked in this world until the file is fixed, on a `/reload` and after a restart, so a typo does not open its locks. The world remembers it in `<world>/data/chapters_known_stages.dat`. A file that never worked in this world, as on the first start of a new one, has nothing to keep: the stage is missing and what it locks is open. Operators are told in chat with the name of the file: once when the stage keeps its definition, and at every login while its locks are open. To refuse to start instead, see [[Troubleshooting]].
-- Everything else is listed once, stage by stage, under `Stage definitions: N problems`: an entry that is not a valid id, an item, fluid, recipe, dimension, entity, block or screen that does not exist, an empty tag, an `@mod` that matches nothing, a flag that is not `true` or `false`, a `requires` or `withStages` that names an unknown stage or goes round in a circle, content that two stages list with different flags, a `!` with nothing to take it out of, a stage id without a namespace, a `lootReplacement` that is no item, components that cannot be read, a key that Chapters does not know, such as `hideInJEI`. The rest of the stage still locks.
+- Everything else is listed once, stage by stage, under `Stage definitions: N problems`: an entry that is not a valid id, an item, fluid, recipe, dimension, entity, block, screen or enchantment that does not exist, an empty tag, an `@mod` that matches nothing, a flag that is not `true` or `false`, a `requires` or `withStages` that names an unknown stage or goes round in a circle, content that two stages list with different flags, a `!` with nothing to take it out of, a stage id without a namespace, a `lootReplacement` that is no item, components that cannot be read, a key that Chapters does not know, such as `hideInJEI`. The rest of the stage still locks.
 
 To leave a note in a file, start the key with `_`, as in `"_comment"`: those keys are not listed.
 
@@ -229,7 +286,7 @@ An id from a mod that is not installed is listed too. You can ignore it. Chemica
 
 ## Same id in two files
 
-If several stages list the same item, fluid, recipe, dimension, entity, block, screen, or structure:
+If several stages list the same item, fluid, recipe, dimension, entity, block, screen, structure, or enchantment:
 
 - Owning **any one** of them unlocks it completely, unless an entry says `withStages`.
 - While the player has none, a behaviour is blocked if **any** listing has that flag on.

@@ -19,6 +19,7 @@ import java.util.Set;
 public final class StageInfo {
     private final ResourceLocation id;
     private final Set<ResourceLocation> requires;
+    private final boolean global;
     private final Map<LockKind, List<Entry>> entries;
 
     /**
@@ -51,9 +52,11 @@ public final class StageInfo {
         }
     }
 
-    private StageInfo(ResourceLocation id, Set<ResourceLocation> requires, Map<LockKind, List<Entry>> entries) {
+    private StageInfo(
+            ResourceLocation id, Set<ResourceLocation> requires, boolean global, Map<LockKind, List<Entry>> entries) {
         this.id = id;
         this.requires = requires;
+        this.global = global;
         this.entries = Collections.unmodifiableMap(entries);
     }
 
@@ -65,7 +68,7 @@ public final class StageInfo {
             content.excluded().forEach(entry -> lines.add(Entry.of(entry, true)));
             entries.put(new LockKind(kind), Collections.unmodifiableList(lines));
         });
-        return new StageInfo(stage.id(), stage.requires(), entries);
+        return new StageInfo(stage.id(), stage.requires(), stage.global(), entries);
     }
 
     public ResourceLocation id() {
@@ -75,6 +78,11 @@ public final class StageInfo {
     /** The stages a player needs before this one can be given. */
     public Set<ResourceLocation> requires() {
         return requires;
+    }
+
+    /** Whether the stage belongs to the server: once somebody has it, everybody has. */
+    public boolean isGlobal() {
+        return global;
     }
 
     /** The kinds this stage has entries of, with these entries. */

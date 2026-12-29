@@ -34,7 +34,7 @@ public final class InventoryPlan {
         return slotsToDrop(slotItemIds, book, ownedStages, bucketFluidOf, slot -> null);
     }
 
-    /** @param stackIn the stack of a slot, asked only for an item that has locks on some of its stacks */
+    /** @param stackIn the stack of a slot, asked only when more than its item can be locked */
     public static List<Integer> slotsToDrop(
             List<ResourceLocation> slotItemIds,
             StageBook book,
@@ -47,27 +47,47 @@ public final class InventoryPlan {
             return slots;
         }
         // A full inventory repeats the same few items; check each distinct id once.
-        Map<ResourceLocation, Boolean> verdicts = new HashMap<>();
+        Map<ResourceLocation, Verdict> verdicts = new HashMap<>();
         boolean anyVariants = book.hasAnyVariants();
+        boolean anyEnchantments = book.hasEnchantmentLocks();
         for (int i = 0; i < slotItemIds.size(); i++) {
             ResourceLocation itemId = slotItemIds.get(i);
             if (itemId == null) {
                 continue;
             }
-            // The verdict on an id does not cover stacks that are locked by their components.
-            boolean hasVariants = anyVariants && book.hasVariants(itemId);
-            Boolean drop = verdicts.get(itemId);
-            if (drop == null) {
-                drop = book.isItemOrFluidBucketRestricted(
+            Verdict verdict = verdicts.get(itemId);
+            if (verdict == null) {
+                boolean drop = book.isItemOrFluidBucketRestricted(
                         itemId, bucketFluidOf.apply(itemId), ownedStages, Restriction.INVENTORY);
-                verdicts.put(itemId, drop);
+                ItemStack stack = anyEnchantments && !drop ? stackIn.apply(i) : null;
+                verdict = new Verdict(drop, stack != null && book.carriesRestricted(
+                        stack.getItem().getDefaultInstance(), ownedStages, Restriction.INVENTORY));
+                verdicts.put(itemId, verdict);
             }
-            if (drop || hasVariants && book.isStackRestricted(
-                    itemId, null, stackIn.apply(i), ownedStages, Restriction.INVENTORY)) {
+            // The verdict on an id does not cover stacks that are locked by their components or an enchantment.
+            if (verdict.drop
+                    || anyVariants && book.hasVariants(itemId) && book.isStackRestricted(
+                            itemId, null, stackIn.apply(i), ownedStages, Restriction.INVENTORY)
+                    || anyEnchantments && isEnchantmentLocked(stackIn.apply(i), verdict, book, ownedStages)) {
                 slots.add(i);
             }
         }
         return slots;
+    }
+
+    /** @param plainIsEnchanted whether the item carries a locked enchantment before anybody has changed the stack */
+    private record Verdict(boolean drop, boolean plainIsEnchanted) {
+    }
+
+    /** Most stacks are as the item makes them, and then the verdict on the item is enough. */
+    private static boolean isEnchantmentLocked(
+            @Nullable ItemStack stack, Verdict verdict, StageBook book, Set<ResourceLocation> ownedStages) {
+        if (stack == null) {
+            return false;
+        }
+        return stack.isComponentsPatchEmpty()
+                ? verdict.plainIsEnchanted
+                : book.carriesRestricted(stack, ownedStages, Restriction.INVENTORY);
     }
 
     /**

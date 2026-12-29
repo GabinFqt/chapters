@@ -524,6 +524,27 @@ public class TeamGameTests {
         helper.succeed();
     }
 
+    /** The deed of one member is for the party. A stage of the server that a team reward writes is for everybody. */
+    @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
+    public static void party_earnsTogether(GameTestHelper helper) {
+        Party party = party(helper);
+        party.a.player().getAdvancements().award(
+                party.a.player().server.getAdvancements().get(E2eStages.EARNED), "done");
+        helper.assertTrue(ChaptersAPI.hasStage(party.b.player(), E2eStages.EARNED), "B should share what A earned");
+
+        ServerPlayer stranger = solo(helper).player();
+        try {
+            TeamStagesHelper.addTeamStage(party.team, E2eStages.SERVER.toString());
+            helper.assertTrue(ChaptersAPI.hasStage(stranger, E2eStages.SERVER), "the server should have the stage now");
+            helper.assertFalse(
+                    TeamStagesHelper.hasTeamStage(party.team, E2eStages.SERVER.toString()), "and the team should not keep it");
+        } finally {
+            ChaptersAPI.removeServerStage(stranger.server, E2eStages.SERVER);
+        }
+        helper.assertFalse(ChaptersAPI.hasStage(party.a.player(), E2eStages.SERVER), "nobody keeps a stage of the server");
+        helper.succeed();
+    }
+
     /** A grant by team id: for a party, for a team with nobody online, and when there is no team to write to. */
     @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
     public static void addTeamStage_byId(GameTestHelper helper) {

@@ -3,6 +3,7 @@ package com.gabinx.chapters;
 import com.gabinx.chapters.logic.ScriptStage;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -30,6 +31,15 @@ class ScriptStageTest {
                  "entities": ["@mobs"],
                  "dimensions": [{"id": "minecraft:the_nether"}]}"""), file);
         assertEquals(List.of("entry {\"preventUse\":true} has no id"), problems);
+    }
+
+    @Test
+    void whatIsNoFlagGoesNextToTheRestrictions() {
+        assertEquals(json("""
+                {"grantedBy": {"items": ["minecraft:stick"]}, "global": true, "restrictions": {"preventUse": false},
+                 "enchantments": ["minecraft:mending"]}"""),
+                ScriptStage.toFile(List.of("enchantment:minecraft:mending"),
+                        json("{'grantedBy': {'items': ['minecraft:stick']}, 'global': true, 'preventUse': false}"), Assertions::fail));
     }
 
     private static JsonObject json(String text) {

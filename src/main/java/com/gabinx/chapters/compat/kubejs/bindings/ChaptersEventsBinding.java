@@ -38,7 +38,8 @@ public final class ChaptersEventsBinding {
      * <p>
      * Optional third argument: stage-wide restriction defaults, e.g.
      * {@code defineStage('mypack:tier1', ['minecraft:diamond'], { hideInViewers: false })}. Like a stage file, it also
-     * takes the {@code name} that players read, {@code hidden}, and the stages that this one {@code requires}.
+     * takes the {@code name} that players read, {@code hidden}, the stages that this one {@code requires}, what it is
+     * {@code grantedBy}, and {@code global: true} for a stage of the whole server.
      */
     public void defineStage(String id, Collection<?> locks) {
         defineStage(id, locks, null);

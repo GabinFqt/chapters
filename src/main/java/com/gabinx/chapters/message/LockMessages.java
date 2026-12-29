@@ -68,6 +68,11 @@ public final class LockMessages {
         tell(player, "pickup", stack.getItem(), stack.getHoverName(), LockResolver.stagesUnlockingItem(player, stack));
     }
 
+    /** The item left the inventory, where the player may not keep it. */
+    public static void thrownOut(ServerPlayer player, ItemStack stack) {
+        tell(player, "thrown_out", stack.getItem(), stack.getHoverName(), LockResolver.stagesUnlockingItem(player, stack));
+    }
+
     public static void fluid(Player player, Fluid fluid) {
         tell(player, "fluid", fluid, fluid.getFluidType().getDescription(), LockResolver.stagesUnlockingFluid(player, fluid));
     }

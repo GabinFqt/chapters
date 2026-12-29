@@ -30,6 +30,7 @@ One wiki serves both lines of Chapters. This page is the list of what differs. T
 | `/chapters add` and `remove` for [players who are away](Home#players-who-are-away) | Yes | Yes |
 | `partyKeepsBroughtStages` | Yes | Yes |
 | [Structures](Limits#structures) (`structure:`, `structures`) | Yes | Yes |
+| [Recipe slots](Limits#jei) that show the unlocked items, `recipeSlotsShowUnlocked` | Yes | Yes, in JEI and REI |
 | `preventSpawn` on spawners and trial spawners | Yes | Yes |
 | Crafting terminals of Applied Energistics 2 | Yes | Yes |
 | Curios slots, pickup upgrade of Sophisticated Backpacks | Yes | Yes |

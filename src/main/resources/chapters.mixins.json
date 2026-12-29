@@ -37,6 +37,11 @@
     "compat.jei.BasicRecipeTransferHandlerServerMixin",
     "compat.roughlyenoughitems.InputSlotCrafterMixin"
   ],
+  "client": [
+    "compat.jei.RecipeSlotMixin",
+    "compat.jei.TagContentTooltipComponentMixin",
+    "compat.roughlyenoughitems.EntryWidgetMixin"
+  ],
   "injectors": {
     "defaultRequire": 0
   }

@@ -9,6 +9,7 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 
 import java.util.List;
 
@@ -125,6 +126,53 @@ public class CraftGameTests {
                 E2eSupport.craft(player, E2eSupport.grid(new ItemStack(Items.BIRCH_LOG))).is(Items.BIRCH_PLANKS),
                 "birch planks should craft once the stage is owned");
         helper.succeed();
+    }
+
+    /** An empty result looks like a wrong recipe. Which of the two locks refused it is said too. */
+    public static void lockedGrid_tellsThePlayer(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        E2ePlayers.Joined item = E2ePlayers.join(helper);
+        E2ePlayers.Joined recipe = E2ePlayers.join(helper);
+        E2eSupport.fillInventoryGrid(item.player(), new ItemStack(Items.BIRCH_LOG));
+        placeTableAt(helper, recipe.player());
+        E2eSupport.openCraftingTable(recipe.player(), spyglassGrid());
+        item.drainActionBar();
+        recipe.drainActionBar();
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(item.drainActionBar().equals(List.of("chapters.refused.craft")), "a locked item should be told once");
+            helper.assertTrue(recipe.drainActionBar().equals(List.of("chapters.refused.recipe")), "a locked recipe should be told once");
+            helper.succeed();
+        });
+    }
+
+    /** A log on its way to a larger recipe makes planks for a moment, and a stage may come before the message. */
+    public static void lockedGrid_isQuietWhenItChangesOrOpens(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        E2ePlayers.Joined passing = E2ePlayers.join(helper);
+        E2ePlayers.Joined granted = E2ePlayers.join(helper);
+        E2ePlayers.Joined closing = E2ePlayers.join(helper);
+        var menu = E2eSupport.fillInventoryGrid(passing.player(), new ItemStack(Items.BIRCH_LOG));
+        E2eSupport.fillInventoryGrid(granted.player(), new ItemStack(Items.BIRCH_LOG));
+        placeTableAt(helper, closing.player());
+        E2eSupport.openCraftingTable(closing.player(), spyglassGrid());
+        helper.runAfterDelay(3, () -> {
+            menu.getSlot(2).set(new ItemStack(Items.DIRT));
+            E2eSupport.grant(granted.player(), E2eStages.PLANKS);
+            closing.player().closeContainer();
+        });
+        helper.runAfterDelay(25, () -> {
+            for (E2ePlayers.Joined joined : List.of(passing, granted, closing)) {
+                helper.assertTrue(
+                        joined.drainActionBar().stream().noneMatch(key -> key.equals("chapters.refused.craft") || key.equals("chapters.refused.recipe")),
+                        "nothing is refused any more, so nothing should be said");
+            }
+            helper.succeed();
+        });
+    }
+
+    /** The game closes the menu of a table that is not there on the next tick. */
+    private static void placeTableAt(GameTestHelper helper, ServerPlayer player) {
+        helper.getLevel().setBlockAndUpdate(player.blockPosition(), Blocks.CRAFTING_TABLE.defaultBlockState());
     }
 
     private static ItemStack[] spyglassGrid() {

@@ -113,6 +113,8 @@ public final class InventoryAuditor {
                 EffectiveStages.view(player),
                 itemId -> LockResolver.bucketFluidId(BuiltInRegistries.ITEM.getValue(itemId)),
                 slot -> slot == carriedIndex ? player.containerMenu.getCarried() : inventory.getItem(slot));
+        // Named once, however many stacks leave: the last message would hide the others.
+        ItemStack thrownOut = ItemStack.EMPTY;
         for (int slot : toDrop) {
             boolean carried = slot == carriedIndex;
             ItemStack stack = carried ? player.containerMenu.getCarried() : inventory.getItem(slot);
@@ -125,8 +127,10 @@ public final class InventoryAuditor {
             } else {
                 inventory.setItem(slot, ItemStack.EMPTY);
             }
+            ItemStack kind = drop.copy();
             ItemStack left = dropLocked(player, drop);
             if (left.isEmpty()) {
+                thrownOut = thrownOut.isEmpty() ? kind : thrownOut;
                 continue;
             }
             if (carried && player.containerMenu.getCarried().isEmpty()) {
@@ -137,6 +141,9 @@ public final class InventoryAuditor {
                 // Whoever refused the throw has already put a part of the stack back into this slot.
                 returnLeftover(player, left);
             }
+        }
+        if (!thrownOut.isEmpty()) {
+            LockMessages.thrownOut(player, thrownOut);
         }
         // An item the player may keep can still be worn when its stage is removed: no equipment event tells us.
         ItemUseHandler.takeOffLocked(player);

@@ -44,6 +44,10 @@ public final class E2eGameTests {
         instance(event, normal, "soft_amethyst_keeps", 120, ItemFlagGameTests::softAmethyst_keepsAndBlocksPickup);
         instance(event, normal, "soft_amethyst_craft", 40, ItemFlagGameTests::softAmethyst_craftOutput);
         instance(event, normal, "tease_quartz", 120, ItemFlagGameTests::teaseQuartz_dropsAndBlocksPickup);
+        instance(event, normal, "thrown_out_told", 40, ItemFlagGameTests::thrownOut_tellsThePlayerOnce);
+        instance(event, normal, "locked_grid_told", 60, CraftGameTests::lockedGrid_tellsThePlayer);
+        instance(event, normal, "locked_grid_quiet", 60, CraftGameTests::lockedGrid_isQuietWhenItChangesOrOpens);
+        instance(event, normal, "locked_station_told", 60, StationGameTests::lockedStation_tellsThePlayer);
         instance(event, normal, "full_prismarine", 120, ItemFlagGameTests::fullPrismarine_dropsAndBlocksPickup);
         instance(event, normal, "planks_oak", 40, ItemFlagGameTests::planks_oakOverride);
         instance(event, normal, "or_stages", 240, ItemFlagGameTests::orStages_oneUnlocksDiamond);

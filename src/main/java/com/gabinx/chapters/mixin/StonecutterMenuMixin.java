@@ -1,6 +1,6 @@
 package com.gabinx.chapters.mixin;
 
-import com.gabinx.chapters.stage.StationGate;
+import com.gabinx.chapters.message.LockedGrids;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -39,7 +39,7 @@ public abstract class StonecutterMenuMixin {
     )
     private void chapters$hideLockedResult(CallbackInfo ci) {
         if (this.chapters$player != null) {
-            StationGate.clearLockedResult(
+            LockedGrids.clearLockedStation(
                     this.chapters$player, (AbstractContainerMenu) (Object) this, StonecutterMenu.RESULT_SLOT);
         }
     }

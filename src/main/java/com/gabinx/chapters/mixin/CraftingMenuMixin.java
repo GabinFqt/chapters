@@ -2,6 +2,7 @@ package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.message.LockedGrids;
 import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -44,8 +45,12 @@ public abstract class CraftingMenuMixin {
         @Nullable RecipeHolder<CraftingRecipe> recipe,
         CallbackInfo ci
     ) {
+        if (!(player instanceof ServerPlayer serverPlayer)) {
+            return;
+        }
+        LockedGrids.changed(serverPlayer);
         ItemStack result = resultSlots.getItem(0);
-        if (result.isEmpty() || !(player instanceof ServerPlayer serverPlayer) || LockResolver.isFree(player)) {
+        if (result.isEmpty() || LockResolver.isFree(player)) {
             return;
         }
 
@@ -59,6 +64,7 @@ public abstract class CraftingMenuMixin {
             return;
         }
 
+        LockedGrids.refused(serverPlayer, menu, result, outputLocked ? null : used.id().identifier());
         resultSlots.setItem(0, ItemStack.EMPTY);
         serverPlayer.connection.send(new ClientboundContainerSetSlotPacket(menu.containerId, menu.incrementStateId(), 0, ItemStack.EMPTY));
         ci.cancel();

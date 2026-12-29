@@ -1,5 +1,6 @@
 package com.gabinx.chapters.hook;
 
+import net.neoforged.fml.loading.FMLEnvironment;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
@@ -25,12 +26,23 @@ import java.util.function.Predicate;
 public final class HookCheck {
     private static final Logger LOGGER = LoggerFactory.getLogger("chapters");
 
-    /** One injector: the method of the mixin, and the lock that does not work without it. */
-    public record Hook(String handler, String lock) {
+    /**
+     * One injector: the method of the mixin, and the lock that does not work without it.
+     *
+     * @param display for a picture or a text of the client, not a lock: without it the player sees less, and nothing is open
+     */
+    public record Hook(String handler, String lock, boolean display) {
+        public Hook(String handler, String lock) {
+            this(handler, lock, false);
+        }
     }
 
     /** One mixin, the class it changes, and the mod that class comes from ({@code null} when it is always there). */
     public record HookedClass(String mixin, String target, String mod, List<Hook> hooks) {
+        /** Such a class only exists on a client. */
+        boolean isDisplay() {
+            return !hooks.isEmpty() && hooks.stream().allMatch(Hook::display);
+        }
     }
 
     private static final String GENERIC_GATE = "locked recipes in machines of mods that Chapters does not know";
@@ -123,12 +135,22 @@ public final class HookCheck {
                             "filling a grid from JEI with a locked item (the inventory check still runs every second)"))),
             new HookedClass("InputSlotCrafterMixin", "me.shedaniel.rei.impl.common.transfer.InputSlotCrafter", "roughlyenoughitems", List.of(
                     new Hook("chapters$dropLockedBeforeReiFill",
-                            "filling a grid from REI with a locked item (the inventory check still runs every second)"))));
+                            "filling a grid from REI with a locked item (the inventory check still runs every second)"))),
+            new HookedClass("EntryWidgetMixin", "me.shedaniel.rei.impl.client.gui.widget.EntryWidget", "roughlyenoughitems", List.of(
+                    new Hook("chapters$showUnlocked", "recipe slots of REI that turn through the unlocked items only", true),
+                    new Hook("chapters$tellUnlocked", "the unlocked items in the tooltip of a slot of REI", true))),
+            new HookedClass("RecipeSlotMixin", "mezz.jei.library.gui.ingredients.RecipeSlot", "jei", List.of(
+                    new Hook("chapters$showUnlocked", "recipe slots of JEI that turn through the unlocked items only", true),
+                    new Hook("chapters$sortCandidates", "the items that a slot of JEI accepts, with the locked ones last", true),
+                    new Hook("chapters$countUnlocked", "how many of the items that a slot of JEI accepts are unlocked", true))),
+            new HookedClass("TagContentTooltipComponentMixin", "mezz.jei.library.gui.ingredients.TagContentTooltipComponent", "jei",
+                    List.of(new Hook("chapters$darkenLocked", "dark locked items in the tooltip of a slot of JEI", true))));
 
     /** Changed classes by the simple name of the mixin. MixinExtras may still work on them after the plugin is told. */
     private static final Map<String, ClassNode> APPLIED = new ConcurrentHashMap<>();
 
     private static volatile List<Hook> missingAtStartup = List.of();
+    private static volatile List<String> notShown = List.of();
 
     private HookCheck() {
     }
@@ -141,12 +163,21 @@ public final class HookCheck {
     /** Loads the hooked classes, which applies their mixins, then writes one warning for each hook that is missing. */
     public static void reportMissing(Predicate<String> isModLoaded) {
         List<Hook> found = new ArrayList<>();
+        List<String> lost = new ArrayList<>();
         for (HookedClass hooked : ALL) {
             if (hooked.mod() != null && !isModLoaded.test(hooked.mod())) {
                 continue;
             }
+            if (hooked.isDisplay() && !FMLEnvironment.getDist().isClient()) {
+                continue;
+            }
             load(hooked.target());
             for (Hook hook : missing(hooked, APPLIED.remove(hooked.mixin()))) {
+                if (hook.display()) {
+                    LOGGER.info("Not shown with this version of the mod: {}", hook.lock());
+                    lost.add(hook.lock());
+                    continue;
+                }
                 LOGGER.warn(
                         "Lock not enforced: {}. {}.{} found no place in {}, which another mod probably changes",
                         hook.lock(), hooked.mixin(), hook.handler(), hooked.target());
@@ -154,6 +185,12 @@ public final class HookCheck {
             }
         }
         missingAtStartup = List.copyOf(found);
+        notShown = List.copyOf(lost);
+    }
+
+    /** What {@link #reportMissing} found no place for among the hooks that only show something. No lock depends on it. */
+    public static List<String> notShown() {
+        return notShown;
     }
 
     /** Whether every hook of these mixins has its place in the game, once {@link #reportMissing} has looked. */

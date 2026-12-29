@@ -26,8 +26,30 @@ final class RuntimeSources {
     /** What each source last gave. The key is the source. */
     private final Map<Object, RuntimeStages> known = new LinkedHashMap<>();
     private final Map<StageSource, Integer> revisions = new HashMap<>();
-    /** What could not be read, by source: the whole of it, or some of its stages. One line each. */
-    private final Map<Object, List<String>> unreadable = new LinkedHashMap<>();
+    /** What could not be read, by source: the whole of it, or some of its stages. */
+    private final Map<Object, List<Unreadable>> unreadable = new LinkedHashMap<>();
+    /** What the world remembers of the scripts, {@code null} while there is no world. */
+    private final Supplier<KnownStages> world;
+    @Nullable
+    private BrokenScripts brokenScripts;
+
+    /** @param open whether no earlier definition took its place, so that what it locks is open */
+    private record Unreadable(String line, boolean open) {
+    }
+
+    /**
+     * Scripts of the last load that failed.
+     *
+     * @param errors one line each
+     * @param kept   the stages that no script defines now and that have their last definition
+     * @param open   whether the world has never seen the scripts work: stages can be missing, and nobody knows which
+     */
+    record BrokenScripts(List<String> errors, List<ResourceLocation> kept, boolean open) {
+    }
+
+    RuntimeSources(Supplier<KnownStages> world) {
+        this.world = world;
+    }
 
     /** Every stage of every source when one of them changed since the last call, else {@code null}. Runs on each tick. */
     @Nullable
@@ -79,23 +101,40 @@ final class RuntimeSources {
 
     /** For the operators. The log has the same lines, with where each error comes from. */
     List<String> unreadable() {
-        return unreadable.values().stream().flatMap(List::stream).toList();
+        return unreadable.values().stream().flatMap(List::stream).map(Unreadable::line).toList();
+    }
+
+    /** Those of {@link #unreadable} that open locks. */
+    List<String> unreadableAndOpen() {
+        return unreadable.values().stream().flatMap(List::stream).filter(Unreadable::open).map(Unreadable::line).toList();
+    }
+
+    @Nullable
+    BrokenScripts brokenScripts() {
+        return brokenScripts;
     }
 
     private void accept(Object source, RuntimeStages now) {
         RuntimeStages before = known.get(source);
+        KnownStages remembered = now.scripts() == null ? null : world.get();
         List<StageDefinition> definitions = new ArrayList<>(now.definitions());
-        List<String> lines = new ArrayList<>();
+        List<Unreadable> lines = new ArrayList<>();
         now.unreadable().forEach((id, error) -> {
             StageDefinition last = before == null ? null : before.definitions().stream()
                     .filter(stage -> stage.id().equals(id)).findFirst().orElse(null);
+            if (last == null && remembered != null) {
+                last = remembered.script(id).orElse(null);
+            }
             if (last != null) {
                 definitions.add(last);
             }
             String line = id + (last != null ? " (keeps the definition it had): " : " (what it locks is open): ") + error;
             logOnce(source, line, error);
-            lines.add(line);
+            lines.add(new Unreadable(line, last == null));
         });
+        if (now.scripts() != null) {
+            keepMissing(now, remembered, definitions);
+        }
         known.put(source, new RuntimeStages(definitions, now.problems()));
         if (lines.isEmpty()) {
             unreadable.remove(source);
@@ -104,14 +143,46 @@ final class RuntimeSources {
         }
     }
 
+    /**
+     * A script that fails defines nothing after its error, and nothing at all with a typo in it. Its stages have the
+     * definitions that they last had in this world, like those of a broken file.
+     */
+    private void keepMissing(
+            RuntimeStages now, @Nullable KnownStages remembered, List<StageDefinition> definitions) {
+        List<String> errors = now.scripts().errors();
+        List<ResourceLocation> kept = new ArrayList<>();
+        if (remembered != null) {
+            if (!errors.isEmpty()) {
+                remembered.scriptIds().stream()
+                        .filter(id -> !now.scripts().files().containsKey(id) && !now.unreadable().containsKey(id))
+                        .sorted()
+                        .forEach(id -> remembered.script(id).ifPresent(last -> {
+                            definitions.add(last);
+                            kept.add(id);
+                        }));
+            }
+            remembered.replaceScripts(now.scripts().files(), now.unreadable().keySet(), !errors.isEmpty());
+        }
+        BrokenScripts broken = errors.isEmpty() ? null
+                : new BrokenScripts(errors, List.copyOf(kept), remembered == null || !remembered.scriptsKnown());
+        if (broken != null && !broken.equals(brokenScripts)) {
+            Chapters.LOGGER.error("KubeJS server scripts failed to load. {}:\n- {}", broken.open()
+                    ? "This world has never seen them work, so stages may be missing, and WHAT THEY LOCK IS OPEN"
+                    : kept.isEmpty() ? "No stage that this world knew is missing"
+                    : "These stages keep their previous definition: " + kept, String.join("\n- ", errors));
+        }
+        brokenScripts = broken;
+    }
+
     private void refuse(Object source, String name, Throwable error) {
-        String line = "all stages of " + name + " (they stay as they were): " + error;
+        boolean open = !known.containsKey(source);
+        String line = "all stages of " + name + (open ? " (what they lock is open): " : " (they stay as they were): ") + error;
         logOnce(source, line, error);
-        unreadable.put(source, List.of(line));
+        unreadable.put(source, List.of(new Unreadable(line, open)));
     }
 
     private void logOnce(Object source, String line, Throwable error) {
-        if (!unreadable.getOrDefault(source, List.of()).contains(line)) {
+        if (unreadable.getOrDefault(source, List.of()).stream().noneMatch(told -> told.line().equals(line))) {
             Chapters.LOGGER.error("Could not read {}", line, error);
         }
     }
@@ -138,6 +209,6 @@ final class RuntimeSources {
                 unreadable.put(id, e);
             }
         });
-        return new RuntimeStages(definitions, problems, unreadable);
+        return new RuntimeStages(definitions, problems, unreadable, null);
     }
 }

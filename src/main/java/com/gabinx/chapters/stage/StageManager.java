@@ -1,6 +1,7 @@
 package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.logic.LockTotals;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageContentCheck;
 import com.gabinx.chapters.logic.StageDefinition;
@@ -45,7 +46,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     private static final Gson GSON = new GsonBuilder().create();
 
     private final StageBook book = new StageBook(RegistryContentCatalog.INSTANCE);
-    private final RuntimeSources runtimeSources = new RuntimeSources();
+    private final RuntimeSources runtimeSources = new RuntimeSources(StageManager::knownStages);
     /** Read from the datapacks, waiting for the game to bind the tags of the same load. */
     @Nullable
     private Loaded pending;
@@ -64,12 +65,21 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
      * Stages from scripts and other mods, with the mistakes found while reading them.
      *
      * @param unreadable stages that are defined and could not be read at all, with the reason
+     * @param scripts    how the scripts loaded, {@code null} when the stages come from another mod
      */
     public record RuntimeStages(
-            Collection<StageDefinition> definitions, StageProblems problems, Map<ResourceLocation, Throwable> unreadable) {
+            Collection<StageDefinition> definitions, StageProblems problems, Map<ResourceLocation, Throwable> unreadable,
+            @Nullable ScriptLoad scripts) {
         RuntimeStages(Collection<StageDefinition> definitions, StageProblems problems) {
-            this(definitions, problems, Map.of());
+            this(definitions, problems, Map.of(), null);
         }
+    }
+
+    /**
+     * @param files  each stage that was read, as what its file would hold: the world remembers it for the next start
+     * @param errors why scripts failed to load. The stages that are missing then have their last definition
+     */
+    public record ScriptLoad(Map<ResourceLocation, JsonObject> files, List<String> errors) {
     }
 
     /** Files that are valid JSON, and for each of the others the reason why it is not. */
@@ -116,6 +126,44 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         return runtimeSources.unreadable();
     }
 
+    /** Those of {@link #unreadableStages} without an earlier definition, so that what they lock is open. */
+    public List<String> unreadableAndOpenStages() {
+        return runtimeSources.unreadableAndOpen();
+    }
+
+    /** Why the scripts of the last load failed, one line each. Empty when they all worked. */
+    public List<String> scriptErrors() {
+        RuntimeSources.BrokenScripts broken = runtimeSources.brokenScripts();
+        return broken == null ? List.of() : broken.errors();
+    }
+
+    /** The stages that no script defines while one fails, and that have their last definition. */
+    public List<ResourceLocation> keptScriptStages() {
+        RuntimeSources.BrokenScripts broken = runtimeSources.brokenScripts();
+        return broken == null ? List.of() : broken.kept();
+    }
+
+    /** Whether scripts fail in a world that has never seen them work, so that nobody knows which stages are missing. */
+    public boolean mayMissScriptStages() {
+        RuntimeSources.BrokenScripts broken = runtimeSources.brokenScripts();
+        return broken != null && broken.open();
+    }
+
+    /** A script has taken this stage away itself: it does not come back while a script fails. */
+    public void forgetScriptStage(ResourceLocation id) {
+        KnownStages world = knownStages();
+        if (world != null) {
+            world.forgetScript(id);
+        }
+    }
+
+    @Nullable
+    private static KnownStages knownStages() {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        // The levels are made after the first load of the scripts.
+        return server == null || server.overworld() == null ? null : KnownStages.get(server);
+    }
+
     /** Mistakes in the files and scripts that did load. The log lists them. */
     public int problemCount() {
         return datapackProblems + scriptProblems + ruleProblems;
@@ -155,7 +203,6 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
             }
         });
         pending = new Loaded(next, problems, read, broken);
-        Chapters.LOGGER.info("Loaded {} datapack stage definitions", next.size());
     }
 
     /**
@@ -227,7 +274,6 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         Extensions.effects().broadcastLocks();
         if (ServerLifecycleHooks.getCurrentServer() != null) {
             scriptProblems = report(runtime, problems);
-            checkRules();
         }
     }
 
@@ -267,6 +313,8 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         unchecked = null;
         if (loaded != null) {
             datapackProblems = report(loaded.definitions().values(), loaded.problems());
+            Chapters.LOGGER.info("Loaded {} datapack stage definitions and {} from scripts and mods. {}",
+                    loaded.definitions().size(), book.runtimeCount(), LockTotals.of(book.index()));
         }
     }
 
@@ -286,18 +334,20 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         StageProblems problems = new StageProblems();
         StageRuleCheck.check(book.allDefinitions(), problems);
         StageRuleCheck.checkReplaced(book, problems);
+        StageRuleCheck.checkFlags(book, problems);
         ruleProblems = log(problems);
     }
 
     /**
      * Takes the stages of scripts and other mods together, once a tick, so that a script can define many without a new
-     * index for each. One field to look at for each source. {@code ServerEvents.loaded} of KubeJS has run before the
-     * first tick ends, so the rules are checked after it.
+     * index for each. One field to look at for each source. The first time it is in {@link #onServerStarted}, and the
+     * rules are checked after the first tick, for what mods define while the server starts.
      */
     public void onServerTick(ServerTickEvent.Post event) {
         RuntimeStages changed = runtimeSources.takeChanges();
         if (changed != null) {
             setRuntimeDefinitions(changed.definitions(), changed.problems());
+            rulesUnchecked = true;
         }
         if (rulesUnchecked) {
             checkRules();
@@ -314,7 +364,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     /**
      * The first datapack load runs before the server exists, so dimension tags, recipe types and item components
      * resolve to nothing then. Rebuild once the server runs so those entries lock from the first login, not only after
-     * /reload.
+     * /reload. The scripts have run by now, {@code ServerEvents.loaded} of KubeJS too.
      */
     public void onServerStarted(ServerStartedEvent event) {
         if (unchecked != null) {
@@ -324,7 +374,10 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
                 book.updateDatapack(known);
             }
         }
-        if (book.needsRunningServer()) {
+        RuntimeStages scripted = runtimeSources.takeChanges();
+        if (scripted != null && !scripted.definitions().isEmpty()) {
+            setRuntimeDefinitions(scripted.definitions(), scripted.problems());
+        } else if (book.needsRunningServer()) {
             book.rebuild();
             Chapters.LOGGER.info("Rebuilt stage indices now that the server runs");
         }

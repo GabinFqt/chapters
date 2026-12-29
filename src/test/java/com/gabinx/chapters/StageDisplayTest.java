@@ -3,6 +3,7 @@ package com.gabinx.chapters;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.RestrictionFlags;
+import com.gabinx.chapters.logic.ScriptStage;
 import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageDisplay;
 import com.gabinx.chapters.logic.StageJsonCheck;
@@ -18,6 +19,7 @@ import static com.gabinx.chapters.TutorialFixtures.id;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /** {@code name} and {@code hidden} of a stage file, and the second name of {@code hideInViewers}. */
 class StageDisplayTest {
@@ -52,8 +54,8 @@ class StageDisplayTest {
     @Test
     void aScriptMixesThemWithTheFlags() {
         JsonObject options = json("{'name': 'Iron Age', 'hidden': true, 'preventUse': false}");
-        assertEquals("Iron Age", StageDisplay.takeFrom(options).name().getString());
-        assertEquals(json("{'preventUse': false}"), options);
+        assertEquals(json("{'name': 'Iron Age', 'hidden': true, 'restrictions': {'preventUse': false}}"),
+                ScriptStage.toFile(List.of(), options, problem -> fail(problem)));
     }
 
     @Test

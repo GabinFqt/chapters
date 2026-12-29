@@ -31,7 +31,7 @@ One wiki serves both lines of Chapters. This page is the list of what differs. T
 | `partyKeepsBroughtStages` | Yes | Not yet |
 | [Structures](Limits#structures) (`structure:`, `structures`) | Yes | Not yet |
 | `mod:@create`, `mods`, `lootReplacement`, `preventTrade`, `preventEnter`, the [Inscriber of AE2](Limits#the-inscriber-of-ae2) | Yes | Not yet |
-| [Recipe slots](Limits#jei) that show the unlocked items, `recipeSlotsShowUnlocked` | Yes | Not yet |
+| [Recipe slots](Limits#jei) that show the unlocked items, `recipeSlotsShowUnlocked` | Yes | Yes, in JEI and REI |
 | `preventSpawn` on spawners and trial spawners | Yes | Not yet. Natural spawns only |
 | Crafting terminals of Applied Energistics 2 | Yes | Yes |
 | Curios slots, pickup upgrade of Sophisticated Backpacks | Yes | Yes |

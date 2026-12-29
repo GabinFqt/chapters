@@ -9,7 +9,7 @@ This file holds what goes on the Modrinth and CurseForge pages: the [name and su
 The word "stages" must be in the name: it is what pack authors type in the search box.
 
 - **Name (both sites):** Chapters: Game Stages for NeoForge
-- **Summary (both sites, 203 characters):** Game stages for modpack progression. Lock items, recipes, fluids and dimensions behind stages until a quest unlocks them. Works with KubeJS, FTB Quests, FTB Teams, JEI and EMI. Minecraft 1.21.1 and 26.1.
+- **Summary (both sites, 224 characters):** Game stages for modpack progression. Lock items, recipes, blocks, machines, mobs and dimensions behind stages until a quest unlocks them. Works with KubeJS, FTB Quests, FTB Teams, JEI, EMI and REI. Minecraft 1.21.1 and 26.1.
 
 The slug stays `chapters` on both sites, so every existing link keeps working.
 
@@ -17,29 +17,36 @@ The slug stays `chapters` on both sites, so every existing link keeps working.
 
 ## Modrinth
 
-**Game stages for Minecraft 1.21.1 and 26.1 on NeoForge.** Chapters locks items, recipes, fluids, and dimensions behind **stages**, and unlocks them when a quest, a command, or a script grants the stage. It is the progression gating that GameStages and ItemStages gave to older versions, in one mod.
+**Game stages for Minecraft 1.21.1 and 26.1 on NeoForge.** Chapters locks items, recipes, blocks, machines, mobs, structures, fluids, and dimensions behind **stages**, and unlocks them when a quest, a command, or a script grants the stage. It is the progression gating that GameStages and ItemStages gave to older versions, in one mod.
 
 **Guide, examples, and troubleshooting: [GitHub Wiki](https://github.com/GabinFqt/chapters/wiki)**
 
 ### Why this one
 
-- **One jar, no addon.** FTB Quests stage rewards and tasks, FTB Teams, KubeJS, JEI, and EMI work as soon as they are installed. All are optional.
+- **One jar, no addon.** FTB Quests stage rewards and tasks, FTB Teams, KubeJS, JEI, EMI, REI and Jade work as soon as they are installed. All are optional.
+- **Machines are closed too.** A furnace, a Crafter, a Mekanism or Create machine, and most machines of other mods refuse a locked recipe for the player who placed them. Automation cannot craft ahead of its owner.
 - **Teams own their stages.** With FTB Teams, a stage belongs to the party: a player who joins later has it too.
-- **Built for large packs.** A lock check is one lookup, whatever the number of locked items. Locking 20 000 items costs the server the same as locking 20.
-- **Tested on a real server and a real client** at every change: 99 game tests, plus JEI and EMI runs.
+- **It explains itself.** A refusal names the stage that is missing. `/chapters why` tells an author why something is locked, and `/chapters problems` lists every broken file and every lock that is off.
+- **Built for large packs.** A lock check is one lookup, whatever the number of locked items. Each push is timed with 20 000 locked items in JEI, EMI and REI, and the build fails past a limit.
+- **Tested on a real server and a real client** at every change: more than 200 game tests, with Mekanism, Create, AE2, Curios, Accessories and others installed, on their newest and their oldest supported versions.
 - **Minecraft 26.1** is supported today, next to 1.21.1.
 - **Open source, MIT.**
 
 ### What you can lock
 
-- **Items.** Hidden in JEI and EMI. No pickup, no use, no wearing, no crafting. Dropped from the inventory, and cannot be taken out of a chest.
-- **Recipes.** One recipe id, on the crafting grid, the smithing table, the stonecutter, furnaces, and the Crafter. The output item stays free unless you also lock the item.
-- **Fluids.** The player cannot place them or move them with buckets, cauldrons, and tanks.
+- **Items.** Hidden in JEI, EMI and REI. No pickup, no use, no wearing, no crafting. Thrown out of the inventory, of carried shulker boxes and backpacks, and of Curios and Accessories slots. One potion or one enchanted book can be locked alone.
+- **Recipes.** One recipe id, every recipe of a mod, or a whole recipe type, on the crafting grid, the stations, furnaces, the Crafter and machines. The output item stays free unless you also lock the item.
+- **Blocks.** No placing, breaking or clicking.
+- **Screens.** The screen of a machine does not open, whatever mod it comes from.
+- **Mobs.** No hurting, no right click, and no spawning near a player who lacks the stage.
+- **Structures.** Nothing inside is broken, placed, clicked or opened. Players can still walk in.
+- **Loot.** On request, a locked item leaves chests, mob drops, fishing and ores.
+- **Fluids.** The player cannot place them or move them with buckets, bottles, cauldrons and tanks.
 - **Dimensions.** Travel is cancelled (portals, `/tp`). Players already inside are sent back to the Overworld.
-- **A whole mod.** `@create` locks every item and fluid of that mod in one line.
+- **A whole mod.** `@create` locks every item and fluid of that mod in one line, and `!create:wrench` leaves one out.
 - **Mekanism chemicals**, on Minecraft 1.21.
 
-A furnace or a Crafter follows the stages of the player who placed it, or of that player's team, so automation cannot craft ahead of its owner.
+Stages can come in order (`requires`), and one entry can ask for several stages at once.
 
 Every lock can be softened with a flag: keep an item visible in JEI, let the player hold it but not use it, and so on. See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags).
 
@@ -71,20 +78,22 @@ Scripts can also react to a stage (`ChaptersEvents.stageAdded`) and ask what is 
 
 Chapters says what it does not stop. The full list is on the [Limits](https://github.com/GabinFqt/chapters/wiki/Limits) page.
 
-- Machines from other mods can still craft a locked recipe. Lock the item as well when they must stay closed.
+- A few machines keep their own recipe lists and can still craft a locked recipe. Chapters names them in the log and in `/chapters problems`. Lock the item as well, or the screen of the machine.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
-- Blocks, mobs, structures, and loot are not locked.
+- A locked structure can be entered, and ores are not disguised.
 
 ### Commands
 
-`/chapters add`, `remove`, `list`, `check`, `reload`. `add` and `remove` accept several players, such as `@a`.
+`/chapters add`, `remove`, `list`, `info`, `check`, `why`, `problems`, `reload`. `add` and `remove` accept several players, such as `@a`, and players who are away.
+
+`/chapters stage` builds a stage in the game, from the item in your hand or the block you look at. `/chapters import` translates the stages of Stagelock, History Stages and ProgressiveStages. See [Stages in game](https://github.com/GabinFqt/chapters/wiki/Stages-in-game) and [Coming from other stage mods](https://github.com/GabinFqt/chapters/wiki/Coming-from-other-stage-mods).
 
 ### Versions
 
 | Minecraft | Jar | Differences |
 | --- | --- | --- |
 | **1.21.1** (NeoForge 21.1, Java 21) | Chapters **1.x** | Everything above |
-| **26.1** (NeoForge 26.1, Java 25) | Chapters **2.x** | No Mekanism chemicals, no EMI |
+| **26.1** (NeoForge 26.1, Java 25) | Chapters **2.x** | Listed on the wiki page [Minecraft versions](https://github.com/GabinFqt/chapters/wiki/Minecraft-versions) |
 
 The client and the server need the same version of Chapters.
 
@@ -100,29 +109,36 @@ The client and the server need the same version of Chapters.
 
 Copy from the next line through the end of this section.
 
-**Game stages for Minecraft 1.21.1 and 26.1 on NeoForge.** Chapters locks items, recipes, fluids, and dimensions behind **stages**, and unlocks them when a quest, a command, or a script grants the stage. It is the progression gating that GameStages and ItemStages gave to older versions, in one mod.
+**Game stages for Minecraft 1.21.1 and 26.1 on NeoForge.** Chapters locks items, recipes, blocks, machines, mobs, structures, fluids, and dimensions behind **stages**, and unlocks them when a quest, a command, or a script grants the stage. It is the progression gating that GameStages and ItemStages gave to older versions, in one mod.
 
 **Guide, examples, and troubleshooting:** https://github.com/GabinFqt/chapters/wiki
 
 ## Why this one
 
-- **One jar, no addon.** FTB Quests stage rewards and tasks, FTB Teams, KubeJS, JEI, and EMI work as soon as they are installed. All are optional.
+- **One jar, no addon.** FTB Quests stage rewards and tasks, FTB Teams, KubeJS, JEI, EMI, REI and Jade work as soon as they are installed. All are optional.
+- **Machines are closed too.** A furnace, a Crafter, a Mekanism or Create machine, and most machines of other mods refuse a locked recipe for the player who placed them. Automation cannot craft ahead of its owner.
 - **Teams own their stages.** With FTB Teams, a stage belongs to the party: a player who joins later has it too.
-- **Built for large packs.** A lock check is one lookup, whatever the number of locked items. Locking 20 000 items costs the server the same as locking 20.
-- **Tested on a real server and a real client** at every change: 99 game tests, plus JEI and EMI runs.
+- **It explains itself.** A refusal names the stage that is missing. /chapters why tells an author why something is locked, and /chapters problems lists every broken file and every lock that is off.
+- **Built for large packs.** A lock check is one lookup, whatever the number of locked items. Each push is timed with 20 000 locked items in JEI, EMI and REI, and the build fails past a limit.
+- **Tested on a real server and a real client** at every change: more than 200 game tests, with Mekanism, Create, AE2, Curios, Accessories and others installed, on their newest and their oldest supported versions.
 - **Minecraft 26.1** is supported today, next to 1.21.1.
 - **Open source, MIT.**
 
 ## What you can lock
 
-- **Items.** Hidden in JEI and EMI. No pickup, no use, no wearing, no crafting. Dropped from the inventory, and cannot be taken out of a chest.
-- **Recipes.** One recipe id, on the crafting grid, the smithing table, the stonecutter, furnaces, and the Crafter. The output item stays free unless you also lock the item.
-- **Fluids.** The player cannot place them or move them with buckets, cauldrons, and tanks.
+- **Items.** Hidden in JEI, EMI and REI. No pickup, no use, no wearing, no crafting. Thrown out of the inventory, of carried shulker boxes and backpacks, and of Curios and Accessories slots. One potion or one enchanted book can be locked alone.
+- **Recipes.** One recipe id, every recipe of a mod, or a whole recipe type, on the crafting grid, the stations, furnaces, the Crafter and machines. The output item stays free unless you also lock the item.
+- **Blocks.** No placing, breaking or clicking.
+- **Screens.** The screen of a machine does not open, whatever mod it comes from.
+- **Mobs.** No hurting, no right click, and no spawning near a player who lacks the stage.
+- **Structures.** Nothing inside is broken, placed, clicked or opened. Players can still walk in.
+- **Loot.** On request, a locked item leaves chests, mob drops, fishing and ores.
+- **Fluids.** The player cannot place them or move them with buckets, bottles, cauldrons and tanks.
 - **Dimensions.** Travel is cancelled (portals, /tp). Players already inside are sent back to the Overworld.
-- **A whole mod.** @create locks every item and fluid of that mod in one line.
+- **A whole mod.** @create locks every item and fluid of that mod in one line, and !create:wrench leaves one out.
 - **Mekanism chemicals,** on Minecraft 1.21.
 
-A furnace or a Crafter follows the stages of the player who placed it, or of that player's team, so automation cannot craft ahead of its owner.
+Stages can come in order (requires), and one entry can ask for several stages at once.
 
 Every lock can be softened with a flag: keep an item visible in JEI, let the player hold it but not use it, and so on. The wiki page Restriction flags shows how.
 
@@ -146,18 +162,20 @@ Scripts can also react to a stage (ChaptersEvents.stageAdded) and ask what is lo
 
 Chapters says what it does not stop. The full list is on the wiki page Limits.
 
-- Machines from other mods can still craft a locked recipe. Lock the item as well when they must stay closed.
+- A few machines keep their own recipe lists and can still craft a locked recipe. Chapters names them in the log and in /chapters problems. Lock the item as well, or the screen of the machine.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
-- Blocks, mobs, structures, and loot are not locked.
+- A locked structure can be entered, and ores are not disguised.
 
 ## Commands
 
-/chapters add, remove, list, check, reload. Add and remove accept several players, such as @a.
+/chapters add, remove, list, info, check, why, problems, reload. add and remove accept several players, such as @a, and players who are away.
+
+/chapters stage builds a stage in the game, from the item in your hand or the block you look at. /chapters import translates the stages of Stagelock, History Stages and ProgressiveStages. Both are on the wiki, on the pages Stages in game and Coming from other stage mods.
 
 ## Versions
 
 - **Minecraft 1.21.1** (NeoForge 21.1, Java 21): Chapters **1.x**, everything above
-- **Minecraft 26.1** (NeoForge 26.1, Java 25): Chapters **2.x**, without Mekanism chemicals and without EMI
+- **Minecraft 26.1** (NeoForge 26.1, Java 25): Chapters **2.x**. The wiki page Minecraft versions lists what differs
 
 The client and the server need the same version of Chapters.
 
@@ -177,7 +195,7 @@ The client and the server need the same version of Chapters.
 | Issues link | https://github.com/GabinFqt/chapters/issues (set) | https://github.com/GabinFqt/chapters/issues (missing today) |
 | Source link | https://github.com/GabinFqt/chapters (set) | https://github.com/GabinFqt/chapters (set) |
 | Wiki link | https://github.com/GabinFqt/chapters/wiki (set) | https://github.com/GabinFqt/chapters/wiki (set) |
-| Optional dependencies | KubeJS, JEI, EMI, FTB Quests, FTB Teams, Mekanism | Same |
+| Optional dependencies | KubeJS, JEI, EMI, REI, Jade, FTB Quests, FTB Teams, Mekanism, Create, Applied Energistics 2, Curios, Accessories, Sophisticated Backpacks | Same |
 | Gallery | Three pictures, listed below | Same |
 
 Gallery, in this order:

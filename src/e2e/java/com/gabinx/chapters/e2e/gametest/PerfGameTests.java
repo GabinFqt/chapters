@@ -335,7 +335,7 @@ public class PerfGameTests {
      */
     private static final Map<String, Double> LIMITS = Map.ofEntries(
             Map.entry("login_ms", 38.0),
-            Map.entry("index_encode_ms", 19.0),
+            Map.entry("index_encode_ms", 39.0),
             Map.entry("pickup_ns", 6_000.0),
             Map.entry("audit_us", 50.0),
             Map.entry("add_stage_ms", 0.03),

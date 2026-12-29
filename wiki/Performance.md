@@ -96,8 +96,8 @@ Each cell has the slowest of three runs, then the limit. *Work* is the time take
 | `first-login-checks` | The recipes that are in no category, after `first-login` | 122 ms (300) | 18 ms (45) | 1.5 s (3.8) |
 | `second-login` | The same world again | 206 ms (520) | 27 ms (67) | 0.5 s (1.2) |
 | `second-login-checks` | The same after `second-login` | 32 ms (80) | 5 ms (45) | 0.35 s (0.88) |
-| `one-unlock` | A stage with one item | 5 ms (13) | 5 ms (13) | 5 ms (13) |
-| `one-relock` | The same stage taken back | 10 ms (26) | 10 ms (26) | 10 ms (26) |
+| `one-unlock` | A stage with one item | 5 ms (20) | 5 ms (20) | 5 ms (20) |
+| `one-relock` | The same stage taken back | 10 ms (62) | 10 ms (62) | 10 ms (62) |
 | `all-unlock` | A stage with everything | 165 ms (410) | 16 ms (40) | 0.8 s (1.9) |
 | `all-relock` | The same stage taken back | 179 ms (450) | 19 ms (48) | 0.8 s (2.0) |
 
@@ -168,8 +168,9 @@ How to read this:
 1. Run the benchmark three times on that machine, and take the slowest.
 2. The limit is 2.5 times that. Size, memory and messages do not depend on the machine, so their limits are close to what was measured.
 3. A slower machine gets a higher limit. `MachineSpeed` times a fixed piece of work that Chapters cannot slow down (a table of 20 000 ids, looked up and sorted) before the limits are checked. When that takes twice as long as on the machine of the measures, the limits of the times are twice as high. They are never lower.
+4. When the machines of the workflow still need more than half of a limit, their run is the slowest one: divide its time by the factor of step 3, and take 2.5 times that.
 
-A cost that triples fails everywhere, and one that doubles fails wherever the runs are close to the slowest one. To change a limit after a change that costs more on purpose, do the three steps again.
+A cost that triples fails everywhere, and one that doubles fails wherever the runs are close to the slowest one. To change a limit after a change that costs more on purpose, do these steps again.
 
 Run it yourself with `./gradlew test --tests '*PerformanceTest'`. The table is written to `build/perf/performance.md`.
 

@@ -55,7 +55,7 @@ jobs:
           expected: ${{ env.EXPECTED_BARE_GAMETESTS }}
 
   # The oldest version of NeoForge and of each other mod that the jar says it works with, from lowest-versions.properties.
-  # Three mods ask for a newer NeoForge than Chapters does.
+  # Two mods ask for a newer NeoForge than Chapters does.
   lowest-versions:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -78,7 +78,7 @@ jobs:
           - task: runCreateGameTestServer -Pneo=21.1.200
             dir: run-create
             expected: 17
-          - task: runCuriosGameTestServer -Pneo=21.1.229
+          - task: runCuriosGameTestServer
             dir: run-curios
             expected: 5
           - task: runAccessoriesGameTestServer

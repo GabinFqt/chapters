@@ -116,6 +116,7 @@
   "commands.chapters.problems.unenforced": "Recipe types whose machines still make locked recipes: %s",
   "commands.chapters.problems.refused": "Stages that a command gave to players who were away, refused at their login: %s",
   "commands.chapters.problems.grants": "Stages that are given or asked for, and that nobody defined: %s",
+  "commands.chapters.problems.open": "Not a problem, but open with the options of chapters-common.toml:",
   "commands.chapters.problems.more": "Lines not shown here: %s. The copied report has them.",
   "commands.chapters.edit.created": "Writing the stage %s. /chapters stage add puts something in it, and /chapters stage save locks it.",
   "commands.chapters.edit.copied": "Writing a copy of the stage %s. Once saved, it wins over the file it comes from.",

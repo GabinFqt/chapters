@@ -7,6 +7,7 @@ import com.gabinx.chapters.compat.kubejs.bindings.ChaptersEventsBinding;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
+import com.gabinx.chapters.logic.UnknownOwner;
 import com.gabinx.chapters.loot.HasStageCondition;
 import com.gabinx.chapters.message.ClientboundStageNamesPayload;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -203,6 +204,25 @@ public class MessageGameTests {
         helper.assertTrue(problems.result == before + 1, "one more problem, said " + problems.lines);
         helper.assertTrue(problems.lines.stream().anyMatch(line -> line.contains("'minecraft:e2e_planks'")
                 && line.contains("FTB Quests") && line.contains("Did you mean 'chapters:e2e_planks'?")), "said " + problems.lines);
+        helper.succeed();
+    }
+
+    /** Named once, with what closes it, and never counted. Own batch: it changes an option of the server. */
+    @GameTest(template = "empty", batch = "chaptersopenchoices", timeoutTicks = 40)
+    public static void problems_nameWhatTheOptionsLeaveOpen(GameTestHelper helper) throws CommandSyntaxException {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        Answer open = asOperator(player, "chapters problems");
+        helper.assertTrue(open.lines.stream().filter(line -> line.contains("machinesWithoutOwner")).count() == 1
+                && open.lines.stream().filter(line -> line.contains("strictLoading = true")).count() == 1, "said " + open.lines);
+        ChaptersConfig.MACHINES_WITHOUT_OWNER.set(UnknownOwner.NEAREST_PLAYER);
+        try {
+            Answer closed = asOperator(player, "chapters problems");
+            helper.assertTrue(closed.lines.stream().noneMatch(line -> line.contains("machinesWithoutOwner")), "said " + closed.lines);
+            helper.assertTrue(closed.result == open.result, "a choice is no problem");
+        } finally {
+            ChaptersConfig.MACHINES_WITHOUT_OWNER.set(UnknownOwner.ALLOW);
+        }
         helper.succeed();
     }
 

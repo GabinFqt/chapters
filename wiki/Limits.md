@@ -2,6 +2,23 @@
 
 What Chapters actually stops, and what it leaves alone, on Minecraft 1.21. What is different on 26: [[Minecraft-versions]]. Flag names are documented in [[Restriction-flags]].
 
+## What is open unless you close it
+
+Chapters leaves these open by default, because closing them can stop a machine or a server that the pack meant to run. Each has an option. `/chapters problems` ends with those that are open on your server.
+
+| Open by default | What closes it |
+| --- | --- |
+| A machine that nobody is known to have placed crafts everything: from a schematic, a command, or older than Chapters in the world. See [below](#machines-without-a-known-owner) | `machinesWithoutOwner = "NEAREST_PLAYER"` |
+| The server starts when a stage file or a script is broken, or when another mod keeps a lock from working. What they lock can then be open. Operators are told at login | `strictLoading = true` |
+| A machine also makes what the last player who used it with another stage may make. See [the rule](#whose-stages-count-for-a-machine) | `machinesWorkForLastUser = false` |
+| A locked item stays in loot. The player still cannot take it | `preventLoot: true` or a `lootReplacement`, in the entry or the stage. See [[Restriction-flags]] |
+| A player can walk into a locked structure. They still cannot touch what is inside | `preventEnter: true`, in the entry or the stage |
+| A mod in a version that Chapters does not support is left alone, and its locks are off. See [Versions of other mods](#versions-of-other-mods) | A version of the table |
+
+These are closed by default, and an option opens them: `lockMachinesByOwner`, `lockMachinesOfOtherMods`, `fakePlayersFollowOwner` and `checkCarriedContainers` when `false`, `keepPartyStagesOnLeave` and `partyKeepsBroughtStages` when `true`. `/chapters problems` names them too when they are open.
+
+The options are in `config/chapters-common.toml`. No option closes the [machines that keep their own list of recipes](#machines-that-still-craft) or [pipes](#pipes-and-automation): lock the item, the block or the screen.
+
 ## Vanilla crafting grid
 
 Chapters blocks locked recipe ids and craft-locked items on the **vanilla crafting grid** (the 2x2 inventory grid and the 3x3 table). The result stays empty and, from 1.10, a message above the hotbar says why once the grid has not changed for half a second.

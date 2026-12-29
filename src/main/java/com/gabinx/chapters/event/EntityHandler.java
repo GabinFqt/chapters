@@ -23,7 +23,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Locks on entity types: no damage from the player ({@code preventAttack}), no right click ({@code preventInteract}), no
- * spawn next to the player ({@code preventSpawn}), by the game or a spawner. An entity in no stage costs one hash lookup.
+ * spawn next to the player ({@code preventSpawn}), by the game, a spawner, a patrol or a raid. An entity in no stage costs
+ * one hash lookup.
  */
 public final class EntityHandler {
     private EntityHandler() {

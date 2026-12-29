@@ -31,6 +31,8 @@ public final class E2eStages {
 
     /** Cows and goats, with every flag. Mooshrooms are in the tag and left out. */
     public static final ResourceLocation BEASTS = id("e2e_beasts");
+    /** Pillagers, the only mob of patrols and of the first wave of a raid. */
+    public static final ResourceLocation RAIDERS = id("e2e_raiders");
     /** Echo shards, raw gold and ancient debris, with {@code preventLoot}. The loot table of the same name has a shard. */
     public static final ResourceLocation TREASURE = id("e2e_treasure");
     /** Blocks, whose items stay free. */

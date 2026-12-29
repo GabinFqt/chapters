@@ -23,6 +23,8 @@
     "MerchantContainerMixin",
     "MerchantMenuMixin",
     "NaturalSpawnerMixin",
+    "PatrolSpawnerMixin",
+    "RaidMixin",
     "RecipeCacheMixin",
     "RecipeManagerMixin",
     "ServerGamePacketListenerImplMixin",

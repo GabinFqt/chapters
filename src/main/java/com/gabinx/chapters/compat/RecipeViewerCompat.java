@@ -2,6 +2,7 @@ package com.gabinx.chapters.compat;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
+import com.gabinx.chapters.compat.rei.ChaptersReiView;
 import com.gabinx.chapters.logic.ClientRefreshCoalescer;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
@@ -26,10 +27,19 @@ public final class RecipeViewerCompat {
     }
 
     private static void applyNow() {
-        if (!ModList.get().isLoaded("jei")) {
+        boolean jei = ModList.get().isLoaded("jei");
+        boolean rei = ModList.get().isLoaded("roughlyenoughitems");
+        if (!jei && !rei) {
             return;
         }
         ClientStageView.Hidden hidden = ClientStageIndices.hidden(RegistryContentCatalog.INSTANCE);
+        if (rei) {
+            // REI draws its own list next to that of another viewer, and reads nothing from it.
+            ChaptersReiView.onLockedContentChanged(hidden);
+        }
+        if (!jei) {
+            return;
+        }
         long started = System.nanoTime();
         ChaptersJeiModPlugin.onLockedContentChanged(hidden);
         Chapters.LOGGER.debug(

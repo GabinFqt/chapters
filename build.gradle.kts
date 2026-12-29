@@ -156,6 +156,10 @@ val e2eBareSourceSet = sourceSets.create("e2ebare") {
     compileClasspath += sourceSets.main.get().output
 }
 
+// The other runs use the classpath of main, which has JEI and no REI. These two hold the mods of the REI client runs.
+val reiClientSourceSet = sourceSets.create("e2erei")
+val reiJeiClientSourceSet = sourceSets.create("e2ereijei")
+
 repositories {
     mavenCentral()
     maven("https://maven.neoforged.net/releases")
@@ -168,6 +172,17 @@ repositories {
     maven("https://maven.blamejared.com") {
         content {
             includeGroup("mezz.jei")
+        }
+    }
+    // REI, and Cloth Config which it needs to run.
+    maven("https://maven.shedaniel.me/") {
+        content {
+            includeGroupAndSubgroups("me.shedaniel")
+        }
+    }
+    maven("https://maven.architectury.dev/") {
+        content {
+            includeGroup("dev.architectury")
         }
     }
     maven("https://modmaven.dev/") {
@@ -196,6 +211,8 @@ neoForge {
     version = property("neo_version").toString()
 
     addModdingDependenciesTo(e2eBareSourceSet)
+    addModdingDependenciesTo(reiClientSourceSet)
+    addModdingDependenciesTo(reiJeiClientSourceSet)
 
     // Assigned inside mods {} (that block runs immediately) and read by the runs below.
     var chaptersMod: net.neoforged.moddevgradle.dsl.ModModel? = null
@@ -278,6 +295,18 @@ neoForge {
             logLevel.set(org.slf4j.event.Level.DEBUG)
             loadedMods.set(withE2e)
         }
+        // The harness picks its REI script when REI is loaded.
+        mapOf("clientE2eRei" to reiClientSourceSet, "clientE2eReiJei" to reiJeiClientSourceSet).forEach { (run, classpath) ->
+            create(run) {
+                client()
+                sourceSet.set(classpath)
+                gameDirectory = file(if (run == "clientE2eRei") "run-e2e-rei" else "run-e2e-rei-jei")
+                programArguments.addAll("--username", "E2E")
+                systemProperty("chapters.e2e", "true")
+                logLevel.set(org.slf4j.event.Level.DEBUG)
+                loadedMods.set(withE2e)
+            }
+        }
         // A client that joins a dedicated server over a real connection. scripts/dedicated-e2e.sh starts both. The server
         // has Chapters without the e2e mod: its locks come from the datapacks of src/e2e/dedicated.
         val dedicatedPort = "25599"
@@ -318,11 +347,12 @@ neoForge {
             logLevel.set(org.slf4j.event.Level.DEBUG)
             loadedMods.set(withPerf)
         }
-        // How long JEI takes to follow the locks of a large pack. The log level stays at INFO: JEI writes the id of each
+        // How long JEI and REI take to follow the locks of a large pack. The log level stays at INFO: JEI writes the id of each
         // item it hides to its debug log, which would be timed too.
-        create("clientLarge") {
+        fun large(run: String, directory: String, classpath: SourceSet?) = create(run) {
             client()
-            gameDirectory = file("run-client-large")
+            classpath?.let { sourceSet.set(it) }
+            gameDirectory = file(directory)
             programArguments.addAll("--username", "Large")
             jvmArgument("-Xmx4G")
             systemProperty("chapters.e2e", "true")
@@ -331,6 +361,8 @@ neoForge {
             systemProperty("chapters.e2e.perf.items", largeItems.toString())
             loadedMods.set(withLarge)
         }
+        large("clientLarge", "run-client-large", null)
+        large("clientLargeRei", "run-client-large-rei", reiClientSourceSet)
     }
 }
 
@@ -490,6 +522,14 @@ val linkKubejs by tasks.registering {
 tasks.matching { it.name == "runClient" || it.name == "runClientBob" || it.name == "runServer" }
     .configureEach { dependsOn(linkKubejs) }
 
+// Same optional mods as the other client runs, plus REI. The first run has no JEI at all.
+listOf("e2erei", "e2ereijei").forEach { name ->
+    configurations.named("${name}RuntimeOnly") { extendsFrom(configurations.runtimeOnly.get()) }
+}
+configurations.named("e2ereiRuntimeClasspath") {
+    exclude(group = "mezz.jei")
+}
+
 dependencies {
     // Explicit API jar so IDEs (Eclipse JDT / Cursor Java) put JUnit on the test classpath.
     testImplementation(platform("org.junit:junit-bom:5.14.1"))
@@ -514,6 +554,17 @@ dependencies {
     val jeiVersion = property("jei_version").toString()
     compileOnly("mezz.jei:jei-$minecraftVersion-neoforge:$jeiVersion")
     runtimeOnly("mezz.jei:jei-$minecraftVersion-neoforge:$jeiVersion")
+
+    // The api jar is enough: ChaptersReiView needs nothing else. The whole mod is on the classpath of the REI client runs.
+    val reiVersion = property("rei_version").toString()
+    compileOnly("me.shedaniel:RoughlyEnoughItems-api-neoforge:$reiVersion") { isTransitive = false }
+    val architectury = "dev.architectury:architectury-neoforge:${property("architectury_version")}"
+    compileOnly(architectury) { isTransitive = false }
+    listOf("e2ereiRuntimeOnly", "e2ereijeiRuntimeOnly").forEach { config ->
+        config(architectury)
+        config("me.shedaniel:RoughlyEnoughItems-neoforge:$reiVersion")
+        config("me.shedaniel.cloth:cloth-config-neoforge:${property("cloth_config_version")}")
+    }
 
     if (enableMekanism) {
         val mekanismVersion = property("mekanism_version").toString()
@@ -573,6 +624,7 @@ publishMods {
             minecraftVersions.add(property("minecraft_version").toString())
             // FTB mods are CurseForge-only (no Modrinth projects).
             optional { slug = "jei" }
+            optional { slug = "rei" }
             optional { slug = "kubejs" }
             optional { slug = "mekanism" }
         }
@@ -588,6 +640,7 @@ publishMods {
             client = true
             server = true
             optional { slug = "jei" }
+            optional { slug = "roughly-enough-items" }
             optional { slug = "kubejs" }
             optional { slug = "mekanism" }
             optional { slug = "ftb-library-forge" }

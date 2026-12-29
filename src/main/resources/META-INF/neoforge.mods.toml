@@ -39,6 +39,13 @@ ordering="NONE"
 side="CLIENT"
 
 [[dependencies.${mod_id}]]
+modId="roughlyenoughitems"
+type="optional"
+versionRange="[26.1.818,)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.${mod_id}]]
 modId="mekanism"
 type="optional"
 versionRange="[10.7.19,)"

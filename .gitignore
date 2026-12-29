@@ -19,6 +19,8 @@ run-bob/
 run-e2e/
 run-e2e-dedicated/
 run-e2e-dedicated-server/
+run-e2e-rei/
+run-e2e-rei-jei/
 run-gametest/
 run-bare/
 run-ae2/
@@ -26,6 +28,7 @@ run-curios/
 run-perf/
 run-client-perf/
 run-client-large/
+run-client-large-rei/
 
 # Shared KubeJS dev folder (canonical source for run/kubejs and run-bob/kubejs symlinks).
 # We track the scripts you actually edit and ignore everything KubeJS regenerates on boot.

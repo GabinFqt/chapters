@@ -102,7 +102,10 @@ public final class HookCheck {
                             "refusing a locked craft in an AE2 terminal before it takes the ingredients (its output is still taken away)"))),
             new HookedClass("BasicRecipeTransferHandlerServerMixin", "mezz.jei.common.transfer.BasicRecipeTransferHandlerServer", "jei", List.of(
                     new Hook("chapters$dropLockedBeforeTransfer",
-                            "filling a grid from JEI with a locked item (the inventory check still runs every second)"))));
+                            "filling a grid from JEI with a locked item (the inventory check still runs every second)"))),
+            new HookedClass("InputSlotCrafterMixin", "me.shedaniel.rei.impl.common.transfer.InputSlotCrafter", "roughlyenoughitems", List.of(
+                    new Hook("chapters$dropLockedBeforeReiFill",
+                            "filling a grid from REI with a locked item (the inventory check still runs every second)"))));
 
     /** Changed classes by the simple name of the mixin. MixinExtras may still work on them after the plugin is told. */
     private static final Map<String, ClassNode> APPLIED = new ConcurrentHashMap<>();

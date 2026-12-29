@@ -28,7 +28,8 @@
     "StonecutterMenuMixin",
     "TransferFluidUtilMixin",
     "compat.ae2.CraftingTermSlotMixin",
-    "compat.jei.BasicRecipeTransferHandlerServerMixin"
+    "compat.jei.BasicRecipeTransferHandlerServerMixin",
+    "compat.roughlyenoughitems.InputSlotCrafterMixin"
   ],
   "injectors": {
     "defaultRequire": 0

@@ -2,14 +2,17 @@ package com.gabinx.chapters.e2e.client;
 
 import com.gabinx.chapters.compat.ViewerWork;
 import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
+import com.gabinx.chapters.compat.rei.ChaptersReiView;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.stage.ClientStageIndices;
 import com.gabinx.chapters.stage.RegistryContentCatalog;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 
 import java.util.Locale;
+import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -31,8 +34,19 @@ import static com.gabinx.chapters.e2e.client.WorldTrips.rejoin;
 final class LargePackScript {
     private static final int TIMEOUT_TICKS = 6000;
 
-    /** What the rows need from the recipe viewer. */
-    private record Viewer(String name, Predicate<Item> visible, BooleanSupplier settled, Supplier<ViewerWork> lastWork) {
+    /**
+     * What the rows need from the one recipe viewer of the run. The others may not be installed.
+     *
+     * @param crafting      whether a crafting recipe with this output shows. Its result is read from the recipe
+     * @param smithing      the same for a smithing recipe. JEI has to build its layout to know the result
+     * @param oneCallLimit  the limit of every row, in milliseconds, for a viewer that does it all in one call whatever
+     *                      changed; 0 for JEI, which has its own for each row
+     */
+    private record Viewer(String name, Predicate<Item> visible, BooleanSupplier settled, Supplier<ViewerWork> lastWork,
+            BiPredicate<Identifier, Item> crafting, BiPredicate<Identifier, Item> smithing, int oneCallLimit) {
+        boolean isJei() {
+            return oneCallLimit == 0;
+        }
     }
 
     /** The last work of the viewer before the change that is being timed. */
@@ -41,9 +55,18 @@ final class LargePackScript {
     private LargePackScript() {
     }
 
-    static void build() {
-        Viewer viewer = new Viewer("jei", JeiProbes::itemVisible, () -> !ChaptersJeiModPlugin.hasPendingOutputs(),
-                ChaptersJeiModPlugin::lastWork);
+    private static Viewer rei() {
+        return new Viewer("rei", ReiProbes::itemVisible, ReiProbes::ready, ChaptersReiView::lastWork,
+                ReiProbes::recipeVisible, ReiProbes::recipeVisible, 500);
+    }
+
+    private static Viewer jei() {
+        return new Viewer("jei", JeiProbes::itemVisible, () -> !ChaptersJeiModPlugin.hasPendingOutputs(),
+                ChaptersJeiModPlugin::lastWork, JeiProbes::craftingRecipeVisible, JeiProbes::smithingRecipeVisible, 0);
+    }
+
+    static void build(boolean rei) {
+        Viewer viewer = rei ? rei() : jei();
         String prefix = "timing.large." + viewer.name;
         Item one = item("perf_0");
         Item other = item("perf_1");
@@ -52,10 +75,12 @@ final class LargePackScript {
                 "the viewer should follow the locks after the first login");
         step(() -> content(prefix));
         limits(viewer, prefix + ".first-login", 5_000, 12_000);
-        jeiChecks(prefix + ".first-login-checks", 800, 8_000);
+        if (viewer.isJei()) {
+            jeiChecks(prefix + ".first-login-checks", 800, 8_000);
+        }
         check(prefix + ".hidden", () -> !viewer.visible.test(one) && !viewer.visible.test(other),
                 "locked items should be hidden");
-        check(prefix + ".recipes-hidden", () -> recipesHidden(one, other), "recipes of locked items should be hidden");
+        check(prefix + ".recipes-hidden", () -> recipesHidden(viewer, one, other), "recipes of locked items should be hidden");
 
         change(viewer, prefix + ".one-unlock", "chapters add @s chapters:e2e_large_one",
                 () -> viewer.visible.test(one), 100, 100);
@@ -65,7 +90,7 @@ final class LargePackScript {
 
         change(viewer, prefix + ".all-unlock", "chapters add @s chapters:e2e_large",
                 () -> viewer.visible.test(one) && viewer.visible.test(other), 1_000, 5_000);
-        check(prefix + ".recipes-shown", () -> recipesShown(one, other), "recipes of unlocked items should be back");
+        check(prefix + ".recipes-shown", () -> recipesShown(viewer, one, other), "recipes of unlocked items should be back");
         change(viewer, prefix + ".all-relock", "chapters remove @s chapters:e2e_large",
                 () -> !viewer.visible.test(one) && !viewer.visible.test(other), 1_600, 2_000);
 
@@ -75,8 +100,10 @@ final class LargePackScript {
                 && viewer.lastWork.get() != before && !viewer.visible.test(one), TIMEOUT_TICKS,
                 "the viewer should follow the locks after the second login");
         limits(viewer, prefix + ".second-login", 4_000, 6_500);
-        jeiChecks(prefix + ".second-login-checks", 250, 2_600);
-        check(prefix + ".recipes-hidden-again", () -> recipesHidden(one, other),
+        if (viewer.isJei()) {
+            jeiChecks(prefix + ".second-login-checks", 250, 2_600);
+        }
+        check(prefix + ".recipes-hidden-again", () -> recipesHidden(viewer, one, other),
                 "recipes of locked items should be hidden after the second login");
     }
 
@@ -90,7 +117,8 @@ final class LargePackScript {
 
     /** Both times must stay under their limit, in milliseconds. */
     private static void limits(Viewer viewer, String id, int workLimit, int totalLimit) {
-        step(() -> limits(viewer.lastWork.get(), id, workLimit, totalLimit));
+        step(() -> limits(viewer.lastWork.get(), id, viewer.isJei() ? workLimit : viewer.oneCallLimit,
+                viewer.isJei() ? totalLimit : viewer.oneCallLimit));
     }
 
     /** The recipes that no JEI category lists, searched item by item after the pass. */
@@ -125,24 +153,20 @@ final class LargePackScript {
                 hidden.of(ContentKind.RECIPE).size()));
     }
 
-    private static boolean recipesHidden(Item crafted, Item smithed) {
-        return !craftVisible(crafted) && !smithVisible(smithed);
+    private static boolean recipesHidden(Viewer viewer, Item crafted, Item smithed) {
+        return !craftVisible(viewer, crafted) && !smithVisible(viewer, smithed);
     }
 
-    private static boolean recipesShown(Item crafted, Item smithed) {
-        return craftVisible(crafted) && smithVisible(smithed);
+    private static boolean recipesShown(Viewer viewer, Item crafted, Item smithed) {
+        return craftVisible(viewer, crafted) && smithVisible(viewer, smithed);
     }
 
-    /** Its result is read from the recipe. */
-    private static boolean craftVisible(Item crafted) {
-        var recipe = id("chapters_e2e", "large_craft_0");
-        return JeiProbes.craftingRecipeVisible(recipe, crafted);
+    private static boolean craftVisible(Viewer viewer, Item crafted) {
+        return viewer.crafting.test(id("chapters_e2e", "large_craft_0"), crafted);
     }
 
-    /** JEI has to build its layout to know the result. */
-    private static boolean smithVisible(Item smithed) {
-        var recipe = id("chapters_e2e", "large_smith_1");
-        return JeiProbes.smithingRecipeVisible(recipe, smithed);
+    private static boolean smithVisible(Viewer viewer, Item smithed) {
+        return viewer.smithing.test(id("chapters_e2e", "large_smith_1"), smithed);
     }
 
     private static Item item(String path) {

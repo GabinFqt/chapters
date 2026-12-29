@@ -5,6 +5,7 @@ import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -16,14 +17,17 @@ import java.util.List;
 import static com.gabinx.chapters.e2e.client.HarnessSteps.row;
 
 /**
- * Creates a fresh creative world and drives it through the script of the run: {@link JeiScript},
- * {@link PerfScript} or {@link LargePackScript}. With a server to join it runs
+ * Creates a fresh creative world and drives it through the script of the run: {@link JeiScript}, {@link ReiScript} when
+ * REI is installed, {@link PerfScript} or {@link LargePackScript}. With a server to join it runs
  * {@link DedicatedScript} instead, without a world of its own. Writes {@code e2e-report.md}. The process exits 0 only
  * when every row passes.
  */
 public final class E2eClientHarness {
     private static final String WORLD_NAME = "flags-e2e";
-    /** Times JEI on the pack of {@code generateE2eLargePack} instead of testing. */
+    /** The REI runs may have no JEI, so nothing on their way may touch {@link JeiProbes}. */
+    static final boolean REI = ModList.get().isLoaded("roughlyenoughitems");
+    private static final boolean JEI = ModList.get().isLoaded("jei");
+    /** Times the recipe viewer on the pack of {@code generateE2eLargePack} instead of testing. */
     private static final boolean LARGE = Boolean.getBoolean("chapters.e2e.large");
 
     private static int bootTicks;
@@ -105,7 +109,7 @@ public final class E2eClientHarness {
                 && minecraft.level != null
                 && minecraft.screen == null
                 && WorldTrips.viewerReady()
-                && !JeiProbes.itemVisible(Items.PRISMARINE_SHARD)) {
+                && !shardVisible()) {
             LogTap.mark();
             PerfScript.locksApplied();
             inWorld = true;
@@ -117,6 +121,10 @@ public final class E2eClientHarness {
             row("0.boot", false, "timed out waiting for a world with recipe viewer locks applied");
             finish();
         }
+    }
+
+    private static boolean shardVisible() {
+        return REI ? ReiProbes.itemVisible(Items.PRISMARINE_SHARD) : JeiProbes.itemVisible(Items.PRISMARINE_SHARD);
     }
 
     private static void submitWorld(CreateWorldScreen screen) {
@@ -167,7 +175,11 @@ public final class E2eClientHarness {
 
     private static void buildScript() {
         if (LARGE) {
-            LargePackScript.build();
+            LargePackScript.build(REI);
+            return;
+        }
+        if (REI) {
+            ReiScript.build(JEI);
             return;
         }
         if (PerfScript.wanted()) {

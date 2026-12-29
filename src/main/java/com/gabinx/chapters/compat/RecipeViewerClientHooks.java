@@ -22,7 +22,10 @@ public final class RecipeViewerClientHooks {
         }
     }
 
-    /** JEI needs no refresh here: it stops with the world, and its plugin forgets everything. */
+    /**
+     * The recipe viewers need no refresh here. JEI stops with the world and its plugin forgets everything; REI makes its
+     * list again for each server and tells its plugin.
+     */
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientStageCache.forgetServer();
     }

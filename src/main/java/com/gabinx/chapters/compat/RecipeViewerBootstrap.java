@@ -11,5 +11,8 @@ public final class RecipeViewerBootstrap {
         if (ModList.get().isLoaded("jei")) {
             Chapters.LOGGER.info("Recipe viewer compat detected: JEI");
         }
+        if (ModList.get().isLoaded("roughlyenoughitems")) {
+            Chapters.LOGGER.info("Recipe viewer compat detected: REI");
+        }
     }
 }

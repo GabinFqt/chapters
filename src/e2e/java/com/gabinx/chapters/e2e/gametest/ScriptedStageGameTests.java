@@ -44,14 +44,14 @@ public class ScriptedStageGameTests {
     public static void scriptValueThatThrows_leavesTheLastGoodStage(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         ResourceLocation stage = ResourceLocation.fromNamespaceAndPath("chapters", "e2e_scripted");
-        ResourceLocation heart = BuiltInRegistries.ITEM.getKey(Items.HEART_OF_THE_SEA);
-        ChaptersKubeJSBridge.defineStage(stage, List.of(heart.toString()));
+        ResourceLocation item = BuiltInRegistries.ITEM.getKey(Items.STRUCTURE_VOID);
+        ChaptersKubeJSBridge.defineStage(stage, List.of(item.toString()));
         helper.runAfterDelay(3, () -> {
             Map<String, Object> containsItself = new HashMap<>(Map.of("id", "minecraft:stick"));
             containsItself.put("self", containsItself);
             ChaptersKubeJSBridge.defineStage(stage, List.of(containsItself));
             helper.runAfterDelay(3, () -> {
-                boolean locked = StageManager.get().book().isLocked(ContentKind.ITEM, heart, Set.of());
+                boolean locked = StageManager.get().book().isLocked(ContentKind.ITEM, item, Set.of());
                 List<String> told = StageManager.get().unreadableStages();
                 ChaptersKubeJSBridge.clearStage(stage);
                 helper.assertTrue(locked, "the stage should keep what it had locked");

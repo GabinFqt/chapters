@@ -3,6 +3,7 @@ package com.gabinx.chapters.e2e.create;
 import com.gabinx.chapters.api.MachineGate;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
 import com.gabinx.chapters.e2e.E2ePlayers;
+import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.gabinx.chapters.hook.HookCheck;
@@ -121,6 +122,8 @@ public class MachineRecipeGameTests {
         ServerPlayer owner = CreateFixtures.join(helper);
         ServerPlayer advanced = E2ePlayers.join(helper, false).player();
         E2eSupport.grant(advanced, MACHINES);
+        // Another stage of the harness locks the bottle.
+        E2eSupport.grant(advanced, E2eStages.USE);
         CreateFixtures.place(helper, owner, "item_drain", WORK, state -> state);
         advanced.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.HONEY_BOTTLE));
         useOnWork(helper, advanced);

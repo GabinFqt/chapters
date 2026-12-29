@@ -57,7 +57,8 @@ public class Ae2PerfGameTests {
                     }
                 })
                 .thenExecuteAfter(5, () -> {
-                    helper.assertTrue(knownProviders() == PROVIDERS, "every provider should be known, found " + knownProviders());
+                    long known = known(providers);
+                    helper.assertTrue(known == PROVIDERS, "every provider should be known, found " + known);
                     double idle = medianMicros(() -> { });
                     double login = medianMicros(OwnerRevision::next);
                     boolean[] has = new boolean[1];
@@ -75,13 +76,15 @@ public class Ae2PerfGameTests {
                 .thenSucceed();
     }
 
-    private static int knownProviders() {
+    /** Only these: the tests run in any order, and others leave providers behind. */
+    private static long known(List<PatternProviderBlockEntity> providers) {
         try {
             Field server = Ae2Crafts.class.getDeclaredField("OF_THE_SERVER");
             Field offers = Ae2Crafts.class.getDeclaredField("offers");
             server.setAccessible(true);
             offers.setAccessible(true);
-            return ((Map<?, ?>) offers.get(((ServerState.Part<?>) server.get(null)).get())).size();
+            Map<?, ?> known = (Map<?, ?>) offers.get(((ServerState.Part<?>) server.get(null)).get());
+            return providers.stream().filter(provider -> known.containsKey(provider.getMainNode().getNode())).count();
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }

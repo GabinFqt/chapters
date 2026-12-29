@@ -35,10 +35,14 @@ jobs:
           fi
           echo "Tag $GITHUB_REF_NAME matches mod_version."
 
-  # Unit tests, every GameTest run and the client harness. Nothing is published unless all of them pass.
+  # Every test run, the lowest versions and the large packs included. Nothing is published unless all of them pass.
   checks:
     needs: guard
-    uses: ./.github/workflows/build.yml
+    # What the jobs of full.yml may ask for.
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/full.yml
 
   release:
     needs: checks
@@ -49,17 +53,25 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Build
-        uses: ./.github/actions/gradle
+      - uses: actions/setup-java@v5
         with:
-          tasks: build
+          distribution: temurin
+          java-version: '21'
 
-      - name: Resolve jar path
+      # The jars that the group "fast" of the checks built and tested. Nothing below compiles.
+      - uses: actions/download-artifact@v7
+        with:
+          name: jars
+          path: tested
+
+      - name: Find the jar of this version
         id: jar
         run: |
-          JAR=$(ls build/libs/chapters-*.jar | grep -v sources | grep -v javadoc | head -1)
+          JAR="tested/chapters-${GITHUB_REF_NAME#v}.jar"
+          sha256sum tested/*.jar | tee -a "$GITHUB_STEP_SUMMARY"
+          [ -f "$JAR" ]
           echo "path=$JAR" >> "$GITHUB_OUTPUT"
-          echo "Using $JAR"
+          chmod +x ./gradlew
 
       - name: GitHub Release
         uses: softprops/action-gh-release@v3
@@ -72,10 +84,10 @@ jobs:
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
-        run: ./gradlew publishMods --no-daemon
+        run: ./gradlew publishMods -PtestedJars=tested --no-daemon
 
       # For mods that depend on Chapters. A version can be published only once, so this comes last.
       - name: Publish to GitHub Packages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew publishModPublicationToGitHubPackagesRepository --no-daemon
+        run: ./gradlew publishModPublicationToGitHubPackagesRepository -PtestedJars=tested --no-daemon

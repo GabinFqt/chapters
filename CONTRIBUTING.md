@@ -12,13 +12,13 @@ Requirements: Java 21. Gradle downloads NeoForge and the other mods, in the vers
 
 Wiki sources live in [`wiki/`](wiki/). Keep `wiki/` and [`DESCRIPTION.md`](DESCRIPTION.md) identical on `main` and `26`. Publish with `./scripts/publish-wiki.sh` (needs [`gh`](https://cli.github.com/) auth). Create the wiki's first page on GitHub if `*.wiki.git` is missing.
 
-The same pages make a documentation site, with a search, the JSON schema and the Javadoc of the API: `./gradlew apiJavadoc && python3 docs-site/prepare.py && mkdocs serve` (`pip install -r docs-site/requirements.txt` first). The **Docs** workflow builds it on every push and keeps it as an artifact. It is not published. A new page of `wiki/` goes in the `nav` of [`mkdocs.yml`](mkdocs.yml) too, or the build fails.
+The same pages make a documentation site, with a search, the JSON schema and the Javadoc of the API: `./gradlew apiJavadoc && python3 docs-site/prepare.py && mkdocs serve` (`pip install -r docs-site/requirements.txt` first). The **Docs** workflow builds it when a push changes one of them, and keeps it as an artifact. A push that changes nothing else than pages runs only that. It is not published. A new page of `wiki/` goes in the `nav` of [`mkdocs.yml`](mkdocs.yml) too, or the build fails.
 
 The rule for which package may use which is in [`stage/package-info.java`](src/main/java/com/gabinx/chapters/stage/package-info.java), and `PackageRulesTest` checks it: the core (`logic`, `stage`) never uses the packages above it.
 
 A warning of the compiler stops the build of the mod (`-Xlint:all -Werror`). The tests and the harness may have some.
 
-The lowest versions of NeoForge and of the other mods are in [`lowest-versions.properties`](lowest-versions.properties). `-Plowest` runs any task with them, and the jobs `lowest-versions` and `client-e2e-lowest` do it on every push. A mod that needs a newer NeoForge gets it with `-Pneo=<version>`. To raise or lower one, change that file and the range in `neoforge.mods.toml`: `OptionalModsTest` compares them, and whatever else names these mods.
+The lowest versions of NeoForge and of the other mods are in [`lowest-versions.properties`](lowest-versions.properties). `-Plowest` runs any task with them, and the jobs of the **Full** workflow whose name starts with `lowest-` do it. A mod that needs a newer NeoForge gets it with `-Pneo=<version>`. To raise or lower one, change that file and the range in `neoforge.mods.toml`: `OptionalModsTest` compares them, and whatever else names these mods.
 
 ## Rules for mixins
 
@@ -39,13 +39,24 @@ Two more are for the reader to check:
 
 - For a bug, write the test first and see it fail without the fix.
 - What needs no game goes in `logic` and gets a unit test. The rest is a GameTest, in the source set of the mod that it needs.
-- After adding or removing a GameTest, change its count in `.github/workflows/build.yml`. The main ones, and those of the other mods, are there twice: once in their own job and once under `lowest-versions`.
+- After adding or removing a GameTest, change its count in [`scripts/test-runs.txt`](scripts/test-runs.txt). It is there once, for the usual versions and the lowest ones.
 - A GameTest runs next to others in one world. Look only at your own players and blocks, and put an option back in a `finally`.
-- A time limit is chosen as [the wiki says](https://github.com/GabinFqt/chapters/wiki/Performance#how-it-is-measured). A run on a loaded machine proves nothing.
+- A time limit is chosen as [the wiki says](https://github.com/GabinFqt/chapters/wiki/Performance#how-it-is-measured). A time above it is only reported, and one above twice that fails the run when a second measure confirms it. A run on a loaded machine proves nothing.
 
 ## Testing
 
-`./gradlew test` runs the unit tests. The others start a game:
+`./gradlew test` runs the unit tests. The other runs start a game, and [`scripts/test-runs.txt`](scripts/test-runs.txt) lists them all with the job that does each. To do what a job does, name its group: `python3 scripts/run-tests.py mods`. It builds the game once, starts each run in an empty folder even when one before it failed, checks the number of tests, and shows a table at the end. The logs are in `build/test-runs/`.
+
+`./scripts/check-all.sh` does every group with the usual versions: the servers, then four clients at a time in their windows, then the benchmarks alone. Leave the machine alone during those. It does not replace **Full**, which runs on Linux without a graphics card.
+
+On GitHub there are two tiers:
+
+- **Build**, on every push: the groups `fast` (compilation, unit tests, the two main servers), `mods` and `client`. Three jobs.
+- **Full**, before a branch goes into `main`: every group, the other recipe viewers, the benchmarks and the lowest versions included. Start it with `gh workflow run full.yml --ref <branch>`. Its last job, `all-green`, succeeds only when every other one did. It belongs to the commit, so a branch that goes into `main` with `git merge --ff-only` needs no other run. It also runs every night on `main`, and before a release.
+
+`gh api repos/GabinFqt/chapters/commits/<commit>/check-runs --jq '.check_runs[] | select(.name == "all-green") | .conclusion'` says whether a commit has passed it.
+
+One run alone, with Gradle:
 
 ```bash
 ./gradlew runGameTestServer
@@ -71,13 +82,13 @@ Two more are for the reader to check:
 ./scripts/dedicated-e2e.sh
 ```
 
-`runGameTestServer` is headless. It checks pickup, drops, crafting, fluids, the End, respawn, and `/reload`. Success is the log line `All N required tests passed`. CI also checks that N equals `EXPECTED_GAMETESTS` in `.github/workflows/build.yml`, so bump that value whenever you add or remove a GameTest.
+`runGameTestServer` is headless. It checks pickup, drops, crafting, fluids, the End, respawn, and `/reload`. Success is the log line `All N required tests passed`. The jobs also check that N is the number in `scripts/test-runs.txt`.
 
-`runBareGameTestServer` starts Chapters alone, without KubeJS, JEI or the FTB mods, on the stages and tests of `src/e2ebare`. It covers what those mods hide, such as the moment tags are bound. Its count is `EXPECTED_BARE_GAMETESTS`.
+`runBareGameTestServer` starts Chapters alone, without KubeJS, JEI or the FTB mods, on the stages and tests of `src/e2ebare`. It covers what those mods hide, such as the moment tags are bound.
 
-`runMekanismGameTestServer` starts Chapters with Mekanism, on the stages and tests of `src/e2emek`. It moves chemicals the way a player does (machine slots, Gauge Dropper), runs its machines on locked recipes, and checks the lock index and what Chapters expects of Mekanism's JEI and EMI ingredients. Its count is `EXPECTED_MEK_GAMETESTS`.
+`runMekanismGameTestServer` starts Chapters with Mekanism, on the stages and tests of `src/e2emek`. It moves chemicals the way a player does (machine slots, Gauge Dropper), runs its machines on locked recipes, and checks the lock index and what Chapters expects of Mekanism's JEI and EMI ingredients.
 
-`runAe2GameTestServer` starts Chapters with Applied Energistics 2 (`src/e2eae2`) and crafts in a real terminal. `runCuriosGameTestServer` starts it with Curios and Sophisticated Backpacks (`src/e2ecurios`), and `runAccessoriesGameTestServer` with Accessories (`src/e2eaccessories`). `runCreateGameTestServer` starts it with Create (`src/e2ecreate`) and runs each of its machines on a locked recipe. `runFarmersGameTestServer` (`src/e2efarmers`) and `runEnergizedGameTestServer` (`src/e2eenergized`) start it with Farmer's Delight and Energized Power, two mods that Chapters has no code for, and run their machines on a locked recipe. Their counts are `EXPECTED_AE2_GAMETESTS`, `EXPECTED_CURIOS_GAMETESTS`, `EXPECTED_ACCESSORIES_GAMETESTS`, `EXPECTED_CREATE_GAMETESTS`, `EXPECTED_FARMERS_GAMETESTS` and `EXPECTED_ENERGIZED_GAMETESTS`.
+`runAe2GameTestServer` starts Chapters with Applied Energistics 2 (`src/e2eae2`) and crafts in a real terminal. `runCuriosGameTestServer` starts it with Curios and Sophisticated Backpacks (`src/e2ecurios`), and `runAccessoriesGameTestServer` with Accessories (`src/e2eaccessories`). `runCreateGameTestServer` starts it with Create (`src/e2ecreate`) and runs each of its machines on a locked recipe. `runFarmersGameTestServer` (`src/e2efarmers`) and `runEnergizedGameTestServer` (`src/e2eenergized`) start it with Farmer's Delight and Energized Power, two mods that Chapters has no code for, and run their machines on a locked recipe.
 
 `runClientE2e` opens a flat creative world and checks JEI, the recipe-viewer log lines, respawn, and rejoin. It writes `run-e2e/e2e-report.md`, with the time JEI takes to hide and show every vanilla item (`timing` rows, never a failure). It needs a display. GitHub Actions runs it under `xvfb`.
 
@@ -87,9 +98,9 @@ Two more are for the reader to check:
 
 `runClientE2eMek` (JEI) and `runClientE2eMekEmi` (EMI) check that a locked Mekanism chemical and its recipes are hidden, and come back with the stage. Their reports are in `run-e2e-mek/` and `run-e2e-mek-emi/`.
 
-`runPerfGameTestServer` times Chapters on a real server with 2 000 items and 60 stages, and fails when a limit of `PerfGameTests` is passed. The numbers are in `run-perf/perf-server.tsv`.
+`runPerfGameTestServer` times Chapters on a real server with 2 000 items and 60 stages, and fails when a size is above its limit in `PerfGameTests`. The numbers are in `run-perf/perf-server.tsv` and `run-perf/perf-players.tsv`. `python3 scripts/run-tests.py perfGameTestServer` compares the times with their limits too.
 
-`runClientLarge` (JEI), `runClientLargeEmi` (EMI) and `runClientLargeRei` (REI) time the recipe viewer with 20 000 locked items and 20 000 recipes: two logins, one item, then everything unlocked and locked again. The `timing.large` rows of the report have limits that fail the run, in `LargePackScript`. The reports are in `run-client-large/`, `run-client-large-emi/` and `run-client-large-rei/`. They need a display and 4 GB of memory.
+`runClientLarge` (JEI), `runClientLargeEmi` (EMI) and `runClientLargeRei` (REI) time the recipe viewer with 20 000 locked items and 20 000 recipes: two logins, one item, then everything unlocked and locked again. The limits of the `timing.large` rows are in `LargePackScript`, and the numbers in `perf-large.tsv`. `scripts/run-tests.py` compares them. The reports are in `run-client-large/`, `run-client-large-emi/` and `run-client-large-rei/`. They need a display and 4 GB of memory.
 
 `scripts/dedicated-e2e.sh` starts a dedicated server with the locks of `src/e2e/dedicated/first`, then a client that joins it over the network. The client checks the first login, a stage granted from the server console, a `/reload` that locks one more item and sends only that, a login that sends only the hash of the lock list, a stage given by name to a player who is away, a damaged copy of that list, a second server with other locks at the same address, and the refusal of another version of Chapters. In the end the world of the first server starts again with a broken stage file and with a broken script, which must keep their locks, and with `strictLoading`, which must stop it. The report is `run-e2e-dedicated/e2e-report.md`. It needs a display. With `--server-only` it opens no window and only checks that both servers start, load their locks and listen. Each run takes a free port, or the one in `CHAPTERS_E2E_PORT`.
 
@@ -103,7 +114,7 @@ It starts `./gradlew runClientGallery` and `./gradlew runClientGalleryEmi` under
 
 ## Releases
 
-Tag this branch `v1.0`, `v1.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v1.*` tag runs GitHub Actions. A tag that differs from `mod_version` stops there. Then come every job of `build.yml` (unit tests, GameTests, client harness), and, only if they all pass, the GitHub Release, Modrinth and CurseForge via `publishMods`. Use `v2.*` only on branch `26`.
+Tag this branch `v1.0`, `v1.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v1.*` tag runs GitHub Actions. A tag that differs from `mod_version` stops there. Then comes the whole **Full** workflow, and, only if every job of it passes, the GitHub Release, Modrinth and CurseForge via `publishMods`. What it publishes is the jar that the `fast` group of that run built (`-PtestedJars=<folder>`), so nothing is compiled a second time. Use `v2.*` only on branch `26`.
 
 Publishing uses the [`mod-publish-plugin`](https://modmuss50.github.io/mod-publish-plugin/).
 

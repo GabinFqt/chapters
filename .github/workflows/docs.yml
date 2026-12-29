@@ -5,10 +5,26 @@ name: Docs
 on:
   push:
     branches: ['**']
+    # What the site is made of: the pages, the schema, the Javadoc of the API.
+    paths: &site
+      - 'wiki/**'
+      - 'docs-site/**'
+      - 'mkdocs.yml'
+      - '**.md'
+      - 'schema/**'
+      - 'src/main/java/com/gabinx/chapters/api/**'
+      - 'src/main/resources/chapters_logo.png'
+      - 'build.gradle.kts'
+      - '.github/workflows/docs.yml'
   pull_request:
+    paths: *site
 
 permissions:
   contents: read
+
+concurrency:
+  group: docs-${{ contains(fromJSON('["refs/heads/main", "refs/heads/26"]'), github.ref) && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   site:

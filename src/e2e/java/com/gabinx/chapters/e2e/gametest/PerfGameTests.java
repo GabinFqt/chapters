@@ -229,7 +229,7 @@ public class PerfGameTests {
             }
             report.add("reload_ms", ms(System.nanoTime() - reloadStart));
             report.write(server, "perf-server.tsv");
-            outcome.set(report.tooSlow());
+            outcome.set(report.failure());
         }, server);
         helper.onEachTick(() -> {
             String failure = outcome.get();

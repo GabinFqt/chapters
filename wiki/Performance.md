@@ -4,7 +4,7 @@ What Chapters costs on a large pack, and how it is measured. These numbers are f
 
 The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and 2 000 recipes, by 200 stages. The player owns half of the stages.
 
-| What | When it runs | Measured | The build fails above* |
+| What | When it runs | Measured | Limit* |
 | --- | --- | --- | --- |
 | One lock check | Each pickup, craft, click, or use | 0.00003 ms (30 ns) | 0.000075 ms (75 ns) |
 | The same for an item that needs five stages together (`withStages`) | Same | 0.0002 to 0.0004 ms | 0.00095 ms |
@@ -31,7 +31,7 @@ The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and
 | Chapters' part of showing them again | On the client, when all of them are unlocked, spread over ticks | 7 to 10 ms | 25 ms |
 | Same, one item unlocked and locked again | On the client, at a stage change | 0.001 ms | 0.02 ms |
 
-\* On the machine of the measures. The limits of the times grow on a slower one: see [How it is measured](#how-it-is-measured).
+\* On the machine of the measures. The limits of the times grow on a slower one. A size above its limit fails the build, and a time above **twice** its limit: see [How it is measured](#how-it-is-measured).
 
 A server tick lasts 50 ms. A lock check, a team read and a furnace tick are a few lookups in tables, so they do not get slower with more locks or more stages.
 
@@ -109,7 +109,7 @@ At the **next login**, JEI has forgotten everything too, so the recipes must be 
 
 ### Measured in the game
 
-Three client runs do this on every push, one with each recipe viewer. Their pack locks every item and fluid of the game and of the mods in the run: 20 000 items of a test mod and all the vanilla ones. It has 20 000 recipes that make them, half crafting and half smithing, and 2 000 locked recipe ids. The run fails when one of these limits is passed.
+Three client runs do this every night and before each merge into `main`, one with each recipe viewer. Their pack locks every item and fluid of the game and of the mods in the run: 20 000 items of a test mod and all the vanilla ones. It has 20 000 recipes that make them, half crafting and half smithing, and 2 000 locked recipe ids. The run fails when a time is above twice its limit, and again in a second run.
 
 Each cell has the slowest of three runs, then the limit. *Work* is the time taken from the render thread, *longest* is the most of it in one frame, *in all* is until everything shows.
 
@@ -130,13 +130,13 @@ A frame is longer than 8 ms when JEI needs that long to answer one question, mos
 
 These are the times of an Apple M1 Max on December 28, 2026, with 21 347 locked items, 21 299 recipes and 2 001 locked recipe ids, while other builds ran on it.
 
-To read the times of the last push, open a run of the **Build** workflow on GitHub: they are on its page, under `client-large`. The full names are `timing.large.jei.first-login`, `timing.large.emi.first-login`, `timing.large.rei.first-login` and so on.
+To read the last times, open a run of the **Full** workflow on GitHub: they are on its page, under `perf`. The full names are `timing.large.jei.first-login`, `timing.large.emi.first-login`, `timing.large.rei.first-login` and so on.
 
 Before Chapters 1.10, JEI was asked about each locked item. The same workflow then needed 2.2 s for 1 332 vanilla items, at every login.
 
 ## On a running server
 
-`PerfGameTests` runs on every push too, on a real server with 2 000 items, 60 stages, 5 000 recipes and an FTB party. It covers what the table above leaves out: a whole login, a pickup, a hit, a chest, a stage change with what it sends, an inventory check with the slots read from the player. The slowest of three runs on an Apple M1 Max: 15 ms for a login, 0.0024 ms for a pickup, 0.02 ms for an inventory check, 0.03 ms for a stage change, 0.1 to 0.5 ms for one in a party of two. For the world: 0.0007 ms to ask whether a locked cow can be hurt by the player, of which half is the game itself, 0.0001 ms for a spawn attempt, and 0.01 ms to take 27 locked stacks out of a chest. For a machine of another mod: 0.7 ns more for each block entity tick while something locks a craft (2.7 ns for the call, 2.0 ns when nothing does), 48 ns for a recipe in no stage, and 264 ns for a locked one. 1 000 machines that search on every tick and find a locked recipe take 0.26 ms. For a click in a chunk with a locked structure: 87 ns.
+`PerfGameTests` runs with them, on a real server with 2 000 items, 60 stages, 5 000 recipes and an FTB party. It covers what the table above leaves out: a whole login, a pickup, a hit, a chest, a stage change with what it sends, an inventory check with the slots read from the player. The slowest of three runs on an Apple M1 Max: 15 ms for a login, 0.0024 ms for a pickup, 0.02 ms for an inventory check, 0.03 ms for a stage change, 0.1 to 0.5 ms for one in a party of two. For the world: 0.0007 ms to ask whether a locked cow can be hurt by the player, of which half is the game itself, 0.0001 ms for a spawn attempt, and 0.01 ms to take 27 locked stacks out of a chest. For a machine of another mod: 0.7 ns more for each block entity tick while something locks a craft (2.7 ns for the call, 2.0 ns when nothing does), 48 ns for a recipe in no stage, and 264 ns for a locked one. 1 000 machines that search on every tick and find a locked recipe take 0.26 ms. For a click in a chunk with a locked structure: 87 ns.
 
 For a machine that acts as a player, such as a Deployer: one action with five checks takes 0.0006 ms, against 0.0005 ms for a real player. The checks of one action look for the owner of the machine once. Before, each of them looked again, and the action took 0.0009 ms. 1 000 such machines that act on every tick take 0.6 ms.
 
@@ -158,7 +158,7 @@ A change of one lock, as a `/reload` brings it, sends 9 KiB to the 100 players t
 
 After each load of the stages, once the server runs, Chapters also reads **every recipe** once, to tell the pack author which locked ones a machine of another mod may still make. Recipes of the game's own types, of Mekanism, Create and the Inscriber are skipped, and so is everything when nothing locks a craft. For each other recipe it asks for its result and does one lock check: 2.5 to 4.5 ms for 5 000 of them on the same machine (`recipe_walk_ms`). The server waits for it, once: at the start, and at the end of a `/reload` or another change of the stages. No other tick does it. It has no limit, because a mod decides what it costs to ask its recipes for their result.
 
-Run both yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv` and `run-perf/perf-players.tsv`, and those of each push are on the page of the run, under `server-performance`.
+Run both yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv` and `run-perf/perf-players.tsv`, and those of GitHub are on the page of a **Full** run, under `perf`.
 
 ## Compared with other stage mods
 
@@ -202,9 +202,15 @@ How to read this:
 3. A slower machine gets a higher limit. `MachineSpeed` times a fixed piece of work that Chapters cannot slow down (a table of 20 000 ids, looked up and sorted) before the limits are checked. When that takes twice as long as on the machine of the measures, the limits of the times are twice as high. They are never lower.
 4. When the machines of the workflow still need more than half of a limit, their run is the slowest one: divide its time by the factor of step 3, and take 2.5 times that.
 
-A cost that triples fails everywhere, and one that doubles fails wherever the runs are close to the slowest one. To change a limit after a change that costs more on purpose, do these steps again.
+**What happens above a limit**:
 
-Run it yourself with `./gradlew test --tests '*PerformanceTest'`. The table is written to `build/perf/performance.md`.
+- A **size**, a number of messages or an amount of memory is the same on every machine. It fails the run at once.
+- A **time** above its limit is reported on the page of the run, and nothing fails. The machines of GitHub are shared, and the same code took up to 1.8 times its limit there.
+- A **time above twice its limit** is measured a second time in the same job. If it is above again, the run fails.
+
+So a change that makes something a few times slower is stopped, and a smaller one shows in the reports. Each run keeps its numbers as JSON, in the artifacts named `measures-`. The run of every night adds them to one file, `performance-trend`, and shows which ones are above their usual value. To change a limit after a change that costs more on purpose, do these steps again.
+
+Run it yourself with `./gradlew test --tests '*PerformanceTest'`. The numbers are written to `build/perf/perf-unit.tsv`, and `python3 scripts/measures.py unit build/perf/perf-unit.tsv` shows them with their limits.
 
 ## What is not measured here
 

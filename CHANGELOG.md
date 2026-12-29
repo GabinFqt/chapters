@@ -99,9 +99,23 @@ Client and server need this same version: the lock list is sent in a new way.
 - **New kinds of content**: a mod can add its own with `LockKind`, and packs lock it like items.
 - **Machines**: `MachineGate` tells a mod whether the player who placed a machine may craft a recipe or an output. `coversRecipeTypes` takes its recipe types out of the report of open recipes.
 - **Extensions**: with `ChaptersExtensions`, a mod adds player slots, stages, its own teams, or something to do after a change.
-- `ChaptersAPI.getStage` describes a stage with a type of the API. The deprecated `getDefinition`, `syncAll`, `syncStages`, `syncStageIndicesToPlayer` and `broadcastStageIndices` are gone: every change syncs by itself.
+- `ChaptersAPI.getStage` describes a stage with a type of the API.
 - **GitHub Packages** has the jar with its sources and Javadoc: `com.gabinx.chapters:chapters:1.10`. Modrinth Maven stays.
 - Lock queries take an `ItemStack`, and see locks on components.
+- Some calls are gone. A mod or script that uses them has to change:
+
+| Removed in 1.10 | Use this |
+| --- | --- |
+| `ChaptersAPI.getDefinition(id)` | `ChaptersAPI.getStage(id)` |
+| `itemStagesIndexView().get(itemId)`, `fluidStagesIndexView()` and the other index views | In a mod, `ChaptersAPI.getStagesUnlockingItem(player, stack)` and its twins. In a script, `PlayerStages.of(player).unlockedBy(content)` |
+| `syncAll`, `syncStages`, `syncStageIndicesToPlayer`, `broadcastStageIndices` | Nothing to call: every change syncs by itself |
+
+In a script, a message that says why an item is refused is now:
+
+```js
+const stages = PlayerStages.of(event.player).unlockedBy(event.item.id)
+if (!stages.isEmpty()) event.player.displayClientMessage(Text.red(`${event.item.hoverName.string} is locked: get ${stages.join(' or ')} first`), true)
+```
 
 ## Under the hood
 - Everything the mod remembers about a server is in one object, dropped when the server stops. The client does the same for its connection.

@@ -8,7 +8,7 @@ Chapters blocks locked recipe ids and craft-locked items on the **vanilla crafti
 
 The crafting terminals of **Applied Energistics 2**, wireless ones too, still show a locked result. Clicking it gives nothing and costs nothing.
 
-The crafting grid of another mod can show a locked result and let the player take it. Chapters then removes the output and puts the ingredients back into the grid. They are lost in two cases: the recipe gives something back, like the buckets of a cake, or that mod fills its grid from a network.
+The crafting grid of another mod can show a locked result and let the player take it. Chapters then removes the output and puts the ingredients back into the grid. What the recipe leaves, like the buckets of a cake, is taken back in exchange. The ingredients are lost when that mod fills its grid from a network, or puts what the recipe leaves somewhere else than in the grid or the inventory.
 
 ## Vanilla stations
 
@@ -41,7 +41,7 @@ To leave the stations open:
 One rule, from 1.10, for the furnaces, the Crafter, the brewing stand, the machines of Mekanism and Create, the Inscriber of AE2, and the [machines of other mods](#machines-of-other-mods) that Chapters can stop:
 
 1. A machine makes what the player who **placed** it may make, also while they are offline.
-2. It also makes what the last player who **clicked it** with a stage that it lacked may make. So in a base that two players share, the one with the stage opens the machine of the other one once, and it works from then on, for both. It forgets that player when it is broken, or when somebody else brings another stage.
+2. It also makes what the last player who **used it** with a stage that it lacked may make. Used means that its screen opened for them, or that something went from their hand into it: a click with a wrench, or a block put against it, does not count. So in a base that two players share, the one with the stage opens the machine of the other one once, and it works from then on, for both. It forgets that player when it is broken, or when somebody else brings another stage.
 3. When nobody knows who placed it, it makes everything, unless you [choose otherwise](#machines-without-a-known-owner).
 4. A player takes out of its **result slot** only what they may make themselves. So a player without the stage can fill the furnace of a player who has it, and cannot take what it made.
 
@@ -56,7 +56,7 @@ What rule 4 does not see:
 - A lock on a recipe alone, in a machine of Mekanism. A furnace knows which recipes it used, Mekanism does not. Lock the item to guard the slot.
 - Hoppers and pipes, and the machines of Create, which put their results on a belt, in a depot or on the ground. A locked item is still refused at the pickup.
 
-`lockMachinesByOwner = false` turns the four of them off. `preventStationCraft: false` does it for one entry.
+`machinesWorkForLastUser = false` under `[machines]` in `config/chapters-common.toml` turns rule 2 off: only who placed the machine counts then. `lockMachinesByOwner = false` turns the four of them off. `preventStationCraft: false` does it for one entry.
 
 A block that a **machine** places, such as a furnace set by a Deployer, belongs to the owner of that machine when Chapters knows them: see [Machines that act as a player](#machines-that-act-as-a-player).
 
@@ -73,7 +73,7 @@ The owner's stages count, not their game mode. Set `fakePlayersFollowOwner = fal
 
 ## Machines of Mekanism and Create
 
-From 1.10, the machines of these two mods refuse a locked recipe too, whoever feeds them: a hopper, a pipe, a belt or a player. For whom they work is the [rule above](#whose-stages-count-for-a-machine). In the table below, "who placed it" also stands for the player who used it. `preventStationCraft: false` and `lockMachinesByOwner = false` leave these machines open too.
+From 1.10, the machines of these two mods refuse a locked recipe too, whoever feeds them: a hopper, a pipe, a belt or a player. For whom they work is the [rule above](#whose-stages-count-for-a-machine). In the table below, "who placed it" also stands for the player who used it, unless `machinesWorkForLastUser` is off. `preventStationCraft: false` and `lockMachinesByOwner = false` leave these machines open too.
 
 A recipe is refused when its id is locked, or when **one** of its outputs is: an item, a fluid or a chemical, by-products included.
 
@@ -125,6 +125,8 @@ From 1.10, the Inscriber refuses a recipe whose id or result is locked for whoev
 
 From 1.10, Chapters also stops machines of mods that it does not know. Most machines ask the game for a recipe while they tick. Chapters knows which block is ticking, and takes a locked recipe out of the answer when the block may not make it: for whom it works is the [rule above](#whose-stages-count-for-a-machine). The machine then sees nothing to do and keeps its input. It starts when it asks again after the stage.
 
+When the first recipe that fits is locked, the machine gets the next one that fits and that it may make, as furnaces and the Crafter do.
+
 This was tried with the Cooking Pot of **Farmer's Delight** and the machines of **Energized Power**. Other mods that work the same way need nothing more.
 
 `/chapters problems` tells where you stand. It lists the recipe types that have locked recipes and that no machine has asked for yet. Run the machine once. If the type leaves the list, the machine is held. If it stays, the machine finds its recipes in another way: see the next section.
@@ -155,7 +157,7 @@ These find their recipes without asking the game in their own tick, so Chapters 
 
 - **Mods that keep their own list of recipes**: Immersive Engineering, Modern Industrialization, most machines of Industrial Foregoing, the Empowerer of Actually Additions, the Slicer of Ender IO. In Energized Power, the machines where the player picks the recipe, and the auto-crafters.
 - **Machines that work on a click**, such as the Cutting Board of Farmer's Delight, and those that work in a random or scheduled tick, or as an entity.
-- **Mods that share one answer between all their machines**: Iron Furnaces, the compacting of Sophisticated Storage, and two machines of Industrial Foregoing. A recipe hidden from one owner would be hidden from everybody, so these blocks are in `chapters:unchecked_machines`.
+- **Mods that share one answer between all their machines**: Iron Furnaces, the compacting of Sophisticated Storage, and two machines of Industrial Foregoing. A recipe hidden from one owner would be hidden from everybody, so these blocks are in `chapters:unchecked_machines`. Chapters cannot find such a mod by itself: the shared list is inside that mod, and looks the same from outside as one list for each machine. If a machine of yours refuses a recipe for a player who has the stage, or makes one for a player who does not, depending on who used the same machine elsewhere, add its block to that tag. The recipe caches of the game itself can be shared: Chapters asks them for everybody and then looks at each machine.
 - A block that another one makes tick faster by calling it directly, during those extra ticks. A mod that replaces the recipe search of the game, such as FastSuite, can take the lock away from all of them.
 
 When the stages load, Chapters writes one warning in the log for each recipe type that may stay open, such as `ae2:transform`, with the number of recipes, and tells the operators in chat at login. `/chapters problems` lists them too. Set `preventStationCraft: false` on an entry to say that this is meant. A machine of another mod that uses the recipes of a vanilla block, such as an electric furnace, is not counted. Neither are the recipe types of Mekanism, Create and the Inscriber that the sections above cover, those that a mod declares with [`MachineGate`](For-mod-developers#lock-your-machines), and those that a machine has asked for in its tick.

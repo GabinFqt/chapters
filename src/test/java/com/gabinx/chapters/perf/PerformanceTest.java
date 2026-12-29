@@ -35,6 +35,7 @@ import net.minecraft.world.level.block.Block;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -46,7 +47,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -56,12 +56,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Runs in every build and fails it when Chapters gets slow. The pack: 40 000 items, half of them locked, 2 000 locked
+ * Runs in every build and fails it when Chapters gets much slower. The pack: 40 000 items, half of them locked, 2 000 locked
  * fluids, 2 000 locked recipes, 200 stages, and a player who owns every other stage.
  * <p>
  * Times are medians after a warm-up. Each limit is 2.5 times the slowest of three runs on the machine of
- * {@link MachineSpeed}, and grows on a slower machine. {@code wiki/Performance.md} explains it.
+ * {@link MachineSpeed}, and grows on a slower machine. {@link Measure} says when passing one fails the build.
  */
+@ExtendWith(ConfirmedTimes.class)
 class PerformanceTest {
     private static final int STAGES = 200;
     private static final int ITEMS_PER_STAGE = 100;
@@ -72,7 +73,6 @@ class PerformanceTest {
     private static final int SLOTS = 42;
     private static final int TEAM_STAGES = 10_000;
 
-    private static final List<String> REPORT = new ArrayList<>();
     private static final FixedContentCatalog CATALOG = new FixedContentCatalog();
     private static final Map<Identifier, StageDefinition> DEFINITIONS = new LinkedHashMap<>();
     private static final Set<Identifier> OWNED = new HashSet<>();
@@ -494,12 +494,9 @@ class PerformanceTest {
         }
     }
 
-    /** The limit of a time follows the speed of the machine. That of a size does not. */
-    private static void atMost(String what, double measured, double measuredLimit, String unit) {
-        double limit = unit.endsWith("s") && !unit.equals("bytes") ? measuredLimit * MachineSpeed.factor() : measuredLimit;
-        String line = String.format(Locale.ROOT, "| %s | %.4g %s | %.4g %s |", what, measured, unit, limit, unit);
-        REPORT.add(line);
-        assertTrue(measured <= limit, line);
+    private static void atMost(String what, double measured, double limit, String unit) {
+        boolean time = unit.endsWith("s") && !unit.equals("bytes");
+        ConfirmedTimes.add(time ? Measure.time(what, measured, unit, limit) : Measure.exact(what, measured, unit, limit));
     }
 
     private static double millis(Runnable action) {
@@ -536,15 +533,13 @@ class PerformanceTest {
         return Identifier.fromNamespaceAndPath(namespace, path);
     }
 
-    /** CI shows this table on the page of the run. */
+    /** {@code scripts/measures.py} makes the table of the run from it. */
     @AfterAll
     static void writeReport() throws IOException {
         Path out = Path.of(System.getProperty("chapters.perf.out"));
         Files.createDirectories(out);
-        List<String> lines = new ArrayList<>(List.of("| What | Measured | Limit |", "| --- | --- | --- |"));
-        lines.addAll(REPORT);
-        lines.add("");
-        lines.add(String.format(Locale.ROOT, "Machine speed factor: %.2f.", MachineSpeed.factor()));
-        Files.write(out.resolve("performance.md"), lines);
+        List<String> lines = new ArrayList<>(ConfirmedTimes.measures().stream().map(Measure::line).toList());
+        lines.add(Measure.shown("Machine speed factor", MachineSpeed.factor(), "").line());
+        Files.write(out.resolve("perf-unit.tsv"), lines);
     }
 }

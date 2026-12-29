@@ -68,7 +68,7 @@ public class ManyPlayersPerfGameTests {
         measure(helper, rows, "parties25", 4);
         measure(helper, rows, "alone100", 1);
         rows.write(helper.getLevel().getServer(), "perf-players.tsv");
-        String failure = rows.tooSlow();
+        String failure = rows.failure();
         helper.assertTrue(failure.isEmpty(), failure);
         helper.succeed();
     }

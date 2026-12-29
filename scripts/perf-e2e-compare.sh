@@ -64,7 +64,7 @@ def load(label, kind):
         for line in path.read_text().splitlines():
             if not line.strip():
                 continue
-            name, value = line.split("\t", 1)
+            name, value = line.split("\t")[:2]
             merged.setdefault(name, []).append(float(value))
     return {name: median(values) for name, values in merged.items()}
 

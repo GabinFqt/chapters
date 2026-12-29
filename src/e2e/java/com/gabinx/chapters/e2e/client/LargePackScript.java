@@ -4,13 +4,20 @@ import com.gabinx.chapters.compat.ViewerWork;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.perf.MachineSpeed;
+import com.gabinx.chapters.perf.Measure;
 import com.gabinx.chapters.stage.ClientStageIndices;
 import com.gabinx.chapters.stage.RegistryContentCatalog;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
@@ -20,15 +27,15 @@ import java.util.function.Supplier;
 import static com.gabinx.chapters.e2e.client.HarnessSteps.check;
 import static com.gabinx.chapters.e2e.client.HarnessSteps.command;
 import static com.gabinx.chapters.e2e.client.HarnessSteps.id;
-import static com.gabinx.chapters.e2e.client.HarnessSteps.row;
 import static com.gabinx.chapters.e2e.client.HarnessSteps.step;
 import static com.gabinx.chapters.e2e.client.HarnessSteps.until;
 import static com.gabinx.chapters.e2e.client.WorldTrips.rejoin;
 
 /**
  * How long the recipe viewer takes to follow the locks of a pack that locks 20 000 items and more: every item and fluid
- * of the game and of the mods in the run. The times are {@code timing.large} rows. Each has limits that fail the run: 2.5
- * times the slowest of three runs, and more on a slower machine. {@code wiki/Performance.md} explains it.
+ * of the game and of the mods in the run. The times are {@code timing.large} rows, and lines of {@code perf-large.tsv} with
+ * their limits: 2.5 times the slowest of three runs, and more on a slower machine. {@code scripts/measures.py} reads them,
+ * and {@code wiki/Performance.md} explains it.
  */
 final class LargePackScript {
     private static final int TIMEOUT_TICKS = 6000;
@@ -58,6 +65,8 @@ final class LargePackScript {
      */
     private record Limit(int work, int longest, int total) {
     }
+
+    private static final List<String> MEASURES = new ArrayList<>();
 
     /** The last work of the viewer before the change that is being timed. */
     private static ViewerWork before;
@@ -117,6 +126,7 @@ final class LargePackScript {
         }
         check(prefix + ".recipes-hidden-again", () -> recipesHidden(viewer, one, other),
                 "recipes of locked items should be hidden after the second login");
+        step(LargePackScript::write);
     }
 
     private static void change(Viewer viewer, String id, String command, BooleanSupplier done, Limit jei) {
@@ -144,16 +154,23 @@ final class LargePackScript {
     }
 
     private static void limits(ViewerWork work, String id, Limit limit) {
-        double factor = MachineSpeed.factor();
-        double workMillis = work.workNanos() / 1e6;
-        double longestMillis = work.longestNanos() / 1e6;
-        double totalMillis = work.totalNanos() / 1e6;
+        Measure spent = Measure.time(id + ".work", work.workNanos() / 1e6, "ms", limit.work);
+        Measure longest = Measure.time(id + ".longest", work.longestNanos() / 1e6, "ms", limit.longest);
+        Measure total = Measure.time(id + ".total", work.totalNanos() / 1e6, "ms", limit.total);
         ViewerTiming.report(id, String.format(Locale.ROOT,
                 "%.1f ms of work (limit %.0f), at most %.1f ms in one go (limit %.0f), %.1f ms in all (limit %.0f)",
-                workMillis, factor * limit.work, longestMillis, factor * limit.longest, totalMillis, factor * limit.total));
-        boolean met = workMillis <= factor * limit.work && longestMillis <= factor * limit.longest
-                && totalMillis <= factor * limit.total;
-        row(id + ".limit", met, met ? "" : "slower than the limit");
+                spent.value(), spent.limit(), longest.value(), longest.limit(), total.value(), total.limit()));
+        for (Measure measure : List.of(spent, longest, total)) {
+            MEASURES.add(measure.line());
+        }
+    }
+
+    private static void write() {
+        try {
+            Files.write(Minecraft.getInstance().gameDirectory.toPath().resolve("perf-large.tsv"), MEASURES);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** How large the pack is: read here, so that the wiki does not have to guess. */

@@ -56,6 +56,7 @@ tmp-*/
 tmp-*.sh
 
 # OS / misc
+__pycache__/
 .DS_Store
 *.class
 *.log

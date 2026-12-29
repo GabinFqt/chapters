@@ -1,0 +1,29 @@
+# Every test run of Chapters. The workflows and scripts/check-all.sh read this file, through scripts/run-tests.py.
+#
+# run     the name of the run in build.gradle.kts. "build" is ./gradlew build, with the unit tests and the jars of a
+#         release, and "dedicated" is scripts/dedicated-e2e.sh
+# folder  where the game runs, below the project
+# tests   the exact number of GameTests, so that a test that silently stops registering fails the run: change it with every
+#         GameTest you add or remove. "report" is a client, whose e2e-report.md has to say PASS
+# group   the job that runs it. The runs of "perf" have limits for their times and never share the machine
+# lowest  the job that runs it with lowest-versions.properties
+# neo     the NeoForge of that second job, for a mod that asks for a newer one than Chapters does
+#
+# run                      folder                 tests   group           lowest          neo
+build                      -                      -       fast            -               -
+gameTestServer             run-gametest           215     fast            lowest-servers  -
+bareGameTestServer         run-bare               4       fast            lowest-servers  -
+
+ae2GameTestServer          run-ae2                8       mods            lowest-servers  -
+curiosGameTestServer       run-curios             5       mods            lowest-servers  -
+energizedGameTestServer    run-energized          6       mods            lowest-servers  -
+
+clientE2e                  run-e2e                report  client          lowest-clients  -
+dedicated                  run-e2e-dedicated      report  client          -               -
+
+clientE2eRei               run-e2e-rei            report  client-viewers  lowest-clients  -
+clientE2eReiJei            run-e2e-rei-jei        report  client-viewers  -               -
+
+perfGameTestServer         run-perf               2       perf            -               -
+clientLarge                run-client-large       report  perf            -               -
+clientLargeRei             run-client-large-rei   report  perf            -               -

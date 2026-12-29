@@ -8,6 +8,7 @@
 # ./scripts/dedicated-e2e.sh --server-only  no client and no window: the servers start, load their datapack and listen
 #
 # CHAPTERS_E2E_PORT sets the port of the servers. Without it a free one is taken, so that several runs can go on at once.
+# CHAPTERS_E2E_PREPARED says that Gradle has written the launch scripts, with that port.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -36,7 +37,10 @@ port=${CHAPTERS_E2E_PORT:-$(free_port)}
 export CHAPTERS_E2E_PORT=$port
 echo "The servers use port $port."
 
-./gradlew classes createDedicatedE2eServerLaunchScript --no-daemon
+# scripts/run-tests.py has already done it, with this port.
+if [ -z "${CHAPTERS_E2E_PREPARED:-}" ]; then
+  ./gradlew createDedicatedE2eServerLaunchScript createClientE2eDedicatedLaunchScript --no-daemon
+fi
 launch=$root/build/moddev/runDedicatedE2eServer.sh
 
 rm -rf "$server_dir" "$root/run-e2e-dedicated"
@@ -111,7 +115,8 @@ if [ "$mode" = "--server-only" ]; then
   done
   wait "$serve_pid"
 else
-  ./gradlew runClientE2eDedicated --no-daemon
+  mkdir -p "$root/run-e2e-dedicated"
+  bash "$root/build/moddev/runClientE2eDedicated.sh"
   stop_servers
 fi
 

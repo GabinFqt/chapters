@@ -57,22 +57,28 @@ public class StageLoadingGameTests {
     @GameTest(template = "empty", batch = "chaptersindexoffer", timeoutTicks = 40)
     public static void login_sendsTheIndexOnlyWhenAsked(GameTestHelper helper) {
         E2eSupport.prepare(helper);
-        E2ePlayers.Joined joined = E2ePlayers.join(helper);
-        List<CustomPacketPayload> login = joined.drainWithoutAnswering();
-        helper.assertTrue(login.stream().noneMatch(ClientboundStageIndicesPayload.class::isInstance),
-                "the login should not send the whole lock index");
-        ClientboundIndexOfferPayload offer = only(helper, login, ClientboundIndexOfferPayload.class);
+        // A lock of this test alone. The order of the tests changes, and another one saves a copy of the usual locks.
+        lockOneMore("[\"minecraft:structure_void\"]");
+        try {
+            E2ePlayers.Joined joined = E2ePlayers.join(helper);
+            List<CustomPacketPayload> login = joined.drainWithoutAnswering();
+            helper.assertTrue(login.stream().noneMatch(ClientboundStageIndicesPayload.class::isInstance),
+                    "the login should not send the whole lock index");
+            ClientboundIndexOfferPayload offer = only(helper, login, ClientboundIndexOfferPayload.class);
 
-        // No copy with this hash in the game folder of the test server, so the client side asks.
-        List<CustomPacketPayload> replies = new ArrayList<>();
-        ClientboundIndexOfferPayload.handle(offer, context(joined, replies));
-        ServerboundIndexRequestPayload request = only(helper, replies, ServerboundIndexRequestPayload.class);
-        ServerboundIndexRequestPayload.handle(request, context(joined, replies));
-        ServerboundIndexRequestPayload.handle(request, context(joined, replies));
-        ClientboundStageIndicesPayload sent =
-                only(helper, joined.drainWithoutAnswering(), ClientboundStageIndicesPayload.class);
-        helper.assertTrue(EncodedLockIndex.hashOf(sent.encoded().bytes()).equals(offer.hash()),
-                "the index should have the hash that was offered");
+            // No copy with this hash in the game folder of the test server, so the client side asks.
+            List<CustomPacketPayload> replies = new ArrayList<>();
+            ClientboundIndexOfferPayload.handle(offer, context(joined, replies));
+            ServerboundIndexRequestPayload request = only(helper, replies, ServerboundIndexRequestPayload.class);
+            ServerboundIndexRequestPayload.handle(request, context(joined, replies));
+            ServerboundIndexRequestPayload.handle(request, context(joined, replies));
+            ClientboundStageIndicesPayload sent =
+                    only(helper, joined.drainWithoutAnswering(), ClientboundStageIndicesPayload.class);
+            helper.assertTrue(EncodedLockIndex.hashOf(sent.encoded().bytes()).equals(offer.hash()),
+                    "the index should have the hash that was offered");
+        } finally {
+            lockOneMore("[]");
+        }
         helper.succeed();
     }
 
@@ -85,7 +91,7 @@ public class StageLoadingGameTests {
         IPayloadContext client = context(joined, replies);
         EncodedLockIndex first = only(helper, joined.drainPayloads(), ClientboundStageIndicesPayload.class).encoded();
         try {
-            lockBarrier("[\"minecraft:barrier\"]");
+            lockOneMore("[\"minecraft:barrier\"]");
             ClientboundIndexChangePayload added =
                     only(helper, joined.drainWithoutAnswering(), ClientboundIndexChangePayload.class);
             helper.assertTrue(E2ePlayers.bytesOf(added) < 200, "one lock should be small, took " + E2ePlayers.bytesOf(added));
@@ -105,19 +111,19 @@ public class StageLoadingGameTests {
             // From here on the handlers keep what they got, and the next change is made from it.
             ClientboundStageIndicesPayload.handle(whole, client);
             replies.clear();
-            lockBarrier("[]");
+            lockOneMore("[]");
             ClientboundIndexChangePayload removed =
                     only(helper, joined.drainWithoutAnswering(), ClientboundIndexChangePayload.class);
             ClientboundIndexChangePayload.handle(removed, client);
             helper.assertTrue(replies.isEmpty(), "a client in step should not ask");
             helper.assertTrue(removed.change().result().equals(first.hash()), "the locks should be those of the login again");
         } finally {
-            lockBarrier("[]");
+            lockOneMore("[]");
         }
         helper.succeed();
     }
 
-    private static void lockBarrier(String items) {
+    private static void lockOneMore(String items) {
         StageManager.get().updateFiles(Map.of(id("e2e_changed"),
                 JsonParser.parseString("{\"items\": " + items + "}").getAsJsonObject()));
     }

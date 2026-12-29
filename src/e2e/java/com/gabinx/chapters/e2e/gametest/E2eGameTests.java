@@ -210,6 +210,7 @@ public final class E2eGameTests {
         instance(event, alone(event, "import"), "authoring_import", 1200, AuthoringGameTests::import_writesStagesThatLock);
         instance(event, alone(event, "replaced"), "scripted_stage_script_that_replaces_a_file", 100, ScriptedStageGameTests::scriptThatReplacesAFile_isAProblem);
         instance(event, normal, "thrown_item_waiting_stacks", 40, ThrownItemGameTests::waitingStacks_haveALimitForEachPlayer);
+        instance(event, alone(event, "lostwaiting"), "thrown_item_waiting_stacks_that_are_lost_make_room_in_the_end", 40, ThrownItemGameTests::waitingStacksThatAreLost_makeRoomInTheEnd);
         instance(event, normal, "thrown_item_stack_that_fits_nowhere", 40, ThrownItemGameTests::stackThatFitsNowhere_isKeptForItsOwner);
         instance(event, normal, "station_locked_first_recipe_leaves_the_next_one", 40, StationGameTests::lockedFirstRecipe_leavesTheNextOne);
         instance(event, teams, "team_party_syncs_one_stage_by_its_id", 80, TeamGameTests::party_syncsOneStageByItsId);
@@ -223,6 +224,7 @@ public final class E2eGameTests {
         instance(event, teams, "team_write_follows_requires_while_everybody_is_away", 80, TeamGameTests::team_writeFollowsRequires_whileEverybodyIsAway);
         instance(event, normal, "offline_player_refused_at_login_is_kept_and_reported", 40, OfflinePlayerGameTests::refusedAtLogin_isKeptAndReported);
         instance(event, normal, "offline_player_refused_at_login_ends_with_the_next_change", 40, OfflinePlayerGameTests::refusedAtLogin_endsWithTheNextChange);
+        instance(event, normal, "offline_player_change_that_throws_leaves_the_others", 40, OfflinePlayerGameTests::changeThatThrows_leavesTheOthers);
         instance(event, earn, "earn_granted_by_follows_the_game", 80, EarnGameTests::grantedBy_followsTheGame);
         instance(event, earn, "earn_granted_by_counts_an_item_once", 80, EarnGameTests::grantedBy_countsAnItemOnce);
         instance(event, earn, "earn_granted_by_waits_for_what_the_stage_requires", 80, EarnGameTests::grantedBy_waitsForWhatTheStageRequires);

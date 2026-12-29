@@ -1,5 +1,6 @@
 package com.gabinx.chapters.command;
 
+import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -27,7 +28,7 @@ final class ProblemsCommand {
         ProblemReport report = ProblemReport.read(source.getServer());
         if (report.count() == 0) {
             source.sendSuccess(() -> Component.translatable("commands.chapters.problems.none"), false);
-            showOpenChoices(source);
+            showUncounted(source);
             return 0;
         }
         source.sendSuccess(() -> copying(
@@ -47,18 +48,22 @@ final class ProblemsCommand {
                         () -> Component.translatable("commands.chapters.problems.more", lines.size() - MAX_LINES), false);
             }
         }
-        showOpenChoices(source);
+        showUncounted(source);
         return report.count();
     }
 
-    /** Last and in gray: nothing is wrong with them. */
-    private static void showOpenChoices(CommandSourceStack source) {
-        List<String> open = OpenChoices.lines();
-        if (open.isEmpty()) {
+    /** Last and in gray: nothing is known to be wrong with them. */
+    private static void showUncounted(CommandSourceStack source) {
+        showInGray(source, "commands.chapters.problems.seen", UnenforcedRecipes.linesOfSeenMachines());
+        showInGray(source, "commands.chapters.problems.open", OpenChoices.lines());
+    }
+
+    private static void showInGray(CommandSourceStack source, String title, List<String> lines) {
+        if (lines.isEmpty()) {
             return;
         }
-        source.sendSuccess(() -> Component.translatable("commands.chapters.problems.open").withStyle(ChatFormatting.GRAY), false);
-        for (String line : open) {
+        source.sendSuccess(() -> copying(Component.translatable(title).withStyle(ChatFormatting.GRAY), String.join("\n", lines)), false);
+        for (String line : lines) {
             source.sendSuccess(() -> copying(Component.literal("- " + line).withStyle(ChatFormatting.GRAY), line), false);
         }
     }

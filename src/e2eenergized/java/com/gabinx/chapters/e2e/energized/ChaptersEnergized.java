@@ -28,6 +28,10 @@ public final class ChaptersEnergized {
         register(event, environment, "next_recipe", 40, MachineGameTests::lockedFirstRecipe_leavesTheNextOne);
         register(event, environment, "lookup_that_throws", 40, MachineGameTests::lookupThatThrows_leavesTheGateClosed);
         register(event, environment, "lookup_of_another_thread", 100, MachineGameTests::lookupOfAnotherThread_doesNotTouchTheTick);
+        // Alone: it hears every tick of the level.
+        Holder<TestEnvironmentDefinition<?>> after =
+                event.registerEnvironment(id("after"), new TestEnvironmentDefinition.AllOf(List.of()));
+        register(event, after, "lookup_after_the_machines", 60, MachineGameTests::lookupAfterTheMachines_hasNoOwner);
     }
 
     private static void register(

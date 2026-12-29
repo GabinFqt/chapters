@@ -4,6 +4,7 @@ import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.ChaptersConfig;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanMap;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -28,8 +29,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -56,7 +59,8 @@ public final class GenericGate {
     private static final class Known {
         final Reference2BooleanMap<BlockEntityType<?>> ownGate = new Reference2BooleanOpenHashMap<>();
         final Reference2BooleanMap<Block> machine = new Reference2BooleanOpenHashMap<>();
-        final Set<RecipeType<?>> askedFor = new ReferenceOpenHashSet<>();
+        /** What {@link GatedRecipeTypes} has been told, so that a machine asks it once and not on every lookup. */
+        final Map<Block, Set<RecipeType<?>>> askedFor = new Reference2ObjectOpenHashMap<>();
     }
 
     private GenericGate() {
@@ -161,8 +165,10 @@ public final class GenericGate {
             return true;
         }
         RecipeType<?> type = recipe.value().getType();
-        if (KNOWN.get().askedFor.add(type)) {
-            GatedRecipeTypes.get(serverLevel.getServer()).add(BuiltInRegistries.RECIPE_TYPE.getKey(type));
+        Block block = machine.getBlockState().getBlock();
+        if (KNOWN.get().askedFor.computeIfAbsent(block, key -> new ReferenceOpenHashSet<>()).add(type)) {
+            GatedRecipeTypes.get(serverLevel.getServer())
+                    .add(BuiltInRegistries.RECIPE_TYPE.getKey(type), BuiltInRegistries.BLOCK.getKey(block));
         }
         return StationGate.mayCraft(machine, recipe.id().identifier(), resultOf(recipe.value(), input, serverLevel));
     }
@@ -238,10 +244,27 @@ public final class GenericGate {
     }
 
     /**
-     * Whether some machine has asked for recipes of this type in its tick, now or in an earlier run of this world. Nothing
-     * else tells: a mod can read the whole list of recipes instead, and the gate never sees it.
+     * The blocks that have asked for recipes of this type in their tick, now or in an earlier run of this world with the
+     * same mods and recipes. Nothing else tells: a mod can read the whole list of recipes instead, and the gate never sees
+     * it. So a block that is not here may be open, also when another one of the same type is here.
      */
-    public static boolean covers(MinecraftServer server, Identifier recipeType) {
-        return isOn() && GatedRecipeTypes.get(server).contains(recipeType);
+    public static Set<Identifier> seenAsking(MinecraftServer server, Identifier recipeType) {
+        if (!isOn()) {
+            return Set.of();
+        }
+        Set<Identifier> blocks = new TreeSet<>(GatedRecipeTypes.get(server).blocksOf(recipeType));
+        // The pack can have left the block alone since.
+        blocks.removeIf(id -> BuiltInRegistries.BLOCK.getValue(id).defaultBlockState().is(UNCHECKED));
+        return blocks;
+    }
+
+    /**
+     * After each load of the recipes, before a machine ticks. What was seen of a type with other recipes no longer counts.
+     *
+     * @param now for each recipe type that is worth a report, a number that changes with the ids of its recipes
+     */
+    public static void recipesAre(MinecraftServer server, Map<Identifier, Long> now) {
+        GatedRecipeTypes.get(server).recipesAre(now);
+        KNOWN.get().askedFor.clear();
     }
 }

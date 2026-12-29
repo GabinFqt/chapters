@@ -21,18 +21,23 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 import java.util.AbstractList;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -105,6 +110,25 @@ public class MachineGameTests {
         helper.assertTrue(shared.get(level, bone).isPresent(), "a lookup outside a tick has no owner");
         helper.assertTrue(MachineGate.getOwner(unchecked) == null, "nobody needs the owner of a machine that is left alone");
         helper.succeed();
+    }
+
+    /** What another mod does at the end of the tick of a level is no lookup of the machine that ticked last. */
+    public static void lookupAfterTheMachines_hasNoOwner(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerLevel level = helper.getLevel();
+        E2eSupport.placeAs(helper, E2ePlayers.join(helper).player(), machine("crusher"), FIRST);
+        List<Boolean> refused = new ArrayList<>();
+        Consumer<LevelTickEvent.Post> other = event -> {
+            if (event.getLevel() == level) {
+                refused.add(isRefused(level));
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, LevelTickEvent.Post.class, other);
+        helper.runAfterDelay(5, () -> {
+            NeoForge.EVENT_BUS.unregister(other);
+            helper.assertTrue(refused.size() >= 3 && !refused.contains(true), "the lookup should be free, refused: " + refused);
+            helper.succeed();
+        });
     }
 
     /** Two recipes take an echo shard. A machine that may not use the first one gets the second, however it asks. */

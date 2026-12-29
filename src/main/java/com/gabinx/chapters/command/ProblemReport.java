@@ -82,6 +82,11 @@ record ProblemReport(List<Section> sections) {
             text.append('\n').append(section.key()).append(": ").append(section.count());
             section.lines().forEach(line -> text.append("\n- ").append(line));
         }
+        List<String> seen = UnenforcedRecipes.linesOfSeenMachines();
+        if (!seen.isEmpty()) {
+            text.append("\nstopped only on the machines that were seen, not counted:");
+            seen.forEach(line -> text.append("\n- ").append(line));
+        }
         List<String> open = OpenChoices.lines();
         if (!open.isEmpty()) {
             text.append("\nopen by the options of chapters-common.toml, not counted:");

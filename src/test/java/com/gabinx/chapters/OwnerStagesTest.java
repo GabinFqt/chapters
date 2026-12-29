@@ -45,4 +45,23 @@ class OwnerStagesTest {
         assertNull(loaded.stagesOf(VISITOR));
         assertEquals(Set.of(TIER_EARLY), loaded.stagesOf(OWNER));
     }
+
+    /** The world can be saved, and the server started again, before that owner comes back. */
+    @Test
+    void damagedEntryIsStillMendedAfterARestart() {
+        CompoundTag saved = new CompoundTag();
+        saved.putInt(OWNER.toString(), 7);
+        OwnerStages loaded = OwnerStages.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        loaded.remember(VISITOR, Set.of(TIER_EARLY));
+        OwnerStages again = afterARestart(loaded);
+        again.refresh(OWNER, Set.of(TIER_EARLY));
+        assertEquals(Set.of(TIER_EARLY), again.stagesOf(OWNER));
+        OwnerStages mended = afterARestart(again);
+        assertEquals(Set.of(TIER_EARLY), mended.stagesOf(OWNER));
+    }
+
+    private static OwnerStages afterARestart(OwnerStages stages) {
+        return OwnerStages.CODEC.parse(
+                NbtOps.INSTANCE, OwnerStages.CODEC.encodeStart(NbtOps.INSTANCE, stages).getOrThrow()).getOrThrow();
+    }
 }

@@ -11,12 +11,12 @@
 #
 # run                      folder                 tests   group           lowest          neo
 build                      -                      -       fast            -               -
-gameTestServer             run-gametest           215     fast            lowest-servers  -
+gameTestServer             run-gametest           217     fast            lowest-servers  -
 bareGameTestServer         run-bare               4       fast            lowest-servers  -
 
 ae2GameTestServer          run-ae2                8       mods            lowest-servers  -
 curiosGameTestServer       run-curios             5       mods            lowest-servers  -
-energizedGameTestServer    run-energized          6       mods            lowest-servers  -
+energizedGameTestServer    run-energized          7       mods            lowest-servers  -
 
 clientE2e                  run-e2e                report  client          lowest-clients  -
 dedicated                  run-e2e-dedicated      report  client          -               -

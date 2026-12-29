@@ -6,6 +6,8 @@ import com.gabinx.chapters.e2e.E2eSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
@@ -13,6 +15,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.storage.PrimaryLevelData;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
@@ -84,6 +89,54 @@ public class ThrownItemGameTests {
                 "the world should have kept what was thrown out beyond the limit");
         waitingFor(helper, player).forEach(ItemEntity::discard);
         helper.succeed();
+    }
+
+    /**
+     * Stacks can go without a word, with a region file that somebody deletes for one. They must not take the place of
+     * others for ever, and one that comes back with its chunk counts again. Own environment: it moves the clock of the world.
+     */
+    public static void waitingStacksThatAreLost_makeRoomInTheEnd(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        for (int place = 0; place < 2; place++) {
+            for (int time = 0; time < 3; time++) {
+                fillWith(player, Items.PRISMARINE_SHARD);
+                E2eSupport.settle(player);
+            }
+            player.setPos(player.getX(), player.getY() + 60, player.getZ());
+        }
+        List<ItemEntity> lost = waitingFor(helper, player);
+        helper.assertTrue(lost.size() == 128, "128 stacks should wait, found " + lost.size());
+        // As when their chunk unloads: they are not destroyed, and nobody knows whether they still exist.
+        lost.forEach(entity -> entity.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK));
+        helper.assertTrue(thrownOutNow(helper, player) == 0, "stacks of an unloaded chunk should still count");
+
+        PrimaryLevelData clock = (PrimaryLevelData) helper.getLevel().getServer().getWorldData().overworldData();
+        long now = clock.getGameTime();
+        clock.setGameTime(now + 2 * 24 * 60 * 60 * 20);
+        try {
+            helper.assertTrue(thrownOutNow(helper, player) == 1, "those that nobody has seen for so long should make room");
+            for (ItemEntity entity : lost) {
+                ItemEntity back = new ItemEntity(helper.getLevel(), 0, 0, 0, ItemStack.EMPTY);
+                TagValueOutput saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+                entity.saveWithoutId(saved);
+                back.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved.buildResult()));
+                helper.getLevel().addFreshEntity(back);
+            }
+            helper.assertTrue(thrownOutNow(helper, player) == 0, "and count again once they are back");
+        } finally {
+            clock.setGameTime(now);
+            waitingFor(helper, player).forEach(ItemEntity::discard);
+        }
+        helper.succeed();
+    }
+
+    /** How many more wait on the ground after the player got one more locked stack. */
+    private static int thrownOutNow(GameTestHelper helper, ServerPlayer player) {
+        int before = waitingFor(helper, player).size();
+        E2eSupport.give(player, Items.PRISMARINE_SHARD, 64);
+        E2eSupport.settle(player);
+        return waitingFor(helper, player).size() - before;
     }
 
     /** A mod refuses the throw and the item on the ground, and fills the slot with something else. */

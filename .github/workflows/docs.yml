@@ -1,7 +1,7 @@
 name: Docs
 
-# Builds the documentation site and keeps it as an artifact of the run. It publishes nothing.
-# To publish it one day: Settings > Pages > Source: GitHub Actions, then add a job with actions/deploy-pages here.
+# Builds the documentation site on every branch, and publishes it to GitHub Pages from main only
+# (Settings > Pages > Source: GitHub Actions). The 2.x line is described by the same pages.
 on:
   push:
     branches: ['**']
@@ -56,3 +56,19 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: build/site
+
+  # Only main publishes: a branch or a pull request builds the site and stops there.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

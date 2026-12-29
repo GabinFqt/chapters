@@ -434,9 +434,10 @@ On Minecraft **1.21**. Every mod but NeoForge is optional. The whole test suite 
 | Create | 6.0.8 | 6.0.10 | 6.1 |
 | Applied Energistics 2 | 19.2.4 | 19.2.20 | 20 |
 | Curios | 9.2.0 | 9.5.1 | 10 |
+| Accessories | 1.1.0-beta.24 | 1.1.0-beta.54 | 1.2 |
 
 A mod can need a newer NeoForge than Chapters does: Mekanism 10.7.15 needs 21.1.194, and Create 6.0.8 needs 21.1.200.
 
 With a version outside the table, the game warns at startup and starts. Chapters then **leaves that mod alone**: JEI hides nothing, or the machines of Mekanism follow no lock. The locks of the game itself still work. The operators read it in chat at login, and in `/chapters problems`.
 
-Sophisticated Backpacks was tested in version 3.26. Chapters has no code for it, so any version should do.
+Chapters has no code for these mods, so it takes any version and gives no warning. The tests run with the first and the last of them: Farmer's Delight 1.2.8 and 1.3.4, Energized Power 2.15.18 and 3.0.17, Sophisticated Backpacks 3.23.5 and 3.26.27.

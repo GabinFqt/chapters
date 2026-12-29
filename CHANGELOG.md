@@ -58,7 +58,7 @@ Client and server need this same version: the lock list is sent in a new way.
 
 ## Changed
 - **NeoForge 21.1.166** or later is enough. Chapters asked for 21.1.264 before.
-- **Versions of other mods**: the game now warns at startup when JEI, EMI, REI, Jade, KubeJS, an FTB mod, Mekanism, Create, AE2 or Curios has a version that Chapters does not support. It starts all the same, and Chapters leaves that mod alone. The versions are in [Limits](https://github.com/GabinFqt/chapters/wiki/Limits#versions-of-other-mods).
+- **Versions of other mods**: the game now warns at startup when JEI, EMI, REI, Jade, KubeJS, an FTB mod, Mekanism, Create, AE2, Curios or Accessories has a version that Chapters does not support. It starts all the same, and Chapters leaves that mod alone. The versions are in [Limits](https://github.com/GabinFqt/chapters/wiki/Limits#versions-of-other-mods).
 - **Creative**: no lock applies to a player in creative or spectator any more. Before, only the use, wearing and menu locks were off.
 - **Leaving a party**: `keepPartyStagesOnLeave` is now off by default. A player who leaves an FTB party keeps their own stages, not a copy of what the others earned. A config file that already has the option keeps its value.
 

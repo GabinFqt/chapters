@@ -128,8 +128,8 @@ side="BOTH"
 [[dependencies.${mod_id}]]
 modId="ftblibrary"
 type="discouraged"
-reason="Chapters works with FTB Library 26.1.2.1 or later, before 26.2. It leaves this version alone, so its locks do nothing there."
-versionRange="(,26.1.2.1),[26.2,)"
+reason="Chapters works with FTB Library 26.1.2.6 or later, before 26.2. It leaves this version alone, so its locks do nothing there."
+versionRange="(,26.1.2.6),[26.2,)"
 ordering="BEFORE"
 side="BOTH"
 
@@ -143,8 +143,8 @@ side="BOTH"
 [[dependencies.${mod_id}]]
 modId="ftbteams"
 type="discouraged"
-reason="Chapters works with FTB Teams 26.1.2.1 or later, before 26.2. It leaves this version alone, so its locks do nothing there."
-versionRange="(,26.1.2.1),[26.2,)"
+reason="Chapters works with FTB Teams 26.1.2.4 or later, before 26.2. It leaves this version alone, so its locks do nothing there."
+versionRange="(,26.1.2.4),[26.2,)"
 ordering="BEFORE"
 side="BOTH"
 

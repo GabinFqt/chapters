@@ -20,6 +20,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * and the channels that a server refused.
  */
 public final class LogTap extends AbstractAppender {
+    /**
+     * Loaded before the first line comes in. {@link #append} runs inside the class loading of other threads, which log
+     * while they hold its locks: loading a class there can block the start of the game for good.
+     */
+    private static final Class<?> LOADED_FIRST = ViewerWork.class;
+
     private static LogTap instance;
 
     /** Written by the network thread too. */
@@ -68,8 +74,8 @@ public final class LogTap extends AbstractAppender {
     public void append(LogEvent event) {
         String message = event.getMessage().getFormattedMessage();
         Object[] values = event.getMessage().getParameters();
-        if (values != null && values.length == 2 && values[1] instanceof ViewerWork work) {
-            works.put((String) values[0], work);
+        if (values != null && values.length == 2 && LOADED_FIRST.isInstance(values[1])) {
+            works.put((String) values[0], (ViewerWork) values[1]);
         }
         if (message.contains("Ingredients are being") || message.contains("Recipe viewer refresh")
                 || message.contains("ock index ") || message.contains("failed to connect: ")) {

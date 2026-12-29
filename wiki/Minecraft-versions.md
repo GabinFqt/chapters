@@ -47,8 +47,8 @@ The same table as [the one for Minecraft 1.21](Limits#versions-of-other-mods), f
 | JEI | 29.21.0.63 | 29.21.0.66 | 30 |
 | REI | 26.1.818 | 26.1.819 | 27 |
 | Jade | 26.1.1 | 26.1.12 | 27 |
-| FTB Library | 26.1.2.1 | 26.1.2.6 | 26.2 |
-| FTB Teams | 26.1.2.1 | 26.1.2.4 | 26.2 |
+| FTB Library | 26.1.2.6 | 26.1.2.6 | 26.2 |
+| FTB Teams | 26.1.2.4 | 26.1.2.4 | 26.2 |
 | FTB Quests | 26.1.2.1 | 26.1.2.2 | 26.2 |
 | Applied Energistics 2 | 26.1.10-beta | 26.1.15-beta | 27 |
 | Curios | 15.0.0 | 15.0.1 | 16 |

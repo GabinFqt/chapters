@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.event.SlowStations;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
@@ -10,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 /** A brew that is locked for the owner of the stand is no brew: it does not start, and one that was running stops. */
 @Mixin(BrewingStandBlockEntity.class)
 public abstract class BrewingStandBlockEntityMixin {
+    @Guards("brewing a locked item")
     @ModifyExpressionValue(
             method = "serverTick",
             at = @At(

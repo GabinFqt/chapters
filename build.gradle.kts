@@ -734,9 +734,9 @@ dependencies {
     }
 
     // The api jar is enough: ChaptersReiView needs nothing else. The whole mod is on the classpath of the REI client runs.
-    compileOnly("me.shedaniel:RoughlyEnoughItems-api-neoforge:${property("rei_version")}") { isTransitive = false }
+    compileOnly("me.shedaniel:RoughlyEnoughItems-api-neoforge:${property("roughlyenoughitems_version")}") { isTransitive = false }
     listOf("e2ereiRuntimeOnly", "e2ereijeiRuntimeOnly").forEach { config ->
-        config("me.shedaniel:RoughlyEnoughItems-neoforge:${runVersion("rei_version")}")
+        config("me.shedaniel:RoughlyEnoughItems-neoforge:${runVersion("roughlyenoughitems_version")}")
         config("me.shedaniel.cloth:cloth-config-neoforge:${property("cloth_config_version")}")
     }
 
@@ -756,12 +756,12 @@ dependencies {
 
     val architecturyVersion = property("architectury_version").toString()
     compileOnly("dev.architectury:architectury-neoforge:$architecturyVersion")
-    compileOnly("dev.ftb.mods:ftb-library-neoforge:${property("ftb_library_version")}")
-    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${property("ftb_teams_version")}")
+    compileOnly("dev.ftb.mods:ftb-library-neoforge:${property("ftblibrary_version")}")
+    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${property("ftbteams_version")}")
     runtimeOnly("dev.architectury:architectury-neoforge:$architecturyVersion")
-    runtimeOnly("dev.ftb.mods:ftb-library-neoforge:${runVersion("ftb_library_version")}")
-    runtimeOnly("dev.ftb.mods:ftb-teams-neoforge:${runVersion("ftb_teams_version")}")
-    runtimeOnly("dev.ftb.mods:ftb-quests-neoforge:${runVersion("ftb_quests_version")}")
+    runtimeOnly("dev.ftb.mods:ftb-library-neoforge:${runVersion("ftblibrary_version")}")
+    runtimeOnly("dev.ftb.mods:ftb-teams-neoforge:${runVersion("ftbteams_version")}")
+    runtimeOnly("dev.ftb.mods:ftb-quests-neoforge:${runVersion("ftbquests_version")}")
 }
 
 tasks.withType<ProcessResources>().configureEach {

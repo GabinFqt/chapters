@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.event.StructureLockHandler;
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
@@ -35,6 +36,7 @@ public abstract class BucketItemMixin {
     public Fluid content;
 
     /** An empty answer is how a block says that it gives no fluid: {@code BucketItem#use} then fails. */
+    @Guards("filling a bucket with a locked fluid, or in a locked structure")
     @WrapOperation(
             method = "use",
             at = @At(
@@ -60,6 +62,7 @@ public abstract class BucketItemMixin {
         return original.call(block, player, level, pos, state);
     }
 
+    @Guards("emptying a bucket of a locked fluid, or in a locked structure")
     @Inject(
             method = "emptyContents(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/item/ItemStack;)Z",
             at = @At("HEAD"),

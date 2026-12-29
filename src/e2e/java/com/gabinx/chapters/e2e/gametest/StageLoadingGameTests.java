@@ -10,6 +10,7 @@ import com.gabinx.chapters.network.ClientboundIndexOfferPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.EncodedLockIndex;
 import com.gabinx.chapters.network.ServerboundIndexRequestPayload;
+import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -36,6 +37,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.apache.commons.io.FileUtils;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -211,6 +213,45 @@ public class StageLoadingGameTests {
         helper.succeed();
     }
 
+    /**
+     * Own batch, for the same reason. A server that starts has empty stages, and only the world knows what a broken file
+     * locked before. The start itself is in {@code scripts/dedicated-e2e.sh}.
+     */
+    @GameTest(template = "empty", batch = "chaptersknownstages", timeoutTicks = 1200)
+    public static void brokenFile_keepsItsStageInANewServer(GameTestHelper helper) throws Exception {
+        E2eSupport.prepare(helper);
+        MinecraftServer server = helper.getLevel().getServer();
+        E2ePlayers.Joined operator = E2ePlayers.join(helper);
+        server.getPlayerList().getOps().add(new ServerOpListEntry(operator.player().getGameProfile(), 2, false));
+        Path pack = server.getWorldPath(LevelResource.DATAPACK_DIR).resolve("chapters_e2e_broken");
+        Path stages = pack.resolve("data/chapters/chapters/stages");
+        Field current = ServerState.class.getDeclaredField("current");
+        current.setAccessible(true);
+        Object state = current.get(null);
+        try {
+            Files.createDirectories(stages);
+            Files.writeString(pack.resolve("pack.mcmeta"),
+                    "{\"pack\": {\"description\": \"Chapters e2e\", \"pack_format\": 48}}");
+            Files.writeString(stages.resolve("e2e_known.json"), "{\"items\": [\"minecraft:barrier\"]}");
+            reload(server, true);
+            Files.writeString(stages.resolve("e2e_known.json"), "{\"items\": [");
+            ServerState.drop();
+            reload(server, true);
+            helper.assertTrue(stagesOfBarrier().equals(Set.of(id("e2e_known"))), "found " + stagesOfBarrier());
+
+            readChat(operator);
+            LoadingProblems.onLogin(new PlayerEvent.PlayerLoggedInEvent(operator.player()));
+            List<String> told = readChat(operator);
+            helper.assertTrue(told.equals(List.of("chapters.problems.file_kept")), "the operator should be told, read " + told);
+        } finally {
+            current.set(null, state);
+            server.getPlayerList().deop(operator.player().getGameProfile());
+            FileUtils.deleteDirectory(pack.toFile());
+            reload(server, false);
+        }
+        helper.succeed();
+    }
+
     /** Own batch, for the same reason. A file that never loaded leaves its locks open, and nobody reads the log. */
     @GameTest(template = "empty", batch = "chaptersbrokenreport", timeoutTicks = 1200)
     public static void brokenFile_isReported(GameTestHelper helper) throws IOException, CommandSyntaxException {
@@ -240,7 +281,8 @@ public class StageLoadingGameTests {
             for (E2ePlayers.Joined joined : List.of(operator, visitor, operator)) {
                 LoadingProblems.onLogin(new PlayerEvent.PlayerLoggedInEvent(joined.player()));
             }
-            helper.assertTrue(readChat(operator).equals(List.of("chapters.problems.file")), "an operator should be told once");
+            helper.assertTrue(readChat(operator).equals(List.of("chapters.problems.file", "chapters.problems.file")),
+                    "an operator should be told at every login");
             helper.assertTrue(readChat(visitor).isEmpty(), "other players should not be told");
             try {
                 LoadingProblems.requireNone();

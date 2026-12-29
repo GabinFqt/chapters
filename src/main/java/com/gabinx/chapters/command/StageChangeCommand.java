@@ -4,6 +4,7 @@ import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.logic.StageCommandActions;
 import com.gabinx.chapters.message.UnknownGrants;
 import com.gabinx.chapters.stage.EffectiveStages;
+import com.gabinx.chapters.stage.PendingChanges;
 import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.authlib.GameProfile;
@@ -119,14 +120,18 @@ final class StageChangeCommand {
         List<ServerPlayer> expected = players.stream()
                 .filter(player -> ChaptersAPI.hasStage(player, stage) != add)
                 .toList();
+        int changed = 0;
         for (ServerPlayer player : players) {
             if (add) {
                 ChaptersAPI.addStage(player, stage);
+            } else if (!expected.contains(player) && PendingChanges.forget(player, stage)) {
+                changed++;
+                source.sendSuccess(() -> Component.translatable(
+                        "commands.chapters.remove.not_waiting", stage.toString(), player.getGameProfile().getName()), true);
             } else {
                 ChaptersAPI.removeStage(player, stage);
             }
         }
-        int changed = 0;
         Set<ServerPlayer> waiting = new HashSet<>();
         for (ServerPlayer player : expected) {
             Set<ResourceLocation> missing = add ? ChaptersAPI.getMissingRequirements(player, stage) : Set.of();

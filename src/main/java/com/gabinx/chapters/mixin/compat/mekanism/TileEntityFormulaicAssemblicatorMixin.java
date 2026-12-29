@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.mekanism;
 
 import com.gabinx.chapters.compat.mekanism.MekanismOwners;
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.logic.HeldRefusal;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.stage.OwnerRevision;
@@ -39,6 +40,7 @@ public abstract class TileEntityFormulaicAssemblicatorMixin {
     private final HeldRefusal chapters$refusal = new HeldRefusal();
 
     /** Each craft goes through here, by itself or from the buttons. */
+    @Guards("locked recipes in the Formulaic Assemblicator")
     @Inject(method = "doSingleCraft", at = @At("HEAD"), cancellable = true)
     private void chapters$refuseLockedCraft(CallbackInfoReturnable<Boolean> cir) {
         TileEntityFormulaicAssemblicator machine = (TileEntityFormulaicAssemblicator) (Object) this;

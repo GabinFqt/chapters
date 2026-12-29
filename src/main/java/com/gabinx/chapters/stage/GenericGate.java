@@ -12,7 +12,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeInput;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -27,6 +30,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * Stops locked recipes in the machines of mods that Chapters knows nothing about. Such a machine asks the game's recipe
@@ -43,12 +47,6 @@ public final class GenericGate {
 
     /** Mods whose machines are asked for elsewhere. The game's own have a check in each station. */
     private static final Set<String> OWN_GATES = ConcurrentHashMap.newKeySet();
-
-    /** Whether anything can be refused at all. Read for every block entity that ticks, so it is worked out once per tick. */
-    private static boolean active;
-    /** The block entity that ticks, on the server thread. It stays until the next one, and until the end of the level's tick. */
-    @Nullable
-    private static BlockEntity ticking;
 
     private static final ServerState.Part<Known> KNOWN = ServerState.part(Known::new);
 
@@ -71,57 +69,75 @@ public final class GenericGate {
         return ChaptersConfig.lockMachinesByOwner() && ChaptersConfig.lockMachinesOfOtherMods();
     }
 
-    /** At the start of each server tick. */
+    /** At the start of each server tick, on its thread. */
     public static void refresh() {
-        active = isOn() && !StageManager.get().book().hasNoCraftLocks();
-        ticking = null;
+        ServerState state = ServerState.current();
+        state.tickingMachine().beginTick(isOn() && !state.stages().book().hasNoCraftLocks());
     }
 
-    /** At the end of the tick of a level, and when the server stops. */
+    /** At the end of the tick of a level: a lookup after it belongs to no machine. */
     public static void endOfTick() {
-        ticking = null;
-    }
-
-    public static void stop() {
-        active = false;
-        ticking = null;
+        setTicking(null);
     }
 
     /** Before a block entity ticks, on both sides. */
     public static void beforeTick(BlockEntity machine) {
-        if (active && machine.getLevel() instanceof ServerLevel) {
-            ticking = machine;
+        ServerState state = ServerState.currentOrNull();
+        if (state != null && state.tickingMachine().isWatching() && machine.getLevel() instanceof ServerLevel) {
+            state.tickingMachine().set(machine);
         }
     }
 
     /**
-     * For a cache that must keep the whole answer: lookups are not filtered until {@link #resume}.
-     *
-     * @return what to give back to it
+     * Makes a lookup whose whole answer goes into a cache: it is not filtered, whether it returns or throws. The answer
+     * that leaves the cache has to go through {@link #filter(Optional, Level)}.
      */
-    @Nullable
-    public static BlockEntity suspend() {
-        BlockEntity machine = ticking;
-        if (machine != null) {
-            ticking = null;
+    public static <T> T askForEverybody(Supplier<T> lookup) {
+        BlockEntity machine = ticking();
+        if (machine == null) {
+            return lookup.get();
         }
-        return machine;
+        setTicking(null);
+        try {
+            return lookup.get();
+        } finally {
+            setTicking(machine);
+        }
     }
 
-    public static void resume(@Nullable BlockEntity machine) {
-        if (machine != null) {
-            ticking = machine;
+    /**
+     * What {@code RecipeManager.createCheck} gives remembers the last recipe, to try it first. It has to remember a locked
+     * one too, or a refused machine would search the whole list again on every tick: only what it answers is filtered.
+     */
+    public static <I extends RecipeInput, T extends Recipe<I>> RecipeManager.CachedCheck<I, T> filtered(
+            RecipeManager.CachedCheck<I, T> check) {
+        return (input, level) -> filter(askForEverybody(() -> check.getRecipeFor(input, level)), level);
+    }
+
+    @Nullable
+    private static BlockEntity ticking() {
+        ServerState state = ServerState.currentOrNull();
+        return state == null ? null : state.tickingMachine().get();
+    }
+
+    private static void setTicking(@Nullable BlockEntity machine) {
+        ServerState state = ServerState.currentOrNull();
+        if (state != null) {
+            state.tickingMachine().set(machine);
         }
     }
 
     public static <T extends RecipeHolder<?>> Optional<T> filter(Optional<T> found, Level level) {
-        BlockEntity machine = ticking;
-        return machine == null || found.isEmpty() || mayUse(machine, level, found.get()) ? found : Optional.empty();
+        if (found.isEmpty()) {
+            return found;
+        }
+        BlockEntity machine = ticking();
+        return machine == null || mayUse(machine, level, found.get()) ? found : Optional.empty();
     }
 
     public static <T extends RecipeHolder<?>> List<T> filter(List<T> found, Level level) {
-        BlockEntity machine = ticking;
-        if (machine == null || found.isEmpty()) {
+        BlockEntity machine = found.isEmpty() ? null : ticking();
+        if (machine == null) {
             return found;
         }
         List<T> allowed = new ArrayList<>(found.size());
@@ -136,7 +152,6 @@ public final class GenericGate {
     private static boolean mayUse(BlockEntity machine, Level level, RecipeHolder<?> recipe) {
         if (machine.getLevel() != level
                 || !(level instanceof ServerLevel serverLevel)
-                || !serverLevel.getServer().isSameThread()
                 || isLeftAlone(machine)) {
             return true;
         }

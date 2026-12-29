@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -18,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(BottleItem.class)
 public abstract class BottleItemMixin {
     /** Locked water is no water for the bottle: the use then passes, as it does on a dry block. */
+    @Guards("filling a glass bottle from locked water")
     @WrapOperation(
             method = "use",
             at = @At(

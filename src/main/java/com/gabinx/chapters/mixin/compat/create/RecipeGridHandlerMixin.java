@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.create;
 
 import com.gabinx.chapters.compat.create.CreateGate;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.simibubi.create.content.kinetics.crafter.RecipeGridHandler;
@@ -16,6 +17,7 @@ import java.util.Optional;
 /** The search of the Mechanical Crafters. Without a recipe they throw the ingredients out, and nothing is used up. */
 @Mixin(value = RecipeGridHandler.class, remap = false)
 public abstract class RecipeGridHandlerMixin {
+    @Guards("locked crafting recipes in the Mechanical Crafters")
     @ModifyExpressionValue(
             method = "tryToApplyRecipe",
             at = @At(
@@ -27,6 +29,7 @@ public abstract class RecipeGridHandlerMixin {
         return CreateGate.filterCrafting(found, input);
     }
 
+    @Guards("locked mechanical crafting recipes")
     @ModifyExpressionValue(
             method = "tryToApplyRecipe",
             at = @At(

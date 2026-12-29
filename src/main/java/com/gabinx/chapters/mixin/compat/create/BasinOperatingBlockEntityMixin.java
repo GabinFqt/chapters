@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.create;
 
 import com.gabinx.chapters.compat.create.CreateGate;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.simibubi.create.content.processing.basin.BasinOperatingBlockEntity;
@@ -15,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
  */
 @Mixin(value = BasinOperatingBlockEntity.class, remap = false)
 public abstract class BasinOperatingBlockEntityMixin {
+    @Guards("locked recipes in a basin (Create)")
     @ModifyReturnValue(method = "matchBasinRecipe", at = @At("RETURN"))
     private boolean chapters$refuseLockedRecipe(boolean matches, @Local(argsOnly = true) Recipe<?> recipe) {
         return matches && CreateGate.mayUse((BlockEntity) (Object) this, recipe);

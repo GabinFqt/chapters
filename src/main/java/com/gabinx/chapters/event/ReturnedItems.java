@@ -3,6 +3,7 @@ package com.gabinx.chapters.event;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
+import com.gabinx.chapters.stage.PlayerNames;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -16,6 +17,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,8 +28,8 @@ import java.util.function.Function;
 
 /**
  * Stacks that a lock threw out and that cannot wait on the ground: they fell into the void, too many lay there
- * already, or another mod let them go nowhere else. Kept with the world, and given back to their owner once they may hold them: when their stages or the locks
- * change, at login and after a respawn.
+ * already, or another mod let them go nowhere else. Kept with the world, and given back to their owner once they may
+ * hold them: when their stages or the locks change, at login and after a respawn.
  */
 public final class ReturnedItems extends SavedData {
     private static final String FILE = "chapters_returned_items";
@@ -50,19 +52,23 @@ public final class ReturnedItems extends SavedData {
                 && entity.getY() < event.getLevel().getMinBuildHeight() - 64
                 && !entity.getItem().isEmpty()
                 && event.getLevel().getServer() != null
-                && InventoryAuditor.wasDroppedByLock(entity)) {
+                && LockedDrops.wasDroppedByLock(entity)) {
             get(event.getLevel().getServer()).hold(entity.getTarget(), entity.getItem().copy());
         }
     }
 
-    /** @return {@code false} when there is no room left for this player */
-    boolean hold(UUID owner, ItemStack stack) {
-        List<ItemStack> held = byOwner.computeIfAbsent(owner, id -> new ArrayList<>());
+    boolean hasRoom(UUID owner, ItemStack stack) {
+        List<ItemStack> held = byOwner.getOrDefault(owner, List.of());
         int room = (MAX_STACKS - held.size()) * stack.getMaxStackSize();
         for (ItemStack other : held) {
             room += ItemStack.isSameItemSameComponents(other, stack) ? other.getMaxStackSize() - other.getCount() : 0;
         }
-        if (room < stack.getCount()) {
+        return room >= stack.getCount();
+    }
+
+    /** @return {@code false} when there is no room left for this player */
+    boolean hold(UUID owner, ItemStack stack) {
+        if (!hasRoom(owner, stack)) {
             return false;
         }
         keep(owner, stack);
@@ -117,11 +123,14 @@ public final class ReturnedItems extends SavedData {
         ReturnedItems loaded = new ReturnedItems();
         for (String key : tag.getAllKeys()) {
             try {
+                UUID owner = UUID.fromString(key);
                 List<ItemStack> stacks = new ArrayList<>();
                 for (Tag entry : tag.getList(key, Tag.TAG_COMPOUND)) {
-                    ItemStack.parse(registries, entry).ifPresent(stacks::add);
+                    ItemStack.parse(registries, entry).ifPresentOrElse(stacks::add, () -> Chapters.LOGGER.error(
+                            "Lost a stack that waited for {}, because the game cannot read it. Its mod may be gone: {}",
+                            PlayerNames.of(ServerLifecycleHooks.getCurrentServer(), owner), entry));
                 }
-                loaded.byOwner.put(UUID.fromString(key), stacks);
+                loaded.byOwner.put(owner, stacks);
             } catch (IllegalArgumentException e) {
                 Chapters.LOGGER.warn("Ignored an entry of {} whose key is not a player id: {}", FILE, key);
             }

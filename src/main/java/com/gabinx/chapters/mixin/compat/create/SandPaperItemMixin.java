@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.create;
 
 import com.gabinx.chapters.compat.create.CreateGate;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -16,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.At;
 /** Sandpaper in the hand of a player. A locked item comes back as it was. */
 @Mixin(value = SandPaperItem.class, remap = false)
 public abstract class SandPaperItemMixin {
+    @Guards("polishing a locked item by hand with sandpaper")
     @WrapOperation(
             method = "finishUsingItem",
             at = @At(

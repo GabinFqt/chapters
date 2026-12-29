@@ -67,7 +67,7 @@ public final class CarriedContainers {
     public static void onMenuClosed(PlayerContainerEvent.Close event) {
         // A player who leaves closes their menu after their file was written: a stack thrown now would be there twice.
         if (event.getEntity() instanceof ServerPlayer player && !player.hasDisconnected() && !player.isRemoved()) {
-            InventoryAuditor.auditExtraSlots(player);
+            ExtraSlotAudit.audit(player);
             open(player);
         }
     }
@@ -122,7 +122,7 @@ public final class CarriedContainers {
                 seen[slot] = contentOf(stack);
             }
         }
-        for (IItemHandler slots : InventoryAuditor.extraSlots(player)) {
+        for (IItemHandler slots : ExtraSlotAudit.slotsOf(player)) {
             for (int slot = 0; slot < slots.getSlots(); slot++) {
                 search.empty(slots.getStackInSlot(slot), 0);
             }
@@ -227,32 +227,34 @@ public final class CarriedContainers {
 
         /** A backpack can hold more than one stack in a slot, and can refuse to give anything. */
         private void emptySlot(IItemHandler handler, int slot) {
-            while (InventoryAuditor.canThrowOut(player)) {
+            while (true) {
                 ItemStack inside = handler.getStackInSlot(slot);
-                ItemStack taken = inside.isEmpty()
-                        ? ItemStack.EMPTY
-                        : handler.extractItem(slot, inside.getMaxStackSize(), false);
+                int most = Math.min(inside.getCount(), inside.getMaxStackSize());
+                if (inside.isEmpty() || !LockedDrops.hasPlaceFor(player, inside.copyWithCount(most))) {
+                    return;
+                }
+                ItemStack taken = handler.extractItem(slot, most, false);
                 if (taken.isEmpty()) {
                     return;
                 }
                 ItemStack left = throwOut(taken);
                 if (!left.isEmpty()) {
-                    InventoryAuditor.returnLeftover(player, handler.insertItem(slot, left, false));
+                    LockedDrops.returnLeftover(player, handler.insertItem(slot, left, false));
                     return;
                 }
             }
         }
 
-        /** @return what stays: all of it when it is not locked, or when there is no room left to throw it */
+        /** @return what stays: all of it when it is not locked, or when neither the ground nor {@link ReturnedItems} has room */
         private ItemStack throwOut(ItemStack stack) {
-            if (!InventoryAuditor.isForcedOut(stack, owned) || !InventoryAuditor.canThrowOut(player)) {
+            if (!InventoryAuditor.isForcedOut(stack, owned) || !LockedDrops.hasPlaceFor(player, stack)) {
                 return stack;
             }
             if (!told) {
                 told = true;
                 LockMessages.use(player, stack);
             }
-            return InventoryAuditor.dropLocked(player, stack);
+            return LockedDrops.drop(player, stack);
         }
     }
 }

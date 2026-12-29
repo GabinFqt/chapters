@@ -85,6 +85,51 @@ public class CarriedContainerGameTests {
         helper.succeed();
     }
 
+    /** Own batch: it fills the ground. The next stack of a box waits in the world like one of the inventory. */
+    @GameTest(template = "empty", batch = "chaptersfullground", timeoutTicks = 100)
+    public static void fullGround_stillEmptiesTheBox(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        try {
+            // 128 stacks: as many as may lie there.
+            throwStacks(player, 4);
+            player.getInventory().setItem(9, box(new ItemStack(Items.PRISMARINE_SHARD, 40)));
+            E2eSupport.settle(player);
+            helper.assertTrue(contents(player.getInventory().getItem(9)).isEmpty(), "the box should be emptied");
+            helper.assertTrue(thrown(helper, player, Items.PRISMARINE_SHARD) == 128 * 64, "and nothing more lie on the ground");
+
+            // The world keeps 128 more, and the 40 are one of them. The box has the only place left after that.
+            throwStacks(player, 4);
+            player.getInventory().setItem(9, box(new ItemStack(Items.PRISMARINE_SHARD, 64)));
+            E2eSupport.settle(player);
+            helper.assertTrue(contents(player.getInventory().getItem(9)).size() == 1, "a stack without a place stays in the box");
+
+            discardDrops(helper, player);
+            E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
+            int back = player.getInventory().countItem(Items.PRISMARINE_SHARD) + helper.getLevel()
+                    .getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(3)).stream()
+                    .mapToInt(entity -> entity.getItem().getCount()).sum();
+            helper.assertTrue(back == 127 * 64 + 40, "the owner should get back all that the world kept, got " + back);
+        } finally {
+            discardDrops(helper, player);
+        }
+        helper.succeed();
+    }
+
+    /** 32 locked stacks each time. */
+    private static void throwStacks(ServerPlayer player, int times) {
+        for (int time = 0; time < times; time++) {
+            for (int slot = 0; slot < 32; slot++) {
+                player.getInventory().setItem(slot, new ItemStack(Items.PRISMARINE_SHARD, 64));
+            }
+            E2eSupport.settle(player);
+        }
+    }
+
+    private static void discardDrops(GameTestHelper helper, ServerPlayer player) {
+        helper.getLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(16)).forEach(ItemEntity::discard);
+    }
+
     /** Own batch: it turns the option off. */
     @GameTest(template = "empty", batch = "chapterscontainers", timeoutTicks = 40)
     public static void option_leavesCarriedContainersAlone(GameTestHelper helper) {

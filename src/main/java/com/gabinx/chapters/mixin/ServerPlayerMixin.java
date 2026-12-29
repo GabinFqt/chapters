@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.event.ScreenLockHandler;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class ServerPlayerMixin {
     /** The game takes a missing menu for one that does not open. */
     @Nullable
+    @Guards("refusing a locked screen before it opens (it still closes at once)")
     @ModifyExpressionValue(
             method = "openMenu(Lnet/minecraft/world/MenuProvider;Ljava/util/function/Consumer;)Ljava/util/OptionalInt;",
             at = @At(

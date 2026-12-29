@@ -4,13 +4,16 @@ import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.hook.InstalledMods;
+import com.gabinx.chapters.stage.PendingChanges;
 import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,7 +32,7 @@ import java.util.stream.Collectors;
  */
 public final class LoadingProblems {
     private static final int MAX_SHOWN = 5;
-    /** What each operator was last told, so that logging in again does not repeat it. */
+    /** What each operator was last told, so that logging in again does not repeat it, {@link #openFiles} aside. */
     private static final ServerState.Part<Map<UUID, List<Component>>> TOLD = ServerState.part(HashMap::new);
 
     /** Connections to other mods that failed. They are made once per game, so they outlive a server. */
@@ -119,19 +122,32 @@ public final class LoadingProblems {
     }
 
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player
-                && (player.hasPermissions(2) || player.server.isSingleplayerOwner(player.getGameProfile()))) {
+        if (event.getEntity() instanceof ServerPlayer player && isOperator(player)) {
             List<Component> lines = lines();
-            if (!lines.isEmpty() && !lines.equals(TOLD.get().put(player.getUUID(), lines))) {
-                lines.forEach(player::sendSystemMessage);
-            }
+            boolean isNew = !lines.equals(TOLD.get().put(player.getUUID(), lines));
+            (isNew ? lines : shortened(openFiles())).forEach(player::sendSystemMessage);
         }
     }
 
+    private static boolean isOperator(ServerPlayer player) {
+        return player.hasPermissions(2) || player.server.isSingleplayerOwner(player.getGameProfile());
+    }
+
+    /** Those who are online. The others read {@link #lines} when they come. */
+    static void tellOperators(MinecraftServer server, Component line) {
+        server.getPlayerList().getPlayers().stream().filter(LoadingProblems::isOperator)
+                .forEach(player -> player.sendSystemMessage(line));
+    }
+
     static List<Component> lines() {
-        List<Component> lines = new ArrayList<>();
-        for (String file : StageManager.get().filesWithoutStage()) {
-            lines.add(Component.translatable("chapters.problems.file", file));
+        List<Component> lines = openFiles();
+        for (StageManager.SkippedFile skipped : StageManager.get().skippedFiles()) {
+            if (skipped.keptStage()) {
+                lines.add(Component.translatable("chapters.problems.file_kept", skipped.file()));
+            }
+        }
+        for (String source : StageManager.get().unreadableStages()) {
+            lines.add(Component.translatable("chapters.problems.source", source));
         }
         for (String lock : locksOff()) {
             lines.add(Component.translatable("chapters.problems.lock", lock));
@@ -144,6 +160,24 @@ public final class LoadingProblems {
                     .map(type -> type.getKey() + " (" + type.getValue().total() + ")")
                     .collect(Collectors.joining(", "))));
         }
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        int refused = server == null ? 0 : PendingChanges.refused(server).size();
+        if (refused > 0) {
+            lines.add(Component.translatable("chapters.problems.refused_count", refused));
+        }
+        return shortened(lines);
+    }
+
+    /** The broken files that open locks. An operator reads them at every login: nothing else is as easy to mend. */
+    private static List<Component> openFiles() {
+        List<Component> lines = new ArrayList<>();
+        for (String file : StageManager.get().filesWithoutStage()) {
+            lines.add(Component.translatable("chapters.problems.file", file));
+        }
+        return lines;
+    }
+
+    private static List<Component> shortened(List<Component> lines) {
         if (lines.size() <= MAX_SHOWN) {
             return lines;
         }

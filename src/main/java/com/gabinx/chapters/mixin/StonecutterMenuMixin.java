@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.stage.StationGate;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -24,6 +25,7 @@ public abstract class StonecutterMenuMixin {
     @Nullable
     private ServerPlayer chapters$player;
 
+    @Guards("locked recipes in the stonecutter")
     @Inject(
             method = "<init>(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/inventory/ContainerLevelAccess;)V",
             at = @At("TAIL")
@@ -32,6 +34,7 @@ public abstract class StonecutterMenuMixin {
         this.chapters$player = inventory.player instanceof ServerPlayer serverPlayer ? serverPlayer : null;
     }
 
+    @Guards("locked recipes in the stonecutter")
     @Inject(method = "setupResultSlot", at = @At("RETURN"))
     private void chapters$hideLockedResult(CallbackInfo ci) {
         if (this.chapters$player != null) {

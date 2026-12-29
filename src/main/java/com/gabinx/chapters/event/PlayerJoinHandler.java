@@ -3,6 +3,8 @@ package com.gabinx.chapters.event;
 import com.gabinx.chapters.network.StageSync;
 import com.gabinx.chapters.stage.PendingChanges;
 import com.gabinx.chapters.stage.StageChanges;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
@@ -15,7 +17,10 @@ public final class PlayerJoinHandler {
             StageChanges.remember(player);
             StageSync.sendLogin(player);
             // Before the dimension check, which would send the player out of where they may stay by now.
-            PendingChanges.apply(player);
+            for (ResourceLocation refused : PendingChanges.apply(player)) {
+                LoadingProblems.tellOperators(player.server, Component.translatable(
+                        "chapters.problems.refused", refused.toString(), player.getGameProfile().getName()));
+            }
             DimensionHandler.auditNow(player);
         }
     }

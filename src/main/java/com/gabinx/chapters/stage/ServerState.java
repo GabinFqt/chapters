@@ -1,5 +1,7 @@
 package com.gabinx.chapters.stage;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
@@ -19,6 +21,7 @@ public final class ServerState {
     private static volatile ServerState current;
 
     private final StageManager stages = new StageManager();
+    private final TickingMachine tickingMachine = new TickingMachine();
     private final Map<Part<?>, Object> parts = new ConcurrentHashMap<>();
 
     private ServerState() {
@@ -27,6 +30,12 @@ public final class ServerState {
     public static ServerState current() {
         ServerState state = current;
         return state != null ? state : create();
+    }
+
+    /** For what runs on clients too, and must not make a state there: {@code null} when there is none. */
+    @Nullable
+    static ServerState currentOrNull() {
+        return current;
     }
 
     private static synchronized ServerState create() {
@@ -44,6 +53,11 @@ public final class ServerState {
     /** The stages and what they lock. */
     public StageManager stages() {
         return stages;
+    }
+
+    /** A field and not a {@link #part}: it is read for every block entity that ticks. */
+    TickingMachine tickingMachine() {
+        return tickingMachine;
     }
 
     /** One object per server, made when it is first asked for. Keep the part in a constant. */

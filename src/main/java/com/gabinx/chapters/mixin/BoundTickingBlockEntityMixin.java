@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.stage.GenericGate;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -19,6 +20,7 @@ public abstract class BoundTickingBlockEntityMixin {
     @Final
     private BlockEntity blockEntity;
 
+    @Guards(Guards.OTHER_MACHINES)
     @ModifyExpressionValue(
             method = "tick",
             at = @At(

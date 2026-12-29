@@ -1,5 +1,6 @@
 package com.gabinx.chapters.stage;
 
+import com.gabinx.chapters.stage.PendingChanges.Change;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -20,11 +21,11 @@ class PendingChangesTest {
     void keepsTheOrderAndTheLastWordAfterARestart() {
         UUID player = UUID.randomUUID();
         PendingChanges pending = new PendingChanges();
-        pending.put(player, SECOND, false);
-        pending.put(player, FIRST, true);
-        pending.put(player, SECOND, true);
+        pending.put(player, SECOND, Change.REMOVE);
+        pending.put(player, FIRST, Change.ADD_REFUSED);
+        pending.put(player, SECOND, Change.ADD);
         PendingChanges loaded = PendingChanges.load(pending.save(new CompoundTag(), RegistryAccess.EMPTY), RegistryAccess.EMPTY);
-        assertEquals(List.of(Map.entry(FIRST, true), Map.entry(SECOND, true)), List.copyOf(loaded.take(player).entrySet()));
+        assertEquals(List.of(Map.entry(FIRST, Change.ADD_REFUSED), Map.entry(SECOND, Change.ADD)), List.copyOf(loaded.take(player).entrySet()));
         assertEquals(Map.of(), loaded.take(player));
     }
 }

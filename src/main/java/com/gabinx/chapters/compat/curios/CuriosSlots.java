@@ -1,7 +1,7 @@
 package com.gabinx.chapters.compat.curios;
 
 import com.gabinx.chapters.api.ChaptersExtensions;
-import com.gabinx.chapters.event.InventoryAuditor;
+import com.gabinx.chapters.event.ExtraSlotAudit;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.NeoForge;
@@ -43,7 +43,7 @@ final class CuriosSlots {
 
     /** On both sides: the client then does not show the item in the slot for a moment. */
     private static void onCanEquip(CurioCanEquipEvent event) {
-        if (event.getEntity() instanceof Player player && InventoryAuditor.refusesWearing(player, event.getStack())) {
+        if (event.getEntity() instanceof Player player && ExtraSlotAudit.refusesWearing(player, event.getStack())) {
             event.setEquipResult(TriState.FALSE);
         }
     }
@@ -51,7 +51,7 @@ final class CuriosSlots {
     /** For what fills a slot without asking, such as a command or a mod. */
     private static void onChanged(CurioChangeEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && !event.getTo().isEmpty()) {
-            InventoryAuditor.auditExtraSlotsOnChange(player);
+            ExtraSlotAudit.auditOnChange(player);
         }
     }
 }

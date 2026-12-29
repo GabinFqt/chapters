@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
@@ -19,6 +20,7 @@ public abstract class AbstractArrowMixin {
     @Shadow
     protected abstract ItemStack getPickupItem();
 
+    @Guards("picking up a locked arrow or trident stuck in the ground")
     @Inject(
             method = "playerTouch",
             at = @At(

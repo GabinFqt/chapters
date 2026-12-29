@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.event.MachineResults;
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.stage.StationGate;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -32,6 +33,7 @@ public abstract class AbstractFurnaceBlockEntityMixin implements MachineResults.
         return recipesUsed.keySet();
     }
 
+    @Guards("locked recipes in furnaces, blast furnaces and smokers")
     @ModifyExpressionValue(
             method = "serverTick",
             at = @At(

@@ -89,7 +89,7 @@ jobs:
             expected: 6
           - task: runEnergizedGameTestServer
             dir: run-energized
-            expected: 3
+            expected: 5
     steps:
       - uses: actions/checkout@v5
 
@@ -283,7 +283,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Same rule as EXPECTED_GAMETESTS, for src/e2eenergized.
-      EXPECTED_ENERGIZED_GAMETESTS: "3"
+      EXPECTED_ENERGIZED_GAMETESTS: "5"
     steps:
       - uses: actions/checkout@v5
 

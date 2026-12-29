@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.mekanism;
 
 import com.gabinx.chapters.compat.mekanism.RecipePermit;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import mekanism.api.recipes.MekanismRecipe;
@@ -16,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.At;
  */
 @Mixin(value = RecipeCacheLookupMonitor.class, remap = false)
 public abstract class RecipeCacheLookupMonitorMixin {
+    @Guards("locked recipes in the machines of Mekanism")
     @WrapOperation(
             method = "createNewCachedRecipe",
             at = @At(

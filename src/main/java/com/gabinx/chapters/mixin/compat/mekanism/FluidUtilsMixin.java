@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin.compat.mekanism;
 
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
@@ -18,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** A right click on a Mekanism tank with a bucket or a tank item. It does not go through NeoForge's {@link FluidUtil}. */
 @Mixin(targets = "mekanism.common.util.FluidUtils", remap = false)
 public abstract class FluidUtilsMixin {
+    @Guards("using a bucket or another container with a locked fluid on a Mekanism tank")
     @Inject(method = "handleTankInteraction", at = @At("HEAD"), cancellable = true)
     private static void chapters$refuseLockedFluid(
             Player player, InteractionHand hand, ItemStack held, IExtendedFluidTank tank, CallbackInfoReturnable<Boolean> cir

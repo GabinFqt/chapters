@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.event.BlockLockHandler;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.core.BlockPos;
@@ -13,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 /** NeoForge takes a refused fire away again, but the lighter stays worn. Here it is refused before it burns. */
 @Mixin(FlintAndSteelItem.class)
 public abstract class FlintAndSteelItemMixin {
+    @Guards("refusing a locked fire before it burns (it still goes out at once, and the lighter is worn)")
     @ModifyExpressionValue(
             method = "useOn",
             at = @At(

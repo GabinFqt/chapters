@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.create;
 
 import com.gabinx.chapters.compat.create.CreateMachines;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.simibubi.create.content.kinetics.belt.behaviour.TransportedItemStackHandlerBehaviour.TransportedResult;
@@ -23,6 +24,7 @@ public abstract class AirCurrentMixin {
     @Final
     public IAirCurrentSource source;
 
+    @Guards("locked recipes on items that lie before an Encased Fan")
     @WrapOperation(
             method = "tickAffectedEntities",
             at = @At(
@@ -36,6 +38,7 @@ public abstract class AirCurrentMixin {
     }
 
     /** In the lambda that looks at each item of a belt or a depot. */
+    @Guards("locked recipes on belts and depots before an Encased Fan")
     @WrapOperation(
             method = "lambda$tickAffectedHandlers$0",
             at = @At(

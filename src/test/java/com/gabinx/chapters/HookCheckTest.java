@@ -36,6 +36,15 @@ class HookCheckTest {
         assertEquals(List.of(LOST), HookCheck.missing(HOOKED, target));
     }
 
+    /** Two handlers of one mixin can have names that start alike. */
+    @Test
+    void aLongerNameIsAnotherHandler() {
+        ClassNode target = new ClassNode();
+        target.methods.add(method("vanillaMethod", "handler$abc000$chapters$found"));
+        target.methods.add(method("otherMethod", "handler$abc001$chapters$lostAndFound"));
+        assertEquals(List.of(LOST), HookCheck.missing(HOOKED, target));
+    }
+
     @Test
     void mixinThatWasNeverAppliedMissesEverything() {
         assertEquals(List.of(FOUND, LOST), HookCheck.missing(HOOKED, null));

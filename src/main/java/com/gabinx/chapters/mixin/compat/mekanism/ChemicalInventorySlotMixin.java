@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.mekanism;
 
 import com.gabinx.chapters.compat.mekanism.ChemicalGate;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -21,6 +22,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(targets = "mekanism.common.inventory.slot.chemical.ChemicalInventorySlot", remap = false)
 public abstract class ChemicalInventorySlotMixin {
     /** "Would the tank take what this item holds?": a locked chemical comes back whole. */
+    @Guards("putting an item that holds a locked chemical into a machine slot")
     @WrapOperation(
         method = "fillInsertCheck",
         at = @At(
@@ -35,6 +37,7 @@ public abstract class ChemicalInventorySlotMixin {
     }
 
     /** "What does this item turn into here?", such as coal into carbon: nothing, while the result is locked. */
+    @Guards("putting an item that turns into a locked chemical into a machine slot")
     @ModifyReturnValue(method = "getPotentialConversion", at = @At("RETURN"))
     private static ChemicalStack chapters$refuseConversion(ChemicalStack converted) {
         return ChemicalGate.refusesClicker(converted) ? ChemicalStack.EMPTY : converted;

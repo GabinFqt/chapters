@@ -26,9 +26,13 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.crafting.CookingBookCategory;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
@@ -40,6 +44,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -204,6 +209,28 @@ public class StationGameTests {
         helper.assertTrue(crafter.getItem(0).getCount() == 2, "and it should craft it");
         E2eSupport.grant(owner, firstIsA ? E2eStages.TWIN_A : E2eStages.TWIN_B);
         helper.assertTrue(preview(crafter, owner).is(firstIsA ? Items.BOWL : Items.FLINT), "with both stages, the first one again");
+        helper.succeed();
+    }
+
+    /** What fits is kept between the ticks, not beyond a change of the recipes, which some mods make without a reload. */
+    @GameTest(template = "empty", batch = "chaptersnewrecipes", timeoutTicks = 40)
+    public static void refusedFurnace_findsARecipeThatComesLater(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer owner = E2ePlayers.join(helper, false).player();
+        BlockPos pos = E2eSupport.placeAs(helper, owner, Items.FURNACE, MACHINE_POS);
+        helper.assertTrue(smeltFragment(helper, pos).isEmpty(), "both recipes are locked");
+        RecipeManager manager = helper.getLevel().getRecipeManager();
+        List<RecipeHolder<?>> before = List.copyOf(manager.getRecipes());
+        List<RecipeHolder<?>> more = new ArrayList<>(before);
+        more.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath("chapters_e2e", "late"), new SmeltingRecipe(
+                "", CookingBookCategory.MISC, Ingredient.of(Items.DISC_FRAGMENT_5), new ItemStack(Items.CLAY_BALL), 0, 100)));
+        try {
+            manager.replaceRecipes(more);
+            ItemStack made = smeltFragment(helper, pos);
+            helper.assertTrue(made.is(Items.CLAY_BALL), "the furnace should make the new one, made " + made);
+        } finally {
+            manager.replaceRecipes(before);
+        }
         helper.succeed();
     }
 

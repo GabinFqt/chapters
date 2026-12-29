@@ -54,6 +54,7 @@ What a pack can add in 1.10 costs this:
 - `preventSpawn` for patrols and raids: the same lookup, for each mob about to join.
 - `preventEnter`: once a second for each player, that same question for where they stand: 0.00003 to 0.0003 ms, with one piece to compare. The game keeps the structures around a loaded chunk in memory, and no block is read. When no stage uses the flag, one variable is read.
 - A machine of **another mod**: one field is written before each block entity ticks, and only while something locks a craft. Otherwise one variable is read. When a machine finds a recipe in its tick, that recipe gets the check of a furnace. A search that finds nothing costs nothing more, and neither do machines that ask for no recipe.
+- A **refused machine** that asks for its recipe on every tick, such as a furnace or a machine of another mod: Chapters looks through the recipes of that type for another one that fits, and keeps the answer. It looks again only when the items in the machine change, or the recipes. Machines with the same items share the answer. A login, or a stage that somebody gets, makes no machine look again: only the locks are asked again, on each tick.
 - `chapters:has_stage`: one lookup in the player's stages, when the loot table asks.
 - A kind of content or a machine that another mod adds: the same lookup as an item or a furnace, each time that mod asks.
 - `block:`: one or two checks when a player clicks, hits, places or breaks a block, on the server and on their client. Each is one table lookup, or two when the block shares the item of another one, such as a wall torch. Blocks that change without a player cost nothing.
@@ -62,6 +63,17 @@ What a pack can add in 1.10 costs this:
 - A machine of **Create**: the same check, each time it has found a recipe for an item or a basin. Spouts and Item Drains search a second time, because Create does not tell which recipe it found: twice for each filled item, once for each emptied one. A machine that has nothing to do checks nothing.
 - The **Inscriber** of AE2: the same check, 0.0002 ms, when its content changes and it has found a recipe. Nothing on its ticks. One that was refused looks again when somebody's stages change.
 - Some of these machines only know the recipe and not its id. Chapters then reads all recipes once after each load, at the first question, to build a table.
+
+The worst case of a refused machine is measured too: 200 of them with 20 different ingredients, on a type with 2 000 recipes. All of them ask in the same tick. Typical numbers of six runs, and of one before this was kept between the ticks, on an Apple M1 Max that was busy with other work:
+
+| The tick | Before | Now |
+| --- | --- | --- |
+| The first one | 18.2 ms | 5.2 ms |
+| After a login | 5.7 ms | 0.24 ms |
+| Five seconds later, with nothing changed | 5.3 ms | 0.14 ms |
+| After the owner gets and loses a stage | 4.1 ms | 0.28 ms |
+| After a hopper brings one more item to each machine | 5.2 ms | 2.0 ms |
+| Any other tick | 0.14 ms | 0.29 ms |
 
 When no stage locks an item, a fluid, a recipe or a chemical, all of these stop after a few field reads.
 

@@ -305,6 +305,7 @@ public class PerfGameTests {
         cow.discard();
         measureFakePlayers(helper, player, report);
         measureMachines(helper, player, report);
+        measureRefusedMachines(helper, player, report);
         measureStructures(helper, player, report);
     }
 
@@ -363,11 +364,7 @@ public class PerfGameTests {
     private static void measureMachines(GameTestHelper helper, ServerPlayer player, PerfRows report) {
         ServerLevel level = helper.getLevel();
         BlockPos at = new BlockPos(3, 2, 3);
-        Block ofAnotherMod = BuiltInRegistries.BLOCK.entrySet().stream()
-                .filter(block -> !block.getKey().location().getNamespace().equals("minecraft"))
-                .map(Map.Entry::getValue)
-                .filter(EntityBlock.class::isInstance)
-                .findFirst().orElseThrow();
+        Block ofAnotherMod = blockOfAnotherMod();
         helper.setBlock(at, ofAnotherMod);
         BlockEntity machine = level.getBlockEntity(helper.absolutePos(at));
         MachineOwners.setOwner(machine, player);
@@ -395,6 +392,89 @@ public class PerfGameTests {
                 () -> sink = GenericGate.filter(locked, lockedInput, level))) * 1_000_000.0 / lookups);
         GenericGate.endOfTick();
         helper.setBlock(at, Blocks.AIR);
+    }
+
+    /**
+     * One tick of 200 machines whose recipe is locked and that have no other one, with 2 000 recipes of that type: all
+     * that Chapters adds to it. In the ticks after the first one nothing of theirs changes, or only what is named. They
+     * hold 20 different ingredients.
+     */
+    private static void measureRefusedMachines(GameTestHelper helper, ServerPlayer owner, PerfRows report) {
+        ServerLevel level = helper.getLevel();
+        RecipeManager manager = level.getRecipeManager();
+        List<RecipeHolder<?>> ofThePack = List.copyOf(manager.getRecipes());
+        ItemStack result = new ItemStack(BuiltInRegistries.ITEM.get(PROBE));
+        List<RecipeHolder<SmeltingRecipe>> recipes = new ArrayList<>();
+        for (int i = 0; i < 2_000; i++) {
+            recipes.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath("chapters_e2e", "perf_refused_" + i),
+                    new SmeltingRecipe("", CookingBookCategory.MISC, Ingredient.of(perfItem(i)), result, 0, 200)));
+        }
+        Block ofAnotherMod = blockOfAnotherMod();
+        List<BlockEntity> machines = new ArrayList<>();
+        for (int i = 0; i < 200; i++) {
+            BlockEntity machine = ((EntityBlock) ofAnotherMod).newBlockEntity(
+                    helper.absolutePos(new BlockPos(3, 2, 3)), ofAnotherMod.defaultBlockState());
+            machine.setLevel(level);
+            MachineOwners.setOwner(machine, owner);
+            machines.add(machine);
+        }
+        int[] amount = {1};
+        Runnable tick = () -> {
+            for (int i = 0; i < machines.size(); i++) {
+                GenericGate.beforeTick(machines.get(i));
+                SingleRecipeInput input = new SingleRecipeInput(new ItemStack(perfItem(i % 20), amount[0]));
+                if (GenericGate.filter(Optional.of(recipes.get(i % 20)), input, level).isPresent()) {
+                    throw new IllegalStateException("the recipe is locked and there is no other one");
+                }
+            }
+        };
+        try {
+            manager.replaceRecipes(new ArrayList<>(recipes));
+            GenericGate.refresh();
+            report.add("refused_first_tick_ms", ms(time(tick)));
+            // To warm up, and what a login costs by itself is not measured.
+            for (int i = 0; i < 20; i++) {
+                OwnerRevision.next();
+                tick.run();
+            }
+            report.add("refused_tick_ms", median(9, tick));
+            report.add("refused_after_login_ms", medianAfter(9, () -> E2ePlayers.join(helper), tick));
+            report.add("refused_after_seconds_ms", medianAfter(9, () -> passTime(level, 101), tick));
+            report.add("refused_after_hopper_ms", medianAfter(9, () -> amount[0]++, tick));
+            report.add("refused_after_own_stage_ms", medianAfter(9, () -> {
+                ChaptersAPI.addStage(owner, perfStage(0));
+                ChaptersAPI.removeStage(owner, perfStage(0));
+            }, tick));
+        } finally {
+            GenericGate.endOfTick();
+            manager.replaceRecipes(ofThePack);
+        }
+    }
+
+    private static void passTime(ServerLevel level, int ticks) {
+        ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(level.getGameTime() + ticks);
+    }
+
+    private static double medianAfter(int runs, Runnable before, Runnable body) {
+        long[] samples = new long[runs];
+        for (int i = 0; i < runs; i++) {
+            before.run();
+            samples[i] = time(body);
+        }
+        Arrays.sort(samples);
+        return ms(samples[runs / 2]);
+    }
+
+    private static Item perfItem(int i) {
+        return BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("chapters_e2e", "perf_" + i));
+    }
+
+    private static Block blockOfAnotherMod() {
+        return BuiltInRegistries.BLOCK.entrySet().stream()
+                .filter(block -> !block.getKey().location().getNamespace().equals("minecraft"))
+                .map(Map.Entry::getValue)
+                .filter(EntityBlock.class::isInstance)
+                .findFirst().orElseThrow();
     }
 
     private static SingleRecipeInput inputOf(Optional<RecipeHolder<SmeltingRecipe>> recipe) {
@@ -460,6 +540,12 @@ public class PerfGameTests {
             Map.entry("machine_tick_ns", 13.0),
             Map.entry("machine_lookup_free_ns", 210.0),
             Map.entry("machine_lookup_locked_ns", 1_000.0),
+            Map.entry("refused_first_tick_ms", 14.0),
+            Map.entry("refused_tick_ms", 0.8),
+            Map.entry("refused_after_login_ms", 0.84),
+            Map.entry("refused_after_seconds_ms", 0.41),
+            Map.entry("refused_after_hopper_ms", 8.0),
+            Map.entry("refused_after_own_stage_ms", 0.75),
             Map.entry("structure_check_ns", 180.0),
             Map.entry("structure_check_outside_ns", 180.0),
             Map.entry("earn_other_item_ns", 300.0),

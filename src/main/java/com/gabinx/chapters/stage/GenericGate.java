@@ -90,7 +90,7 @@ public final class GenericGate {
 
     /**
      * Makes a lookup whose whole answer goes into a cache: it is not filtered, whether it returns or throws. The answer
-     * that leaves the cache has to go through {@link #filter(Optional, Level)}.
+     * that leaves the cache has to go through {@link #filter(Optional, RecipeInput, Level)}.
      */
     public static <T> T askForEverybody(Supplier<T> lookup) {
         BlockEntity machine = ticking();
@@ -111,7 +111,7 @@ public final class GenericGate {
      */
     public static <I extends RecipeInput, T extends Recipe<I>> RecipeManager.CachedCheck<I, T> filtered(
             RecipeManager.CachedCheck<I, T> check) {
-        return (input, level) -> filter(askForEverybody(() -> check.getRecipeFor(input, level)), level);
+        return (input, level) -> filter(askForEverybody(() -> check.getRecipeFor(input, level)), input, level);
     }
 
     @Nullable
@@ -127,12 +127,18 @@ public final class GenericGate {
         }
     }
 
-    public static <T extends RecipeHolder<?>> Optional<T> filter(Optional<T> found, Level level) {
+    /** What was found, or the next recipe that fits when the machine may not use that one. */
+    public static <I extends RecipeInput, T extends Recipe<I>> Optional<RecipeHolder<T>> filter(
+            Optional<RecipeHolder<T>> found, I input, Level level) {
         if (found.isEmpty()) {
             return found;
         }
         BlockEntity machine = ticking();
-        return machine == null || mayUse(machine, level, found.get()) ? found : Optional.empty();
+        if (machine == null || mayUse(machine, level, found.get())) {
+            return found;
+        }
+        return NextRecipe.after(
+                found.get(), input, (ServerLevel) level, machine, recipe -> mayUse(machine, level, recipe));
     }
 
     public static <T extends RecipeHolder<?>> List<T> filter(List<T> found, Level level) {

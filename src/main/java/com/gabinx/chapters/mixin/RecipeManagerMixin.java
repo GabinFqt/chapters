@@ -27,9 +27,9 @@ public abstract class RecipeManagerMixin {
             method = "getRecipeFor(Lnet/minecraft/world/item/crafting/RecipeType;Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/crafting/RecipeHolder;)Ljava/util/Optional;",
             at = @At("RETURN")
     )
-    private <T extends RecipeHolder<?>> Optional<T> chapters$hideLockedRecipe(
-            Optional<T> found, @Local(argsOnly = true) Level level) {
-        return GenericGate.filter(found, level);
+    private <I extends RecipeInput, T extends Recipe<I>> Optional<RecipeHolder<T>> chapters$hideLockedRecipe(
+            Optional<RecipeHolder<T>> found, @Local(argsOnly = true) I input, @Local(argsOnly = true) Level level) {
+        return GenericGate.filter(found, input, level);
     }
 
     @Guards(Guards.OTHER_MACHINES)

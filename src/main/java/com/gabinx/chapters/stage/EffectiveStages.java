@@ -41,6 +41,15 @@ public final class EffectiveStages {
         return behind != null ? behind : ownership.view(player);
     }
 
+    /**
+     * The stages that count for a lock on what the player does, or {@code null} when no lock applies to them because they
+     * are a machine: see {@link LockResolver#isMachine}. Both answers in one, so that a check looks for an owner once.
+     */
+    @Nullable
+    static Set<ResourceLocation> forLocks(ServerPlayer player) {
+        return player.isFakePlayer() ? FakePlayers.stagesBehind(player) : ownership.view(player);
+    }
+
     /** See {@link StageOwnership#view(MinecraftServer, UUID)}: for the machines of a player who may be offline. */
     @Nullable
     public static Set<ResourceLocation> view(MinecraftServer server, UUID playerId) {

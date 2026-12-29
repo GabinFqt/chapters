@@ -2,6 +2,7 @@ package com.gabinx.chapters;
 
 import com.gabinx.chapters.loot.HasStageCondition;
 import com.gabinx.chapters.loot.LockedLootModifier;
+import com.gabinx.chapters.network.ClientboundIndexChangePayload;
 import com.gabinx.chapters.network.ClientboundIndexOfferPayload;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
@@ -77,23 +78,30 @@ public final class ChaptersRegistries {
     }
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("5");
+        PayloadRegistrar registrar = event.registrar("6");
         registrar.playToClient(ClientboundStagesPayload.TYPE, ClientboundStagesPayload.STREAM_CODEC, ClientboundStagesPayload::handle);
         registrar.playToClient(ClientboundStageDeltaPayload.TYPE, ClientboundStageDeltaPayload.STREAM_CODEC, ClientboundStageDeltaPayload::handle);
-        registrar.playToClient(
-                ClientboundStageIndicesPayload.TYPE,
-                ClientboundStageIndicesPayload.STREAM_CODEC,
-                ClientboundStageIndicesPayload::handle
-        );
         registrar.playToServer(
                 ServerboundIndexRequestPayload.TYPE,
                 ServerboundIndexRequestPayload.STREAM_CODEC,
                 ServerboundIndexRequestPayload::handle
         );
-        registrar.executesOn(HandlerThread.NETWORK).playToClient(
+        // The three that bring the lock index, in the order the server sent them.
+        PayloadRegistrar onNetworkThread = registrar.executesOn(HandlerThread.NETWORK);
+        onNetworkThread.playToClient(
                 ClientboundIndexOfferPayload.TYPE,
                 ClientboundIndexOfferPayload.STREAM_CODEC,
                 ClientboundIndexOfferPayload::handle
+        );
+        onNetworkThread.playToClient(
+                ClientboundStageIndicesPayload.TYPE,
+                ClientboundStageIndicesPayload.STREAM_CODEC,
+                ClientboundStageIndicesPayload::handle
+        );
+        onNetworkThread.playToClient(
+                ClientboundIndexChangePayload.TYPE,
+                ClientboundIndexChangePayload.STREAM_CODEC,
+                ClientboundIndexChangePayload::handle
         );
     }
 }

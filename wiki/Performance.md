@@ -22,6 +22,9 @@ The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and
 | Preparing the lock list for clients | Once after each rebuild, on a server | 13 ms | 33 ms |
 | Size of the lock list | See below | 317 KiB | 320 KiB |
 | Reading the lock list | On the client, when it arrives | 7 ms | 17 ms |
+| Size of one changed lock | A `/reload` that locks one more item | 80 bytes | 100 bytes |
+| Finding what changed | On the server, once after such a reload, outside of the tick | 3.3 ms | 8.5 ms |
+| Making the new list from it | On the client, when it arrives, outside of the frames | 15 ms | 37 ms |
 | Reading the client's own copy | On the client, at login | 7 ms | 18 ms |
 | Finding what JEI, EMI and REI must hide | On the client, at each stage change | 1.4 ms | 3.7 ms |
 | Chapters' part of hiding the recipes of 20 000 items in JEI | On the client, at login, spread over ticks | 12 to 24 ms | 60 ms |
@@ -63,8 +66,8 @@ The rebuild and the lines about the lock list grow with the number of locks. The
 ## What goes over the network
 
 - **Login**: the player's stages, and 32 bytes that identify the lock list. A client that already has this list reads its own copy. Any other client asks for it and gets it once.
-- **`/reload`**: nothing when the locks are the same as before. When they changed, the whole list to every player online.
-- **A stage change**: the id of that stage only. With FTB Teams, all the stages of the team, to each member online.
+- **`/reload`**: nothing when the locks are the same as before. When they changed, only what is different: 80 bytes for one item more, where the whole list of the pack above is 317 KiB. 32 of them identify the new list: a client that does not get to the same list asks for all of it, once. When nearly everything changed, the whole list is smaller and goes instead.
+- **A stage change**: the id of that stage only, with FTB Teams to each member online. When several stages change at once, as when a player joins a party, all the stages of that player.
 - **Single player**: nothing is sent, and no copy is written.
 
 The client keeps its last 8 lists in `chapters/lock-index-cache` in the game folder. You can delete this folder at any time. A copy that is damaged or out of date is not used, and the client asks the server again. The copy only serves what the client shows: the server checks every action with its own locks.
@@ -119,16 +122,23 @@ Before Chapters 1.10, JEI was asked about each locked item. The same workflow th
 
 `PerfGameTests` runs on every push too, on a real server with 2 000 items, 60 stages, 5 000 recipes and an FTB party. It covers what the table above leaves out: a whole login, a pickup, a hit, a chest, a stage change with what it sends, an inventory check with the slots read from the player. The slowest of three runs on an Apple M1 Max: 15 ms for a login, 0.0024 ms for a pickup, 0.02 ms for an inventory check, 0.03 ms for a stage change, 0.1 to 0.5 ms for one in a party of two. For the world: 0.0007 ms to ask whether a locked cow can be hurt by the player, of which half is the game itself, 0.0001 ms for a spawn attempt, and 0.01 ms to take 27 locked stacks out of a chest. For a machine of another mod: 0.7 ns more for each block entity tick while something locks a craft (2.7 ns for the call, 2.0 ns when nothing does), 48 ns for a recipe in no stage, and 264 ns for a locked one. 1 000 machines that search on every tick and find a locked recipe take 0.26 ms. For a click in a chunk with a locked structure: 87 ns.
 
-`ManyPlayersPerfGameTests` puts **100 players** on that server, all in one FTB party, with full inventories of items that a stage locks and that they have unlocked:
+For a machine that acts as a player, such as a Deployer: one action with five checks takes 0.0006 ms, against 0.0005 ms for a real player. The checks of one action look for the owner of the machine once. Before, each of them looked again, and the action took 0.0009 ms. 1 000 such machines that act on every tick take 0.6 ms.
 
-| What | Measured | Limit |
-| --- | --- | --- |
-| Asking whether a player has a stage | 0.0002 ms | 0.0005 ms |
-| Everything Chapters does for the 100 players in the 20 ticks of a second, the inventory checks included | 1.2 ms | 2.9 ms |
-| Giving a stage to the party of 100: saving it, telling everybody, checking every inventory | 1.4 ms | 3.6 ms |
-| Messages sent for that | 100, one for each player | 100 |
+`ManyPlayersPerfGameTests` puts **100 players** on that server, with full inventories of items that a stage locks and that they have unlocked. They are all in one FTB party, then in 25 parties of four, then each on their own:
 
-So 100 players cost about 0.06 ms per tick, 0.1 % of a tick. The players are simulated: nothing crosses a network, and they do not move.
+| What | One party | 25 parties | Alone |
+| --- | --- | --- | --- |
+| Asking whether a player has a stage | 0.00013 ms (0.0005) | 0.00012 ms (0.0005) | 0.0001 ms (0.0005) |
+| Everything Chapters does for the 100 players in the 20 ticks of a second, the inventory checks included | 1.3 ms (2.9) | 1.0 ms (2.9) | 1.1 ms (2.9) |
+| Giving a stage to one party or player: saving it, telling every member | 0.45 ms (1.2) | 0.017 ms (0.045) | 0.008 ms (0.03) |
+| Taking it back: the same, and checking the inventory of every member | 1.7 ms (4.3) | 0.055 ms (0.14) | 0.02 ms (0.06) |
+| Messages sent for that | 100 (100) | 4 (4) | 1 (1) |
+
+The limit is in brackets. So 100 players cost about 0.07 ms per tick, 0.1 % of a tick, whoever they play with. The players are simulated: nothing crosses a network, and they do not move.
+
+A stage that is gained checks no inventory, because more stages never lock anything. Before, it checked that of every member, and giving a stage to the party of 100 took 1.6 ms. Whoever loses a stage is checked at once: when it is taken away, when they leave a party that earned it, and when they join a party that holds it back because of `requires`.
+
+A change of one lock, as a `/reload` brings it, sends 9 KiB to the 100 players together. Before, it sent 11 364 KiB: the whole list of this pack to each of them. The server takes 12 to 23 ms for it (41), as before: nearly all of that is the rebuild of the locks.
 
 Run both yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv` and `run-perf/perf-players.tsv`, and those of each push are on the page of the run, under `server-performance`.
 
@@ -150,7 +160,7 @@ What happens when a player gains a stage:
 
 | Mod | Sent to the client | Recipe viewers |
 | --- | --- | --- |
-| **Chapters** | The id of that stage. With FTB Teams, the stages of the team | JEI, EMI and REI get what changed, without a reload |
+| **Chapters** | The id of that stage, also to each member of an FTB team | JEI, EMI and REI get what changed, without a reload |
 | Stagelock | All the stages of the player | JEI gets the difference, EMI reloads |
 | History Stages | All the unlocked stages. The client then draws all its chunks again | JEI gets the difference, EMI reloads when hiding is on |
 | ProgressiveStages | The stages and all the locks again | JEI gets the difference, EMI reloads |
@@ -165,7 +175,7 @@ How to read this:
 
 ## How it is measured
 
-`PerformanceTest` runs in every build, on every push. Each time is the median of 25 runs after a warm-up, and the best of three such medians. The numbers above come from an Apple M1 Max with Java 21, on December 28, 2026.
+`PerformanceTest` runs in every build, on every push. Each time is the median of 25 runs after a warm-up, and the best of three such medians. The numbers above come from an Apple M1 Max with Java 21, on December 28 and 29, 2026.
 
 **How a limit is chosen**, for all the benchmarks of this page:
 

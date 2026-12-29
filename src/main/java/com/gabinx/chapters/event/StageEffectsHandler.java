@@ -13,6 +13,7 @@ public final class StageEffectsHandler implements StageEffects {
     @Override
     public void sendStages(ServerPlayer player) {
         StageSync.sendStages(player);
+        ReturnedItems.giveBack(player);
     }
 
     @Override

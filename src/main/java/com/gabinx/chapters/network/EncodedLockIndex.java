@@ -2,6 +2,7 @@ package com.gabinx.chapters.network;
 
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.LockIndex;
+import com.gabinx.chapters.logic.LockIndexChange;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.RestrictionFlags;
 import com.gabinx.chapters.logic.StageGroups;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,6 +82,45 @@ public final class EncodedLockIndex {
             hash = hashOf(bytes());
         }
         return hash;
+    }
+
+    /**
+     * What a client that has this index needs to make {@code next}: the content that changed, written like an index of
+     * its own, then the ids that are gone.
+     */
+    byte[] changeTo(EncodedLockIndex next) {
+        LockIndexChange change = LockIndexChange.between(index, next.index);
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        write(buf, change.changed());
+        buf.writeVarInt(change.removed().size());
+        change.removed().forEach((kind, ids) -> {
+            buf.writeUtf(kind.noun());
+            buf.writeCollection(ids, FriendlyByteBuf::writeResourceLocation);
+        });
+        buf.writeCollection(change.removedVariants(), FriendlyByteBuf::writeResourceLocation);
+        return Arrays.copyOf(buf.array(), buf.readableBytes());
+    }
+
+    /**
+     * The index that {@link #changeTo} was asked for, if this one has the same locks as the one it was asked of. Only the
+     * hash of the result tells.
+     *
+     * @throws RuntimeException when the bytes are not a change
+     */
+    EncodedLockIndex changedBy(byte[] change) {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.wrappedBuffer(change));
+        LockIndex changed = read(buf);
+        Map<ContentKind, Set<ResourceLocation>> removed = new HashMap<>();
+        int kinds = buf.readVarInt();
+        for (int i = 0; i < kinds; i++) {
+            ContentKind kind = ContentKind.byNoun(buf.readUtf());
+            Set<ResourceLocation> ids = buf.readCollection(HashSet::new, FriendlyByteBuf::readResourceLocation);
+            if (kind != null) {
+                removed.put(kind, ids);
+            }
+        }
+        Set<ResourceLocation> removedVariants = buf.readCollection(HashSet::new, FriendlyByteBuf::readResourceLocation);
+        return new EncodedLockIndex(new LockIndexChange(changed, removed, removedVariants).applyTo(index), null);
     }
 
     /**

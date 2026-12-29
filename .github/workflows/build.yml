@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 25
     env:
       # Exact count, so a test that silently stops registering fails CI. Bump it with every GameTest you add or remove.
-      EXPECTED_GAMETESTS: "177"
+      EXPECTED_GAMETESTS: "180"
     steps:
       - uses: actions/checkout@v5
 
@@ -68,7 +68,7 @@ jobs:
             expected: 4
           - task: runGameTestServer
             dir: run-gametest
-            expected: 177
+            expected: 180
           - task: runAe2GameTestServer
             dir: run-ae2
             expected: 4

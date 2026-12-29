@@ -126,7 +126,7 @@ The rule for which package may use which is in [`stage/package-info.java`](src/m
 
 A warning of the compiler stops the build of the mod (`-Xlint:all -Werror`). The tests and the harness may have some.
 
-The lowest versions of NeoForge and of the other mods are in [`lowest-versions.properties`](lowest-versions.properties). `-Plowest` runs any task with them, and the jobs `lowest-versions` and `client-e2e-lowest` do it on every push. A mod that needs a newer NeoForge gets it with `-Pneo=<version>`. To raise or lower one, change that file and the range in `neoforge.mods.toml`: `OptionalModsTest` compares them, and whatever else names these mods.
+The lowest versions of NeoForge and of the other mods are in [`lowest-versions.properties`](lowest-versions.properties). `-Plowest` runs any task with them, and the jobs whose name starts with `lowest-` do it on every push. A mod that needs a newer NeoForge gets it with `-Pneo=<version>`. To raise or lower one, change that file and the range in `neoforge.mods.toml`: `OptionalModsTest` compares them, and whatever else names these mods.
 
 No mixin may stop the game, or fail in silence. `MixinRulesTest` reads the sources and checks these rules:
 
@@ -158,7 +158,7 @@ The release workflow then publishes the jar, its sources and the Javadoc of the 
 
 ### Testing
 
-`./gradlew test` runs the unit tests. The flags protocol has more runs:
+`./gradlew test` runs the unit tests. The other runs start the game, and [`scripts/test-runs.txt`](scripts/test-runs.txt) lists them all with the job that does each. To do what a job does, name its group: `python3 scripts/run-tests.py mods`. It builds the game once, starts each run even when one before it failed, checks the number of tests, and shows a table at the end. The logs are in `build/test-runs/`. One run alone, with Gradle:
 
 ```bash
 ./gradlew runGameTestServer
@@ -184,13 +184,13 @@ The release workflow then publishes the jar, its sources and the Javadoc of the 
 ./scripts/dedicated-e2e.sh
 ```
 
-`runGameTestServer` is headless. It checks pickup, drops, crafting, fluids, the End, respawn, and `/reload`. Success is the log line `All N required tests passed`. CI also checks that N equals `EXPECTED_GAMETESTS` in `.github/workflows/build.yml`, so bump that value whenever you add or remove a GameTest.
+`runGameTestServer` is headless. It checks pickup, drops, crafting, fluids, the End, respawn, and `/reload`. Success is the log line `All N required tests passed`. CI also checks that N is the number in [`scripts/test-runs.txt`](scripts/test-runs.txt), so change it there whenever you add or remove a GameTest. That file has the number of each server below too.
 
-`runBareGameTestServer` starts Chapters alone, without KubeJS, JEI or the FTB mods, on the stages and tests of `src/e2ebare`. It covers what those mods hide, such as the moment tags are bound. Its count is `EXPECTED_BARE_GAMETESTS`.
+`runBareGameTestServer` starts Chapters alone, without KubeJS, JEI or the FTB mods, on the stages and tests of `src/e2ebare`. It covers what those mods hide, such as the moment tags are bound.
 
-`runMekanismGameTestServer` starts Chapters with Mekanism, on the stages and tests of `src/e2emek`. It moves chemicals the way a player does (machine slots, Gauge Dropper), runs its machines on locked recipes, and checks the lock index and what Chapters expects of Mekanism's JEI and EMI ingredients. Its count is `EXPECTED_MEK_GAMETESTS`.
+`runMekanismGameTestServer` starts Chapters with Mekanism, on the stages and tests of `src/e2emek`. It moves chemicals the way a player does (machine slots, Gauge Dropper), runs its machines on locked recipes, and checks the lock index and what Chapters expects of Mekanism's JEI and EMI ingredients.
 
-`runAe2GameTestServer` starts Chapters with Applied Energistics 2 (`src/e2eae2`) and crafts in a real terminal. `runCuriosGameTestServer` starts it with Curios and Sophisticated Backpacks (`src/e2ecurios`), and `runAccessoriesGameTestServer` with Accessories (`src/e2eaccessories`). `runCreateGameTestServer` starts it with Create (`src/e2ecreate`) and runs each of its machines on a locked recipe. `runFarmersGameTestServer` (`src/e2efarmers`) and `runEnergizedGameTestServer` (`src/e2eenergized`) start it with Farmer's Delight and Energized Power, two mods that Chapters has no code for, and run their machines on a locked recipe. Their counts are `EXPECTED_AE2_GAMETESTS`, `EXPECTED_CURIOS_GAMETESTS`, `EXPECTED_ACCESSORIES_GAMETESTS`, `EXPECTED_CREATE_GAMETESTS`, `EXPECTED_FARMERS_GAMETESTS` and `EXPECTED_ENERGIZED_GAMETESTS`.
+`runAe2GameTestServer` starts Chapters with Applied Energistics 2 (`src/e2eae2`) and crafts in a real terminal. `runCuriosGameTestServer` starts it with Curios and Sophisticated Backpacks (`src/e2ecurios`), and `runAccessoriesGameTestServer` with Accessories (`src/e2eaccessories`). `runCreateGameTestServer` starts it with Create (`src/e2ecreate`) and runs each of its machines on a locked recipe. `runFarmersGameTestServer` (`src/e2efarmers`) and `runEnergizedGameTestServer` (`src/e2eenergized`) start it with Farmer's Delight and Energized Power, two mods that Chapters has no code for, and run their machines on a locked recipe.
 
 `runClientE2e` opens a flat creative world and checks JEI, the recipe-viewer log lines, respawn, and rejoin. It writes `run-e2e/e2e-report.md`, with the time JEI takes to hide and show every vanilla item (`timing` rows, never a failure). It needs a display. GitHub Actions runs it under `xvfb`.
 

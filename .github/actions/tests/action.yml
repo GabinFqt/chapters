@@ -1,0 +1,43 @@
+name: Tests
+description: Runs one group of scripts/test-runs.txt and keeps the log of each run. Check the repository out first.
+inputs:
+  group:
+    description: A group of scripts/test-runs.txt
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - name: Virtual screen for the clients
+      shell: bash
+      run: |
+        if python3 scripts/run-tests.py --list ${{ inputs.group }} | grep -q report; then
+          sudo apt-get update
+          sudo apt-get install -y xvfb libxcursor1 libxi6 libgl1 libopenal1 mesa-vulkan-drivers
+        fi
+
+    - name: Runs
+      shell: bash
+      run: |
+        chmod +x ./gradlew
+        python3 scripts/run-tests.py ${{ inputs.group }}
+
+    # One folder for each run, also after a failure: the report says what went wrong.
+    - uses: actions/upload-artifact@v6
+      if: always()
+      with:
+        name: logs-${{ inputs.group }}
+        path: build/test-runs/
+        if-no-files-found: ignore
+        retention-days: 14
+
+    - uses: actions/upload-artifact@v6
+      if: always()
+      with:
+        name: measures-${{ inputs.group }}
+        path: build/measures/
+        if-no-files-found: ignore

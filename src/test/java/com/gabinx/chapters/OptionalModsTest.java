@@ -101,27 +101,25 @@ class OptionalModsTest {
         }
     }
 
-    /** The usual jobs and the job with the lowest versions run the same GameTests, and write their numbers separately. */
+    /** Every GameTest run has a job with the lowest versions too, and a workflow starts every group of the list. */
     @Test
     void theWorkflowRunsTheSameGameTestsWithTheLowestVersions() throws IOException {
-        String workflow = Files.readString(ProjectFiles.find(".github/workflows/build.yml"));
-        Map<String, String> expected = new TreeMap<>();
-        Matcher variable = Pattern.compile("(EXPECTED_\\w+): \"(\\d+)\"").matcher(workflow);
-        while (variable.find()) {
-            expected.put(variable.group(1), variable.group(2));
+        Set<String> groups = new TreeSet<>();
+        for (String line : Files.readAllLines(ProjectFiles.find("scripts/test-runs.txt"))) {
+            if (line.isBlank() || line.startsWith("#")) {
+                continue;
+            }
+            String[] run = line.split("\\s+");
+            groups.add(run[3]);
+            if (!run[4].equals("-")) {
+                groups.add(run[4]);
+            }
+            boolean gameTests = !run[2].equals("report") && !run[2].equals("-");
+            assertTrue(!gameTests || run[3].equals("perf") || !run[4].equals("-"), run[0] + " has no run with the lowest versions");
         }
-        Map<String, String> usual = new TreeMap<>();
-        Matcher job = Pattern.compile("task: (run\\w*GameTestServer)\\s+dir: \\S+\\s+expected: \\$\\{\\{ env\\.(\\w+) }}").matcher(workflow);
-        while (job.find()) {
-            usual.put(job.group(1), expected.get(job.group(2)));
-        }
-        Map<String, String> lowest = new TreeMap<>();
-        Matcher row = Pattern.compile("- task: (run\\w*GameTestServer)[^\\n]*\\s+dir: \\S+\\s+expected: (\\d+)").matcher(workflow);
-        while (row.find()) {
-            lowest.put(row.group(1), row.group(2));
-        }
-        assertEquals(expected.size(), usual.size());
-        assertEquals(usual, lowest);
+        Matcher matrix = Pattern.compile("group: \\[(.+)]").matcher(Files.readString(ProjectFiles.find(".github/workflows/build.yml")));
+        assertTrue(matrix.find());
+        assertEquals(groups, new TreeSet<>(List.of(matrix.group(1).split(", "))));
     }
 
     private static String constant(String code, String name) {

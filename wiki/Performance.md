@@ -114,7 +114,7 @@ A frame is longer than 8 ms when JEI needs that long to answer one question, mos
 
 These are the times of an Apple M1 Max on December 28, 2026, with 21 347 locked items, 21 299 recipes and 2 001 locked recipe ids, while other builds ran on it.
 
-To read the times of the last push, open a run of the **Build** workflow on GitHub: they are on its page, under `client-large`. The full names are `timing.large.jei.first-login`, `timing.large.emi.first-login`, `timing.large.rei.first-login` and so on.
+To read the times of the last push, open a run of the **Build** workflow on GitHub: they are on its page, under `perf`. The full names are `timing.large.jei.first-login`, `timing.large.emi.first-login`, `timing.large.rei.first-login` and so on.
 
 Before Chapters 1.10, JEI was asked about each locked item. The same workflow then needed 2.2 s for 1 332 vanilla items, at every login.
 
@@ -140,7 +140,7 @@ A stage that is gained checks no inventory, because more stages never lock anyth
 
 A change of one lock, as a `/reload` brings it, sends 9 KiB to the 100 players together. Before, it sent 11 364 KiB: the whole list of this pack to each of them. The server takes 12 to 23 ms for it (41), as before: nearly all of that is the rebuild of the locks.
 
-Run both yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv` and `run-perf/perf-players.tsv`, and those of each push are on the page of the run, under `server-performance`.
+Run both yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv` and `run-perf/perf-players.tsv`, and those of each push are on the page of the run, under `perf`.
 
 ## Compared with other stage mods
 

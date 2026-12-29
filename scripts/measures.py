@@ -5,12 +5,13 @@ Each line of the files perf-*.tsv is: name, value, unit, limit, value above whic
 A size fails above its limit. A time above its limit is only reported. Above twice that, the benchmark runs a second
 time, and it fails when the same time is too slow again. wiki/Performance.md explains the rule.
 
-python3 scripts/measures.py <run> <file>... [--again <command>...]
+scripts/run-tests.py does all of that. To look at the numbers of one run:
+
+python3 scripts/measures.py <run> <file>...
 """
 import json
 import os
 import platform
-import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,6 +26,8 @@ def read(files):
     for file in files:
         for line in Path(file).read_text(encoding="utf-8").splitlines():
             fields = line.split("\t")
+            if len(fields) < 2:
+                continue
             name, value, unit, limit, fails_above = fields + [""] * (5 - len(fields))
             measures[name] = {
                 "value": float(value),
@@ -81,7 +84,7 @@ def table(run, first, second, failing):
     if slow or failing:
         text += head + "".join(row(name) for name in first if name in slow or name in failing) + "\n"
     rest = "".join(row(name) for name in first if name not in slow and name not in failing)
-    return text + f"<details><summary>The others</summary>\n\n{head}{rest}\n</details>\n\n"
+    return text + f"<details><summary>All the other numbers</summary>\n\n{head}{rest}\n</details>\n\n"
 
 
 def save(run, first, second, failing):
@@ -111,27 +114,13 @@ def summary(text):
             page.write(text)
 
 
-def main(arguments):
-    again = None
-    if "--again" in arguments:
-        split = arguments.index("--again")
-        arguments, again = arguments[:split], arguments[split + 1:]
-    run, files = arguments[0], arguments[1:]
-    first, second = read(files), None
-    failing, doubtful = judge(first)
-    if doubtful and again:
-        print(f"Measured again: {', '.join(sorted(doubtful))}", flush=True)
-        for file in files:
-            Path(file).unlink()
-        subprocess.run(again, check=True, cwd=ROOT)
-        second = read(files)
-        failing, doubtful = judge(first, second)
-    failing |= doubtful
-    summary(table(run, first, second, failing))
-    save(run, first, second, failing)
-    if failing:
-        sys.exit(f"Too much: {', '.join(sorted(failing))}")
+def main(run, *files):
+    found = read(files)
+    failing, doubtful = judge(found)
+    print(table(run, found, None, failing | doubtful))
+    if failing | doubtful:
+        sys.exit(f"Too much, or to be measured again: {', '.join(sorted(failing | doubtful))}")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main(*sys.argv[1:])

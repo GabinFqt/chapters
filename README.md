@@ -26,7 +26,7 @@ This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 
 - **Structures.** Nothing inside is broken, placed, or opened. Players can still walk in, unless `preventEnter` keeps them out.
 - **Enchantments.** Not in the enchanting table, not added on an anvil, and a book or an item that carries one is locked.
 - **Trades.** Villagers, wandering traders and piglins do not offer a locked item, or ask for one.
-- **Machines.** A furnace, a machine of Mekanism or Create, and most machines of other mods refuse a locked recipe for the player who placed them.
+- **Machines.** A furnace, a machine of Mekanism or Create, the autocrafting of AE2, and the machines of other mods that ask the game for their recipe refuse a locked one for the player who placed them.
 - **Loot.** `preventLoot` takes a locked item out of chests, mob drops, and fishing, and `lootReplacement` gives something else. Off by default. Loot tables can also ask for a stage.
 - **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions, entities, blocks, screens, structures, or enchantments. `mod:@create` locks everything the mod has.
 - **Mekanism chemicals**, when Mekanism is installed. The player cannot move them by hand. JEI and EMI hide them. This exists on the 1.21 line only.
@@ -65,7 +65,7 @@ Copy-paste recipes: [Examples](https://github.com/GabinFqt/chapters/wiki/Example
 
 ## What stays possible
 
-- The machines of Mekanism and Create refuse a locked recipe for whoever placed them. So do most machines of other mods. Some can still craft it: `/chapters problems` lists the recipe types concerned. Lock the item as well when those must stay closed.
+- The machines of Mekanism and Create and the autocrafting of AE2 refuse a locked recipe for whoever placed them. So do the machines of other mods that ask the game for their recipe. Those with a list of their own can still craft it: `/chapters problems` lists the recipe types concerned. Lock the item as well when those must stay closed.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
 - Mekanism chemicals need Mekanism, and they exist on this 1.21 line only. Chapters **2.x** (Minecraft 26) ignores them.
 

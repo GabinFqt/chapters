@@ -30,7 +30,7 @@ One wiki serves both lines of Chapters. This page is the list of what differs. T
 | `/chapters add` and `remove` for [players who are away](Home#players-who-are-away) | Yes | Not yet |
 | `partyKeepsBroughtStages` | Yes | Not yet |
 | [Structures](Limits#structures) (`structure:`, `structures`) | Yes | Not yet |
-| `mod:@create`, `mods`, `lootReplacement`, `preventTrade`, `preventEnter`, the [Inscriber of AE2](Limits#the-inscriber-of-ae2) | Yes | Not yet |
+| `mod:@create`, `mods`, `lootReplacement`, `preventTrade`, `preventEnter`, the [Inscriber](Limits#the-inscriber-of-ae2) and the [autocrafting](Limits#autocrafting-of-ae2) of AE2 | Yes | Not yet |
 | `grantedBy`, `global` and `@server`, [enchantments](Limits#enchantments) (`enchantment:`, `enchantments`) | Yes | Not yet |
 | Stages of a [script that fails](KubeJS#define) kept with the world, `machinesWorkForLastUser` | Yes | Not yet |
 | [Recipe slots](Limits#jei) that show the unlocked items, `recipeSlotsShowUnlocked` | Yes | Yes, in JEI and REI |

@@ -50,7 +50,7 @@ Omit any key you do not use.
 | `mods` | Mod ids. Everything of these mods, of every kind in this table. A `!` in the list of a kind leaves something out. Same as `mod:@create` in a script. From 1.10 |
 | `fluids` | Fluid ids, `#` fluid tags, or `@` for every fluid from a mod |
 | `chemicals` | Mekanism chemical ids, tags, or `@mod`. Accepted and ignored when Mekanism is not installed |
-| `recipes` | Recipe ids (`minecraft:diamond_pickaxe`), or `@` for every recipe id of a mod: the crafting grid, the vanilla stations, the terminals of AE2, the machines of Mekanism and Create, and the recipe viewers. See [[Limits]] |
+| `recipes` | Recipe ids (`minecraft:diamond_pickaxe`), or `@` for every recipe id of a mod: the crafting grid, the vanilla stations, the terminals and the autocrafting of AE2, the machines of Mekanism and Create, and the recipe viewers. See [[Limits]] |
 | `recipe_types` | Recipe types (`minecraft:smelting`, `create:crushing`): every recipe of that type, whatever mod adds it |
 | `dimensions` | Dimension ids (`minecraft:the_nether`), `#` dimension tags, or `@` for every loaded dimension from a mod |
 | `entities` | Entity types (`minecraft:villager`), `#` entity tags (`#minecraft:raiders`), or `@` for every entity of a mod. From 1.10. See [[Restriction-flags]] |

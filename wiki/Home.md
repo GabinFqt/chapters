@@ -85,7 +85,7 @@ Every lock is full until the stage is granted: hidden in JEI, EMI and REI, no pi
 | `'mod:@create'` | Everything of that mod, whatever its kind |
 | `'@create'` | That mod's items, fluids, and Mekanism chemicals |
 | `'fluid:minecraft:lava'` | That fluid only |
-| `'recipe:minecraft:diamond_pickaxe'` | That recipe id: the crafting grid, the vanilla stations, the terminals of AE2, the machines of Mekanism and Create, and the recipe viewers |
+| `'recipe:minecraft:diamond_pickaxe'` | That recipe id: the crafting grid, the vanilla stations, the terminals and the autocrafting of AE2, the machines of Mekanism and Create, and the recipe viewers |
 | `'dimension:minecraft:the_nether'` | Travel into that dimension |
 | `'entity:minecraft:villager'` | Attacks and right clicks on that mob, and its spawns |
 | `'block:minecraft:anvil'` | Placing, breaking and using that block |
@@ -98,7 +98,7 @@ Full prefix list: [[KubeJS]]. More scripts: [[Examples]].
 
 ## What stays possible
 
-- The machines of Mekanism and Create refuse a locked recipe for whoever placed them. So do most machines of other mods. Some can still craft it: `/chapters problems` lists the recipe types concerned. Lock the item as well when those must stay closed.
+- The machines of Mekanism and Create and the autocrafting of AE2 refuse a locked recipe for whoever placed them. So do the machines of other mods that ask the game for their recipe. Those with a list of their own can still craft it: `/chapters problems` lists the recipe types concerned. Lock the item as well when those must stay closed.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
 
 Details: [[Limits]].

@@ -24,7 +24,7 @@ The slug stays `chapters` on both sites, so every existing link keeps working.
 ### Why this one
 
 - **One jar, no addon.** FTB Quests stage rewards and tasks, FTB Teams, KubeJS, JEI, EMI, REI and Jade work as soon as they are installed. All are optional.
-- **Machines are closed too.** A furnace, a Crafter, a Mekanism or Create machine, and most machines of other mods refuse a locked recipe for the player who placed them. Automation cannot craft ahead of its owner.
+- **Machines follow their owner.** A furnace, a Crafter, a machine of Mekanism or Create, the autocrafting of AE2, and the machines of other mods that ask the game for their recipe refuse a locked one for the player who placed them. A mod with its own list of recipes can still make it: `/chapters problems` names the recipe types that may stay open.
 - **Teams own their stages.** With FTB Teams, a stage belongs to the party: a player who joins later has it too.
 - **It explains itself.** A refusal names the stage that is missing. `/chapters why` tells an author why something is locked, and `/chapters problems` lists every broken file and every lock that is off.
 - **Built for large packs.** A lock check is one lookup, whatever the number of locked items. Each push is timed with 20 000 locked items in JEI, EMI and REI, and the build fails past a limit.
@@ -116,7 +116,7 @@ Copy from the next line through the end of this section.
 ## Why this one
 
 - **One jar, no addon.** FTB Quests stage rewards and tasks, FTB Teams, KubeJS, JEI, EMI, REI and Jade work as soon as they are installed. All are optional.
-- **Machines are closed too.** A furnace, a Crafter, a Mekanism or Create machine, and most machines of other mods refuse a locked recipe for the player who placed them. Automation cannot craft ahead of its owner.
+- **Machines follow their owner.** A furnace, a Crafter, a machine of Mekanism or Create, the autocrafting of AE2, and the machines of other mods that ask the game for their recipe refuse a locked one for the player who placed them. A mod with its own list of recipes can still make it: `/chapters problems` names the recipe types that may stay open.
 - **Teams own their stages.** With FTB Teams, a stage belongs to the party: a player who joins later has it too.
 - **It explains itself.** A refusal names the stage that is missing. /chapters why tells an author why something is locked, and /chapters problems lists every broken file and every lock that is off.
 - **Built for large packs.** A lock check is one lookup, whatever the number of locked items. Each push is timed with 20 000 locked items in JEI, EMI and REI, and the build fails past a limit.

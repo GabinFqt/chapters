@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.create;
 
 import com.gabinx.chapters.compat.create.CreateGate;
+import com.gabinx.chapters.hook.Guards;
 import com.simibubi.create.foundation.recipe.RecipeApplier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
@@ -18,6 +19,7 @@ import java.util.List;
  */
 @Mixin(value = RecipeApplier.class, remap = false)
 public abstract class RecipeApplierMixin {
+    @Guards("locked recipes of the Encased Fan")
     @Inject(
             method = "applyRecipeOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/crafting/Recipe;Z)Ljava/util/List;",
             at = @At("HEAD"),

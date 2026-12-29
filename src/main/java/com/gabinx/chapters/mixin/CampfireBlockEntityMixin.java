@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.event.SlowStations;
+import com.gabinx.chapters.hook.Guards;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -14,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** The only moment a campfire knows who cooks. Food that is already on it finishes. */
 @Mixin(CampfireBlockEntity.class)
 public abstract class CampfireBlockEntityMixin {
+    @Guards("locked recipes on campfires")
     @Inject(method = "placeFood", at = @At("HEAD"), cancellable = true)
     private void chapters$refuseLockedFood(
             @Nullable LivingEntity cook, ItemStack food, int cookTime, CallbackInfoReturnable<Boolean> cir) {

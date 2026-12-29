@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.event.EntityHandler;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.core.BlockPos;
@@ -18,6 +19,7 @@ import java.util.Optional;
  */
 @Mixin(TrialSpawner.class)
 public abstract class TrialSpawnerMixin {
+    @Guards("keeping locked entities out of trial spawners")
     @ModifyExpressionValue(
             method = "spawnMob",
             at = @At(

@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.create;
 
 import com.gabinx.chapters.compat.create.CreateGate;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.simibubi.create.content.fluids.spout.SpoutBlockEntity;
@@ -14,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 /** The Spout asks how much an item takes when it arrives and when it is filled. -1 lets the item pass. */
 @Mixin(value = SpoutBlockEntity.class, remap = false)
 public abstract class SpoutBlockEntityMixin {
+    @Guards("locked recipes in the Spout")
     @WrapOperation(
             method = {"onItemReceived", "whenItemHeld"},
             at = @At(

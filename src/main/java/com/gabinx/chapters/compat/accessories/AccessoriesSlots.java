@@ -1,7 +1,7 @@
 package com.gabinx.chapters.compat.accessories;
 
 import com.gabinx.chapters.api.ChaptersExtensions;
-import com.gabinx.chapters.event.InventoryAuditor;
+import com.gabinx.chapters.event.ExtraSlotAudit;
 import io.wispforest.accessories.api.AccessoriesCapability;
 import io.wispforest.accessories.api.AccessoriesContainer;
 import io.wispforest.accessories.api.events.AccessoryChangeCallback;
@@ -47,7 +47,7 @@ final class AccessoriesSlots {
 
     /** On both sides: the client then does not show the item in the slot for a moment. */
     private static TriState canEquip(ItemStack stack, SlotReference slot) {
-        return slot.entity() instanceof Player player && InventoryAuditor.refusesWearing(player, stack)
+        return slot.entity() instanceof Player player && ExtraSlotAudit.refusesWearing(player, stack)
                 ? TriState.FALSE
                 : TriState.DEFAULT;
     }
@@ -55,7 +55,7 @@ final class AccessoriesSlots {
     /** For what fills a slot without asking, such as a command or a mod. */
     private static void onChanged(ItemStack before, ItemStack now, SlotReference slot, SlotStateChange change) {
         if (slot.entity() instanceof ServerPlayer player && !now.isEmpty()) {
-            InventoryAuditor.auditExtraSlotsOnChange(player);
+            ExtraSlotAudit.auditOnChange(player);
         }
     }
 }

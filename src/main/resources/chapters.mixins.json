@@ -13,7 +13,6 @@
     "BoundTickingBlockEntityMixin",
     "BrewingStandBlockEntityMixin",
     "BucketItemMixin",
-    "CachedCheckMixin",
     "CampfireBlockEntityMixin",
     "CrafterBlockMixin",
     "CrafterMenuMixin",

@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
@@ -48,6 +49,7 @@ public abstract class FluidUtilMixin {
         }
     }
 
+    @Guards("filling a container with a locked fluid from a tank")
     @WrapMethod(
         method = "tryFillContainer(Lnet/minecraft/world/item/ItemStack;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;ILnet/minecraft/world/entity/player/Player;Z)Lnet/neoforged/neoforge/fluids/FluidActionResult;"
     )
@@ -62,6 +64,7 @@ public abstract class FluidUtilMixin {
         return chapters$as(player, () -> original.call(container, fluidSource, maxAmount, player, doFill));
     }
 
+    @Guards("emptying a container of a locked fluid into a tank")
     @WrapMethod(
         method = "tryEmptyContainer(Lnet/minecraft/world/item/ItemStack;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;ILnet/minecraft/world/entity/player/Player;Z)Lnet/neoforged/neoforge/fluids/FluidActionResult;"
     )
@@ -76,6 +79,7 @@ public abstract class FluidUtilMixin {
         return chapters$as(player, () -> original.call(container, fluidDestination, maxAmount, player, doDrain));
     }
 
+    @Guards("placing a locked fluid from a container of another mod")
     @WrapMethod(
         method = "tryPlaceFluid(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/core/BlockPos;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;Lnet/neoforged/neoforge/fluids/FluidStack;)Z"
     )
@@ -94,6 +98,7 @@ public abstract class FluidUtilMixin {
         return chapters$as(player, () -> original.call(player, level, hand, pos, fluidSource, resource));
     }
 
+    @Guards("moving a locked fluid between a container and a tank")
     @WrapOperation(
         method = "tryFluidTransfer(Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;IZ)Lnet/neoforged/neoforge/fluids/FluidStack;",
         at = @At(
@@ -113,6 +118,7 @@ public abstract class FluidUtilMixin {
                 : original.call(fluidDestination, fluidSource, drainable, doTransfer);
     }
 
+    @Guards("moving an exact amount of a locked fluid between a container and a tank")
     @WrapOperation(
         method = "tryFluidTransfer(Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;Lnet/neoforged/neoforge/fluids/FluidStack;Z)Lnet/neoforged/neoforge/fluids/FluidStack;",
         at = @At(

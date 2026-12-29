@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.stage.StationGate;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.world.inventory.CrafterMenu;
@@ -21,6 +22,7 @@ public abstract class CrafterMenuMixin {
     @Final
     private CraftingContainer container;
 
+    @Guards("hiding a locked result in the Crafter screen (the block itself has its own check)")
     @ModifyExpressionValue(
             method = "refreshRecipeResult",
             at = @At(

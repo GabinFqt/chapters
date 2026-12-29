@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeCache;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -25,7 +26,11 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
+import java.util.AbstractList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The crusher of Energized Power, which Chapters knows nothing about. It asks the recipe manager directly and keeps its
@@ -103,6 +108,113 @@ public class MachineGameTests {
         helper.assertTrue(shared.get(level, bone).isPresent(), "a lookup outside a tick has no owner");
         helper.assertTrue(MachineGate.getOwner(unchecked) == null, "nobody needs the owner of a machine that is left alone");
         helper.succeed();
+    }
+
+    /** The recipe of another mod can throw while a cache is being filled. The machine is still refused after that. */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void lookupThatThrows_leavesTheGateClosed(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerLevel level = helper.getLevel();
+        BlockEntity locked = level.getBlockEntity(
+                E2eSupport.placeAs(helper, E2ePlayers.join(helper).player(), machine("crusher"), FIRST));
+        AtomicReference<Runnable> onRead = new AtomicReference<>();
+        CraftingInput broken = CraftingInput.of(1, 1, watched(onRead));
+        onRead.set(() -> {
+            throw new IllegalStateException("broken recipe");
+        });
+        var check = RecipeManager.createCheck(RecipeType.CRAFTING);
+        GenericGate.refresh();
+        try {
+            GenericGate.beforeTick(locked);
+            for (Runnable lookup : List.<Runnable>of(
+                    () -> new RecipeCache(10).get(level, broken), () -> check.getRecipeFor(broken, level))) {
+                try {
+                    lookup.run();
+                    helper.fail("the broken recipe was not reached");
+                } catch (IllegalStateException expected) {
+                    helper.assertTrue(isRefused(level), "the machine should still be refused after a lookup that threw");
+                }
+            }
+            helper.assertTrue(check.getRecipeFor(bone(), level).isEmpty(), "and by the lookup itself");
+        } finally {
+            GenericGate.endOfTick();
+        }
+        helper.succeed();
+    }
+
+    /** In singleplayer the client looks recipes up while the server ticks, through the same classes. */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void lookupOfAnotherThread_doesNotTouchTheTick(GameTestHelper helper) throws InterruptedException {
+        E2eSupport.prepare(helper);
+        ServerLevel level = helper.getLevel();
+        ServerPlayer with = E2ePlayers.join(helper).player();
+        E2eSupport.grant(with, MACHINES);
+        BlockEntity locked = level.getBlockEntity(
+                E2eSupport.placeAs(helper, E2ePlayers.join(helper).player(), machine("crusher"), FIRST));
+        BlockEntity open = level.getBlockEntity(E2eSupport.placeAs(helper, with, machine("crusher"), SECOND));
+        CountDownLatch inside = new CountDownLatch(1);
+        CountDownLatch goOn = new CountDownLatch(1);
+        AtomicReference<Runnable> onRead = new AtomicReference<>();
+        CraftingInput slow = CraftingInput.of(1, 1, watched(onRead));
+        onRead.set(() -> {
+            inside.countDown();
+            await(goOn);
+        });
+        Thread other = new Thread(() -> new RecipeCache(10).get(level, slow), "chapters-e2e-lookup");
+        GenericGate.refresh();
+        try {
+            GenericGate.beforeTick(locked);
+            other.start();
+            await(inside);
+            helper.assertTrue(isRefused(level), "a lookup on another thread should not open the gate");
+            GenericGate.beforeTick(open);
+            goOn.countDown();
+            other.join(5_000);
+            helper.assertFalse(isRefused(level), "nor bring its machine back");
+        } finally {
+            goOn.countDown();
+            GenericGate.endOfTick();
+        }
+        helper.succeed();
+    }
+
+    /** One bone, which runs something whenever a recipe reads it. */
+    private static List<ItemStack> watched(AtomicReference<Runnable> onRead) {
+        ItemStack bone = new ItemStack(Items.BONE);
+        return new AbstractList<>() {
+            @Override
+            public ItemStack get(int index) {
+                Runnable action = onRead.get();
+                if (action != null) {
+                    action.run();
+                }
+                return bone;
+            }
+
+            @Override
+            public int size() {
+                return 1;
+            }
+        };
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            if (!latch.await(5, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("the other thread is stuck");
+            }
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static CraftingInput bone() {
+        return CraftingInput.of(1, 1, List.of(new ItemStack(Items.BONE)));
+    }
+
+    /** Whether the machine that ticks now is refused the recipe for bone meal. */
+    private static boolean isRefused(ServerLevel level) {
+        return level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, bone(), level).isEmpty();
     }
 
     private static void charge(GameTestHelper helper, BlockPos pos) {

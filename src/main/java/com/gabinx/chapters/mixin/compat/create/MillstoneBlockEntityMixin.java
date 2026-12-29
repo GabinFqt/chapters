@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.create;
 
 import com.gabinx.chapters.compat.create.CreateGate;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -22,6 +23,7 @@ import java.util.Optional;
 @Mixin(value = MillstoneBlockEntity.class, remap = false)
 public abstract class MillstoneBlockEntityMixin {
     /** The recipe of the last item, which it uses again without a search. */
+    @Guards("a locked recipe that the Millstone remembers")
     @WrapOperation(
             method = {"tick", "process"},
             at = @At(
@@ -32,6 +34,7 @@ public abstract class MillstoneBlockEntityMixin {
         return original.call(last, input, level) && CreateGate.mayUse((BlockEntity) (Object) this, last);
     }
 
+    @Guards("locked recipes in the Millstone")
     @ModifyExpressionValue(
             method = {"tick", "process"},
             at = @At(

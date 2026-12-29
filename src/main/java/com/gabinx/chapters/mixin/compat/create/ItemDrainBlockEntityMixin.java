@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.create;
 
 import com.gabinx.chapters.compat.create.CreateGate;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.simibubi.create.content.fluids.drain.ItemDrainBlockEntity;
@@ -13,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 /** The Item Drain asks when an item reaches its middle. An item it cannot empty rolls on. */
 @Mixin(value = ItemDrainBlockEntity.class, remap = false)
 public abstract class ItemDrainBlockEntityMixin {
+    @Guards("locked recipes in the Item Drain")
     @WrapOperation(
             method = "tick",
             at = @At(

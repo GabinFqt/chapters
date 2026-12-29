@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.event.MerchantTrades;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.MerchantMenu;
@@ -18,6 +19,7 @@ public abstract class MerchantMenuMixin implements MerchantTrades.Screen {
     @Final
     private Merchant trader;
 
+    @Guards("choosing the right trade from a list without the locked ones")
     @ModifyReturnValue(method = "getOffers", at = @At("RETURN"))
     private MerchantOffers chapters$hideLockedTrades(MerchantOffers offers) {
         return MerchantTrades.offeredTo(this.trader.getTradingPlayer(), offers);

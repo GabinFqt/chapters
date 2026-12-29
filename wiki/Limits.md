@@ -200,7 +200,7 @@ Hoppers leave them, and so do the magnets and collectors that respect the pickup
 
 1. For each player, at most **128 stacks** wait on the ground, in all dimensions together. At most 128 lie around one place, whoever they wait for.
 2. What comes after that, and what falls into the void, is not on the ground: the world keeps it, up to 128 stacks for each player. They get it back as soon as they may hold it.
-3. When that is full too, the next stacks are ordinary drops that despawn after 5 minutes.
+3. When that is full too, the next stacks are ordinary drops that despawn after 5 minutes. A stack inside a shulker box, a bundle or a backpack stays there instead.
 
 A stack that is picked up or destroyed makes room for another one. Stacks thrown out before 1.10 do not count.
 

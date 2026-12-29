@@ -44,14 +44,14 @@ More lines can come up in chat. `Could not connect to` names a mod whose version
 
 ## I want the server to refuse to start with a lock missing
 
-By default a broken stage file or a lock that is not enforced does not stop the server, and the operators read it in chat at login. Once the server runs, the log also sums it up in one warning that starts with `SOME LOCKS ARE OPEN`: read it on the first start, before players join. To stop the server instead, set this in `config/chapters-common.toml`:
+By default a broken stage file or a lock that is not enforced does not stop the server, and the operators read it in chat at login. A broken file keeps the last definition that worked in this world, and its locks are open only when there is none. Once the server runs, the log also sums it up in one warning that starts with `SOME LOCKS ARE OPEN`: read it on the first start, before players join. To stop the server instead, set this in `config/chapters-common.toml`:
 
 ```toml
 [loading]
 	strictLoading = true
 ```
 
-The crash report names the files and the locks. In single player the world does not open and the game stops. This covers broken files and mods that Chapters could not connect to, not wrong ids inside a good file, and not KubeJS scripts that fail: KubeJS reports those itself.
+The crash report names the files and the locks. In single player the world does not open and the game stops. This covers broken files, also those with a definition to keep, and mods that Chapters could not connect to, not wrong ids inside a good file, and not KubeJS scripts that fail: KubeJS reports those itself. A stage that a script defines with something Chapters cannot read keeps what it had before, and `/chapters problems` lists it.
 
 ## It worked, then an edit did nothing
 

@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.mekanism;
 
 import com.gabinx.chapters.compat.mekanism.ChemicalGate;
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
@@ -19,6 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(targets = "mekanism.common.network.to_server.PacketDropperUse", remap = false)
 public abstract class PacketDropperUseMixin {
+    @Guards("moving a locked chemical with the Gauge Dropper")
     @Inject(
         method = "transferBetweenTanks(Lmekanism/api/chemical/IChemicalTank;Lmekanism/api/chemical/IChemicalTank;Lnet/minecraft/world/entity/player/Player;)V",
         at = @At("HEAD"),
@@ -30,6 +32,7 @@ public abstract class PacketDropperUseMixin {
         }
     }
 
+    @Guards("moving a locked fluid with the Gauge Dropper")
     @Inject(
         method = "transferBetweenTanks(Lmekanism/api/fluid/IExtendedFluidTank;Lmekanism/api/fluid/IExtendedFluidTank;Lnet/minecraft/world/entity/player/Player;)V",
         at = @At("HEAD"),

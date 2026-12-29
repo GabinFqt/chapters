@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
@@ -30,6 +31,7 @@ public abstract class CraftingMenuMixin {
      * Runs right after vanilla has stored the result, and reads it back from the container: other mods change the
      * local variables of this method, so none is captured.
      */
+    @Guards("hiding a locked result in the crafting grids (taking it has its own check)")
     @Inject(
         method = "slotChangedCraftingGrid",
         at = @At(

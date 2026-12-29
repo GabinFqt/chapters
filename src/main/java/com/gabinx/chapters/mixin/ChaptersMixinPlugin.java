@@ -10,8 +10,6 @@ import java.util.List;
 import java.util.Set;
 
 public final class ChaptersMixinPlugin implements IMixinConfigPlugin {
-    private static final List<String> OPTIONAL_MODS = List.of("ae2", "create", "emi", "jei", "mekanism", "roughlyenoughitems");
-
     @Override
     public void onLoad(String mixinPackage) {
     }
@@ -23,13 +21,8 @@ public final class ChaptersMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        // A mixin for another mod sits in compat.<mod id>.
-        for (String mod : OPTIONAL_MODS) {
-            if (mixinClassName.contains(".compat." + mod + ".")) {
-                return InstalledMods.isUsable(mod);
-            }
-        }
-        return true;
+        String mod = HookCheck.modOf(mixinClassName);
+        return mod == null || InstalledMods.isUsable(mod);
     }
 
     @Override

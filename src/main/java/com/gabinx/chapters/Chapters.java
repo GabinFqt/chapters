@@ -40,6 +40,7 @@ import com.gabinx.chapters.message.client.LockTooltip;
 import com.gabinx.chapters.stage.Extensions;
 import com.gabinx.chapters.stage.GenericGate;
 import com.gabinx.chapters.stage.OwnerRevision;
+import com.gabinx.chapters.stage.PendingChanges;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.logging.LogUtils;
 import net.neoforged.api.distmarker.Dist;
@@ -115,6 +116,8 @@ public final class Chapters {
         });
         NeoForge.EVENT_BUS.addListener(ServerStopHandler::onServerStopped);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogin);
+        NeoForge.EVENT_BUS.addListener(PendingChanges::onStageAdded);
+        NeoForge.EVENT_BUS.addListener(PendingChanges::onStageRemoved);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogout);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onRespawn);
         if (FMLEnvironment.dist == Dist.CLIENT) {

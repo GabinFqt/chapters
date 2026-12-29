@@ -18,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -130,8 +131,16 @@ public final class ChaptersKubeJSBridge {
         scripted.flushScheduled = false;
         var defs = new ArrayList<StageDefinition>();
         var problems = new StageProblems();
-        scripted.stages.forEach((id, raw) -> defs.add(buildDefinition(id, raw, problems.forStage(id))));
-        return new StageManager.RuntimeStages(defs, problems);
+        Map<ResourceLocation, Throwable> unreadable = new LinkedHashMap<>();
+        scripted.stages.forEach((id, raw) -> {
+            // A script can put any object in there: one that throws when it is read, or that contains itself.
+            try {
+                defs.add(buildDefinition(id, raw, problems.forStage(id)));
+            } catch (RuntimeException | StackOverflowError e) {
+                unreadable.put(id, e);
+            }
+        });
+        return new StageManager.RuntimeStages(defs, problems, unreadable);
     }
 
     private static StageDefinition buildDefinition(

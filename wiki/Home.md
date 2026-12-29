@@ -116,7 +116,7 @@ Ops, as usual.
 
 `/chapters add` and `remove` take the name or the UUID of a player who has been on this server and is not online now. A selector such as `@a` only finds players who are online.
 
-- **Without FTB Teams**, the change waits for their next login, in the order of the commands. `requires` is checked at that moment, and the log says when it refuses. Until then, their machines follow the stages they had.
+- **Without FTB Teams**, the change waits for their next login, in the order of the commands. `requires` is checked at that moment. A stage that is refused then is not lost: operators are told, `/chapters problems` lists it, and Chapters tries again at each login. `/chapters remove` cancels it. Until then, their machines follow the stages they had.
 - **With FTB Teams** and shared stages, their team gets it at once, with the other members who are online.
 
 ## Pages

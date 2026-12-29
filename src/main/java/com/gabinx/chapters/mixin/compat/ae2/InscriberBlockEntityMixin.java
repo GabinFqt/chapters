@@ -3,6 +3,7 @@ package com.gabinx.chapters.mixin.compat.ae2;
 import appeng.blockentity.misc.InscriberBlockEntity;
 import appeng.recipes.handlers.InscriberRecipe;
 import com.gabinx.chapters.compat.ae2.Ae2Machines;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(value = InscriberBlockEntity.class, remap = false)
 public abstract class InscriberBlockEntityMixin {
     @Nullable
+    @Guards("locked recipes in the AE2 Inscriber")
     @ModifyExpressionValue(
             method = "getTask",
             at = @At(

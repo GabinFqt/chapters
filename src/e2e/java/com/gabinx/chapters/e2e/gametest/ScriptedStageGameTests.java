@@ -3,13 +3,20 @@ package com.gabinx.chapters.e2e.gametest;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.stage.StageManager;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** A stage of a file that a script defines too. Own batch: the locks of that stage change for a moment. */
 @GameTestHolder("chapters")
@@ -28,6 +35,32 @@ public class ScriptedStageGameTests {
             helper.runAfterDelay(3, () -> {
                 helper.assertTrue(StageManager.get().problemCount() == before, "and none once the script no longer defines it");
                 helper.succeed();
+            });
+        });
+    }
+
+    /** What a script puts in a stage is read in the tick of the server. A value that throws there must not stop it. */
+    @GameTest(template = "empty", batch = "chaptersbrokenscript", timeoutTicks = 100)
+    public static void scriptValueThatThrows_leavesTheLastGoodStage(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ResourceLocation stage = ResourceLocation.fromNamespaceAndPath("chapters", "e2e_scripted");
+        ResourceLocation item = BuiltInRegistries.ITEM.getKey(Items.STRUCTURE_VOID);
+        ChaptersKubeJSBridge.defineStage(stage, List.of(item.toString()));
+        helper.runAfterDelay(3, () -> {
+            Map<String, Object> containsItself = new HashMap<>(Map.of("id", "minecraft:stick"));
+            containsItself.put("self", containsItself);
+            ChaptersKubeJSBridge.defineStage(stage, List.of(containsItself));
+            helper.runAfterDelay(3, () -> {
+                boolean locked = StageManager.get().book().isLocked(ContentKind.ITEM, item, Set.of());
+                List<String> told = StageManager.get().unreadableStages();
+                ChaptersKubeJSBridge.clearStage(stage);
+                helper.assertTrue(locked, "the stage should keep what it had locked");
+                helper.assertTrue(told.size() == 1 && told.getFirst().startsWith(stage + " (keeps the definition it had)"),
+                        "operators should be told, found " + told);
+                helper.runAfterDelay(3, () -> {
+                    helper.assertTrue(StageManager.get().unreadableStages().isEmpty(), "until the script is mended");
+                    helper.succeed();
+                });
             });
         });
     }

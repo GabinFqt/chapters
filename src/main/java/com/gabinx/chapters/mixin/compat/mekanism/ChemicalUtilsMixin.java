@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.mekanism;
 
 import com.gabinx.chapters.compat.mekanism.ChemicalGate;
+import com.gabinx.chapters.hook.Guards;
 import mekanism.api.Action;
 import mekanism.api.AutomationType;
 import mekanism.api.chemical.ChemicalStack;
@@ -24,6 +25,7 @@ import java.util.function.ToIntFunction;
  */
 @Mixin(value = ChemicalUtils.class, remap = false)
 public abstract class ChemicalUtilsMixin {
+    @Guards("inserting a locked chemical")
     @Inject(
         method = "insert(Lmekanism/api/chemical/ChemicalStack;Lnet/minecraft/core/Direction;Lmekanism/api/Action;"
             + "Ljava/util/function/ToIntFunction;Lmekanism/api/container/InContainerGetter;Lmekanism/api/container/ContainerInteraction;)Lmekanism/api/chemical/ChemicalStack;",
@@ -44,6 +46,7 @@ public abstract class ChemicalUtilsMixin {
         }
     }
 
+    @Guards("inserting a locked chemical into a tank")
     @Inject(
         method = "insert(Lmekanism/api/chemical/ChemicalStack;Lmekanism/api/Action;Lmekanism/api/AutomationType;ILjava/util/List;)Lmekanism/api/chemical/ChemicalStack;",
         at = @At("HEAD"),
@@ -62,6 +65,7 @@ public abstract class ChemicalUtilsMixin {
         }
     }
 
+    @Guards("extracting an amount of a locked chemical")
     @Inject(
         method = "extract(JLnet/minecraft/core/Direction;Lmekanism/api/Action;Ljava/util/function/ToIntFunction;"
             + "Lmekanism/api/container/InContainerGetter;Lmekanism/api/container/LongContainerInteraction;)Lmekanism/api/chemical/ChemicalStack;",
@@ -83,6 +87,7 @@ public abstract class ChemicalUtilsMixin {
         }
     }
 
+    @Guards("extracting an amount of a locked chemical from a tank")
     @Inject(
         method = "extract(JLmekanism/api/Action;Lmekanism/api/AutomationType;ILjava/util/List;)Lmekanism/api/chemical/ChemicalStack;",
         at = @At("HEAD"),
@@ -102,6 +107,7 @@ public abstract class ChemicalUtilsMixin {
         }
     }
 
+    @Guards("extracting a locked chemical")
     @Inject(
         method = "extract(Lmekanism/api/chemical/ChemicalStack;Lnet/minecraft/core/Direction;Lmekanism/api/Action;Ljava/util/function/ToIntFunction;"
             + "Lmekanism/api/container/InContainerGetter;Lmekanism/api/container/LongContainerInteraction;)Lmekanism/api/chemical/ChemicalStack;",
@@ -122,6 +128,7 @@ public abstract class ChemicalUtilsMixin {
         }
     }
 
+    @Guards("extracting a locked chemical from a tank")
     @Inject(
         method = "extract(Lmekanism/api/chemical/ChemicalStack;Lmekanism/api/Action;Lmekanism/api/AutomationType;ILjava/lang/Iterable;)Lmekanism/api/chemical/ChemicalStack;",
         at = @At("HEAD"),

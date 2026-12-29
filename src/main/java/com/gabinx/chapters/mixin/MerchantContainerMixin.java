@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.event.MerchantTrades;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.world.inventory.MerchantContainer;
 import net.minecraft.world.item.trading.Merchant;
@@ -17,6 +18,7 @@ public abstract class MerchantContainerMixin {
     @Final
     private Merchant merchant;
 
+    @Guards("refusing a trade for or with a locked item")
     @ModifyExpressionValue(
             method = "updateSellItem",
             at = @At(

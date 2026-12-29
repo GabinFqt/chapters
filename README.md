@@ -126,12 +126,12 @@ The rule for which package may use which is in [`stage/package-info.java`](src/m
 
 A warning of the compiler stops the build of the mod (`-Xlint:all -Werror`). The tests and the harness may have some.
 
-The lowest versions of NeoForge and of the other mods are in [`lowest-versions.properties`](lowest-versions.properties). `-Plowest` runs any task with them, and the jobs `lowest-versions` and `client-e2e-lowest` do it on every push. A mod that needs a newer NeoForge gets it with `-Pneo=<version>`. To raise or lower one, change that file and the range in `neoforge.mods.toml`: `VersionRangesTest` compares them.
+The lowest versions of NeoForge and of the other mods are in [`lowest-versions.properties`](lowest-versions.properties). `-Plowest` runs any task with them, and the jobs `lowest-versions` and `client-e2e-lowest` do it on every push. A mod that needs a newer NeoForge gets it with `-Pneo=<version>`. To raise or lower one, change that file and the range in `neoforge.mods.toml`: `OptionalModsTest` compares them, and whatever else names these mods.
 
 No mixin may stop the game, or fail in silence. `MixinRulesTest` reads the sources and checks these rules:
 
 - An injector is never required. `chapters.mixins.json` says it once (`defaultRequire: 0`), and no injector writes `require`. When another mod changes the same method, only that lock is lost.
-- Every injector is in the list of `HookCheck` with the lock it carries. At startup, one that found no place is a warning in the log, a line for the operators and a line in `/chapters problems`.
+- Every injector has `@Guards` with the lock it carries, which `HookCheck` reads from the class files. At startup, one that found no place is a warning in the log, a line for the operators and a line in `/chapters problems`.
 - No `@Overwrite` and no `@Redirect`: two mods cannot share them.
 - `@Local` finds a variable by its type, never by its position. When there is no such variable, or more than one, the injector finds no place, like above.
 - A mixin for another mod sits in `mixin/compat/<mod id>`, and is applied only when that mod is installed in a version that Chapters supports.

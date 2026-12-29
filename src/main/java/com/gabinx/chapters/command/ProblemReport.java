@@ -60,6 +60,7 @@ record ProblemReport(List<Section> sections) {
         if (!lines.isEmpty()) {
             sections.add(new Section("stages", Math.max(found.count(), stages.problemCount()), lines));
         }
+        add(sections, "sources", stages.unreadableStages());
         add(sections, "hooks", HookCheck.missingAtStartup().stream().map(HookCheck.Hook::lock).distinct().toList());
         add(sections, "integrations", LoadingProblems.notConnected());
         add(sections, "slower", LoadingProblems.slower());

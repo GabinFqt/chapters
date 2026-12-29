@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
  */
 public final class LoadingProblems {
     private static final int MAX_SHOWN = 5;
-    /** What each operator was last told, so that logging in again does not repeat it. */
+    /** What each operator was last told, so that logging in again does not repeat it, {@link #openFiles} aside. */
     private static final ServerState.Part<Map<UUID, List<Component>>> TOLD = ServerState.part(HashMap::new);
 
     /** Connections to other mods that failed. They are made once per game, so they outlive a server. */
@@ -122,16 +122,20 @@ public final class LoadingProblems {
         if (event.getEntity() instanceof ServerPlayer player
                 && (player.hasPermissions(2) || player.server.isSingleplayerOwner(player.getGameProfile()))) {
             List<Component> lines = lines();
-            if (!lines.isEmpty() && !lines.equals(TOLD.get().put(player.getUUID(), lines))) {
-                lines.forEach(player::sendSystemMessage);
-            }
+            boolean isNew = !lines.equals(TOLD.get().put(player.getUUID(), lines));
+            (isNew ? lines : shortened(openFiles())).forEach(player::sendSystemMessage);
         }
     }
 
     static List<Component> lines() {
-        List<Component> lines = new ArrayList<>();
-        for (String file : StageManager.get().filesWithoutStage()) {
-            lines.add(Component.translatable("chapters.problems.file", file));
+        List<Component> lines = openFiles();
+        for (StageManager.SkippedFile skipped : StageManager.get().skippedFiles()) {
+            if (skipped.keptStage()) {
+                lines.add(Component.translatable("chapters.problems.file_kept", skipped.file()));
+            }
+        }
+        for (String source : StageManager.get().unreadableStages()) {
+            lines.add(Component.translatable("chapters.problems.source", source));
         }
         for (String lock : locksOff()) {
             lines.add(Component.translatable("chapters.problems.lock", lock));
@@ -144,6 +148,19 @@ public final class LoadingProblems {
                     .map(type -> type.getKey() + " (" + type.getValue().total() + ")")
                     .collect(Collectors.joining(", "))));
         }
+        return shortened(lines);
+    }
+
+    /** The broken files that open locks. An operator reads them at every login: nothing else is as easy to mend. */
+    private static List<Component> openFiles() {
+        List<Component> lines = new ArrayList<>();
+        for (String file : StageManager.get().filesWithoutStage()) {
+            lines.add(Component.translatable("chapters.problems.file", file));
+        }
+        return lines;
+    }
+
+    private static List<Component> shortened(List<Component> lines) {
         if (lines.size() <= MAX_SHOWN) {
             return lines;
         }

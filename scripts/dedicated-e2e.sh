@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # A dedicated server and a real client that joins it over the network. See DedicatedScript for what the client checks.
 # When the server stops, a second one with the locks of src/e2e/dedicated/second takes the same address.
+# In the end the world of the first one starts again with a broken stage file, which must not open its locks.
 #
 # ./scripts/dedicated-e2e.sh                needs a display: CI runs it under xvfb
-# ./scripts/dedicated-e2e.sh --server-only  no client and no window: both servers start, load their datapack and listen
+# ./scripts/dedicated-e2e.sh --server-only  no client and no window: the servers start, load their datapack and listen
 #
 # CHAPTERS_E2E_PORT sets the port of the servers. Without it a free one is taken, so that several runs can go on at once.
 set -euo pipefail
@@ -49,17 +50,18 @@ done
 mkfifo "$server_dir/console"
 exec 3<>"$server_dir/console"
 
+# serve <name of the log>:<world>...  one server after the other
 serve() {
-  local pack
-  for pack in first second; do
-    { cat src/e2e/dedicated/server.properties; echo "level-name=world-$pack"; } > "$server_dir/server.properties"
-    bash "$launch" <&3 > "$server_dir/$pack.log" 2>&1 &
+  local run
+  for run in "$@"; do
+    { cat src/e2e/dedicated/server.properties; echo "level-name=world-${run#*:}"; } > "$server_dir/server.properties"
+    bash "$launch" <&3 > "$server_dir/${run%:*}.log" 2>&1 &
     echo $! > "$server_dir/server.pid"
     wait $! || true
   done
 }
 
-serve &
+serve first:first second:second &
 serve_pid=$!
 
 stop_servers() {
@@ -107,7 +109,19 @@ if [ "$mode" = "--server-only" ]; then
     echo "The $pack server started, loaded its datapack and listened on port $port."
   done
   wait "$serve_pid"
-  exit 0
+else
+  ./gradlew runClientE2eDedicated --no-daemon
+  stop_servers
 fi
 
-./gradlew runClientE2eDedicated --no-daemon
+echo '{"items": [' > "$server_dir/world-first/datapacks/first/data/chapters_dedi/chapters/stages/sea.json"
+serve broken:first &
+serve_pid=$!
+wait_for broken 'For help, type "help"'
+wait_for broken "sea.json"
+echo "chapters problems" >&3
+wait_for broken "sea.json (its stage keeps the previous definition)"
+echo "stop" >&3
+wait_for broken "All dimensions are saved"
+wait "$serve_pid"
+echo "The first world started with a broken stage file and kept its locks."

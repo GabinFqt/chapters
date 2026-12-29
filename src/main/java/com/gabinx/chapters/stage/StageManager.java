@@ -60,20 +60,33 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     /** Whether the rules between stages wait for the first tick: scripts can define stages until then. */
     private boolean rulesUnchecked;
 
-    /** Stages from scripts and other mods, with the mistakes found while reading them. */
-    public record RuntimeStages(Collection<StageDefinition> definitions, StageProblems problems) {
+    /**
+     * Stages from scripts and other mods, with the mistakes found while reading them.
+     *
+     * @param unreadable stages that are defined and could not be read at all, with the reason
+     */
+    public record RuntimeStages(
+            Collection<StageDefinition> definitions, StageProblems problems, Map<ResourceLocation, Throwable> unreadable) {
+        RuntimeStages(Collection<StageDefinition> definitions, StageProblems problems) {
+            this(definitions, problems, Map.of());
+        }
     }
 
     /** Files that are valid JSON, and for each of the others the reason why it is not. */
     protected record Files(Map<ResourceLocation, JsonElement> read, Map<ResourceLocation, String> unreadable) {
     }
 
-    /** A stage file that could not be read. {@code keptStage}: the stage still has the definition it had before. */
+    /** A stage file that could not be read. {@code keptStage}: the stage has the last definition that the world knows. */
     public record SkippedFile(String file, boolean keptStage) {
     }
 
+    /**
+     * @param files  what the definitions were read from
+     * @param broken the other stage files, with the reason
+     */
     private record Loaded(
-            Map<ResourceLocation, StageDefinition> definitions, StageProblems problems, List<SkippedFile> skipped) {
+            Map<ResourceLocation, StageDefinition> definitions, StageProblems problems,
+            Map<ResourceLocation, JsonObject> files, Map<ResourceLocation, String> broken) {
     }
 
     StageManager() {
@@ -96,6 +109,11 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     /** The broken files whose stage is missing, so that what they lock is open. */
     public List<String> filesWithoutStage() {
         return skippedFiles.stream().filter(skipped -> !skipped.keptStage()).map(SkippedFile::file).toList();
+    }
+
+    /** Stages of scripts and other mods that could not be read. Those that were read before are still there. */
+    public List<String> unreadableStages() {
+        return runtimeSources.unreadable();
     }
 
     /** Mistakes in the files and scripts that did load. The log lists them. */
@@ -121,38 +139,44 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
     protected void apply(Files files, ResourceManager resourceManager, ProfilerFiller profiler) {
         Map<ResourceLocation, StageDefinition> next = new LinkedHashMap<>();
         StageProblems problems = new StageProblems();
-        List<SkippedFile> skipped = new ArrayList<>();
-        files.unreadable().forEach((id, reason) -> skipped.add(skipFile(id, reason, next)));
+        Map<ResourceLocation, JsonObject> read = new LinkedHashMap<>();
+        Map<ResourceLocation, String> broken = new LinkedHashMap<>(files.unreadable());
         files.read().forEach((id, json) -> {
             // One bad file must not take the other stages, or the whole server reload, down with it.
             try {
                 StageJsonCheck.check(json, problems.forStage(id));
                 next.put(id, StageDefinition.fromJson(id, json.getAsJsonObject()));
+                read.put(id, json.getAsJsonObject());
             } catch (JsonParseException e) {
-                skipped.add(skipFile(id, e.getMessage(), next));
+                broken.put(id, e.getMessage());
             } catch (RuntimeException e) {
                 Chapters.LOGGER.error("Unexpected error in stage file {}", fileOf(id), e);
-                skipped.add(skipFile(id, e.toString(), next));
+                broken.put(id, e.toString());
             }
         });
-        pending = new Loaded(next, problems, List.copyOf(skipped));
+        pending = new Loaded(next, problems, read, broken);
         Chapters.LOGGER.info("Loaded {} datapack stage definitions", next.size());
     }
 
     /**
-     * On a running server the stage keeps the definition it had, so that a typo followed by {@code /reload} does not
-     * open its locks. At the first load there is no server yet, and the book is empty.
+     * The stages of the broken files, with the definitions that they last had in this world, so that a typo does not open
+     * their locks: neither after a {@code /reload}, nor after a restart. The files that were read are kept for next time.
      */
-    private SkippedFile skipFile(ResourceLocation id, String reason, Map<ResourceLocation, StageDefinition> next) {
-        Optional<StageDefinition> previous =
-                ServerLifecycleHooks.getCurrentServer() == null ? Optional.empty() : book.getDatapack(id);
-        if (previous.isPresent()) {
-            next.put(id, previous.get());
-            Chapters.LOGGER.error("Skipped stage file {}: {}. The stage keeps its previous definition", fileOf(id), reason);
-        } else {
-            Chapters.LOGGER.error("Skipped stage file {}: {}", fileOf(id), reason);
-        }
-        return new SkippedFile(fileOf(id), previous.isPresent());
+    private Map<ResourceLocation, StageDefinition> lastKnown(Loaded loaded, MinecraftServer server) {
+        KnownStages world = KnownStages.get(server);
+        Map<ResourceLocation, StageDefinition> found = new LinkedHashMap<>();
+        List<SkippedFile> skipped = new ArrayList<>();
+        loaded.broken().forEach((id, reason) -> {
+            Optional<StageDefinition> last = book.getDatapack(id).or(() -> world.definition(id));
+            last.ifPresent(definition -> found.put(id, definition));
+            skipped.add(new SkippedFile(fileOf(id), last.isPresent()));
+            Chapters.LOGGER.error("Skipped stage file {}: {}. {}", fileOf(id), reason, last.isPresent()
+                    ? "The stage keeps its previous definition"
+                    : "This world knows no earlier version of it, so WHAT IT LOCKS IS OPEN");
+        });
+        skippedFiles = List.copyOf(skipped);
+        world.replace(loaded.files(), loaded.broken().keySet());
+        return found;
     }
 
     private static String fileOf(ResourceLocation stageId) {
@@ -170,13 +194,16 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         }
         pending = null;
         unchecked = loaded;
-        skippedFiles = loaded.skipped();
         // Null on the first start: the server does not exist yet, and onServerStarted does the rest.
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) {
+            // strictLoading can stop the server before that, so the reasons are in the log already.
+            loaded.broken().forEach((id, reason) -> Chapters.LOGGER.error("Skipped stage file {}: {}", fileOf(id), reason));
+            skippedFiles = loaded.broken().keySet().stream().map(id -> new SkippedFile(fileOf(id), false)).toList();
             book.replaceDatapack(loaded.definitions());
             return;
         }
+        loaded.definitions().putAll(lastKnown(loaded, server));
         // The scripts of this reload have already run. Taking their stages now spares a second rebuild and broadcast.
         RuntimeStages scripted = runtimeSources.takeChanges();
         if (scripted == null) {
@@ -219,6 +246,7 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
             changed.put(id, StageDefinition.fromJson(id, json));
         });
         book.updateDatapack(changed);
+        KnownStages.get(ServerLifecycleHooks.getCurrentServer()).update(files);
         skippedFiles = skippedFiles.stream()
                 .filter(skipped -> files.keySet().stream().noneMatch(id -> fileOf(id).equals(skipped.file())))
                 .toList();
@@ -289,6 +317,13 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
      * /reload.
      */
     public void onServerStarted(ServerStartedEvent event) {
+        if (unchecked != null) {
+            Map<ResourceLocation, StageDefinition> known = lastKnown(unchecked, event.getServer());
+            if (!known.isEmpty()) {
+                unchecked.definitions().putAll(known);
+                book.updateDatapack(known);
+            }
+        }
         if (book.needsRunningServer()) {
             book.rebuild();
             Chapters.LOGGER.info("Rebuilt stage indices now that the server runs");

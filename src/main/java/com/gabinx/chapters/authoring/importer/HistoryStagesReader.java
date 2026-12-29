@@ -4,6 +4,7 @@ import com.gabinx.chapters.authoring.importer.StageImport.Lock;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageFile;
+import com.gabinx.chapters.logic.StageGrants.Trigger;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -30,13 +31,13 @@ final class HistoryStagesReader {
     private static final JsonObject NO_COMPONENTS = new JsonObject();
     /** What {@code preventUse} covers here. */
     private static final List<String> USES = List.of("use", "attack", "equip", "place", "break");
-    /** How a stage is earned and what it looks like. Said once for the whole pack. */
+    /** What a stage costs and what it looks like. Said once for the whole pack. */
     private static final Set<String> SILENT = Set.of(
-            "icon", "mode", "auto_trigger", "research_time", "min_pedestal_tier", "pedestal_tier_mode", "scroll_completion",
+            "icon", "mode", "research_time", "min_pedestal_tier", "pedestal_tier_mode", "scroll_completion",
             "scroll_color", "notify", "hidden_display", "share_with_team");
     private static final Set<String> READ = Set.of(
             "display_name", "items", "tags", "mods", "mod_exceptions", "recipes", "fluids", "dimensions", "entities",
-            "structures", "dependencies", "interchangeable", "fixed_lock_actions");
+            "structures", "enchantments", "auto_trigger", "dependencies", "interchangeable", "fixed_lock_actions");
 
     private final Predicate<Identifier> isBlock;
     private final StageImport out = new StageImport();
@@ -67,10 +68,11 @@ final class HistoryStagesReader {
             }
         }));
         out.difference("Every stage id got 'historystages:' in front. Change the rewards of your quests to the full ids.");
-        out.difference("Chapters does not decide when a stage is earned: the pedestal, scrolls, triggers and conditions other"
-                + " than stages are not translated. Use a quest, an advancement or a script.");
-        out.difference("A global stage was open for the whole server. Here each player or FTB party has it: /chapters add @a <stage>.");
-        out.difference("Players do not keep their stages: give them again with /chapters add.");
+        out.difference(StageImport.EARNED);
+        out.difference("The pedestal, scrolls and conditions other than stages are not translated. Use 'grantedBy', a quest or a"
+                + " script.");
+        out.difference("Nobody keeps their stages: give them again with /chapters add, and those of the server with"
+                + " /chapters add @server.");
         out.difference("When stages lock the same thing through a tag, a mod and an id, History Stages wants all of them and"
                 + " Chapters any one. Only lines with the same text were put together.");
         out.difference("A locked block could be broken slowly and dropped nothing. Here it can be broken, and does not answer a"
@@ -108,6 +110,8 @@ final class HistoryStagesReader {
         if (json.has("display_name")) {
             file.name(json.get("display_name").getAsString());
         }
+        file.global(isGlobal);
+        triggers(path, json, file);
         Reading stage = new Reading(path, json, Needs.of(id),
                 json.has("interchangeable") && json.get("interchangeable").getAsBoolean()
                         ? isGlobal ? "global" : "individual" : null);
@@ -119,6 +123,44 @@ final class HistoryStagesReader {
                 out.note(path, "\"" + key + "\" is not translated");
             }
         }
+    }
+
+    /** Only what the game tells about once. A stage for a time is none that Chapters has. */
+    private void triggers(String path, JsonObject json, StageFile file) {
+        String mode = json.has("mode") ? json.get("mode").getAsString() : "default";
+        if (mode.equals("temporary")) {
+            out.note(path, "a stage for a time does not exist in Chapters. Once given, this one stays");
+        }
+        if (!mode.equals("auto") && !mode.equals("temporary") || !(json.get("auto_trigger") instanceof JsonObject auto)) {
+            return;
+        }
+        List<JsonElement> triggers = StagelockReader.listOf(auto.get("triggers"));
+        if (triggers.size() > 1 && auto.has("mode") && auto.get("mode").getAsString().equalsIgnoreCase("all")) {
+            out.note(path, "it is earned by several triggers together, which is not translated. Write an advancement");
+            return;
+        }
+        for (JsonElement element : triggers) {
+            out.attempt(path + " auto_trigger", () -> trigger(path, element.getAsJsonObject(), file));
+        }
+    }
+
+    private void trigger(String path, JsonObject json, StageFile file) {
+        String subject = json.has("sub_mode") ? json.get("sub_mode").getAsString() : "any";
+        Trigger trigger = switch (json.get("type").getAsString()) {
+            case "advancement" -> Trigger.ADVANCEMENTS;
+            case "dimension" -> Trigger.DIMENSIONS;
+            case "item" -> Trigger.ITEMS;
+            case "entity" -> subject.equals("interact") ? null : Trigger.KILLS;
+            default -> null;
+        };
+        if (trigger == null) {
+            out.note(path, "the trigger " + json + " is not translated");
+            return;
+        }
+        if (trigger == Trigger.KILLS && !subject.equals("kill")) {
+            out.note(path, "a right click on " + idOf(json) + " gave the stage too. Here only a kill does");
+        }
+        out.grant(path, file, trigger, idOf(json));
     }
 
     /** One stage file while its entries are read. */
@@ -143,6 +185,7 @@ final class HistoryStagesReader {
             entries("recipes", entry -> lock(ContentKind.RECIPE, idOf(entry), Map.of()));
             entries("dimensions", entry -> lock(ContentKind.DIMENSION, idOf(entry), Map.of()));
             entries("fluids", this::fluid);
+            entries("enchantments", this::enchantment);
             entities(isGlobal);
             structures();
             out.rule(path, locks, Map.of());
@@ -215,6 +258,30 @@ final class HistoryStagesReader {
                     Restriction.LOOT, isLocked("fluids", entry, "loot")));
         }
 
+        private void enchantment(JsonElement entry) {
+            String id = idOf(entry);
+            Set<String> more = keysNextToId(entry);
+            more.removeAll(Set.of("unlock_actions", "lock_actions"));
+            if (!more.isEmpty()) {
+                out.note(path, "enchantment " + id + " is NOT translated: Chapters locks every level of it on every item, and has"
+                        + " nothing for " + more);
+                return;
+            }
+            boolean pickup = isLocked("enchantments", entry, "pickup");
+            boolean station = any("enchantments", entry, "preventStationCraft", List.of("enchanting_table", "anvil"));
+            boolean recipe = isLocked("enchantments", entry, "recipe");
+            lock(ContentKind.ENCHANTMENT, id, StageImport.flags(
+                    Restriction.PICKUP, pickup,
+                    Restriction.INVENTORY, pickup,
+                    Restriction.USE, any("enchantments", entry, "preventUse", List.of("use", "attack", "equip")),
+                    // The flag for stations only counts next to the one for crafting.
+                    Restriction.CRAFT, recipe || station,
+                    Restriction.STATION, station,
+                    Restriction.JEI, recipe,
+                    Restriction.TRADE, isLocked("enchantments", entry, "trade"),
+                    Restriction.LOOT, isLocked("enchantments", entry, "loot")));
+        }
+
         private void entities(boolean isGlobal) {
             if (!(json.get("entities") instanceof JsonObject lists)) {
                 return;
@@ -244,7 +311,7 @@ final class HistoryStagesReader {
                             Restriction.SPAWN, flag == Restriction.SPAWN));
                 }
                 if (flag == Restriction.SPAWN) {
-                    out.note(path, "'spawnlock': Chapters asks the nearest player and stops natural spawns and spawners only");
+                    out.note(path, "'spawnlock': Chapters asks the nearest player, and stops natural spawns, spawners, patrols and raids only");
                 }
             }
         }

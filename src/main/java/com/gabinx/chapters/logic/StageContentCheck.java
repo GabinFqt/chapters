@@ -41,7 +41,10 @@ public final class StageContentCheck {
                     namespaces(def, List.of(kind), catalog, out);
                 }
             }
+            wholeMods(def, catalog, out);
+            grants(def, catalog, out);
             def.content().forEach((kind, entries) -> {
+                lootReplacements(entries, catalog, out);
                 exclusions(kind, entries, out);
                 components(kind, entries, catalog, out);
             });
@@ -51,7 +54,9 @@ public final class StageContentCheck {
     private static void ids(StageDefinition def, ContentKind kind, ContentCatalog catalog, Consumer<String> out) {
         for (ContentEntry entry : both(def.entries(kind))) {
             if (entry.by() == ContentEntry.Selector.ID && !catalog.exists(kind, entry.id())) {
-                out.accept("unknown " + kind.noun() + " '" + entry.id() + "'");
+                boolean isMod = kind == ContentKind.ITEM && entry.id().getNamespace().equals("mod");
+                out.accept("unknown " + kind.noun() + " '" + entry.id() + "'" + (isMod
+                        ? ". For everything of a mod, write '" + ContentEntry.WHOLE_MOD_PREFIX + entry.id().getPath() + "'" : ""));
             }
         }
     }
@@ -75,7 +80,10 @@ public final class StageContentCheck {
         return all;
     }
 
-    /** One line can fill the lists of a whole family, so it is wrong only when it matches nothing in any of them. */
+    /**
+     * One line can fill the lists of a whole family, so it is wrong only when it matches nothing in any of them. The mod
+     * may have content of another kind, such as items for a line that asks for its fluids, so only the kinds asked count.
+     */
     private static void namespaces(
             StageDefinition def, List<ContentKind> family, ContentCatalog catalog, Consumer<String> out) {
         List<ContentKind> checked = family.stream().filter(CHECKED::contains).toList();
@@ -87,10 +95,48 @@ public final class StageContentCheck {
             boolean found = family.stream().anyMatch(kind -> modsOf(def, kind).contains(namespace)
                     && !catalog.inNamespace(kind, namespace).isEmpty());
             if (!found) {
-                out.accept("'@" + namespace + "' matches no "
-                        + checked.stream().map(ContentKind::noun).collect(Collectors.joining(" or ")));
+                out.accept("'@" + namespace + "' matches no " + checked.stream()
+                        .filter(kind -> modsOf(def, kind).contains(namespace))
+                        .map(ContentKind::noun)
+                        .collect(Collectors.joining(" or ")));
             }
         }
+    }
+
+    /** Few mods have content of every kind, so only one without any is wrong. */
+    private static void wholeMods(StageDefinition def, ContentCatalog catalog, Consumer<String> out) {
+        Set<String> written = def.content().values().stream()
+                .flatMap(entries -> entries.listed().stream())
+                .filter(entry -> entry.by() == ContentEntry.Selector.WHOLE_MOD)
+                .map(ContentEntry::namespace)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        for (String namespace : written) {
+            if (def.content().keySet().stream().allMatch(kind -> catalog.inNamespace(kind, namespace).isEmpty())) {
+                out.accept("'" + ContentEntry.WHOLE_MOD_PREFIX + namespace + "' matches nothing: the game has no content of such a mod");
+            }
+        }
+    }
+
+    private static void grants(StageDefinition def, ContentCatalog catalog, Consumer<String> out) {
+        def.grants().entries().forEach((trigger, entries) -> {
+            for (ContentEntry entry : entries) {
+                boolean found = trigger.kind() == null ? catalog.advancementExists(entry.id())
+                        : entry.by() == ContentEntry.Selector.ID ? catalog.exists(trigger.kind(), entry.id())
+                        : !GrantIndex.idsOf(trigger, entry, catalog).isEmpty();
+                if (!found) {
+                    out.accept(StageGrants.KEY + " " + trigger.key() + ": the game has no '" + entry.text() + "'");
+                }
+            }
+        });
+    }
+
+    private static void lootReplacements(ContentEntries entries, ContentCatalog catalog, Consumer<String> out) {
+        entries.listed().stream()
+                .map(entry -> entry.options().lootReplacement())
+                .filter(item -> item != null && !catalog.exists(ContentKind.ITEM, item))
+                .distinct()
+                .forEach(item -> out.accept(EntryOptions.LOOT_REPLACEMENT + " names the unknown item '" + item
+                        + "', so locked loot is only taken out"));
     }
 
     private static Set<String> modsOf(StageDefinition def, ContentKind kind) {

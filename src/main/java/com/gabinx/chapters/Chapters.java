@@ -5,6 +5,7 @@ import com.gabinx.chapters.authoring.StageDrafts;
 import com.gabinx.chapters.command.ChaptersCommand;
 import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
+import com.gabinx.chapters.compat.ae2.Ae2Compat;
 import com.gabinx.chapters.compat.curios.CuriosCompat;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
@@ -23,6 +24,8 @@ import com.gabinx.chapters.event.ReturnedItems;
 import com.gabinx.chapters.event.ScreenLockHandler;
 import com.gabinx.chapters.event.ServerStopHandler;
 import com.gabinx.chapters.event.StageEffectsHandler;
+import com.gabinx.chapters.event.StageTriggers;
+import com.gabinx.chapters.event.StructureEntryHandler;
 import com.gabinx.chapters.event.StructureLockHandler;
 import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.gabinx.chapters.event.WaitingStacks;
@@ -35,6 +38,8 @@ import com.gabinx.chapters.message.client.LockTooltip;
 import com.gabinx.chapters.stage.Extensions;
 import com.gabinx.chapters.stage.GenericGate;
 import com.gabinx.chapters.stage.OwnerRevision;
+import com.gabinx.chapters.stage.PendingChanges;
+import com.gabinx.chapters.stage.ServerStages;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.Identifier;
@@ -78,12 +83,15 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListener);
         NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent.ServerDataLoad event) -> StageManager.get().onTagsUpdated(event));
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> StageManager.get().onServerStarted(event));
+        NeoForge.EVENT_BUS.addListener(ServerStages::onServerStarted);
         NeoForge.EVENT_BUS.addListener(UnenforcedRecipes::onServerStarted);
         PickupHandler.register(NeoForge.EVENT_BUS);
         ItemUseHandler.register(NeoForge.EVENT_BUS);
         EntityHandler.register(NeoForge.EVENT_BUS);
+        StageTriggers.register(NeoForge.EVENT_BUS);
         BlockLockHandler.register(NeoForge.EVENT_BUS);
         StructureLockHandler.register(NeoForge.EVENT_BUS);
+        NeoForge.EVENT_BUS.addListener(StructureEntryHandler::onTick);
         NeoForge.EVENT_BUS.addListener(ScreenLockHandler::onOpened);
         NeoForge.EVENT_BUS.addListener(StageDrafts::onMenuOpened);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onCrafted);
@@ -92,7 +100,10 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(LoadingProblems::onServerStarted);
         NeoForge.EVENT_BUS.addListener(LoadingProblems::onLogin);
         NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlaced);
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, MachineOwnerHandler::onUsed);
+        // Cancelled too: that is how a locked item in hand lets the block answer.
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, MachineOwnerHandler::onClick);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, MachineOwnerHandler::onOpened);
+        NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onServerTick);
         NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlayerSaved);
         NeoForge.EVENT_BUS.addListener(InventoryAuditor::onTick);
         NeoForge.EVENT_BUS.addListener(InventoryAuditor::onGameModeChange);
@@ -111,6 +122,8 @@ public final class Chapters {
         });
         NeoForge.EVENT_BUS.addListener(ServerStopHandler::onServerStopped);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogin);
+        NeoForge.EVENT_BUS.addListener(PendingChanges::onStageAdded);
+        NeoForge.EVENT_BUS.addListener(PendingChanges::onStageRemoved);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onLogout);
         NeoForge.EVENT_BUS.addListener(PlayerJoinHandler::onRespawn);
         if (FMLEnvironment.getDist() == Dist.CLIENT) {
@@ -124,12 +137,14 @@ public final class Chapters {
         LoadingProblems.reportLeftOut(InstalledMods.leftOut());
         FtbCompat.bootstrap();
         CuriosCompat.bootstrap();
+        Ae2Compat.bootstrap();
 
         RecipeViewerBootstrap.logDetectedRecipeViewers();
     }
 
     private void onCommonSetup(FMLCommonSetupEvent event) {
         HookCheck.reportMissing(InstalledMods::isUsable);
+        Ae2Compat.declareCovered();
         // Every mod is constructed. What comes later now always fails, and not only sometimes.
         ContentKind.values();
         Extensions.close();

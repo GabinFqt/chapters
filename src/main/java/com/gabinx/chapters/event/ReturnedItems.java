@@ -26,8 +26,8 @@ import java.util.function.Function;
 
 /**
  * Stacks that a lock threw out and that cannot wait on the ground: they fell into the void, too many lay there
- * already, or another mod let them go nowhere else. Kept with the world, and given back to their owner once they may hold them: when their stages or the locks
- * change, at login and after a respawn.
+ * already, or another mod let them go nowhere else. Kept with the world, and given back to their owner once they may
+ * hold them: when their stages or the locks change, at login and after a respawn.
  */
 public final class ReturnedItems extends SavedData {
     /** A damaged entry, or the item of a mod that is gone, costs that alone: the game logs it and keeps the others. */
@@ -60,19 +60,23 @@ public final class ReturnedItems extends SavedData {
                 && entity.getY() < event.getLevel().getMinY() - 64
                 && !entity.getItem().isEmpty()
                 && event.getLevel().getServer() != null
-                && InventoryAuditor.wasDroppedByLock(entity)) {
+                && LockedDrops.wasDroppedByLock(entity)) {
             get(event.getLevel().getServer()).hold(entity.getTarget(), entity.getItem().copy());
         }
     }
 
-    /** @return {@code false} when there is no room left for this player */
-    boolean hold(UUID owner, ItemStack stack) {
-        List<ItemStack> held = byOwner.computeIfAbsent(owner, id -> new ArrayList<>());
+    boolean hasRoom(UUID owner, ItemStack stack) {
+        List<ItemStack> held = byOwner.getOrDefault(owner, List.of());
         int room = (MAX_STACKS - held.size()) * stack.getMaxStackSize();
         for (ItemStack other : held) {
             room += ItemStack.isSameItemSameComponents(other, stack) ? other.getMaxStackSize() - other.getCount() : 0;
         }
-        if (room < stack.getCount()) {
+        return room >= stack.getCount();
+    }
+
+    /** @return {@code false} when there is no room left for this player */
+    boolean hold(UUID owner, ItemStack stack) {
+        if (!hasRoom(owner, stack)) {
             return false;
         }
         keep(owner, stack);

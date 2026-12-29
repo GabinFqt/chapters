@@ -5,6 +5,7 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.ItemVariant;
 import com.gabinx.chapters.logic.LockRules;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.logic.StackEnchantments;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageDefinition;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -36,16 +37,18 @@ public final class LockResolver {
 
     /** Item restriction, counting a filled bucket as restricted while its fluid is. */
     public static boolean isRestricted(ServerPlayer player, ItemStack stack, Restriction restriction) {
-        if (stack.isEmpty() || restriction == null || isMachine(player)) {
+        if (stack.isEmpty() || restriction == null) {
             return false;
         }
         Item item = stack.getItem();
         StageBook book = StageManager.get().book();
         if (!book.isListed(ContentKind.ITEM, BuiltInRegistries.ITEM.getKey(item))
-                && !book.isListed(ContentKind.FLUID, bucketFluidId(item))) {
+                && !book.isListed(ContentKind.FLUID, bucketFluidId(item))
+                && !book.carriesListed(stack)) {
             return false;
         }
-        return isItemRestricted(stack, EffectiveStages.view(player), restriction);
+        Set<Identifier> owned = EffectiveStages.forLocks(player);
+        return owned != null && isItemRestricted(stack, owned, restriction);
     }
 
     /** Same rule as {@link #isRestricted(ServerPlayer, ItemStack, Restriction)} with the player's stages already read. */
@@ -53,6 +56,14 @@ public final class LockResolver {
         Item item = stack.getItem();
         return StageManager.get().book().isStackRestricted(
                 BuiltInRegistries.ITEM.getKey(item), bucketFluidId(item), stack, owned, restriction);
+    }
+
+    /** What loot gives this player in place of a stack that {@code restriction} refuses, {@code null} for nothing. */
+    @Nullable
+    public static Identifier lootReplacement(ServerPlayer player, ItemStack stack, Restriction restriction) {
+        Item item = stack.getItem();
+        return StageManager.get().book().lootReplacement(
+                BuiltInRegistries.ITEM.getKey(item), bucketFluidId(item), stack, EffectiveStages.view(player), restriction);
     }
 
     /** Without the stack, a lock on some stacks of the item does not count. */
@@ -63,7 +74,7 @@ public final class LockResolver {
 
     /**
      * Whether {@code player} may not use, wear or hit with {@code stack} ({@code preventUse}). Only the item's own lock
-     * counts: what a filled bucket may do follows {@code preventTransfer} of its fluid. The client predicts from the
+     * counts, and those of its enchantments: what a filled bucket may do follows {@code preventTransfer} of its fluid. The client predicts from the
      * mirrored indices, like {@link #isFluidLocked}.
      */
     public static boolean isUseLocked(Player player, ItemStack stack) {
@@ -74,16 +85,18 @@ public final class LockResolver {
         if (player instanceof ServerPlayer serverPlayer) {
             StageBook book = StageManager.get().book();
             // Most items are in no stage: answer those before reading the player's stages.
-            return book.isListed(ContentKind.ITEM, itemId)
-                    && !isFree(player)
-                    && book.isStackRestricted(
-                            itemId, null, stack, EffectiveStages.view(serverPlayer), Restriction.USE);
+            if (!book.isListed(ContentKind.ITEM, itemId) && !book.carriesListed(stack) || isBuilder(player)) {
+                return false;
+            }
+            Set<Identifier> owned = EffectiveStages.forLocks(serverPlayer);
+            return owned != null && book.isStackRestricted(itemId, null, stack, owned, Restriction.USE);
         }
         return player.level().isClientSide()
                 && player.isLocalPlayer()
                 && !isFree(player)
                 && (isBlockedLocally(ContentKind.ITEM, itemId, Restriction.USE)
-                        || ClientStageIndices.isVariantRestricted(itemId, stack, Restriction.USE));
+                        || ClientStageIndices.isVariantRestricted(itemId, stack, Restriction.USE)
+                        || ClientStageIndices.carriesRestricted(stack, Restriction.USE));
     }
 
     /**
@@ -109,7 +122,11 @@ public final class LockResolver {
      * things look at stages and not at the game mode: what JEI and EMI hide, and a machine that follows its owner.
      */
     public static boolean isFree(Player player) {
-        return isMachine(player) || player.isCreative() || player.isSpectator();
+        return isBuilder(player) || isMachine(player);
+    }
+
+    private static boolean isBuilder(Player player) {
+        return player.isCreative() || player.isSpectator();
     }
 
     /** Fluid kind held by a filled bucket item, else {@code null}. */
@@ -167,7 +184,7 @@ public final class LockResolver {
 
     /** For content of any kind, on both sides. On a client only for the flags the kind sends there. */
     public static boolean isBlocked(Player player, ContentKind kind, Identifier id, Restriction restriction) {
-        if (isFree(player)) {
+        if (isBuilder(player)) {
             return false;
         }
         if (player instanceof ServerPlayer serverPlayer) {
@@ -187,12 +204,12 @@ public final class LockResolver {
 
     /** Whether {@code player} may not do this to {@code block}. The client predicts it from the mirrored indices. */
     public static boolean isBlockLocked(Player player, Block block, Restriction restriction) {
-        if (isFree(player)) {
+        if (isBuilder(player)) {
             return false;
         }
         if (player instanceof ServerPlayer serverPlayer) {
             return BlockLock.isRestricted(
-                    StageManager.get().book(), block, () -> EffectiveStages.view(serverPlayer), restriction);
+                    StageManager.get().book(), block, () -> EffectiveStages.forLocks(serverPlayer), restriction);
         }
         if (!player.level().isClientSide()) {
             return false;
@@ -207,10 +224,11 @@ public final class LockResolver {
     private static boolean isContentRestricted(
             ServerPlayer player, ContentKind kind, @Nullable Identifier id, Restriction restriction) {
         StageBook book = StageManager.get().book();
-        return restriction != null
-                && book.isListed(kind, id)
-                && !isMachine(player)
-                && book.isRestricted(kind, id, EffectiveStages.view(player), restriction);
+        if (restriction == null || !book.isListed(kind, id)) {
+            return false;
+        }
+        Set<Identifier> owned = EffectiveStages.forLocks(player);
+        return owned != null && book.isRestricted(kind, id, owned, restriction);
     }
 
     /**
@@ -264,7 +282,8 @@ public final class LockResolver {
 
         @Override
         public Set<Identifier> toGain(Set<Identifier> defining) {
-            return isMachine(player) ? Set.of() : LockRules.stagesToGain(defining, EffectiveStages.view(player));
+            Set<Identifier> owned = EffectiveStages.forLocks(player);
+            return owned == null ? Set.of() : LockRules.stagesToGain(defining, owned);
         }
     }
 
@@ -273,7 +292,7 @@ public final class LockResolver {
         return ofItem(Side.of(player), item);
     }
 
-    /** Same for a stack: when its item is free, the first lock on such stacks counts. */
+    /** Same for a stack: when its item is free, the first lock on such stacks counts, then that of an enchantment. */
     public static Set<Identifier> stagesUnlockingItem(Player player, ItemStack stack) {
         return ofStack(Side.of(player), stack);
     }
@@ -337,6 +356,11 @@ public final class LockResolver {
             if (!stages.isEmpty() && variant.matches().test(stack)) {
                 return stages;
             }
+        }
+        if (!side.stages(ContentKind.ENCHANTMENT).isEmpty()) {
+            Identifier locked = StackEnchantments.first(
+                    stack, enchantment -> !of(side, ContentKind.ENCHANTMENT, enchantment).isEmpty());
+            return of(side, ContentKind.ENCHANTMENT, locked);
         }
         return Set.of();
     }

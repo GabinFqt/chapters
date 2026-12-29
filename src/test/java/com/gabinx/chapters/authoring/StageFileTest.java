@@ -71,6 +71,36 @@ class StageFileTest {
     }
 
     @Test
+    void aWholeModHasAListOfItsOwn() {
+        StageFile file = StageFile.of(json("{'items': ['mod:@create']}"));
+        assertFalse(file.add(ContentKind.ITEM, "mod:@create", new JsonObject()));
+        assertTrue(file.add(ContentKind.ITEM, "@create", new JsonObject()), "the items and fluids of it are less");
+        assertTrue(file.add(ContentKind.ITEM, "mod:@ae2", new JsonObject()));
+        assertEquals(1, file.flag("mod:@ae2", Restriction.PICKUP, false));
+        assertJson("{'mods': [{'id': 'ae2', 'preventPickup': false}], 'items': ['mod:@create', '@create']}", file);
+        assertEquals(List.of("mod:@ae2", "mod:@create", "@create"),
+                file.entries().stream().map(StageFile.Entry::script).toList());
+        assertEquals(1, file.remove("mod:@ae2"));
+        assertEquals(1, file.remove("mod:@create"));
+        assertJson("{'items': ['@create']}", file);
+    }
+
+    @Test
+    void aReplacementAndItsFlagNeverContradictEachOther() {
+        Identifier coal = Identifier.parse("minecraft:coal");
+        StageFile file = StageFile.of(json("{'items': [{'id': 'a:b', 'preventLoot': false}, 'a:c']}"));
+        assertEquals(1, file.lootReplacement("a:b", coal));
+        assertJson("{'items': [{'id': 'a:b', 'lootReplacement': 'minecraft:coal'}, 'a:c']}", file);
+        file.lootReplacementOfStage(coal);
+        assertEquals(1, file.flag("a:b", Restriction.LOOT, false));
+        assertJson("{'restrictions': {'lootReplacement': 'minecraft:coal'}, 'items': [{'id': 'a:b', 'preventLoot': false}, 'a:c']}",
+                file);
+        file.lootReplacementOfStage(null);
+        assertEquals(1, file.flag("a:b", Restriction.LOOT, false));
+        assertJson("{'items': ['a:b', 'a:c']}", file);
+    }
+
+    @Test
     void whatItDoesNotKnowStays() {
         StageFile file = StageFile.of(json("{'_why': 'because', 'items': ['a:b'], 'requires': ['mypack:stone']}"));
         file.require(Identifier.parse("mypack:wood"), true);

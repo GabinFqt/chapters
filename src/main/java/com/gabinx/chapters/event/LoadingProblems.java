@@ -4,14 +4,18 @@ import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.hook.InstalledMods;
+import com.gabinx.chapters.stage.PendingChanges;
 import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -23,14 +27,14 @@ import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.stream.Collectors;
 
 /**
- * Locks that are off although the pack asks for them: a broken stage file, a hook that found no place in the game, or a
+ * Locks that are off although the pack asks for them: a broken stage file or script, a hook that found no place in the game, or a
  * mod that Chapters could not connect to.
  * The server starts anyway, and a line in the log is easy to miss, so every operator reads it in chat at login. With
  * {@code strictLoading} the server refuses to start instead.
  */
 public final class LoadingProblems {
     private static final int MAX_SHOWN = 5;
-    /** What each operator was last told, so that logging in again does not repeat it. */
+    /** What each operator was last told, so that logging in again does not repeat it, {@link #openStages} aside. */
     private static final ServerState.Part<Map<UUID, List<Component>>> TOLD = ServerState.part(HashMap::new);
 
     /** Connections to other mods that failed. They are made once per game, so they outlive a server. */
@@ -94,12 +98,20 @@ public final class LoadingProblems {
     }
 
     /**
-     * Once more when the server runs, before anybody can join: on a first start no operator is there to read the chat,
-     * and the error of a broken file is far up in the log by then.
+     * Once more when the server runs, before anybody can join: the stages of scripts are only read now, on a first start
+     * no operator is there to read the chat, and the error of a broken file is far up in the log by then.
      */
     public static void onServerStarted(ServerStartedEvent event) {
+        if (ChaptersConfig.strictLoading()) {
+            requireNone();
+        }
         List<String> open = new ArrayList<>();
         StageManager.get().filesWithoutStage().forEach(file -> open.add("the stage file " + file + " is broken"));
+        if (StageManager.get().mayMissScriptStages()) {
+            open.add("KubeJS server scripts failed to load, and this world has never seen them work: "
+                    + String.join("; ", StageManager.get().scriptErrors()));
+        }
+        StageManager.get().unreadableAndOpenStages().forEach(stage -> open.add("could not read " + stage));
         locksOff().forEach(lock -> open.add("not enforced: " + lock));
         NOT_CONNECTED.forEach(mod -> open.add("could not connect to " + mod));
         if (!open.isEmpty()) {
@@ -108,31 +120,56 @@ public final class LoadingProblems {
         }
     }
 
-    /** @throws IllegalStateException when a lock is off, with what is wrong */
+    /**
+     * A broken script counts even when the world still knows its stages, as a broken file does: the pack has to be mended.
+     *
+     * @throws IllegalStateException when a lock is off, with what is wrong
+     */
     public static void requireNone() {
         List<String> files = StageManager.get().filesWithoutStage();
+        List<String> scripts = StageManager.get().scriptErrors();
+        List<String> unreadable = StageManager.get().unreadableStages();
         List<String> locks = locksOff();
-        if (!files.isEmpty() || !locks.isEmpty() || !NOT_CONNECTED.isEmpty()) {
+        if (!files.isEmpty() || !scripts.isEmpty() || !unreadable.isEmpty() || !locks.isEmpty() || !NOT_CONNECTED.isEmpty()) {
             throw new IllegalStateException("Chapters: strictLoading is on and some locks are off."
-                    + " Broken stage files: " + files + ". Locks not enforced: " + locks + ". Mods not connected: " + NOT_CONNECTED
-                    + ". The log says why.");
+                    + " Broken stage files: " + files + ". Errors of scripts: " + scripts + ". Unreadable stages: " + unreadable
+                    + ". Locks not enforced: " + locks + ". Mods not connected: " + NOT_CONNECTED + ". The log says why.");
         }
     }
 
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player
-                && (player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) || player.level().getServer().isSingleplayerOwner(player.nameAndId()))) {
+        if (event.getEntity() instanceof ServerPlayer player && isOperator(player)) {
             List<Component> lines = lines();
-            if (!lines.isEmpty() && !lines.equals(TOLD.get().put(player.getUUID(), lines))) {
-                lines.forEach(player::sendSystemMessage);
-            }
+            boolean isNew = !lines.equals(TOLD.get().put(player.getUUID(), lines));
+            (isNew ? lines : shortened(openStages())).forEach(player::sendSystemMessage);
         }
     }
 
+    private static boolean isOperator(ServerPlayer player) {
+        return player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
+                || player.level().getServer().isSingleplayerOwner(player.nameAndId());
+    }
+
+    /** Those who are online. The others read {@link #lines} when they come. */
+    static void tellOperators(MinecraftServer server, Component line) {
+        server.getPlayerList().getPlayers().stream().filter(LoadingProblems::isOperator)
+                .forEach(player -> player.sendSystemMessage(line));
+    }
+
     static List<Component> lines() {
-        List<Component> lines = new ArrayList<>();
-        for (String file : StageManager.get().filesWithoutStage()) {
-            lines.add(Component.translatable("chapters.problems.file", file));
+        List<Component> lines = openStages();
+        for (StageManager.SkippedFile skipped : StageManager.get().skippedFiles()) {
+            if (skipped.keptStage()) {
+                lines.add(Component.translatable("chapters.problems.file_kept", skipped.file()));
+            }
+        }
+        List<Identifier> kept = StageManager.get().keptScriptStages();
+        if (!kept.isEmpty()) {
+            lines.add(Component.translatable("chapters.problems.scripts_kept",
+                    kept.stream().map(Identifier::toString).collect(Collectors.joining(", "))));
+        }
+        for (String source : StageManager.get().unreadableStages()) {
+            lines.add(Component.translatable("chapters.problems.source", source));
         }
         for (String lock : locksOff()) {
             lines.add(Component.translatable("chapters.problems.lock", lock));
@@ -145,6 +182,27 @@ public final class LoadingProblems {
                     .map(type -> type.getKey() + " (" + type.getValue().total() + ")")
                     .collect(Collectors.joining(", "))));
         }
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        int refused = server == null ? 0 : PendingChanges.refused(server).size();
+        if (refused > 0) {
+            lines.add(Component.translatable("chapters.problems.refused_count", refused));
+        }
+        return shortened(lines);
+    }
+
+    /** The broken files and scripts that open locks. An operator reads them at every login: nothing else is as easy to mend. */
+    private static List<Component> openStages() {
+        List<Component> lines = new ArrayList<>();
+        for (String file : StageManager.get().filesWithoutStage()) {
+            lines.add(Component.translatable("chapters.problems.file", file));
+        }
+        if (StageManager.get().mayMissScriptStages()) {
+            lines.add(Component.translatable("chapters.problems.scripts"));
+        }
+        return lines;
+    }
+
+    private static List<Component> shortened(List<Component> lines) {
         if (lines.size() <= MAX_SHOWN) {
             return lines;
         }

@@ -26,6 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -60,20 +61,24 @@ public final class StationGate {
                 && blocks(container.getRecipeUsed().id().identifier(), result, () -> EffectiveStages.view(player));
     }
 
-    /** The recipe a furnace found, or nothing when it is locked for the owner. Runs on every tick of a lit furnace. */
-    public static Optional<RecipeHolder<? extends AbstractCookingRecipe>> filterFurnace(
-            Optional<RecipeHolder<? extends AbstractCookingRecipe>> found, AbstractFurnaceBlockEntity furnace) {
+    /**
+     * The recipe a furnace found, or when that is locked for the owner the next one that fits, if any. Runs on every tick
+     * of a lit furnace.
+     */
+    public static <T extends AbstractCookingRecipe> Optional<RecipeHolder<T>> filterFurnace(
+            Optional<RecipeHolder<T>> found, AbstractFurnaceBlockEntity furnace) {
         if (found.isEmpty()
                 || StageManager.get().book().hasNoCraftLocks()
                 || !(furnace.getLevel() instanceof ServerLevel level)) {
             return found;
         }
-        RecipeHolder<? extends AbstractCookingRecipe> recipe = found.get();
-        ItemStack result = recipe.value().assemble(new SingleRecipeInput(furnace.getItem(0)));
-        return isLockedForOwner(level, furnace, recipe.id().identifier(), result) ? Optional.empty() : found;
+        Predicate<RecipeHolder<T>> allowed = recipe -> !isLockedForOwner(
+                level, furnace, recipe.id().identifier(), recipe.value().assemble(new SingleRecipeInput(furnace.getItem(0))));
+        return allowed.test(found.get()) ? found
+                : NextRecipe.after(found.get(), new SingleRecipeInput(furnace.getItem(0)), level, furnace, allowed);
     }
 
-    /** The recipe a Crafter found, or nothing when it is locked for the owner. Runs on a redstone pulse or a slot change. */
+    /** Same for the recipe a Crafter found. Runs on a redstone pulse or a slot change. */
     public static Optional<RecipeHolder<CraftingRecipe>> filterCrafter(
             Optional<RecipeHolder<CraftingRecipe>> found, BlockEntity crafter, CraftingInput input) {
         if (found.isEmpty()
@@ -81,10 +86,10 @@ public final class StationGate {
                 || !(crafter.getLevel() instanceof ServerLevel level)) {
             return found;
         }
-        RecipeHolder<CraftingRecipe> recipe = found.get();
         // Assembled, because special recipes have no fixed result.
-        ItemStack result = recipe.value().assemble(input);
-        return isLockedForOwner(level, crafter, recipe.id().identifier(), result) ? Optional.empty() : found;
+        Predicate<RecipeHolder<CraftingRecipe>> allowed = recipe -> !isLockedForOwner(
+                level, crafter, recipe.id().identifier(), recipe.value().assemble(input));
+        return allowed.test(found.get()) ? found : NextRecipe.after(found.get(), input, level, crafter, allowed);
     }
 
     /** Whether the machine may craft this for its owner. The question that machines of other mods ask. */

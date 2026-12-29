@@ -8,8 +8,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
-import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -23,7 +23,7 @@ public final class StageSync {
 
     /** What the clients of one server have. */
     private static final class Sent {
-        /** Players who were offered the index and may still ask for it, once. */
+        /** Players who were offered the index, or sent a change of it, and may still ask for the whole of it, once. */
         final Set<UUID> offered = ConcurrentHashMap.newKeySet();
 
         /** The index that each online player was last sent or offered, so a reload that locks the same content sends nothing. */
@@ -109,29 +109,33 @@ public final class StageSync {
     }
 
     /**
-     * After a rebuild of the stage definitions (datapack reload, KubeJS flush, etc.): the index goes to the players who
-     * do not have it yet. Most reloads change no lock, and then nobody gets anything.
+     * After a rebuild of the stage definitions (datapack reload, KubeJS flush, etc.): each player gets what changed since
+     * the index that they have. Most reloads change no lock, and then nobody gets anything.
      */
     public static void broadcastChangedIndices() {
-        broadcastIndices(currentIndex());
-    }
-
-    /** To everybody, whatever they have. */
-    public static void broadcastIndices() {
-        broadcastIndices(null);
-    }
-
-    private static void broadcastIndices(@Nullable EncodedLockIndex unlessKnown) {
         var server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) {
             return;
         }
+        Sent sent = SENT.get();
+        EncodedLockIndex current = currentIndex();
+        // Nearly always one entry: everybody online has the index of the last reload.
+        Map<EncodedLockIndex, ClientboundIndexChangePayload> changes = new HashMap<>();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (unlessKnown == null || SENT.get().known.get(player.getUUID()) != unlessKnown) {
-                // A request still on its way has its answer.
-                SENT.get().offered.remove(player.getUUID());
-                sendIndices(player);
+            EncodedLockIndex known = sent.known.get(player.getUUID());
+            if (known == current) {
+                continue;
             }
+            // A single-player world hands over the index itself: nothing is encoded there.
+            if (known == null || player.connection.getConnection().isMemoryConnection()) {
+                sendIndices(player);
+                continue;
+            }
+            // Also for a client that has not said yet that it lacks the index it was offered: it asks now, or has asked.
+            sent.offered.add(player.getUUID());
+            sent.known.put(player.getUUID(), current);
+            PacketDistributor.sendToPlayer(player, changes.computeIfAbsent(known, from ->
+                    new ClientboundIndexChangePayload(EncodedIndexChange.between(from, current))));
         }
     }
 

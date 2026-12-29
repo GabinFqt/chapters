@@ -155,7 +155,7 @@ public class TravelGameTests {
 
         // Definitions rebuilt while the player is dead: the broadcast must reach the old entity's connection.
         respawned.setHealth(0.0F);
-        StageSync.broadcastIndices();
+        respawned.level().getServer().getPlayerList().getPlayers().forEach(StageSync::sendIndices);
         helper.assertTrue(applyToClient(joined, client) == 1, "a dead player should receive a rebuilt lock index");
         helper.succeed();
     }

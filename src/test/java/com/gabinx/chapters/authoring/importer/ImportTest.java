@@ -58,7 +58,9 @@ class ImportTest {
         assertStage(read, "stagelock:iron_age", """
                 {
                   "name": "Iron Age",
+                  "global": true,
                   "requires": ["stagelock:stone_age"],
+                  "grantedBy": {"advancements": ["minecraft:story/smelt_iron"]},
                   "items": [
                     {"id": "#c:gems/diamond", "preventPickup": false, "dropFromInventory": false, "hideInViewers": false},
                     {"id": "@mekanism", "preventPickup": false, "dropFromInventory": false, "hideInViewers": false},
@@ -73,7 +75,7 @@ class ImportTest {
                 """);
         // Two rules on the Nether: both stages are needed.
         assertStage(read, "stagelock:nether",
-                "{'dimensions': [{'id': 'minecraft:the_nether', 'withStages': ['stagelock:iron_age']}]}");
+                "{'dimensions': [{'id': 'minecraft:the_nether', 'withStages': ['stagelock:iron_age']}], 'enchantments': ['minecraft:mending']}");
         assertStage(read, "stagelock:stone_age", """
                 {
                   "items": [{"id": "minecraft:iron_axe", "preventPickup": false, "dropFromInventory": false, "hideInViewers": false, "preventUse": false}],
@@ -87,8 +89,6 @@ class ImportTest {
         assertStage(read, "stagelock:c", "{'items': ['minecraft:elytra']}");
         assertNote(read, "items.json rule 3", "'not'");
         assertNote(read, "disguise_as");
-        assertNote(read, "enchantment", "NOT translated");
-        assertNote(read, "\"unlock\" is not translated");
         assertNote(read, "broken.json", "cannot be read");
         assertFalse(read.report("Stagelock", List.of()).contains("made or changed by hand"));
     }
@@ -99,6 +99,7 @@ class ImportTest {
         assertStage(read, "historystages:bronze_age", """
                 {
                   "name": "Bronze Age",
+                  "global": true,
                   "requires": ["historystages:stone_age"],
                   "items": [
                     "minecraft:iron_ingot",
@@ -123,9 +124,25 @@ class ImportTest {
                     {"id": "minecraft:villager", "preventAttack": false, "preventSpawn": false},
                     {"id": "minecraft:ghast", "preventAttack": false, "preventInteract": false}
                   ],
-                  "structures": ["minecraft:desert_pyramid", "#minecraft:village"]
+                  "structures": ["minecraft:desert_pyramid", "#minecraft:village"],
+                  "enchantments": [{"id": "minecraft:mending", "preventLoot": true}]
                 }
                 """);
+        assertStage(read, "historystages:stone_age", """
+                {
+                  "name": "Stone Age",
+                  "global": true,
+                  "grantedBy": {
+                    "advancements": ["minecraft:story/mine_stone"],
+                    "kills": ["minecraft:zombie"],
+                    "items": ["minecraft:cobblestone"]
+                  }
+                }
+                """);
+        assertNote(read, "stone_age.json", "interact");
+        assertNote(read, "stone_age.json", "playtime");
+        assertNote(read, "minecraft:sharpness", "min_level", "NOT translated");
+        assertFalse(read.stages().get(Identifier.parse("historystages:individual/magic")).json().has("global"));
         // "(magic or mining) and endgame", and the stage of the player with the same name as the global one.
         assertEquals(Set.of(
                 Set.of("historystages:endgame", "historystages:individual/magic", "historystages:magic"),
@@ -159,7 +176,9 @@ class ImportTest {
         assertStage(read, "progressivestages:iron_age", """
                 {
                   "name": "Iron Age",
+                  "global": true,
                   "requires": ["progressivestages:stone_age"],
+                  "grantedBy": {"advancements": ["minecraft:story/smelt_iron"], "kills": ["#c:bosses"]},
                   "items": [
                     "minecraft:iron_pickaxe",
                     {"id": "minecraft:shield", "withStages": ["progressivestages:diamond"]},
@@ -177,7 +196,8 @@ class ImportTest {
                     {"id": "minecraft:crafting_table", "preventPlace": false, "preventBreak": false}
                   ],
                   "entities": [{"id": "minecraft:creeper", "preventAttack": false, "preventInteract": false}],
-                  "structures": ["minecraft:stronghold", "#minecraft:village"]
+                  "structures": ["minecraft:stronghold", "#minecraft:village"],
+                  "enchantments": ["minecraft:mending"]
                 }
                 """);
         // A folder with a stage.toml is one stage, named after the folder.
@@ -186,7 +206,9 @@ class ImportTest {
                 """);
         assertNote(read, "name:netherite", "NOT translated");
         assertNote(read, "mypack:backpack");
-        assertNote(read, "[enchants]", "NOT translated");
+        assertNote(read, "[enchants]", "max_levels");
+        assertNote(read, "craft", "64");
+        assertNote(read, "several conditions together");
         assertNote(read, "priority");
         assertNote(read, "broken.toml");
         assertNote(read, "iron_age.toml", "they can walk in");

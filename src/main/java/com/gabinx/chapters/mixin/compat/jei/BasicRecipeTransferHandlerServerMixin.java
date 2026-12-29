@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin.compat.jei;
 
 import com.gabinx.chapters.event.InventoryAuditor;
+import com.gabinx.chapters.hook.Guards;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  */
 @Mixin(targets = "mezz.jei.common.transfer.BasicRecipeTransferHandlerServer", remap = false)
 public abstract class BasicRecipeTransferHandlerServerMixin {
+    @Guards("filling a grid from JEI with a locked item (the inventory check still runs every second)")
     @ModifyVariable(method = "calculateRequiredTransfers", at = @At("HEAD"), argsOnly = true)
     private static Player chapters$dropLockedBeforeTransfer(Player player) {
         if (player instanceof ServerPlayer serverPlayer) {

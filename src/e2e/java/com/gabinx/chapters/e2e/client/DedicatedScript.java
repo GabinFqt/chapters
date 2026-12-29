@@ -42,11 +42,15 @@ import java.util.stream.Stream;
 final class DedicatedScript {
     private static final String SERVER = System.getProperty("chapters.e2e.server");
     private static final Path CONSOLE = Path.of(System.getProperty("chapters.e2e.console", "console"));
+    /** Not in the datapack of the first server: written while it runs. */
+    private static final Path REEF =
+            CONSOLE.resolveSibling("world-first/datapacks/first/data/chapters_dedi/chapters/stages/reef.json");
     private static final String PLAYER = "E2E";
     private static final String SEA = "chapters_dedi:sea";
 
     private static final String ASKED = "asking the server for it";
     private static final String RECEIVED = "Lock index received from the server";
+    private static final String CHANGED = "Lock index changed by the server";
     private static final String OWN_COPY = "read from the copy of an earlier login";
 
     /** {@link #shownHash} with the locks of the first server. */
@@ -81,6 +85,22 @@ final class DedicatedScript {
         HarnessSteps.until("2.1-granted", () -> seaVisible() && JeiProbes.itemListed(Items.PRISMARINE_SHARD),
                 "the granted item should show");
         HarnessSteps.check("2.2-others", DedicatedScript::tradeHidden, "the locks of the other stage should stay");
+
+        // A reload that locks one more item, then one that takes the lock away: only that item is sent.
+        HarnessSteps.mark();
+        HarnessSteps.step(() -> reloadWith("{\"items\": [\"minecraft:nautilus_shell\"]}"));
+        HarnessSteps.until("2.3-reloaded", () -> !JeiProbes.itemVisible(Items.NAUTILUS_SHELL) && tradeHidden(),
+                "the item that the reload locked should be hidden, and the others stay hidden");
+        HarnessSteps.check("2.4-change-only", () -> loggedOnce(CHANGED) && !logged(ASKED) && !logged(RECEIVED),
+                "the server should send what changed and not the whole index");
+        HarnessSteps.until("2.5-saved", () -> !shownHash().equals(firstShown) && savedCopyMatches(),
+                "the client should save the new index under the hash of the server");
+        HarnessSteps.mark();
+        HarnessSteps.step(() -> reloadWith(null));
+        HarnessSteps.until("2.6-reloaded", () -> JeiProbes.itemVisible(Items.NAUTILUS_SHELL) && tradeHidden(),
+                "the item should come back when its stage is gone");
+        HarnessSteps.check("2.7-same", () -> loggedOnce(CHANGED) && !logged(ASKED) && !logged(RECEIVED)
+                && shownHash().equals(firstShown), "the locks should be the same as before, from the change alone");
 
         // 3. Back again: only the hash is sent, and the client reads its own copy.
         leave("3.1-leave");
@@ -180,6 +200,20 @@ final class DedicatedScript {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** @param stage the file of the stage, or {@code null} for none */
+    private static void reloadWith(String stage) {
+        try {
+            if (stage == null) {
+                Files.delete(REEF);
+            } else {
+                Files.writeString(REEF, stage);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        console("reload");
     }
 
     /** Whether the first server has written this since the player last left. */

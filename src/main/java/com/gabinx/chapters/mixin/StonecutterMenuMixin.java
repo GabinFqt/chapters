@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.message.LockedGrids;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -24,6 +25,7 @@ public abstract class StonecutterMenuMixin {
     @Nullable
     private ServerPlayer chapters$player;
 
+    @Guards("locked recipes in the stonecutter")
     @Inject(
             method = "<init>(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/inventory/ContainerLevelAccess;)V",
             at = @At("TAIL")
@@ -33,6 +35,7 @@ public abstract class StonecutterMenuMixin {
     }
 
     /** Before the menu sends its slots, so the client never sees the locked result. */
+    @Guards("locked recipes in the stonecutter")
     @Inject(
             method = "setupResultSlot",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/StonecutterMenu;broadcastChanges()V")

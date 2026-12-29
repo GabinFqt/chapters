@@ -6,6 +6,7 @@ import appeng.api.parts.PartHelper;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.storage.MEStorage;
 import appeng.api.util.AEColor;
+import appeng.blockentity.misc.InscriberBlockEntity;
 import appeng.blockentity.storage.DriveBlockEntity;
 import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEItems;
@@ -25,15 +26,17 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** The crafting terminal of AE2, which crafts from a network and not through the slots of the game. */
+/** The crafting terminal of AE2, which crafts from a network and not through the slots of the game, and its Inscriber. */
 public class Ae2GameTests {
     private static final BlockPos CABLE = new BlockPos(3, 2, 3);
+    private static final Identifier PROCESSORS = Identifier.fromNamespaceAndPath("chapters_ae2", "processors");
 
     /** No injector is required, so this is what tells that an AE2 update has moved the method we hook. */
     public static void everyHookFoundItsPlace(GameTestHelper helper) {
@@ -77,10 +80,44 @@ public class Ae2GameTests {
                 .thenSucceed();
     }
 
+    /** One machine for each owner. The refused one sleeps, so the stage alone has to wake it. */
+    public static void inscriber_followsTheStagesOfItsOwner(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer without = E2ePlayers.join(helper).player();
+        ServerPlayer with = E2ePlayers.join(helper).player();
+        E2eSupport.grant(with, PROCESSORS);
+        InscriberBlockEntity refused = inscriber(helper, without, new BlockPos(2, 2, 4));
+        InscriberBlockEntity free = inscriber(helper, with, new BlockPos(5, 2, 4));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(printed(free) == 1, "the owner with the stage should get a print"))
+                .thenExecuteAfter(40, () -> {
+                    helper.assertTrue(printed(refused) == 0 && refused.getProcessingTime() == 0, "the other one should not start");
+                    helper.assertTrue(refused.getInternalInventory().getStackInSlot(2).is(AEItems.SILICON.asItem()), "nor lose its silicon");
+                    E2eSupport.grant(without, PROCESSORS);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(printed(refused) == 1, "the stage should start it"))
+                .thenSucceed();
+    }
+
+    private static InscriberBlockEntity inscriber(GameTestHelper helper, ServerPlayer owner, BlockPos at) {
+        BlockPos pos = E2eSupport.placeAs(helper, owner, AEBlocks.INSCRIBER.asItem(), at);
+        helper.setBlock(at.below(), AEBlocks.CREATIVE_ENERGY_CELL.block());
+        InscriberBlockEntity inscriber = (InscriberBlockEntity) helper.getLevel().getBlockEntity(pos);
+        inscriber.getInternalInventory().setItemDirect(0, AEItems.SILICON_PRESS.stack());
+        inscriber.getInternalInventory().setItemDirect(2, AEItems.SILICON.stack());
+        return inscriber;
+    }
+
+    private static int printed(InscriberBlockEntity inscriber) {
+        ItemStack result = inscriber.getInternalInventory().getStackInSlot(3);
+        return result.is(AEItems.SILICON_PRINT.asItem()) ? result.getCount() : 0;
+    }
+
     /** What nothing in Chapters stops is at least told to the pack author. */
-    public static void lockedInscriberRecipes_areReported(GameTestHelper helper) throws CommandSyntaxException {
-        helper.assertValueEqual(UnenforcedRecipes.found().get("ae2:inscriber"), new UnenforcedRecipes.Open(1, 1),
-                "locked recipes in the inscriber");
+    public static void lockedTransformRecipes_areReported(GameTestHelper helper) throws CommandSyntaxException {
+        helper.assertValueEqual(UnenforcedRecipes.found().get("ae2:transform"), new UnenforcedRecipes.Open(1, 1),
+                "locked recipes in the water");
+        helper.assertFalse(UnenforcedRecipes.found().containsKey("ae2:inscriber"), "the inscriber asks");
         helper.assertFalse(UnenforcedRecipes.found().containsKey("ae2:charger"),
                 "an entry with preventStationCraft off is meant to be open");
         helper.assertTrue(UnenforcedRecipes.found().keySet().stream().noneMatch(type -> type.startsWith("minecraft:")),

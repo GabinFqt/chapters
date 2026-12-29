@@ -1,7 +1,8 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.event.CraftingHandler;
-import com.gabinx.chapters.event.InventoryAuditor;
+import com.gabinx.chapters.event.InventoryClicks;
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.stage.ChemicalInteractionActor;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -15,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(AbstractContainerMenu.class)
 public abstract class AbstractContainerMenuMixin {
+    @Guards("moving a locked item in a menu, or taking a locked result that still shows (the inventory check still runs every second)")
     @Inject(
         method = "clicked(IILnet/minecraft/world/inventory/ContainerInput;Lnet/minecraft/world/entity/player/Player;)V",
         at = @At("HEAD"),
@@ -22,12 +24,13 @@ public abstract class AbstractContainerMenuMixin {
     )
     private void chapters$refuseLockedClick(int slotId, int button, ContainerInput containerInput, Player player, CallbackInfo ci) {
         AbstractContainerMenu menu = (AbstractContainerMenu) (Object) this;
-        if (InventoryAuditor.refusesClick(menu, slotId, button, containerInput, player)
+        if (InventoryClicks.refusesClick(menu, slotId, button, containerInput, player)
                 || CraftingHandler.refusesTake(menu, slotId, containerInput, player)) {
             ci.cancel();
         }
     }
 
+    @Guards("moving a locked Mekanism chemical through a menu")
     @WrapOperation(
         method = "clicked(IILnet/minecraft/world/inventory/ContainerInput;Lnet/minecraft/world/entity/player/Player;)V",
         at = @At(

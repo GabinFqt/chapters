@@ -13,6 +13,7 @@ import com.gabinx.chapters.logic.RecipeHider;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.network.EncodedIndexChange;
 import com.gabinx.chapters.network.EncodedLockIndex;
 import com.gabinx.chapters.network.LockIndexCache;
 import com.google.gson.JsonArray;
@@ -277,6 +278,27 @@ class PerformanceTest {
         cache.save(sent);
         assertTrue(cache.load(sent.hash()).isPresent());
         atMost("Lock list, reading the client's own copy", millis(() -> sink = cache.load(sent.hash())), 18, "ms");
+    }
+
+    /** A pack author adds one item to one stage and reloads. */
+    @Test
+    void lockListAfterOneChange() {
+        Map<Identifier, StageDefinition> edited = new LinkedHashMap<>(DEFINITIONS);
+        Identifier stage = id("pack", "stage_7");
+        JsonObject json = stageJson(7);
+        json.getAsJsonArray("items").add(ITEMS[LOCKED_ITEMS].toString());
+        edited.put(stage, StageDefinition.fromJson(stage, json));
+        StageBook book = new StageBook(CATALOG);
+        book.replaceDatapack(edited);
+        EncodedLockIndex before = EncodedLockIndex.of(BOOK.index());
+        EncodedLockIndex after = EncodedLockIndex.of(book.index());
+        EncodedIndexChange change = EncodedIndexChange.between(before, after);
+        EncodedLockIndex client = EncodedLockIndex.decode(before.bytes());
+        assertEquals(after.index(), change.appliedTo(client).index());
+        atMost("One changed lock, size with the hash", change.bytes().length + 32, 100, "bytes");
+        atMost("One changed lock, finding it (once per reload)",
+                millis(() -> sink = EncodedIndexChange.between(before, after).bytes()), 8.5, "ms");
+        atMost("One changed lock, new list on the client", millis(() -> sink = change.appliedTo(client)), 37, "ms");
     }
 
     @Test

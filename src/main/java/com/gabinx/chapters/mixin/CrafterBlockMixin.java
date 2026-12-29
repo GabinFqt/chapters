@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.stage.StationGate;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.core.BlockPos;
@@ -17,6 +18,7 @@ import java.util.Optional;
 /** Filters after {@code getPotentialResults}, whose cache is shared by every Crafter of the server. */
 @Mixin(CrafterBlock.class)
 public abstract class CrafterBlockMixin {
+    @Guards("locked recipes in Crafters")
     @ModifyExpressionValue(
             method = "dispenseFrom",
             at = @At(

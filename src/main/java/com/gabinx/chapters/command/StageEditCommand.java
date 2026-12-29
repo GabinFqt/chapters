@@ -3,9 +3,15 @@ package com.gabinx.chapters.command;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.authoring.GeneratedPack;
 import com.gabinx.chapters.authoring.StageDrafts;
+import com.gabinx.chapters.logic.ContentEntry;
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.EntryOptions;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
+import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageFile;
+import com.gabinx.chapters.logic.StageGrants;
+import com.gabinx.chapters.logic.StageGrants.Trigger;
 import com.gabinx.chapters.logic.StageProblems;
 import com.gabinx.chapters.stage.StageManager;
 import com.google.gson.JsonObject;
@@ -22,6 +28,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -69,6 +76,10 @@ final class StageEditCommand {
                 .then(Commands.literal("requires")
                         .then(Commands.literal("add").then(StageArgument.stage().executes(ctx -> require(ctx, true))))
                         .then(Commands.literal("remove").then(StageArgument.stage().executes(ctx -> require(ctx, false)))))
+                .then(grantedBy())
+                .then(Commands.literal("global")
+                        .then(Commands.literal("on").executes(ctx -> global(ctx.getSource(), true)))
+                        .then(Commands.literal("off").executes(ctx -> global(ctx.getSource(), false))))
                 .then(Commands.literal("name")
                         .then(Commands.argument("name", StringArgumentType.greedyString()).executes(StageEditCommand::name)))
                 .then(Commands.literal("show").executes(ctx -> show(ctx.getSource())))
@@ -76,6 +87,20 @@ final class StageEditCommand {
                         .executes(ctx -> save(ctx.getSource(), false))
                         .then(Commands.literal("force").executes(ctx -> save(ctx.getSource(), true))))
                 .then(Commands.literal("discard").executes(ctx -> discard(ctx.getSource())));
+    }
+
+    /** {@code granted-by add|remove advancements|kills|dimensions|items <entry>}. */
+    private static LiteralArgumentBuilder<CommandSourceStack> grantedBy() {
+        LiteralArgumentBuilder<CommandSourceStack> grantedBy = Commands.literal("granted-by");
+        for (boolean gives : new boolean[] {true, false}) {
+            LiteralArgumentBuilder<CommandSourceStack> change = Commands.literal(gives ? "add" : "remove");
+            for (Trigger trigger : Trigger.values()) {
+                change.then(Commands.literal(trigger.key()).then(EntryArgument.of(trigger)
+                        .executes(ctx -> grant(ctx, trigger, EntryArgument.get(ctx), gives))));
+            }
+            grantedBy.then(change);
+        }
+        return grantedBy;
     }
 
     static CommandSyntaxException error(String key, Object... args) {
@@ -201,6 +226,9 @@ final class StageEditCommand {
     private static int flag(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         StageFile file = openedBy(ctx.getSource());
         String[] words = StringArgumentType.getString(ctx, "entry flag on|off").trim().split("\\s+");
+        if (words.length == 3 && words[1].equals(EntryOptions.LOOT_REPLACEMENT)) {
+            return replaceLoot(ctx.getSource(), file, words[0], words[2]);
+        }
         if (words.length != 3 || !words[2].equals("on") && !words[2].equals("off")) {
             throw error("commands.chapters.edit.flag_usage");
         }
@@ -218,15 +246,38 @@ final class StageEditCommand {
         return 1;
     }
 
+    private static int replaceLoot(CommandSourceStack source, StageFile file, String entry, String written)
+            throws CommandSyntaxException {
+        Identifier item = written.equals("off") ? null : Identifier.tryParse(written);
+        if (item == null ? !written.equals("off") : !BuiltInRegistries.ITEM.containsKey(item)) {
+            throw error("commands.chapters.edit.replacement_usage");
+        }
+        if (entry.equals(WHOLE_STAGE)) {
+            file.lootReplacementOfStage(item);
+        } else if (file.lootReplacement(entry, item) == 0) {
+            throw error("commands.chapters.edit.no_entry", entry);
+        }
+        source.sendSuccess(() -> item == null
+                ? Component.translatable("commands.chapters.edit.no_replacement", entry)
+                : Component.translatable("commands.chapters.edit.replacement", entry, item.toString()), false);
+        return 1;
+    }
+
     /** The three words of one text argument, one after the other. */
     private static CompletableFuture<Suggestions> suggestFlag(
             CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
         String typed = builder.getRemaining();
-        int words = typed.split(" ", -1).length;
+        String[] typedWords = typed.split(" ", -1);
+        int words = typedWords.length;
         SuggestionsBuilder word = builder.createOffset(builder.getStart() + typed.lastIndexOf(' ') + 1);
+        if (words == 3 && typedWords[1].equals(EntryOptions.LOOT_REPLACEMENT)) {
+            word.suggest("off");
+            return EntryArgument.suggestIds(ContentKind.ITEM, word);
+        }
         return SharedSuggestionProvider.suggest(switch (words) {
             case 1 -> Stream.concat(Stream.of(WHOLE_STAGE), entriesOf(ctx.getSource()));
-            case 2 -> Arrays.stream(Restriction.values()).map(Restriction::key);
+            case 2 -> Stream.concat(
+                    Arrays.stream(Restriction.values()).map(Restriction::key), Stream.of(EntryOptions.LOOT_REPLACEMENT));
             case 3 -> Stream.of("on", "off");
             default -> Stream.<String>empty();
         }, word);
@@ -257,6 +308,29 @@ final class StageEditCommand {
         return 1;
     }
 
+    private static int grant(CommandContext<CommandSourceStack> ctx, Trigger trigger, String text, boolean gives)
+            throws CommandSyntaxException {
+        StageFile file = openedBy(ctx.getSource());
+        ContentEntry entry = trigger.entry(text);
+        if (entry == null) {
+            throw error("commands.chapters.edit.bad_grant", text);
+        }
+        String shown = trigger.key() + " " + entry.text();
+        if (!file.grant(trigger, text, gives)) {
+            throw error(gives ? "commands.chapters.edit.already" : "commands.chapters.edit.no_entry", shown);
+        }
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                gives ? "commands.chapters.edit.added" : "commands.chapters.edit.removed", shown), false);
+        return 1;
+    }
+
+    private static int global(CommandSourceStack source, boolean global) throws CommandSyntaxException {
+        openedBy(source).global(global);
+        source.sendSuccess(() -> Component.translatable(
+                global ? "commands.chapters.edit.global" : "commands.chapters.edit.not_global"), false);
+        return 1;
+    }
+
     private static int name(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         String name = StringArgumentType.getString(ctx, "name").trim();
         openedBy(ctx.getSource()).name(name);
@@ -275,7 +349,8 @@ final class StageEditCommand {
                         new ClickEvent.CopyToClipboard(file.text()))), false);
         JsonObject json = file.json();
         json.keySet().stream()
-                .filter(key -> List.of("name", "hidden", "requires", "restrictions").contains(key))
+                .filter(key -> List.of("name", "hidden", StageDefinition.GLOBAL, StageDefinition.REQUIRES, StageGrants.KEY, "restrictions")
+                        .contains(key))
                 .forEach(key -> source.sendSuccess(() -> Component.literal("  " + key + ": " + json.get(key)), false));
         for (StageFile.Entry entry : entries.subList(0, Math.min(entries.size(), MAX_ENTRIES))) {
             String options = entry.options().isEmpty() ? "" : " " + entry.options();

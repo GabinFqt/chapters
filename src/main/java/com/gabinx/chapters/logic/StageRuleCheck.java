@@ -3,6 +3,7 @@ package com.gabinx.chapters.logic;
 import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,9 +23,13 @@ public final class StageRuleCheck {
     public static void check(Map<Identifier, StageDefinition> all, StageProblems problems) {
         for (StageDefinition stage : all.values()) {
             Consumer<String> out = problems.forStage(stage.id());
+            if (hasNoNamespace(stage.id())) {
+                out.accept("its id has no namespace of its own, so it is really '" + stage.id()
+                        + "'. Put the name of your pack in front, such as 'mypack:" + stage.id().getPath() + "'");
+            }
             for (Identifier required : stage.requires()) {
                 if (!all.containsKey(required)) {
-                    out.accept("requires '" + required + "', which no file or script defines");
+                    out.accept("requires '" + required + "', which no file or script defines" + namespaceHint(required, all.keySet()));
                 }
             }
             List<Identifier> loop = loopFrom(stage.id(), all);
@@ -38,10 +43,28 @@ public final class StageRuleCheck {
                 if (other.equals(stage.id())) {
                     out.accept(EntryOptions.WITH_STAGES + " names the stage itself, which is always needed");
                 } else if (!all.containsKey(other)) {
-                    out.accept(EntryOptions.WITH_STAGES + " names '" + other + "', which no file or script defines");
+                    out.accept(EntryOptions.WITH_STAGES + " names '" + other + "', which no file or script defines" + namespaceHint(other, all.keySet()));
                 }
             }
         }
+    }
+
+    /** The game reads {@code iron_age} as {@code minecraft:iron_age}, and nobody means that for a stage. */
+    private static boolean hasNoNamespace(Identifier stage) {
+        return stage.getNamespace().equals(Identifier.DEFAULT_NAMESPACE);
+    }
+
+    /** For a stage that is not defined: that its namespace may be missing, and the stage it probably means. */
+    public static String namespaceHint(Identifier unknown, Collection<Identifier> defined) {
+        if (!hasNoNamespace(unknown)) {
+            return "";
+        }
+        return ": an id without a namespace means '" + Identifier.DEFAULT_NAMESPACE + ":'" + defined.stream()
+                .filter(stage -> stage.getPath().equals(unknown.getPath()))
+                .sorted()
+                .findFirst()
+                .map(stage -> ", so write '" + stage + "'")
+                .orElse("");
     }
 
     /** Said for each load: the file still looks right, and nothing in the game shows that nobody reads it. */
@@ -49,6 +72,34 @@ public final class StageRuleCheck {
         for (Identifier stage : book.replacedFiles()) {
             problems.add(stage, "a script defines this stage too, and only the script counts: what the file alone locks is"
                     + " open. Keep one of the two, or give them different ids");
+        }
+    }
+
+    /** What a stage keeps away from the player cannot give it. Only plain ids: a tag may have something else to earn it with. */
+    public static void checkGrants(StageBook book, StageProblems problems) {
+        Set<Identifier> all = book.stageIds();
+        for (StageDefinition stage : book.allDefinitions().values()) {
+            Set<Identifier> others = new HashSet<>(all);
+            others.remove(stage.id());
+            stage.grants().entries().forEach((trigger, entries) -> {
+                for (ContentEntry entry : entries) {
+                    if (entry.by() == ContentEntry.Selector.ID && trigger.stoppedBy().stream()
+                            .anyMatch(flag -> book.isRestricted(trigger.kind(), entry.id(), others, flag))) {
+                        problems.add(stage.id(), StageGrants.KEY + " " + trigger.key() + ": it locks '" + entry.id()
+                                + "' itself, so nobody can get it that way");
+                    }
+                }
+            });
+        }
+    }
+
+    /** Content that two stages list with different flags. Either stage opens it, but until then the flags add up. */
+    public static void checkFlags(StageBook book, StageProblems problems) {
+        for (FlagConflict conflict : book.flagConflicts()) {
+            String what = conflict.kind().noun() + " '" + conflict.example() + "'"
+                    + (conflict.count() == 1 ? "" : " and " + (conflict.count() - 1) + " more of its kind");
+            problems.add(conflict.second(), "locks " + what + " with other flags than " + conflict.first()
+                    + ": without both stages, whatever one of them stops is stopped, and either one opens it");
         }
     }
 

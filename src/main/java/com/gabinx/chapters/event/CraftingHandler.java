@@ -28,6 +28,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -67,10 +68,10 @@ public final class CraftingHandler {
         }
 
         ItemStack output = crafted.copy();
-        boolean refundable = recipe != null && givesNothingBack(recipe, input);
+        List<ItemStack> remainders = recipe == null ? null : remaindersOf(recipe, grid);
         removeOutput(player, crafted);
-        if (refundable) {
-            CraftRefund.expect(player, output, grid);
+        if (remainders != null) {
+            CraftRefund.expect(player, output, grid, remainders);
         }
         player.containerMenu.broadcastChanges();
         tellBlocked(player, output, itemLocked, recipe);
@@ -104,19 +105,32 @@ public final class CraftingHandler {
         CraftRefund.settle();
     }
 
-    /**
-     * A recipe that gives something back, like the buckets of a cake, may already have put it in the inventory: with
-     * the ingredients returned as well, the player would gain it.
-     */
-    private static boolean givesNothingBack(RecipeHolder<CraftingRecipe> recipe, CraftingInput input) {
-        return recipe.value().getRemainingItems(input).stream().allMatch(ItemStack::isEmpty);
+    /** What the recipe leaves in each slot of the grid, such as the buckets of a cake. */
+    private static List<ItemStack> remaindersOf(RecipeHolder<CraftingRecipe> recipe, Container grid) {
+        // The input is only the part of the grid that is filled.
+        CraftingInput.Positioned filled = positionedInputOf(grid);
+        CraftingInput input = filled.input();
+        List<ItemStack> left = recipe.value().getRemainingItems(input);
+        int width = grid instanceof CraftingContainer crafting ? crafting.getWidth() : (int) Math.sqrt(grid.getContainerSize());
+        List<ItemStack> bySlot = new ArrayList<>(Collections.nCopies(grid.getContainerSize(), ItemStack.EMPTY));
+        for (int i = 0; i < left.size(); i++) {
+            int slot = filled.left() + i % input.width() + (filled.top() + i / input.width()) * width;
+            bySlot.set(slot, left.get(i).copy());
+        }
+        return bySlot;
+    }
+
+    @Nullable
+    private static CraftingInput inputOf(@Nullable Container grid) {
+        CraftingInput.Positioned input = positionedInputOf(grid);
+        return input == null ? null : input.input();
     }
 
     /** What lies in a grid, which a mod may show as a plain square container. {@code null} when it is no grid. */
     @Nullable
-    private static CraftingInput inputOf(@Nullable Container grid) {
+    private static CraftingInput.Positioned positionedInputOf(@Nullable Container grid) {
         if (grid instanceof CraftingContainer crafting) {
-            return crafting.asCraftInput();
+            return crafting.asPositionedCraftInput();
         }
         int size = grid == null ? 0 : grid.getContainerSize();
         int side = (int) Math.sqrt(size);
@@ -127,7 +141,7 @@ public final class CraftingHandler {
         for (int slot = 0; slot < size; slot++) {
             items.add(grid.getItem(slot));
         }
-        return CraftingInput.of(side, side, items);
+        return CraftingInput.ofPositioned(side, side, items);
     }
 
     /** The crafting recipe that made {@code crafted}. The container of a machine can match another one by chance. */

@@ -39,6 +39,7 @@ public final class E2eGameTests {
         Holder<TestEnvironmentDefinition<?>> failedReload = alone(event, "failed_reload");
         Holder<TestEnvironmentDefinition<?>> eject = alone(event, "eject");
         Holder<TestEnvironmentDefinition<?>> teams = alone(event, "teams");
+        Holder<TestEnvironmentDefinition<?>> earn = alone(event, "earn");
         Holder<TestEnvironmentDefinition<?>> command = alone(event, "command");
         Holder<TestEnvironmentDefinition<?>> kubejs = alone(event, "kubejs");
         instance(event, normal, "soft_amethyst_keeps", 120, ItemFlagGameTests::softAmethyst_keepsAndBlocksPickup);
@@ -128,7 +129,6 @@ public final class E2eGameTests {
         instance(event, teams, "party_end", 80, TeamGameTests::party_ejectsBothFromEnd);
         instance(event, teams, "party_leave", 80, TeamGameTests::party_leaveKeepsCopyThenDiverges);
         instance(event, teams, "party_leave_own_stages", 80, TeamGameTests::party_leaveKeepsOwnStagesOnly);
-        instance(event, teams, "party_sync", 80, TeamGameTests::party_syncsFullPayloadNotDelta);
         instance(event, teams, "legacy_login_remove", 80, TeamGameTests::legacy_login_remove);
         instance(event, teams, "legacy_remove_team_only", 80, TeamGameTests::legacy_remove_reportsTeamOnly);
         instance(event, teams, "party_join_clears_file", 80, TeamGameTests::party_joinClearsPlayerFile);
@@ -211,6 +211,40 @@ public final class E2eGameTests {
         instance(event, alone(event, "replaced"), "scripted_stage_script_that_replaces_a_file", 100, ScriptedStageGameTests::scriptThatReplacesAFile_isAProblem);
         instance(event, normal, "thrown_item_waiting_stacks", 40, ThrownItemGameTests::waitingStacks_haveALimitForEachPlayer);
         instance(event, normal, "thrown_item_stack_that_fits_nowhere", 40, ThrownItemGameTests::stackThatFitsNowhere_isKeptForItsOwner);
+        instance(event, normal, "station_locked_first_recipe_leaves_the_next_one", 40, StationGameTests::lockedFirstRecipe_leavesTheNextOne);
+        instance(event, teams, "team_party_syncs_one_stage_by_its_id", 80, TeamGameTests::party_syncsOneStageByItsId);
+        instance(event, teams, "team_party_audits_who_loses_a_stage", 80, TeamGameTests::party_auditsWhoLosesAStage);
+        instance(event, teams, "team_party_gain_brings_stacks_back", 80, TeamGameTests::party_gainBringsStacksBack);
+        instance(event, teams, "team_party_several_stages_at_once_refresh_the_trades", 80, TeamGameTests::party_severalStagesAtOnce_refreshTheTrades);
+        instance(event, teams, "team_quest_reward_gives_the_stage", 80, TeamGameTests::questReward_givesTheStage);
+        instance(event, teams, "team_party_earns_together", 80, TeamGameTests::party_earnsTogether);
+        instance(event, normal, "offline_player_refused_at_login_is_kept_and_reported", 40, OfflinePlayerGameTests::refusedAtLogin_isKeptAndReported);
+        instance(event, normal, "offline_player_refused_at_login_ends_with_the_next_change", 40, OfflinePlayerGameTests::refusedAtLogin_endsWithTheNextChange);
+        instance(event, earn, "earn_granted_by_follows_the_game", 80, EarnGameTests::grantedBy_followsTheGame);
+        instance(event, earn, "earn_granted_by_counts_an_item_once", 80, EarnGameTests::grantedBy_countsAnItemOnce);
+        instance(event, earn, "earn_granted_by_waits_for_what_the_stage_requires", 80, EarnGameTests::grantedBy_waitsForWhatTheStageRequires);
+        instance(event, earn, "earn_granted_by_counts_an_old_advancement_at_login", 80, EarnGameTests::grantedBy_countsAnOldAdvancementAtLogin);
+        instance(event, alone(event, "serverstage"), "earn_global_stage_is_for_everybody", 80, EarnGameTests::globalStage_isForEverybody);
+        instance(event, normal, "entity_locked_entity_does_not_come_with_a_patrol_or_a_raid", 40, EntityGameTests::lockedEntity_doesNotComeWithAPatrolOrARaid);
+        instance(event, alone(event, "fullground"), "carried_container_full_ground_still_empties_the_box", 100, CarriedContainerGameTests::fullGround_stillEmptiesTheBox);
+        instance(event, alone(event, "structures_4"), "structure_locked_structure_can_keep_players_out", 60, StructureGameTests::lockedStructure_canKeepPlayersOut);
+        instance(event, alone(event, "namespace"), "message_stage_without_a_namespace_is_a_problem_with_its_real_id", 40, MessageGameTests::stageWithoutANamespace_isAProblemWithItsRealId);
+        instance(event, normal, "message_why_names_the_replacement_in_loot", 40, MessageGameTests::why_namesTheReplacementInLoot);
+        instance(event, normal, "trade_villager_hides_locked_trades_from_this_player_only", 40, TradeGameTests::villager_hidesLockedTradesFromThisPlayerOnly);
+        instance(event, normal, "trade_wandering_trader_hides_locked_trades_from_this_player_only", 40, TradeGameTests::wanderingTrader_hidesLockedTradesFromThisPlayerOnly);
+        instance(event, normal, "trade_piglin_gives_nothing_locked", 40, TradeGameTests::piglin_givesNothingLocked);
+        instance(event, normal, "trade_chest_gives_the_replacement_of_a_locked_item", 40, TradeGameTests::chest_givesTheReplacementOfALockedItem);
+        instance(event, alone(event, "indexchange"), "stage_loading_changed_locks_are_sent_without_the_others", 40, StageLoadingGameTests::changedLocks_areSentWithoutTheOthers);
+        instance(event, alone(event, "knownstages"), "stage_loading_broken_file_keeps_its_stage_in_a_new_server", 1200, StageLoadingGameTests::brokenFile_keepsItsStageInANewServer);
+        instance(event, normal, "hook_removed_output_gives_back_ingredients_that_leave_something", 40, HookGameTests::removedOutput_givesBackIngredientsThatLeaveSomething);
+        instance(event, normal, "machine_user_click_that_does_not_use_the_machine_does_not_count", 40, MachineUserGameTests::clickThatDoesNotUseTheMachine_doesNotCount);
+        instance(event, normal, "machine_user_item_put_in_by_hand_counts", 40, MachineUserGameTests::itemPutInByHand_counts);
+        instance(event, normal, "enchantment_locked_enchantment_locks_what_carries_it", 40, EnchantmentGameTests::lockedEnchantment_locksWhatCarriesIt);
+        instance(event, normal, "enchantment_anvil_does_not_add_a_locked_enchantment", 40, EnchantmentGameTests::anvil_doesNotAddALockedEnchantment);
+        instance(event, normal, "enchantment_locked_anvil_tells_the_player", 60, EnchantmentGameTests::lockedAnvil_tellsThePlayer);
+        instance(event, alone(event, "enchanting"), "enchantment_enchanting_table_draws_from_what_is_open", 80, EnchantmentGameTests::enchantingTable_drawsFromWhatIsOpen);
+        instance(event, alone(event, "scriptrules"), "scripted_stage_scripted_stage_is_earned_by_everybody", 100, ScriptedStageGameTests::scriptedStage_isEarnedByEverybody);
+        instance(event, alone(event, "brokenscript"), "scripted_stage_script_value_that_throws_leaves_the_last_good_stage", 100, ScriptedStageGameTests::scriptValueThatThrows_leavesTheLastGoodStage);
     }
 
     /** A test that no other one may run next to. */

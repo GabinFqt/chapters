@@ -1,6 +1,7 @@
 package com.gabinx.chapters.logic;
 
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;
 
@@ -10,8 +11,16 @@ import java.util.Set;
  * @param components which stacks: see {@link EntryOptions#components()}
  * @param stages     the stages that list them, as in {@link LockIndex}
  * @param flags      what at least one of these stages enables
+ * @param lootReplacement what loot gives in their place, or {@code null}. Only on the server: clients roll no loot
  */
-public record VariantLock(String components, Set<Identifier> stages, RestrictionFlags flags) {
+public record VariantLock(
+        String components, Set<Identifier> stages, RestrictionFlags flags, @Nullable Identifier lootReplacement) {
+    /** On a client. */
+    public VariantLock(String components, Set<Identifier> stages, RestrictionFlags flags) {
+        this(components, stages, flags, null);
+    }
+
+    /** By what clients get. */
     @Override
     public boolean equals(Object other) {
         return other instanceof VariantLock lock

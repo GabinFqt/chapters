@@ -10,7 +10,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
  * <p>
  * {@link Added} and {@link Removed} tell what happened, whatever caused it: {@code /chapters}, the API, KubeJS, an FTB
  * Quests reward, a party join or leave. A party shares its stages, so one change there posts <b>one event per online
- * member</b> whose stages really changed. A member who is offline gets no event, then or at the next login: read
+ * member</b> whose stages really changed. A stage of the whole server posts one for every online player. A member who is offline gets no event, then or at the next login: read
  * {@code ChaptersAPI.getStages} at login to catch up. Nothing is posted at login for stages the player already had.
  * <p>
  * {@link Adding} and {@link Removing} come before a change and can cancel it. They are posted <b>once per request</b>,

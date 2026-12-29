@@ -3,11 +3,11 @@ package com.gabinx.chapters.logic;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,13 +23,18 @@ import java.util.function.BiConsumer;
  * What one stage locks, kind by kind, as written: tags and namespaces are not resolved here.
  *
  * @param requires stages a player must have before this one can be granted
+ * @param grants   what gives it without a quest mod
+ * @param global   whether it belongs to the server: once somebody has it, everybody has
  */
 public record StageDefinition(
         Identifier id,
         Map<ContentKind, ContentEntries> content,
         StageDisplay display,
-        Set<Identifier> requires) {
+        Set<Identifier> requires,
+        StageGrants grants,
+        boolean global) {
     public static final String REQUIRES = "requires";
+    public static final String GLOBAL = "global";
 
     public StageDefinition {
         Objects.requireNonNull(id, "id");
@@ -38,7 +43,7 @@ public record StageDefinition(
     }
 
     public StageDefinition(Identifier id, Map<ContentKind, ContentEntries> content) {
-        this(id, content, StageDisplay.DEFAULT, Set.of());
+        this(id, content, StageDisplay.DEFAULT, Set.of(), StageGrants.NONE, false);
     }
 
     /** The entries of one kind, empty when the stage has none. */
@@ -47,11 +52,11 @@ public record StageDefinition(
     }
 
     public static StageDefinition fromJson(Identifier id, JsonObject json) {
-        RestrictionFlags stageDefaults = RestrictionFlags.ALL;
-        if (json.has("restrictions") && json.get("restrictions").isJsonObject()) {
-            stageDefaults = RestrictionFlags.fromJson(json.getAsJsonObject("restrictions"));
-        }
-        Builder builder = new Builder(id).display(StageDisplay.fromJson(json)).requires(json.get(REQUIRES));
+        EntryOptions stageDefaults = json.get("restrictions") instanceof JsonObject restrictions
+                ? EntryOptions.ofStage(restrictions)
+                : EntryOptions.DEFAULT;
+        Builder builder = new Builder(id).display(StageDisplay.fromJson(json)).rules(json);
+        forEachEntry(json.getAsJsonArray(ContentEntry.WHOLE_MOD_LIST), stageDefaults, builder::addWholeMod);
         for (ContentKind kind : ContentKind.values()) {
             if (kind.namespaceListKey() != null) {
                 forEachEntry(json.getAsJsonArray(kind.namespaceListKey()), stageDefaults,
@@ -74,14 +79,13 @@ public record StageDefinition(
      * reported by {@link StageJsonCheck}.
      */
     private static void forEachEntry(
-            JsonArray list, RestrictionFlags stageDefaults, BiConsumer<String, EntryOptions> out) {
+            JsonArray list, EntryOptions stageDefaults, BiConsumer<String, EntryOptions> out) {
         if (list == null) {
             return;
         }
-        EntryOptions plain = EntryOptions.of(stageDefaults);
         for (JsonElement element : list) {
             if (element.isJsonPrimitive()) {
-                out.accept(element.getAsString(), plain);
+                out.accept(element.getAsString(), stageDefaults);
             } else if (element.isJsonObject()) {
                 JsonObject entry = element.getAsJsonObject();
                 JsonElement raw = isPrimitive(entry.get("id")) ? entry.get("id") : entry.get("item");
@@ -114,6 +118,8 @@ public record StageDefinition(
         private final Map<ContentKind, Lists> content = new LinkedHashMap<>();
         private final Set<Identifier> requires = new LinkedHashSet<>();
         private StageDisplay display = StageDisplay.DEFAULT;
+        private StageGrants grants = StageGrants.NONE;
+        private boolean global;
 
         private record Lists(List<ContentEntry> listed, List<ContentEntry> excluded) {
         }
@@ -127,9 +133,11 @@ public record StageDefinition(
             return this;
         }
 
-        /** The {@code requires} list of a stage, or {@code null}. Anything else is reported by {@link StageJsonCheck}. */
-        public Builder requires(@Nullable JsonElement stages) {
-            if (stages instanceof JsonArray list) {
+        /** How the stage is had, next to what it locks. Any of the keys can be missing. What is wrong is reported by {@link StageJsonCheck}. */
+        public Builder rules(JsonObject json) {
+            grants = StageGrants.fromJson(json.get(StageGrants.KEY));
+            global = json.get(GLOBAL) instanceof JsonPrimitive value && value.isBoolean() && value.getAsBoolean();
+            if (json.get(REQUIRES) instanceof JsonArray list) {
                 for (JsonElement stage : list) {
                     Identifier required =
                             stage.isJsonPrimitive() ? Identifier.tryParse(stage.getAsString().trim()) : null;
@@ -147,11 +155,14 @@ public record StageDefinition(
 
         /**
          * Adds an id, or for the kinds that have groups a {@code #tag} or a whole {@code @mod}. There, a {@code !} in
-         * front takes the content out of the groups of the same kind.
+         * front takes the content out of the groups of the same kind. Among the items, {@code mod:@} is for every kind.
          */
         public void add(ContentKind kind, String raw, EntryOptions options) {
             String entry = raw.trim();
-            if (kind.hasGroups() && entry.startsWith("!")) {
+            String wholeMod = kind == ContentKind.ITEM ? ContentEntry.wholeMod(entry) : null;
+            if (wholeMod != null) {
+                addWholeMod(wholeMod, options);
+            } else if (kind.hasGroups() && entry.startsWith("!")) {
                 String left = entry.substring(1).trim();
                 if (left.startsWith("@")) {
                     String namespace = namespaceOf(left);
@@ -184,6 +195,21 @@ public record StageDefinition(
             }
         }
 
+        /** Adds what a mod has of every kind, those of other mods too. A kind without groups only takes ids. */
+        private void addWholeMod(String raw, EntryOptions options) {
+            String namespace = namespaceOf(raw);
+            if (namespace == null) {
+                return;
+            }
+            ContentEntry entry = new ContentEntry(ContentEntry.Selector.WHOLE_MOD, null, namespace, options);
+            for (ContentKind kind : ContentKind.values()) {
+                // Components only say something about items.
+                if (kind.hasGroups() && (kind == ContentKind.ITEM || options.components() == null)) {
+                    lists(kind).listed.add(entry);
+                }
+            }
+        }
+
         private static String namespaceOf(String raw) {
             String entry = raw.trim();
             String namespace = entry.startsWith("@") ? entry.substring(1).trim() : entry;
@@ -210,7 +236,7 @@ public record StageDefinition(
                     entries.put(kind, new ContentEntries(lists.listed, lists.excluded));
                 }
             });
-            return new StageDefinition(id, entries, display, requires);
+            return new StageDefinition(id, entries, display, requires, grants, global);
         }
     }
 }

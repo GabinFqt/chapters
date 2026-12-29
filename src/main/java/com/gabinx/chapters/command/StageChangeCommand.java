@@ -4,6 +4,8 @@ import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.logic.StageCommandActions;
 import com.gabinx.chapters.message.UnknownGrants;
 import com.gabinx.chapters.stage.EffectiveStages;
+import com.gabinx.chapters.stage.PendingChanges;
+import com.gabinx.chapters.stage.ServerStages;
 import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -24,11 +26,40 @@ import java.util.Set;
 
 /** {@code /chapters add}, {@code remove} and {@code check}. */
 final class StageChangeCommand {
+    /** In place of a player: the stages that belong to everybody. No selector has this name. */
+    static final String SERVER = "@server";
+
     private StageChangeCommand() {
     }
 
+    private static int addToServer(CommandSourceStack source, Identifier stage) throws CommandSyntaxException {
+        StageArgument.require(StageCommandActions.canAdd(StageManager.get().stageIds(), stage), stage);
+        if (!ServerStages.isGlobal(stage)) {
+            throw StageEditCommand.error("commands.chapters.error.not_global", stage.toString());
+        }
+        switch (StageChanges.addToServer(source.getServer(), stage)) {
+            case ADDED -> source.sendSuccess(
+                    () -> Component.translatable("commands.chapters.add.server", stage.toString()), true);
+            case ALREADY_PRESENT -> throw StageEditCommand.error("commands.chapters.add.server_already", stage.toString());
+            case UNAVAILABLE -> throw StageEditCommand.error("commands.chapters.error.server_requires", stage.toString(),
+                    StageListCommand.listed(StageChanges.missingRequirements(stage, ServerStages.view())));
+        }
+        return 1;
+    }
+
+    /** Also a stage that is no longer global, or no longer defined. */
+    private static int removeFromServer(CommandSourceStack source, Identifier stage) throws CommandSyntaxException {
+        if (!StageChanges.removeFromServer(source.getServer(), stage)) {
+            throw StageEditCommand.error("commands.chapters.remove.server_missing", stage.toString());
+        }
+        source.sendSuccess(() -> Component.translatable("commands.chapters.remove.server", stage.toString()), true);
+        return 1;
+    }
+
     static LiteralArgumentBuilder<CommandSourceStack> add() {
-        return PlayerTargets.withStage(Commands.literal("add").requires(ChaptersCommand.OPERATOR), ctx -> {
+        return PlayerTargets.withStage(Commands.literal("add").requires(ChaptersCommand.OPERATOR)
+                .then(Commands.literal(SERVER).then(StageArgument.stage()
+                        .executes(ctx -> addToServer(ctx.getSource(), StageArgument.get(ctx))))), ctx -> {
             PlayerTargets players = PlayerTargets.get(ctx);
             Identifier stage = StageArgument.get(ctx);
             boolean accepted = StageCommandActions.canAdd(StageManager.get().stageIds(), stage);
@@ -42,7 +73,9 @@ final class StageChangeCommand {
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> remove() {
-        return PlayerTargets.withStage(Commands.literal("remove").requires(ChaptersCommand.OPERATOR), ctx -> {
+        return PlayerTargets.withStage(Commands.literal("remove").requires(ChaptersCommand.OPERATOR)
+                .then(Commands.literal(SERVER).then(StageArgument.stage()
+                        .executes(ctx -> removeFromServer(ctx.getSource(), StageArgument.get(ctx))))), ctx -> {
             PlayerTargets players = PlayerTargets.get(ctx);
             Identifier stage = StageArgument.get(ctx);
             // Checked for all before the first change. One of them still having the stage is enough.
@@ -119,14 +152,18 @@ final class StageChangeCommand {
         List<ServerPlayer> expected = players.stream()
                 .filter(player -> ChaptersAPI.hasStage(player, stage) != add)
                 .toList();
+        int changed = 0;
         for (ServerPlayer player : players) {
             if (add) {
                 ChaptersAPI.addStage(player, stage);
+            } else if (!expected.contains(player) && PendingChanges.forget(player, stage)) {
+                changed++;
+                source.sendSuccess(() -> Component.translatable(
+                        "commands.chapters.remove.not_waiting", stage.toString(), player.getGameProfile().name()), true);
             } else {
                 ChaptersAPI.removeStage(player, stage);
             }
         }
-        int changed = 0;
         Set<ServerPlayer> waiting = new HashSet<>();
         for (ServerPlayer player : expected) {
             Set<Identifier> missing = add ? ChaptersAPI.getMissingRequirements(player, stage) : Set.of();

@@ -73,7 +73,7 @@ public final class CarriedContainers {
     public static void onMenuClosed(PlayerContainerEvent.Close event) {
         // A player who leaves closes their menu after their file was written: a stack thrown now would be there twice.
         if (event.getEntity() instanceof ServerPlayer player && !player.hasDisconnected() && !player.isRemoved()) {
-            InventoryAuditor.auditExtraSlots(player);
+            ExtraSlotAudit.audit(player);
             open(player);
         }
     }
@@ -128,7 +128,7 @@ public final class CarriedContainers {
                 seen[slot] = contentOf(stack);
             }
         }
-        for (IItemHandler slots : InventoryAuditor.extraSlots(player)) {
+        for (IItemHandler slots : ExtraSlotAudit.slotsOf(player)) {
             for (int slot = 0; slot < slots.getSlots(); slot++) {
                 search.empty(slots.getStackInSlot(slot), 0);
             }
@@ -251,14 +251,15 @@ public final class CarriedContainers {
 
         /** A backpack can hold more than one stack in a slot, and can refuse to give anything. */
         private void emptySlot(ResourceHandler<ItemResource> handler, int slot) {
-            while (InventoryAuditor.canThrowOut(player)) {
+            while (true) {
                 ItemResource resource = handler.getResource(slot);
-                if (resource.isEmpty()) {
+                int most = Math.min(handler.getAmountAsInt(slot), resource.getMaxStackSize());
+                if (resource.isEmpty() || !LockedDrops.hasPlaceFor(player, resource.toStack(most))) {
                     return;
                 }
                 int taken;
                 try (Transaction transaction = Transaction.openRoot()) {
-                    taken = handler.extract(slot, resource, resource.getMaxStackSize(), transaction);
+                    taken = handler.extract(slot, resource, most, transaction);
                     transaction.commit();
                 }
                 if (taken == 0) {
@@ -271,22 +272,22 @@ public final class CarriedContainers {
                         back = handler.insert(slot, resource, left.getCount(), transaction);
                         transaction.commit();
                     }
-                    InventoryAuditor.returnLeftover(player, left.copyWithCount(left.getCount() - back));
+                    LockedDrops.returnLeftover(player, left.copyWithCount(left.getCount() - back));
                     return;
                 }
             }
         }
 
-        /** @return what stays: all of it when it is not locked, or when there is no room left to throw it */
+        /** @return what stays: all of it when it is not locked, or when neither the ground nor {@link ReturnedItems} has room */
         private ItemStack throwOut(ItemStack stack) {
-            if (!InventoryAuditor.isForcedOut(stack, owned) || !InventoryAuditor.canThrowOut(player)) {
+            if (!InventoryAuditor.isForcedOut(stack, owned) || !LockedDrops.hasPlaceFor(player, stack)) {
                 return stack;
             }
             if (!told) {
                 told = true;
                 LockMessages.use(player, stack);
             }
-            return InventoryAuditor.dropLocked(player, stack);
+            return LockedDrops.drop(player, stack);
         }
     }
 }

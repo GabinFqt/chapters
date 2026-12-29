@@ -33,13 +33,22 @@ public record ClientboundStageIndicesPayload(EncodedLockIndex encoded) implement
         return TYPE;
     }
 
+    /** Runs on the network thread, so that a {@link ClientboundIndexChangePayload} right after this one finds the index. */
     public static void handle(ClientboundStageIndicesPayload payload, IPayloadContext context) {
         // A single-player world hands over the index itself: nothing was sent, so there is nothing to save.
-        if (!context.connection().isMemoryConnection()) {
-            Chapters.LOGGER.debug("Lock index received from the server: {} bytes", payload.encoded.bytes().length);
-            LockIndexCache.inGameDirectory().saveLater(payload.encoded);
+        if (context.connection().isMemoryConnection()) {
+            context.enqueueWork(() -> apply(payload.index(), context));
+            return;
         }
-        context.enqueueWork(() -> apply(payload.index(), context));
+        Chapters.LOGGER.debug("Lock index received from the server: {} bytes", payload.encoded.bytes().length);
+        receive(payload.encoded, context);
+    }
+
+    /** An index that the client did not have yet, whole or made from a change. */
+    static void receive(EncodedLockIndex index, IPayloadContext context) {
+        ClientboundIndexChangePayload.setCurrent(context, index);
+        LockIndexCache.inGameDirectory().saveLater(index);
+        context.enqueueWork(() -> apply(index.index(), context));
     }
 
     /** On the client thread, where the local player exists: the server sends this after the login packet. */

@@ -13,6 +13,7 @@ public final class ChaptersConfig {
     public static final ModConfigSpec.BooleanValue CHECK_CARRIED_CONTAINERS;
     public static final ModConfigSpec.BooleanValue LOCK_MACHINES_BY_OWNER;
     public static final ModConfigSpec.BooleanValue FAKE_PLAYERS_FOLLOW_OWNER;
+    public static final ModConfigSpec.BooleanValue MACHINES_WORK_FOR_LAST_USER;
     public static final ModConfigSpec.BooleanValue LOCK_MACHINES_OF_OTHER_MODS;
     public static final ModConfigSpec.EnumValue<UnknownOwner> MACHINES_WITHOUT_OWNER;
     public static final ModConfigSpec.BooleanValue STRICT_LOADING;
@@ -64,11 +65,16 @@ public final class ChaptersConfig {
                 .comment(
                         "When true (default), furnaces, blast furnaces, smokers, brewing stands and Crafters refuse a craft that is locked",
                         "for the player who placed them (or for that player's FTB team), and so do the machines of other mods",
-                        "that Chapters covers. A machine also works for the last player who used it by hand and had a stage it",
-                        "lacked. Nobody takes a result that is locked for them out of a furnace or a machine of Mekanism.",
+                        "that Chapters covers. Nobody takes a result that is locked for them out of a furnace or a machine of",
+                        "Mekanism. See machinesWorkForLastUser for who else counts.",
                         "When false, all of them always craft.",
                         "One entry can opt out with the preventStationCraft flag instead.")
                 .define("lockMachinesByOwner", true);
+        MACHINES_WORK_FOR_LAST_USER = builder
+                .comment(
+                        "When true (default), a machine also works for the last player who opened its screen or put something in",
+                        "by hand and had a stage it lacked. When false, only the stages of whoever placed it count.")
+                .define("machinesWorkForLastUser", true);
         LOCK_MACHINES_OF_OTHER_MODS = builder
                 .comment(
                         "When true (default), lockMachinesByOwner also stops machines of mods that Chapters does not know, when they",
@@ -94,8 +100,9 @@ public final class ChaptersConfig {
         builder.push("loading");
         STRICT_LOADING = builder
                 .comment(
-                        "When false (default), the server starts even if a stage file is broken or a lock could not be put in",
-                        "place, and tells the operators in chat when they log in. When true, it refuses to start instead.")
+                        "When false (default), the server starts even if a stage file or a KubeJS server script is broken or a",
+                        "lock could not be put in place, and tells the operators in chat when they log in. When true, it",
+                        "refuses to start instead.")
                 .define("strictLoading", false);
         builder.pop();
         builder.push("messages");
@@ -181,6 +188,10 @@ public final class ChaptersConfig {
 
     public static boolean lockMachinesByOwner() {
         return LOCK_MACHINES_BY_OWNER.get();
+    }
+
+    public static boolean machinesWorkForLastUser() {
+        return MACHINES_WORK_FOR_LAST_USER.get();
     }
 
     public static boolean lockMachinesOfOtherMods() {

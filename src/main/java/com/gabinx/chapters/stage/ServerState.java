@@ -1,6 +1,10 @@
 package com.gabinx.chapters.stage;
 
+import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
@@ -19,6 +23,8 @@ public final class ServerState {
     private static volatile ServerState current;
 
     private final StageManager stages = new StageManager();
+    private final TickingMachine tickingMachine = new TickingMachine();
+    private volatile Set<Identifier> serverStages = Set.of();
     private final Map<Part<?>, Object> parts = new ConcurrentHashMap<>();
 
     private ServerState() {
@@ -27,6 +33,12 @@ public final class ServerState {
     public static ServerState current() {
         ServerState state = current;
         return state != null ? state : create();
+    }
+
+    /** For what runs on clients too, and must not make a state there: {@code null} when there is none. */
+    @Nullable
+    static ServerState currentOrNull() {
+        return current;
     }
 
     private static synchronized ServerState create() {
@@ -44,6 +56,20 @@ public final class ServerState {
     /** The stages and what they lock. */
     public StageManager stages() {
         return stages;
+    }
+
+    /** A field and not a {@link #part}: it is read for every block entity that ticks. */
+    TickingMachine tickingMachine() {
+        return tickingMachine;
+    }
+
+    /** See {@link ServerStages}. A field too: every lock check reads it. */
+    Set<Identifier> serverStages() {
+        return serverStages;
+    }
+
+    void setServerStages(Set<Identifier> stages) {
+        serverStages = stages;
     }
 
     /** One object per server, made when it is first asked for. Keep the part in a constant. */

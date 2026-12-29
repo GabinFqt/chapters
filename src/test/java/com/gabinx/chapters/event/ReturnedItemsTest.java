@@ -13,6 +13,8 @@ import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -51,7 +53,10 @@ class ReturnedItemsTest {
         assertTrue(items.hold(OWNER, new ItemStack(Items.STICK)));
         CompoundTag saved = save(items);
         saved.getListOrEmpty(OWNER.toString()).getCompoundOrEmpty(1).putString("id", "gone:item");
-        ReturnedItems loaded = ReturnedItems.CODEC.parse(OPS, saved).resultOrPartial().orElseThrow();
+        // The game writes this line. The owner will ask an operator, who has only the log.
+        List<String> log = new ArrayList<>();
+        ReturnedItems loaded = ReturnedItems.CODEC.parse(OPS, saved).resultOrPartial(log::add).orElseThrow();
+        assertTrue(log.toString().contains(OWNER.toString()) && log.toString().contains("gone:item"), log.toString());
         assertEquals(1, save(loaded).getListOrEmpty(OWNER.toString()).size());
     }
 

@@ -1,71 +1,60 @@
 package com.gabinx.chapters.compat.kubejs;
 
-import com.gabinx.chapters.Chapters;
-import com.gabinx.chapters.logic.ContentKind;
-import com.gabinx.chapters.logic.EntryOptions;
-import com.gabinx.chapters.logic.RestrictionFlags;
+import com.gabinx.chapters.logic.ScriptStage;
 import com.gabinx.chapters.logic.StageDefinition;
-import com.gabinx.chapters.logic.StageDisplay;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
 import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
-import com.google.gson.Gson;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Consumer;
 
+/**
+ * The stages that the scripts of one server define. What becomes of those that a broken script no longer defines is up to
+ * the core, which knows what the world had: see {@link StageManager.ScriptLoad}.
+ */
 public final class ChaptersKubeJSBridge {
-    private static final Gson GSON = new Gson();
     private static final ServerState.Part<Scripted> SCRIPTED = ServerState.part(Scripted::new);
 
-    /** The stages that the scripts of one server define. */
     private static final class Scripted {
-        final Map<Identifier, Raw> stages = new ConcurrentHashMap<>();
+        /** In the order in which they were first defined. {@link #inOrder} says what counts. */
+        final Map<Identifier, Raw> stages = Collections.synchronizedMap(new LinkedHashMap<>());
         /** Stages defined while the server scripts themselves were running, so the next load defines them again. */
-        final Set<Identifier> fromScriptBody = ConcurrentHashMap.newKeySet();
-        /** What {@link #fromScriptBody} held before the load in progress, or {@code null} between loads. */
-        @Nullable
-        volatile Set<Identifier> previousScriptBody;
+        final Set<Identifier> fromScriptBody = Collections.synchronizedSet(new LinkedHashSet<>());
+        volatile boolean loading;
         volatile boolean flushScheduled;
+        /** Of the last load. */
+        volatile List<String> loadErrors = List.of();
+        /** Of {@code ServerEvents.loaded}. KubeJS fires it once per server, so nothing mends them before the next start. */
+        volatile List<String> startErrors = List.of();
     }
 
-    /** One stage as the script wrote it. */
-    private record Raw(
-            List<Object> entries, RestrictionFlags defaults, StageDisplay display, @Nullable JsonElement requires) {
+    /** One stage as the script wrote it. It is only read in {@link #takeScheduled}. */
+    private record Raw(List<Object> entries, @Nullable JsonObject options) {
     }
 
     private ChaptersKubeJSBridge() {
     }
 
     public static void defineStage(Identifier id, Collection<?> entries) {
-        defineStage(id, entries, RestrictionFlags.ALL);
+        defineStage(id, entries, null);
     }
 
-    public static void defineStage(Identifier id, Collection<?> entries, RestrictionFlags defaults) {
-        defineStage(id, entries, defaults, StageDisplay.DEFAULT, null);
-    }
-
-    /** @param requires a list of stage ids, or {@code null} */
-    public static void defineStage(
-            Identifier id,
-            Collection<?> entries,
-            @Nullable RestrictionFlags defaults,
-            StageDisplay display,
-            @Nullable JsonElement requires) {
+    /** @param options what a script gives after the entries, or {@code null}: see {@link ScriptStage} */
+    public static void defineStage(Identifier id, Collection<?> entries, @Nullable JsonObject options) {
         Scripted scripted = SCRIPTED.get();
-        RestrictionFlags flags = defaults == null ? RestrictionFlags.ALL : defaults;
-        scripted.stages.put(id, new Raw(new ArrayList<>(entries), flags, display, requires));
-        if (scripted.previousScriptBody != null) {
+        scripted.stages.put(id, new Raw(new ArrayList<>(entries), options));
+        if (scripted.loading) {
             scripted.fromScriptBody.add(id);
         } else {
             scripted.fromScriptBody.remove(id);
@@ -78,37 +67,31 @@ public final class ChaptersKubeJSBridge {
         return SCRIPTED.get().stages.containsKey(id);
     }
 
-    /** Called before the server scripts are loaded, at start and on every reload. */
+    /**
+     * Called before the server scripts are loaded, at start and on every reload. Drops the stages of the script bodies,
+     * which now define them again. Stages from an event such as {@code ServerEvents.loaded} stay: KubeJS fires it once per
+     * server start, so nothing would.
+     */
     public static void onServerScriptsLoading() {
         Scripted scripted = SCRIPTED.get();
-        scripted.previousScriptBody = Set.copyOf(scripted.fromScriptBody);
+        scripted.stages.keySet().removeAll(List.copyOf(scripted.fromScriptBody));
         scripted.fromScriptBody.clear();
+        scripted.loading = true;
     }
 
-    /**
-     * Drops the stages that the script bodies no longer define. Stages from an event such as
-     * {@code ServerEvents.loaded} stay: KubeJS fires it once per server start, so nothing would define them again.
-     *
-     * @param scriptsFailed keeps the missing stages, so that a script error does not open their locks
-     */
-    public static void onServerScriptsLoaded(boolean scriptsFailed) {
+    /** @param errors why scripts failed to load, empty when all is well */
+    public static void onServerScriptsLoaded(List<String> errors) {
         Scripted scripted = SCRIPTED.get();
-        Set<Identifier> previous = scripted.previousScriptBody;
-        scripted.previousScriptBody = null;
-        if (previous == null) {
-            return;
-        }
-        for (Identifier id : previous) {
-            if (scripted.fromScriptBody.contains(id) || !scripted.stages.containsKey(id)) {
-                continue;
-            }
-            if (scriptsFailed) {
-                scripted.fromScriptBody.add(id);
-                Chapters.LOGGER.warn("Keeping stage {}: a server script failed to load", id);
-            } else {
-                clearStage(id);
-            }
-        }
+        scripted.loading = false;
+        scripted.loadErrors = List.copyOf(errors);
+        scripted.flushScheduled = true;
+    }
+
+    /** @param errors what went wrong in {@code ServerEvents.loaded}, which can define stages too */
+    public static void onStartEventFailed(List<String> errors) {
+        Scripted scripted = SCRIPTED.get();
+        scripted.startErrors = List.copyOf(errors);
+        scripted.flushScheduled = true;
     }
 
     public static void clearStage(Identifier id) {
@@ -116,6 +99,7 @@ public final class ChaptersKubeJSBridge {
         scripted.stages.remove(id);
         scripted.fromScriptBody.remove(id);
         scripted.flushScheduled = true;
+        StageManager.get().forgetScriptStage(id);
     }
 
     /**
@@ -131,42 +115,41 @@ public final class ChaptersKubeJSBridge {
         scripted.flushScheduled = false;
         var defs = new ArrayList<StageDefinition>();
         var problems = new StageProblems();
-        scripted.stages.forEach((id, raw) -> defs.add(buildDefinition(id, raw, problems.forStage(id))));
-        return new StageManager.RuntimeStages(defs, problems);
+        Map<Identifier, Throwable> unreadable = new LinkedHashMap<>();
+        Map<Identifier, JsonObject> files = new LinkedHashMap<>();
+        inOrder(scripted).forEach((id, raw) -> {
+            // A script can put any object in there: one that throws when it is read, or that contains itself.
+            try {
+                JsonObject file = ScriptStage.toFile(raw.entries(), raw.options(), problems.forStage(id));
+                StageJsonCheck.check(file, problems.forStage(id));
+                defs.add(StageDefinition.fromJson(id, file));
+                files.put(id, file);
+            } catch (RuntimeException | StackOverflowError e) {
+                unreadable.put(id, e);
+            }
+        });
+        List<String> errors = new ArrayList<>(scripted.loadErrors);
+        errors.addAll(scripted.startErrors);
+        return new StageManager.RuntimeStages(defs, problems, unreadable, new StageManager.ScriptLoad(files, errors));
     }
 
-    private static StageDefinition buildDefinition(
-            Identifier id, Raw stage, Consumer<String> problems) {
-        StageJsonCheck.checkStageIds("\"" + StageDefinition.REQUIRES + "\"", stage.requires(), problems);
-        var definition = new StageDefinition.Builder(id).display(stage.display()).requires(stage.requires());
-        for (Object lock : stage.entries()) {
-            if (lock == null) {
-                continue;
+    /**
+     * As the scripts define them: first those of the script bodies, then those of events. The same after a start and after
+     * a reload, where the events do not run again. Where two stages say something else about one content, the first counts.
+     */
+    private static Map<Identifier, Raw> inOrder(Scripted scripted) {
+        Map<Identifier, Raw> ordered = new LinkedHashMap<>();
+        for (Identifier id : List.copyOf(scripted.fromScriptBody)) {
+            Raw raw = scripted.stages.get(id);
+            if (raw != null) {
+                ordered.put(id, raw);
             }
-            String raw;
-            EntryOptions options = EntryOptions.of(stage.defaults());
-            if (lock instanceof Map<?, ?> map) {
-                JsonObject obj = GSON.toJsonTree(map).getAsJsonObject();
-                JsonElement idEl = obj.has("id") ? obj.get("id") : obj.get("item");
-                if (idEl == null || !idEl.isJsonPrimitive()) {
-                    problems.accept("entry " + obj + " has no id");
-                    continue;
-                }
-                raw = idEl.getAsString();
-                StageJsonCheck.checkEntryFlags("'" + raw + "'", obj, problems);
-                options = EntryOptions.fromJson(stage.defaults(), obj);
-            } else {
-                raw = lock.toString();
-            }
-            if (raw == null) {
-                continue;
-            }
-
-            ContentKind kind = ContentKind.ofScriptEntry(raw);
-            String entry = kind.withoutPrefix(raw);
-            StageJsonCheck.checkEntry(kind == ContentKind.ITEM ? kind.listKey() : kind.noun(), entry, kind, problems);
-            definition.add(kind, entry, options);
         }
-        return definition.build();
+        Map<Identifier, Raw> all;
+        synchronized (scripted.stages) {
+            all = new LinkedHashMap<>(scripted.stages);
+        }
+        all.forEach(ordered::putIfAbsent);
+        return ordered;
     }
 }

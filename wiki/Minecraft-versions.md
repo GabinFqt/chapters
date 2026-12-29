@@ -30,8 +30,11 @@ One wiki serves both lines of Chapters. This page is the list of what differs. T
 | `/chapters add` and `remove` for [players who are away](Home#players-who-are-away) | Yes | Yes |
 | `partyKeepsBroughtStages` | Yes | Yes |
 | [Structures](Limits#structures) (`structure:`, `structures`) | Yes | Yes |
+| `mod:@create`, `mods`, `lootReplacement`, `preventTrade`, `preventEnter`, the [Inscriber of AE2](Limits#the-inscriber-of-ae2) | Yes | Yes |
+| `grantedBy`, `global` and `@server`, [enchantments](Limits#enchantments) (`enchantment:`, `enchantments`) | Yes | Yes |
+| Stages of a [script that fails](KubeJS#define) kept with the world, `machinesWorkForLastUser` | Yes | Yes |
 | [Recipe slots](Limits#jei) that show the unlocked items, `recipeSlotsShowUnlocked` | Yes | Yes, in JEI and REI |
-| `preventSpawn` on spawners and trial spawners | Yes | Yes |
+| `preventSpawn` on spawners, trial spawners, patrols and raids | Yes | Yes |
 | Crafting terminals of Applied Energistics 2 | Yes | Yes |
 | Curios slots, pickup upgrade of Sophisticated Backpacks | Yes | Yes |
 | Accessories slots | Yes | No. Accessories had no build for 26.1.2 when 2.10 was made |
@@ -59,6 +62,7 @@ The tests also run with Energized Power 2.15.21 and 3.0.17, and with Sophisticat
 ## Only on Minecraft 26
 
 - **Dimension tags.** Prefer dimension ids for vanilla dimensions. Minecraft 26 reads dimension tags before the world has created its dimensions: a tag entry such as `minecraft:the_end` stops the world from loading unless it is written `{ "id": "minecraft:the_end", "required": false }`. Even then the tag stays empty until the first `/reload`, and the log says `dimension tag '#…' is empty or unknown`. On 1.21 dimension tags work from the first start.
+- **Messages above the hotbar.** A script calls `player.sendOverlayMessage(text)` where the pages say `player.displayClientMessage(text, true)`, as Minecraft itself has renamed it.
 - **Spears.** `preventUse` also stops stabbing with a locked spear.
 - **Recipes without a result.** The check for [machines that still craft](Limits#machines-that-still-craft) reads the result that a recipe shows. A modded recipe that shows none is only counted when its id is locked.
 - **Client crash with KubeJS.** On 26.1.2, an older KubeJS copy of Better Advanced Tooltips can crash the client. Use a Chapters 2.x build that bundles a fixed copy, or a standalone fixed build.

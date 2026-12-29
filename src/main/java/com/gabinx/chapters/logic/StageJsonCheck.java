@@ -27,10 +27,11 @@ public final class StageJsonCheck {
 
     /** These three are public for the test that compares them with {@code schema/chapters-stage.schema.json}. */
     public static final Set<String> FILE_KEYS =
-            with(listKeys(), "restrictions", StageDefinition.REQUIRES, "name", "hidden", "$schema");
-    public static final Set<String> FLAG_KEYS = Set.copyOf(FLAGS);
+            with(listKeys(), ContentEntry.WHOLE_MOD_LIST, "restrictions", StageDefinition.REQUIRES, StageGrants.KEY,
+                    StageDefinition.GLOBAL, "name", "hidden", "$schema");
+    public static final Set<String> FLAG_KEYS = with(FLAGS, EntryOptions.LOOT_REPLACEMENT);
     public static final Set<String> ENTRY_KEYS = with(
-            with(FLAGS, "id", "item", EntryOptions.WITH_STAGES), EntryOptions.COMPONENT_KEYS.toArray(String[]::new));
+            with(FLAG_KEYS, "id", "item", EntryOptions.WITH_STAGES), EntryOptions.COMPONENT_KEYS.toArray(String[]::new));
 
     private StageJsonCheck() {
     }
@@ -57,18 +58,19 @@ public final class StageJsonCheck {
         }
         JsonObject json = file.getAsJsonObject();
         checkKeys("", json, FILE_KEYS, problems);
+        checkList(ContentEntry.WHOLE_MOD_LIST, ContentKind.ITEM, json, StageJsonCheck::isNamespace, problems);
         for (ContentKind kind : ContentKind.values()) {
-            checkList(kind.listKey(), json, entry -> isEntryOf(kind, entry), problems);
+            checkList(kind.listKey(), kind, json, entry -> isEntryOf(kind, entry), problems);
             if (kind.tagListKey() != null) {
-                checkList(kind.tagListKey(), json, entry -> isEntryOf(kind, ContentKind.asTag(entry)), problems);
+                checkList(kind.tagListKey(), kind, json, entry -> isEntryOf(kind, ContentKind.asTag(entry)), problems);
             }
         }
         for (ContentKind kind : ContentKind.values()) {
             if (kind.namespaceListKey() != null) {
-                checkList(kind.namespaceListKey(), json, StageJsonCheck::isNamespace, problems);
+                checkList(kind.namespaceListKey(), kind, json, StageJsonCheck::isNamespace, problems);
             }
         }
-        checkStageIds("\"" + StageDefinition.REQUIRES + "\"", json.get(StageDefinition.REQUIRES), problems);
+        checkRules(json, problems);
         StageDisplay.check(json, problems);
         JsonElement restrictions = json.get("restrictions");
         if (restrictions == null) {
@@ -78,6 +80,16 @@ public final class StageJsonCheck {
             checkFlags("restrictions", restrictions.getAsJsonObject(), problems);
         } else {
             problems.accept("\"restrictions\" must be an object, found " + shapeOf(restrictions) + ", so it is ignored");
+        }
+    }
+
+    /** Checks the keys that say how a stage is had, and leaves the others alone. */
+    private static void checkRules(JsonObject json, Consumer<String> problems) {
+        checkStageIds("\"" + StageDefinition.REQUIRES + "\"", json.get(StageDefinition.REQUIRES), problems);
+        StageGrants.check(json.get(StageGrants.KEY), problems);
+        JsonElement global = json.get(StageDefinition.GLOBAL);
+        if (global != null && !(global.isJsonPrimitive() && global.getAsJsonPrimitive().isBoolean())) {
+            problems.accept("\"" + StageDefinition.GLOBAL + "\" must be true or false, found " + global + ", so it is ignored");
         }
     }
 
@@ -97,7 +109,8 @@ public final class StageJsonCheck {
         }
     }
 
-    private static void checkList(String key, JsonObject file, Predicate<String> isValid, Consumer<String> problems) {
+    private static void checkList(
+            String key, ContentKind kind, JsonObject file, Predicate<String> isValid, Consumer<String> problems) {
         JsonElement value = file.get(key);
         if (value == null) {
             return;
@@ -120,7 +133,7 @@ public final class StageJsonCheck {
             }
             checkEntry(key, raw, isValid, problems);
             if (element.isJsonObject()) {
-                checkEntryFlags(key + " '" + raw.trim() + "'", element.getAsJsonObject(), problems);
+                checkEntryFlags(key + " '" + raw.trim() + "'", kind, element.getAsJsonObject(), problems);
             }
         }
     }
@@ -147,8 +160,15 @@ public final class StageJsonCheck {
         }
     }
 
-    /** Id, or for the kinds that have groups {@code #tag} or {@code @mod}, or one of the three after a {@code !}. */
+    /**
+     * Id, or for the kinds that have groups {@code #tag} or {@code @mod}, or one of the three after a {@code !}. Among the
+     * items also {@code mod:@} for a mod with everything in it.
+     */
     private static boolean isEntryOf(ContentKind kind, String entry) {
+        String wholeMod = kind == ContentKind.ITEM ? ContentEntry.wholeMod(entry) : null;
+        if (wholeMod != null) {
+            return isNamespace(wholeMod);
+        }
         if (kind.hasGroups() && entry.startsWith("!")) {
             String left = entry.substring(1).trim();
             return !left.startsWith("!") && isEntryOf(kind, left);
@@ -176,10 +196,13 @@ public final class StageJsonCheck {
     }
 
     /** Checks one entry written as an object: its id, then the same flags, and what only an entry can have. */
-    public static void checkEntryFlags(String where, JsonObject json, Consumer<String> problems) {
+    public static void checkEntryFlags(String where, ContentKind kind, JsonObject json, Consumer<String> problems) {
         checkKeys(where + ": ", json, ENTRY_KEYS, problems);
         checkFlagValues(where, json, problems);
         checkStageIds(where + ": \"" + EntryOptions.WITH_STAGES + "\"", json.get(EntryOptions.WITH_STAGES), problems);
+        if (json.has(EntryOptions.LOOT_REPLACEMENT) && kind != ContentKind.ITEM && kind != ContentKind.FLUID) {
+            problems.accept(where + ": \"" + EntryOptions.LOOT_REPLACEMENT + "\" is for items and fluids, so it is ignored");
+        }
     }
 
     private static void checkKeys(String prefix, JsonObject json, Set<String> known, Consumer<String> problems) {
@@ -196,6 +219,20 @@ public final class StageJsonCheck {
             if (value != null && !(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean())) {
                 problems.accept(where + ": \"" + flag + "\" must be true or false, found " + value + ", so it is ignored");
             }
+        }
+        checkLootReplacement(where, json, problems);
+    }
+
+    private static void checkLootReplacement(String where, JsonObject json, Consumer<String> problems) {
+        JsonElement value = json.get(EntryOptions.LOOT_REPLACEMENT);
+        if (value == null) {
+            return;
+        }
+        String key = where + ": \"" + EntryOptions.LOOT_REPLACEMENT + "\"";
+        if (!value.isJsonPrimitive() || !isId(value.getAsString().trim())) {
+            problems.accept(key + " must be the id of an item, found " + value + ", so it is ignored");
+        } else if (EntryOptions.keepsLoot(json)) {
+            problems.accept(key + " is ignored, because \"" + Restriction.LOOT.key() + "\" next to it is false");
         }
     }
 

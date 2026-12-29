@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -27,9 +28,20 @@ public final class StageBook {
 
     /**
      * @param locks       by kind ordinal: content id → lock. A flat array, so a lookup costs one array read
-     * @param removesLoot whether some item, filled bucket or structure has {@link Restriction#LOOT} on
+     * @param removesLoot whether some item, filled bucket, enchantment or structure has {@link Restriction#LOOT} on
+     * @param hidesTrades whether some item, filled bucket or enchantment has {@link Restriction#TRADE} on
+     * @param keepsOut    whether some structure has {@link Restriction#ENTER} on
+     * @param grants      what gives stages
+     * @param conflicts   for the report only
      */
-    private record Built(Map<Identifier, ContentLock>[] locks, LockIndex index, boolean removesLoot) {
+    private record Built(
+            Map<Identifier, ContentLock>[] locks,
+            LockIndex index,
+            boolean removesLoot,
+            boolean hidesTrades,
+            boolean keepsOut,
+            GrantIndex grants,
+            List<FlagConflict> conflicts) {
         Map<Identifier, ContentLock> locks(ContentKind kind) {
             return locks[kind.ordinal()];
         }
@@ -79,6 +91,11 @@ public final class StageBook {
         }
     }
 
+    /** How many stages come from scripts and mods. */
+    public synchronized int runtimeCount() {
+        return runtimeDefinitions.size();
+    }
+
     public synchronized void setRuntimeDefinitions(Collection<StageDefinition> runtime) {
         setRuntimeLocked(runtime);
         rebuildLocked();
@@ -92,15 +109,23 @@ public final class StageBook {
         @SuppressWarnings({"unchecked", "rawtypes"})
         Map<Identifier, ContentLock>[] locksByKind = new Map[kinds.length];
         LockIndex.Builder index = new LockIndex.Builder();
+        List<FlagConflict> conflicts = new ArrayList<>();
         for (ContentKind kind : kinds) {
             LockCollector collected = new LockCollector(kind, catalog);
             merged.values().forEach(collected::add);
             locksByKind[kind.ordinal()] = collected.finish(index);
+            conflicts.addAll(collected.conflicts());
         }
         boolean removesLoot = canRestrict(locksByKind[ContentKind.ITEM.ordinal()], Restriction.LOOT)
                 || canRestrict(locksByKind[ContentKind.FLUID.ordinal()], Restriction.LOOT)
+                || canRestrict(locksByKind[ContentKind.ENCHANTMENT.ordinal()], Restriction.LOOT)
                 || canRestrict(locksByKind[ContentKind.STRUCTURE.ordinal()], Restriction.LOOT);
-        built = new Built(locksByKind, index.build(), removesLoot);
+        boolean hidesTrades = canRestrict(locksByKind[ContentKind.ITEM.ordinal()], Restriction.TRADE)
+                || canRestrict(locksByKind[ContentKind.FLUID.ordinal()], Restriction.TRADE)
+                || canRestrict(locksByKind[ContentKind.ENCHANTMENT.ordinal()], Restriction.TRADE);
+        boolean keepsOut = canRestrict(locksByKind[ContentKind.STRUCTURE.ordinal()], Restriction.ENTER);
+        built = new Built(locksByKind, index.build(), removesLoot, hidesTrades, keepsOut,
+                new GrantIndex(merged.values(), catalog), List.copyOf(conflicts));
     }
 
     private static boolean canRestrict(Map<Identifier, ContentLock> locks, Restriction restriction) {
@@ -110,6 +135,11 @@ public final class StageBook {
     /** The stages of every locked id, by kind. What clients mirror. */
     public LockIndex index() {
         return built.index;
+    }
+
+    /** What gives stages, by the id of what a player does it with. */
+    public GrantIndex grants() {
+        return built.grants;
     }
 
     public synchronized Map<Identifier, StageDefinition> allDefinitions() {
@@ -122,8 +152,13 @@ public final class StageBook {
         return merged;
     }
 
+    /** Stages that say something else about the same content. */
+    List<FlagConflict> flagConflicts() {
+        return built.conflicts;
+    }
+
     /** Stages that a file defines and that the other kind of definition, from a script or a mod, has changed. */
-    Set<Identifier> replacedFiles() {
+    synchronized Set<Identifier> replacedFiles() {
         Set<Identifier> replaced = new LinkedHashSet<>();
         datapackDefinitions.forEach((id, file) -> {
             StageDefinition runtime = runtimeDefinitions.get(id);
@@ -203,12 +238,42 @@ public final class StageBook {
             return true;
         }
         return bucketFluidId != null
-                && isRestricted(current.locks(ContentKind.FLUID).get(bucketFluidId), ownedStages, restriction);
+                        && isRestricted(current.locks(ContentKind.FLUID).get(bucketFluidId), ownedStages, restriction)
+                || stack != null && restrictedEnchantment(current, stack, ownedStages, restriction) != null;
+    }
+
+    /** The lock of an enchantment on the stack, or {@code null}. One question when no enchantment is locked. */
+    @Nullable
+    private static ContentLock restrictedEnchantment(
+            Built current, ItemStack stack, Set<Identifier> ownedStages, Restriction restriction) {
+        Map<Identifier, ContentLock> locks = current.locks(ContentKind.ENCHANTMENT);
+        if (locks.isEmpty()) {
+            return null;
+        }
+        Identifier id =
+                StackEnchantments.first(stack, enchantment -> isRestricted(locks.get(enchantment), ownedStages, restriction));
+        return id == null ? null : locks.get(id);
+    }
+
+    /** Whether an enchantment on the stack is locked, whatever the item is. */
+    boolean carriesRestricted(@Nullable ItemStack stack, Set<Identifier> ownedStages, Restriction restriction) {
+        return stack != null && restrictedEnchantment(built, stack, ownedStages, restriction) != null;
+    }
+
+    /** Whether some stage lists an enchantment of the stack. Like {@link #isListed}, before reading a player's stages. */
+    public boolean carriesListed(ItemStack stack) {
+        Map<Identifier, ContentLock> locks = built.locks(ContentKind.ENCHANTMENT);
+        return !locks.isEmpty() && StackEnchantments.first(stack, locks::containsKey) != null;
     }
 
     /** Whether any item has locks on some of its stacks. One question for a whole inventory, and nearly always no. */
     public boolean hasAnyVariants() {
         return !built.index().variants().isEmpty();
+    }
+
+    /** Whether the id of an item never tells the whole answer, because an enchantment on it can be locked. */
+    boolean hasEnchantmentLocks() {
+        return !hasNoLocks(ContentKind.ENCHANTMENT);
     }
 
     /** Whether some stacks of the item have a lock of their own, so that its id alone does not tell. */
@@ -223,10 +288,12 @@ public final class StageBook {
         return lock == null ? List.of() : lock.variants();
     }
 
-    /** True when no item and no fluid is gated, so inventory checks can stop early. */
+    /** True when no item, no fluid and no enchantment is gated, so inventory checks can stop early. */
     public boolean hasNoItemOrFluidLocks() {
         Built current = built;
-        return current.locks(ContentKind.ITEM).isEmpty() && current.locks(ContentKind.FLUID).isEmpty();
+        return current.locks(ContentKind.ITEM).isEmpty()
+                && current.locks(ContentKind.FLUID).isEmpty()
+                && current.locks(ContentKind.ENCHANTMENT).isEmpty();
     }
 
     /** True when no lock can stop a craft, so the station checks can stop early. Fluids count for filled buckets. */
@@ -237,6 +304,52 @@ public final class StageBook {
     /** True when no lock takes anything out of loot, as in every pack that does not ask for it. */
     public boolean leavesLootAlone() {
         return !built.removesLoot;
+    }
+
+    /** True when no lock can hide a trade or a part of a barter, so that merchants keep their whole list. */
+    public boolean leavesTradesAlone() {
+        return !built.hidesTrades;
+    }
+
+    /** Whether some structure keeps players from walking in, as only a pack that asks for it has. */
+    public boolean keepsPlayersOut() {
+        return built.keepsOut;
+    }
+
+    /**
+     * What a player gets in place of a stack for which {@link #isStackRestricted} is true, or {@code null} for nothing.
+     * The lock that refuses the stack says it: the one on the item, then on such stacks, on the fluid in the bucket, and on
+     * an enchantment.
+     */
+    @Nullable
+    public Identifier lootReplacement(
+            Identifier itemId,
+            @Nullable Identifier bucketFluidId,
+            ItemStack stack,
+            Set<Identifier> ownedStages,
+            Restriction restriction) {
+        Built current = built;
+        ContentLock lock = current.locks(ContentKind.ITEM).get(itemId);
+        if (isRestricted(lock, ownedStages, restriction)) {
+            return lock.lootReplacement();
+        }
+        ItemVariant variant = lock == null ? null : lock.restrictedVariant(stack, ownedStages, restriction);
+        if (variant != null) {
+            return variant.lock().lootReplacement();
+        }
+        ContentLock inBucket = bucketFluidId == null ? null : current.locks(ContentKind.FLUID).get(bucketFluidId);
+        if (isRestricted(inBucket, ownedStages, restriction)) {
+            return inBucket.lootReplacement();
+        }
+        ContentLock enchantment = restrictedEnchantment(current, stack, ownedStages, restriction);
+        return enchantment == null ? null : enchantment.lootReplacement();
+    }
+
+    /** What the lock of this content gives in loot, whoever asks. {@code null} for nothing. */
+    @Nullable
+    public Identifier lootReplacement(ContentKind kind, Identifier id) {
+        ContentLock lock = built.locks(kind).get(id);
+        return lock == null ? null : lock.lootReplacement();
     }
 
     /** True when no stage lists anything of this kind, so that its handler can stop at once. */
@@ -250,6 +363,9 @@ public final class StageBook {
      */
     public synchronized boolean needsRunningServer() {
         for (StageDefinition def : allDefinitionsLocked().values()) {
+            if (def.grants().of(StageGrants.Trigger.DIMENSIONS).stream().anyMatch(entry -> entry.by() != ContentEntry.Selector.ID)) {
+                return true;
+            }
             for (ContentKind kind : ContentKind.values()) {
                 for (ContentEntry entry : def.entries(kind).listed()) {
                     if (entry.options().components() != null

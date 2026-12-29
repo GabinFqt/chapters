@@ -5,6 +5,7 @@ import com.gabinx.chapters.ChaptersRegistries;
 import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.api.TeamStageResult;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
+import com.gabinx.chapters.e2e.E2eExtension;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
@@ -16,6 +17,11 @@ import com.gabinx.chapters.stage.OwnerRevision;
 import com.gabinx.chapters.stage.PlayerStages;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.ftb.mods.ftbquests.quest.Chapter;
+import dev.ftb.mods.ftbquests.quest.Quest;
+import dev.ftb.mods.ftbquests.quest.ServerQuestFile;
+import dev.ftb.mods.ftbquests.quest.TeamData;
+import dev.ftb.mods.ftbquests.quest.reward.StageReward;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
 import dev.ftb.mods.ftbteams.api.TeamStagesHelper;
@@ -24,17 +30,28 @@ import dev.ftb.mods.ftbteams.api.neoforge.FTBTeamsEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.Date;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -193,23 +210,123 @@ public class TeamGameTests {
         helper.succeed();
     }
 
-    public static void party_syncsFullPayloadNotDelta(GameTestHelper helper) {
+    public static void party_syncsOneStageByItsId(GameTestHelper helper) {
         Party party = party(helper);
         party.a.drainPayloads();
         party.b.drainPayloads();
         E2eSupport.grant(party.a.player(), E2eStages.FULL_PRISMARINE);
-        boolean full = false;
-        boolean delta = false;
-        for (CustomPacketPayload payload : party.b.drainPayloads()) {
-            if (payload instanceof ClientboundStagesPayload stages && stages.stages().contains(E2eStages.FULL_PRISMARINE)) {
-                full = true;
-            }
-            if (payload instanceof ClientboundStageDeltaPayload added && added.added() && E2eStages.FULL_PRISMARINE.equals(added.stage())) {
-                delta = true;
+        E2eSupport.revoke(party.a.player(), E2eStages.FULL_PRISMARINE);
+        List<CustomPacketPayload> sent = party.b.drainPayloads().stream().filter(payload ->
+                payload instanceof ClientboundStagesPayload || payload instanceof ClientboundStageDeltaPayload).toList();
+        helper.assertTrue(sent.equals(List.of(
+                        new ClientboundStageDeltaPayload(E2eStages.FULL_PRISMARINE, true),
+                        new ClientboundStageDeltaPayload(E2eStages.FULL_PRISMARINE, false))),
+                "B should get the one stage each time, got " + sent);
+        helper.succeed();
+    }
+
+    /**
+     * Whoever loses a stage has their locks applied at once, however they lose it, and nobody else. The items go before
+     * the check of the next second.
+     */
+    public static void party_auditsWhoLosesAStage(GameTestHelper helper) {
+        teamsReady(helper);
+        ServerPlayer a = E2ePlayers.join(helper).player();
+        ServerPlayer b = E2ePlayers.join(helper).player();
+        // B keeps the second stage without the one it requires: a party holds it back.
+        for (Identifier stage : List.of(E2eStages.RULES_FIRST, E2eStages.RULES, E2eStages.TEASE_QUARTZ)) {
+            E2eSupport.grant(b, stage);
+        }
+        E2eSupport.revoke(b, E2eStages.RULES_FIRST);
+        ItemStack strength = PotionContents.createItemStack(Items.POTION, Potions.STRENGTH);
+        b.getInventory().add(strength.copy());
+        Team team = createParty(a);
+        int ofA = E2eExtension.timesEnforced(a);
+        join(helper, team, b);
+        helper.assertTrue(E2eSupport.count(b, Items.POTION) == 0, "the party holds the stage of the potion back");
+        helper.assertTrue(E2eExtension.timesEnforced(a) == ofA, "A has only gained what B brought");
+
+        int ofB = E2eExtension.timesEnforced(b);
+        E2eSupport.grant(a, E2eStages.FULL_PRISMARINE);
+        ChaptersAPI.addTeamStage(a.level().getServer(), team.getId(), E2eStages.PLANKS);
+        TeamStagesHelper.addTeamStages(team, List.of(E2eStages.OR_A.toString(), E2eStages.OR_B.toString()));
+        helper.assertTrue(ChaptersAPI.hasStage(b, E2eStages.OR_B), "the party should have all of them");
+        helper.assertTrue(E2eExtension.timesEnforced(a) == ofA && E2eExtension.timesEnforced(b) == ofB,
+                "a stage that is gained should apply no lock again");
+
+        E2eSupport.give(b, Items.PRISMARINE_SHARD, 4);
+        E2eSupport.give(a, Items.QUARTZ, 4);
+        leave(team, b.getUUID());
+        helper.assertTrue(E2eSupport.count(b, Items.PRISMARINE_SHARD) == 0, "B leaves without what A earned");
+        helper.assertTrue(E2eExtension.timesEnforced(a) == ofA + 1, "the party loses what B had brought");
+        helper.succeed();
+    }
+
+    /** What a lock had thrown out and nobody could pick up comes back with a stage that a team mate earns. */
+    public static void party_gainBringsStacksBack(GameTestHelper helper) {
+        Party party = party(helper);
+        ServerPlayer b = party.b.player();
+        for (List<Identifier> gained : List.of(
+                List.of(E2eStages.FULL_PRISMARINE), List.of(E2eStages.FULL_PRISMARINE, E2eStages.PLANKS))) {
+            E2eSupport.give(b, Items.PRISMARINE_SHARD, 3);
+            E2eSupport.settle(b);
+            ItemEntity dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, b.getBoundingBox().inflate(3),
+                    entity -> entity.getItem().is(Items.PRISMARINE_SHARD) && b.getUUID().equals(entity.getTarget())).getFirst();
+            dropped.setPos(dropped.getX(), helper.getLevel().getMinY() - 100, dropped.getZ());
+            dropped.tick();
+            TeamStagesHelper.addTeamStages(party.team, gained.stream().map(Identifier::toString).toList());
+            helper.assertTrue(E2eSupport.count(b, Items.PRISMARINE_SHARD) == 3, "the stack should come back with " + gained);
+            b.getInventory().clearContent();
+            E2eSupport.revoke(b, E2eStages.FULL_PRISMARINE);
+        }
+        helper.succeed();
+    }
+
+    /** Somebody trades while the party gets two stages at once: their screen has to change with the first one of them. */
+    public static void party_severalStagesAtOnce_refreshTheTrades(GameTestHelper helper) {
+        Party party = party(helper);
+        ServerPlayer b = party.b.player();
+        b.setGameMode(GameType.SURVIVAL);
+        AbstractVillager trader = helper.spawnWithNoFreeWill(EntityType.VILLAGER, new BlockPos(3, 1, 3));
+        trader.getOffers().clear();
+        trader.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD), new ItemStack(Items.PHANTOM_MEMBRANE), 9, 1, 0));
+        trader.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD), new ItemStack(Items.STICK), 9, 1, 0));
+        b.interactOn(trader, InteractionHand.MAIN_HAND, trader.position());
+        helper.assertValueEqual(offersSent(party.b), 1, "offers without the stage");
+        TeamStagesHelper.addTeamStages(party.team, List.of(E2eStages.TRADES.toString(), E2eStages.PLANKS.toString()));
+        helper.assertValueEqual(offersSent(party.b), 2, "offers once the stages have come");
+        b.closeContainer();
+        trader.discard();
+        helper.succeed();
+    }
+
+    /** How long the last list of offers was that went to the client, or -1 when none went. */
+    private static int offersSent(E2ePlayers.Joined joined) {
+        joined.channel().runPendingTasks();
+        int last = -1;
+        Object message;
+        while ((message = joined.channel().readOutbound()) != null) {
+            if (message instanceof ClientboundMerchantOffersPacket packet) {
+                last = packet.getOffers().size();
             }
         }
-        helper.assertTrue(full, "B should receive a full stage sync");
-        helper.assertFalse(delta, "a party change should not also send a per-player delta");
+        return last;
+    }
+
+    /** A real quest of FTB Quests, which claims its Stage Reward by itself once it is completed. */
+    public static void questReward_givesTheStage(GameTestHelper helper) {
+        Solo solo = solo(helper);
+        ServerPlayer player = solo.player();
+        ServerQuestFile file = ServerQuestFile.getInstance();
+        Chapter chapter = new Chapter(file.newID(), file, file.getDefaultChapterGroup());
+        Quest quest = new Quest(file.newID(), chapter);
+        quest.addReward(new StageReward(file.newID(), quest, E2eStages.PLANKS.toString()));
+        TeamData progress = file.getOrCreateTeamData(solo.team());
+        progress.checkAutoCompletion(quest);
+        helper.assertFalse(ChaptersAPI.hasStage(player, E2eStages.PLANKS), "the quest is not done yet");
+        progress.setCompleted(quest.id, new Date());
+        progress.checkAutoCompletion(quest);
+        helper.assertTrue(ChaptersAPI.hasStage(player, E2eStages.PLANKS), "the reward should give the stage");
         helper.succeed();
     }
 
@@ -382,6 +499,26 @@ public class TeamGameTests {
         TeamStagesHelper.removeTeamStage(solo.team(), E2eStages.RULES_FIRST.toString());
         TeamStagesHelper.addTeamStage(solo.team(), E2eStages.PLANKS.toString());
         helper.assertTrue(ChaptersAPI.hasStage(player, E2eStages.RULES), "a later write should leave what was there");
+        helper.succeed();
+    }
+
+    /** The deed of one member is for the party. A stage of the server that a team reward writes is for everybody. */
+    public static void party_earnsTogether(GameTestHelper helper) {
+        Party party = party(helper);
+        party.a.player().getAdvancements().award(
+                party.a.player().level().getServer().getAdvancements().get(E2eStages.EARNED), "done");
+        helper.assertTrue(ChaptersAPI.hasStage(party.b.player(), E2eStages.EARNED), "B should share what A earned");
+
+        ServerPlayer stranger = solo(helper).player();
+        try {
+            TeamStagesHelper.addTeamStage(party.team, E2eStages.SERVER.toString());
+            helper.assertTrue(ChaptersAPI.hasStage(stranger, E2eStages.SERVER), "the server should have the stage now");
+            helper.assertFalse(
+                    TeamStagesHelper.hasTeamStage(party.team, E2eStages.SERVER.toString()), "and the team should not keep it");
+        } finally {
+            ChaptersAPI.removeServerStage(stranger.level().getServer(), E2eStages.SERVER);
+        }
+        helper.assertFalse(ChaptersAPI.hasStage(party.a.player(), E2eStages.SERVER), "nobody keeps a stage of the server");
         helper.succeed();
     }
 

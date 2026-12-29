@@ -101,7 +101,7 @@ public final class DimensionHandler {
         }
     }
 
-    private static boolean sendToOverworld(ServerPlayer player) {
+    static boolean sendToOverworld(ServerPlayer player) {
         var server = player.level().getServer();
         if (server == null) {
             return false;

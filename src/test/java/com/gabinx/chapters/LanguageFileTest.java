@@ -54,6 +54,7 @@ class LanguageFileTest {
             }
         }
         found.removeAll(OF_PACKS);
+        found.remove("chapters.mixins.json");
         return found;
     }
 }

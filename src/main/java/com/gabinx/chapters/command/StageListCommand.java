@@ -1,13 +1,16 @@
 package com.gabinx.chapters.command;
 
 import com.gabinx.chapters.api.ChaptersAPI;
+import com.gabinx.chapters.logic.ContentEntry;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.logic.StageGrants;
 import com.gabinx.chapters.logic.StageGroups;
 import com.gabinx.chapters.logic.VariantLock;
 import com.gabinx.chapters.message.StageNames;
 import com.gabinx.chapters.stage.EffectiveStages;
+import com.gabinx.chapters.stage.ServerStages;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -36,6 +39,7 @@ final class StageListCommand {
     /** The chat keeps 100 lines. */
     private static final int MAX_STAGES = 50;
     private static final int MAX_PLAYERS = 20;
+    private static final int MAX_WAYS = 10;
 
     private StageListCommand() {
     }
@@ -43,6 +47,7 @@ final class StageListCommand {
     static LiteralArgumentBuilder<CommandSourceStack> list() {
         return Commands.literal("list").requires(ChaptersCommand.OPERATOR)
                 .executes(ctx -> listStages(ctx.getSource()))
+                .then(Commands.literal(StageChangeCommand.SERVER).executes(ctx -> listOfServer(ctx.getSource())))
                 .then(Commands.argument("player", EntityArgument.player())
                         .executes(ctx -> listOf(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))));
     }
@@ -54,13 +59,21 @@ final class StageListCommand {
 
     private static int listOf(CommandSourceStack source, ServerPlayer player) {
         Set<Identifier> values = ChaptersAPI.getStages(player);
-        String joined = values.isEmpty()
-                ? "-"
-                : values.stream().map(Identifier::toString).collect(Collectors.joining(", "));
+        String joined = joined(values);
         source.sendSuccess(
                 () -> Component.translatable("commands.chapters.list.header", player.getGameProfile().name(), joined),
                 false);
         return values.size();
+    }
+
+    private static int listOfServer(CommandSourceStack source) {
+        String joined = joined(ServerStages.view());
+        source.sendSuccess(() -> Component.translatable("commands.chapters.list.server", joined), false);
+        return ServerStages.view().size();
+    }
+
+    private static String joined(Set<Identifier> stages) {
+        return stages.isEmpty() ? "-" : stages.stream().map(Identifier::toString).collect(Collectors.joining(", "));
     }
 
     private static int listStages(CommandSourceStack source) {
@@ -104,6 +117,14 @@ final class StageListCommand {
         if (!definition.requires().isEmpty()) {
             source.sendSuccess(() -> Component.translatable("commands.chapters.info.requires", listed(definition.requires())), false);
         }
+        if (!definition.grants().isEmpty()) {
+            String ways = ways(definition.grants());
+            source.sendSuccess(() -> Component.translatable("commands.chapters.info.granted_by", ways), false);
+        }
+        if (definition.global()) {
+            source.sendSuccess(() -> Component.translatable(ServerStages.view().contains(stage)
+                    ? "commands.chapters.info.global_owned" : "commands.chapters.info.global"), false);
+        }
         String counts = countsByKind(book, stage);
         source.sendSuccess(() -> counts.isEmpty()
                 ? Component.translatable("commands.chapters.info.empty")
@@ -119,6 +140,15 @@ final class StageListCommand {
                 ? Component.translatable("commands.chapters.info.nobody")
                 : Component.translatable("commands.chapters.info.owners", owners.size(), names(owners)), false);
         return owners.size();
+    }
+
+    /** As written, such as {@code kills minecraft:wither, #c:bosses; items minecraft:nether_star}. */
+    static String ways(StageGrants grants) {
+        return grants.entries().entrySet().stream()
+                .map(way -> way.getKey().key() + " " + way.getValue().stream()
+                        .limit(MAX_WAYS).map(ContentEntry::text).collect(Collectors.joining(", "))
+                        + (way.getValue().size() > MAX_WAYS ? ", ..." : ""))
+                .collect(Collectors.joining("; "));
     }
 
     /** What the stage locks once its tags and mods are resolved, such as {@code items: 340, fluids: 2}. */

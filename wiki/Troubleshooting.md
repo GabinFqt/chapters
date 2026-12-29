@@ -7,7 +7,9 @@ Two commands, for operators, answer most questions without the log.
 **`/chapters problems`** lists what is wrong with the stages of the server:
 
 - stage files that are broken, with the reason
+- server scripts of KubeJS that failed, and the stages that keep their last definition because of it
 - wrong ids, empty tags, unknown keys and flags
+- two stages that lock the same content with different flags
 - locks that another mod keeps from working
 - mods that Chapters could not connect to, and [recipe types that machines of other mods still craft](Limits#machines-that-still-craft)
 - stages given to players that no file and no script defines
@@ -44,14 +46,14 @@ More lines can come up in chat. `Could not connect to` names a mod whose version
 
 ## I want the server to refuse to start with a lock missing
 
-By default a broken stage file or a lock that is not enforced does not stop the server, and the operators read it in chat at login. Once the server runs, the log also sums it up in one warning that starts with `SOME LOCKS ARE OPEN`: read it on the first start, before players join. To stop the server instead, set this in `config/chapters-common.toml`:
+By default a broken stage file, a script that fails or a lock that is not enforced does not stop the server, and the operators read it in chat at login. The stages of a broken file or script keep the last definition that worked in this world, and their locks are open only when there is none. Once the server runs, the log also sums it up in one warning that starts with `SOME LOCKS ARE OPEN`: read it on the first start, before players join. To stop the server instead, set this in `config/chapters-common.toml`:
 
 ```toml
 [loading]
 	strictLoading = true
 ```
 
-The crash report names the files and the locks. In single player the world does not open and the game stops. This covers broken files and mods that Chapters could not connect to, not wrong ids inside a good file, and not KubeJS scripts that fail: KubeJS reports those itself.
+The crash report names the files and the locks. In single player the world does not open and the game stops. This covers broken files and KubeJS server scripts that fail, also those with a definition to keep, stages that a script or a mod defines in a way Chapters cannot read, and mods that Chapters could not connect to. It does not cover wrong ids inside a good file.
 
 ## It worked, then an edit did nothing
 

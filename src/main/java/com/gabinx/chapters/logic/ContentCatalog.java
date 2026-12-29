@@ -20,6 +20,11 @@ public interface ContentCatalog {
     /** Whether the game has this content. */
     boolean exists(ContentKind kind, Identifier id);
 
+    /** Not a {@link ContentKind}: a stage can be given by an advancement, and never lock one. */
+    default boolean advancementExists(Identifier id) {
+        return true;
+    }
+
     /** See {@link KindLookup#ids}. */
     default Stream<Identifier> ids(ContentKind kind) {
         return Stream.empty();

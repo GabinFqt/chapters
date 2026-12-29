@@ -13,6 +13,8 @@
     "minecraft:cut_copper_from_copper_block_stonecutting",
     "minecraft:bone_meal",
     "minecraft:baked_potato_from_campfire_cooking",
-    "minecraft:brick"
+    "minecraft:brick",
+    "minecraft:cake",
+    "minecraft:honey_block"
   ]
 }

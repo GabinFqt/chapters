@@ -6,14 +6,20 @@ import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.FluidStack;
 
@@ -40,6 +46,18 @@ public final class JeiProbes {
         IJeiRuntime runtime = E2eJeiPlugin.runtime();
         return runtime != null && runtime.getJeiHelpers().getIngredientVisibility()
                 .isIngredientVisible(VanillaTypes.ITEM_STACK, PotionContents.createItemStack(Items.POTION, potion));
+    }
+
+    static ItemStack book(ResourceKey<Enchantment> enchantment, int level) {
+        var holder = Minecraft.getInstance().level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(enchantment);
+        return EnchantmentHelper.createBook(new EnchantmentInstance(holder, level));
+    }
+
+    static boolean bookVisible(ResourceKey<Enchantment> enchantment, int level) {
+        IJeiRuntime runtime = E2eJeiPlugin.runtime();
+        return runtime != null && runtime.getJeiHelpers().getIngredientVisibility()
+                .isIngredientVisible(VanillaTypes.ITEM_STACK, book(enchantment, level));
     }
 
     static boolean brewingVisible(Holder<Potion> potion) {

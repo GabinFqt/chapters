@@ -1,1 +1,14 @@
-{ "display_name": "Stone Age" }
+{
+  "display_name": "Stone Age",
+  "mode": "auto",
+  "auto_trigger": {
+    "mode": "any",
+    "triggers": [
+      { "type": "advancement", "id": "minecraft:story/mine_stone" },
+      { "type": "item", "id": "minecraft:cobblestone" },
+      { "type": "entity", "id": "minecraft:zombie", "sub_mode": "kill" },
+      { "type": "entity", "id": "minecraft:villager", "sub_mode": "interact" },
+      { "type": "playtime", "days": 3 }
+    ]
+  }
+}

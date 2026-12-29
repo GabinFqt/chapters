@@ -67,7 +67,8 @@ public final class RegistryContentCatalog implements ContentCatalog {
         use(ContentKind.ENTITY, ofRegistry(BuiltInRegistries.ENTITY_TYPE));
         use(ContentKind.BLOCK, ofRegistry(BuiltInRegistries.BLOCK));
         use(ContentKind.SCREEN, ofRegistry(BuiltInRegistries.MENU));
-        use(ContentKind.STRUCTURE, new Structures());
+        use(ContentKind.STRUCTURE, new InDatapacks<>(Registries.STRUCTURE));
+        use(ContentKind.ENCHANTMENT, new InDatapacks<>(Registries.ENCHANTMENT));
         useChemicals(ChemicalCatalog.NONE);
     }
 
@@ -92,6 +93,12 @@ public final class RegistryContentCatalog implements ContentCatalog {
             throw new IllegalStateException("Nobody told where the content of the kind '" + kind + "' comes from");
         }
         return lookup;
+    }
+
+    @Override
+    public boolean advancementExists(Identifier id) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        return server != null && server.getAdvancements().get(id) != null;
     }
 
     @Override
@@ -246,11 +253,11 @@ public final class RegistryContentCatalog implements ContentCatalog {
         }
     }
 
-    /** In datapacks, so there are none before a server runs. */
-    private static final class Structures implements KindLookup {
-        private static KindLookup ofServer() {
+    /** The content of a registry that datapacks fill, so there is none before a server runs. */
+    private record InDatapacks<T>(ResourceKey<Registry<T>> registry) implements KindLookup {
+        private KindLookup ofServer() {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-            return server == null ? NOTHING : ofRegistry(server.registryAccess().lookupOrThrow(Registries.STRUCTURE));
+            return server == null ? NOTHING : ofRegistry(server.registryAccess().lookupOrThrow(registry));
         }
 
         @Override

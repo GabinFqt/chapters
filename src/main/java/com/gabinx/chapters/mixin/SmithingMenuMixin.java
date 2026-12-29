@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.message.LockedGrids;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -21,6 +22,7 @@ public abstract class SmithingMenuMixin extends ItemCombinerMenu {
         super(type, id, inventory, access, slots);
     }
 
+    @Guards("locked recipes in the smithing table")
     @Inject(method = "createResult", at = @At("RETURN"))
     private void chapters$hideLockedResult(CallbackInfo ci) {
         if (this.player instanceof ServerPlayer serverPlayer) {

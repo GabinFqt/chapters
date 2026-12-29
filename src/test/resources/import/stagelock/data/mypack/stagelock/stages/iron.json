@@ -4,5 +4,5 @@
   "description": "Smelt your first iron ingot.",
   "icon": "minecraft:iron_ingot",
   "requires": ["stone_age"],
-  "unlock": { "advancements": ["minecraft:story/smelt_iron"], "scope": "player" }
+  "unlock": { "advancements": ["minecraft:story/smelt_iron"], "scope": "global" }
 }

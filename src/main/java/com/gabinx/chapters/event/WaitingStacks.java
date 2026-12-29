@@ -51,7 +51,7 @@ public final class WaitingStacks extends SavedData {
                 && entity.getRemovalReason() != null
                 && entity.getRemovalReason().shouldDestroy()
                 && event.getLevel().getServer() != null
-                && InventoryAuditor.wasDroppedByLock(entity)) {
+                && LockedDrops.wasDroppedByLock(entity)) {
             get(event.getLevel().getServer()).remove(entity.getTarget(), entity);
         }
     }

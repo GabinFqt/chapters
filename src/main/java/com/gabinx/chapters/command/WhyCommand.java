@@ -2,11 +2,14 @@ package com.gabinx.chapters.command;
 
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.logic.StackEnchantments;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.logic.StageGrants;
 import com.gabinx.chapters.message.StageNames;
 import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
+import com.gabinx.chapters.stage.ServerStages;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.ChatFormatting;
@@ -75,10 +78,13 @@ final class WhyCommand {
             return 0;
         }
         Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        List<LockExplanation> ofStack = StageManager.get().book().variants(id).stream()
+        StageBook book = StageManager.get().book();
+        List<LockExplanation> ofStack = new ArrayList<>();
+        book.variants(id).stream()
                 .filter(variant -> variant.matches().test(stack))
-                .map(variant -> LockExplanation.of(id, variant.lock(), EffectiveStages.view(player)))
-                .toList();
+                .forEach(variant -> ofStack.add(LockExplanation.of(id, variant.lock(), EffectiveStages.view(player))));
+        StackEnchantments.all(stack).forEach(enchantment -> ofStack.add(
+                LockExplanation.of(book, ContentKind.ENCHANTMENT, enchantment, EffectiveStages.view(player))));
         int locked = explain(source, player, ContentKind.ITEM, id, stack.getHoverName(), ofStack);
         explainBlockOf(source, player, stack.getItem());
         return locked;
@@ -115,7 +121,7 @@ final class WhyCommand {
         return locked;
     }
 
-    /** @param ofStack the locks on the components of the stack that is asked about */
+    /** @param ofStack the locks on the components and the enchantments of the stack that is asked about */
     private static int explain(
             CommandSourceStack source,
             @Nullable ServerPlayer player,
@@ -174,6 +180,10 @@ final class WhyCommand {
                     ? Component.translatable("commands.chapters.why.no_flags")
                     : Component.translatable("commands.chapters.why.flags", flags), false);
         }
+        if (operator && lock.lootReplacement() != null) {
+            source.sendSuccess(() -> Component.translatable(
+                    "commands.chapters.why.replacement", lock.lootReplacement().toString()), false);
+        }
     }
 
     private static void tellStage(
@@ -185,9 +195,15 @@ final class WhyCommand {
             boolean operator) {
         Component name = operator ? StageListCommand.named(stage) : forPlayer(stage);
         String state = player == null ? "" : !has ? ".missing"
+                : ServerStages.view().contains(stage) ? ".server"
                 : EffectiveStages.isSharedWithParty(player) ? ".party" : ".own";
         source.sendSuccess(() -> Component.translatable(key + state, name)
                 .withStyle(has ? ChatFormatting.GREEN : ChatFormatting.GRAY), false);
+        StageGrants grants = StageManager.get().get(stage).map(StageDefinition::grants).orElse(StageGrants.NONE);
+        if (operator && !has && !grants.isEmpty()) {
+            source.sendSuccess(() -> Component.translatable(
+                    "commands.chapters.why.granted_by", StageListCommand.ways(grants)).withStyle(ChatFormatting.GRAY), false);
+        }
     }
 
     private static Component forPlayer(Identifier stage) {

@@ -1,8 +1,10 @@
 package com.gabinx.chapters.command;
 
 import com.gabinx.chapters.authoring.StageDrafts;
+import com.gabinx.chapters.logic.ContentEntry;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.EntryOptions;
+import com.gabinx.chapters.logic.StackEnchantments;
 import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageFile;
 import com.gabinx.chapters.logic.StageJsonCheck;
@@ -82,6 +84,8 @@ final class StageAddCommand {
         } else if (kind == ContentKind.FLUID) {
             shortcut(kind, to, "looking-at", StageAddCommand::fluidLookedAt);
             shortcut(kind, to, "hand", StageAddCommand::fluidInHand);
+        } else if (kind == ContentKind.ENCHANTMENT) {
+            shortcut(kind, to, "hand", StageAddCommand::enchantmentInHand);
         } else if (kind == ContentKind.DIMENSION) {
             shortcut(kind, to, "here", ctx -> ctx.getSource().getLevel().dimension().identifier());
         } else if (kind == ContentKind.STRUCTURE) {
@@ -111,7 +115,7 @@ final class StageAddCommand {
             throw StageEditCommand.error("commands.chapters.edit.already", script);
         }
         source.sendSuccess(() -> Component.translatable("commands.chapters.edit.added", script), false);
-        Identifier id = text.matches("[!#@].*") ? null : Identifier.tryParse(text);
+        Identifier id = text.matches("[!#@].*") || kind == ContentKind.ITEM && ContentEntry.wholeMod(text) != null ? null : Identifier.tryParse(text);
         if (id != null && !StageManager.get().book().catalog().exists(kind, id)) {
             // Kept: the mod that has it may be missing on this server only.
             source.sendSuccess(
@@ -191,6 +195,15 @@ final class StageAddCommand {
             throw nothing(ContentKind.FLUID);
         }
         return StageDefinition.fluidKindRegistryKey(fluid.getFluid());
+    }
+
+    /** The first one of a book or a piece of gear. */
+    private static Identifier enchantmentInHand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        Identifier enchantment = StackEnchantments.first(held(ctx), any -> true);
+        if (enchantment == null) {
+            throw nothing(ContentKind.ENCHANTMENT);
+        }
+        return enchantment;
     }
 
     private static Identifier entityLookedAt(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

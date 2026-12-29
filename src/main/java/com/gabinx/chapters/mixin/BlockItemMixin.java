@@ -1,6 +1,7 @@
 package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.event.BlockLockHandler;
+import com.gabinx.chapters.hook.Guards;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.world.item.BlockItem;
@@ -18,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class BlockItemMixin {
     /** No state means that the block does not fit. */
     @Nullable
+    @Guards("placing a locked block that is not put on another one, such as a lily pad (the others flash on screen and go away)")
     @ModifyExpressionValue(
             method = "place",
             at = @At(

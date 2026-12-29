@@ -55,9 +55,11 @@ A file that you made or edited yourself is not replaced. Add `force` at the end 
 What the import does with the differences:
 
 - **Every lock counts there, any one stage opens here.** When two stages lock the same line, those mods ask for both. The import writes that with `withStages`. It only compares lines with the same text: an item that one stage locks by its id and another one by its tag opens with either stage.
-- **How a stage is earned is not imported**: triggers, research, costs, rewards. Give the stages with a quest, an advancement or a script.
+- **How a stage is earned** becomes [`grantedBy`](Stages-datapack#a-stage-that-the-game-gives) when it is one advancement, kill, dimension or item, or any one of several. Research, costs, rewards, other triggers, several at once and higher counts are not imported: the report lists the triggers. Give these stages with an advancement, a quest or a script.
+- **Stages of the whole server** become `global`: the `global` folder of History Stages, the scope `global` of Stagelock, and the scope `server` of ProgressiveStages.
+- **Enchantments** become `enchantment:` entries. An entry with a lowest level is not imported, because Chapters locks every level.
 - **Flags** are set so that each entry stops what it stopped before. Where one flag of Chapters covers several of theirs, it is on when one of them was, and the report says so.
-- **Structures** of History Stages and ProgressiveStages become `structure:` entries, and the lock is not the same: those mods keep the player out, Chapters lets them in and protects what is inside. The report says so.
+- **Structures** of History Stages and ProgressiveStages become `structure:` entries, and the lock is not the same: those mods keep the player out, Chapters lets them in and protects what is inside, until you add `preventEnter: true`. The report says so.
 - **Ids without a namespace** get the name of the mod: `iron_age` becomes `stagelock:iron_age`. Change the rewards of your quests to the full ids.
 
 ## The same thing, by another name
@@ -67,7 +69,8 @@ What the import does with the differences:
 | A stage | An id with a namespace, `mypack:iron_age`. Without a namespace it means `minecraft:iron_age`, which is nearly always a mistake |
 | A list of known stages, such as `known_stages.json` in Game Stages Reborn | No list. A stage exists as soon as a script or a file defines it |
 | `/gamestage add <player> <stage>` (GameStages README) | `/chapters add <player> mypack:iron_age`. There are `remove`, `check` and `list` too |
-| An item, a tag, a whole mod | `'minecraft:iron_ingot'`, `'#minecraft:swords'`, `'@create'` |
+| An item, a tag, the items and fluids of a mod | `'minecraft:iron_ingot'`, `'#minecraft:swords'`, `'@create'` |
+| Everything of a mod, its blocks, mobs and screens too | `'mod:@create'`, from 1.10 |
 | A whole mod except one item | `'@create'` and `'!create:wrench'`, from 1.10 |
 | One potion or one enchanted book | An entry with `components` or `predicates`, from 1.10: [[Stages-datapack]] |
 | A stage that comes after another | `requires`, from 1.10: [[Stages-datapack]] |
@@ -77,6 +80,10 @@ What the import does with the differences:
 | A block: placing, breaking, clicking | `'block:minecraft:anvil'`, from 1.10 |
 | A menu: a machine or container screen | `'screen:minecraft:anvil'`, from 1.10 |
 | What is inside a structure | `'structure:minecraft:desert_pyramid'`, from 1.10. Players can walk in |
+| Keeping players out of a structure | `{ id: 'structure:minecraft:desert_pyramid', preventEnter: true }`, from 1.10. See [Limits](Limits#keeping-players-out) |
+| An enchantment | `'enchantment:minecraft:mending'`, from 1.10 |
+| A trigger that gives a stage | `grantedBy`, from 1.10: an advancement, a kill, a dimension or an item. See [[Stages-datapack]] |
+| A stage for the whole server | `global: true`, from 1.10. See [[Stages-datapack]] |
 | A fluid | `'fluid:minecraft:lava'`, and included in `'@create'` |
 | Hidden in the recipe viewer | On by default, in JEI, EMI and, from 1.10, REI. `hideInViewers: false` shows it |
 | Stages from FTB Quests | The Stage fields of FTB Quests, with the full id. See [[FTB-integration]] |
@@ -89,7 +96,7 @@ What the import does with the differences:
 - **Fluids are locked in the game too.** AStages and Decursio Stages only hide them in recipe viewers. In Chapters, a player cannot fill, place or move a locked fluid by hand either, unless you write `preventTransfer: false`.
 - **Several stages on one item mean "any one of them"**, unless you ask for all of them. Another Stages and Stagelock can do that too. Here, write `withStages` on the entry, from 1.10: `{ id: 'minecraft:beacon', withStages: ['mypack:nether'] }`. See [[Stages-datapack]].
 - **Machines follow the player who placed them.** Vanilla furnaces, the Crafter, the machines of Mekanism and Create and, from 1.10, most machines of other mods refuse a locked recipe for that player or their team. Some mods find their recipes in their own way and still craft: `/chapters problems` lists them, and there you lock the item as well. See [[Limits]].
-- **Mobs** are locked with `'entity:…'`, from 1.10: attacks, right clicks, and spawns next to a player without the stage, from spawners too. Those that come with new terrain or a structure stay.
+- **Mobs** are locked with `'entity:…'`, from 1.10: attacks, right clicks, and spawns next to a player without the stage, from spawners, patrols and raids too. Those that come with new terrain or a structure stay.
 - **Loot** keeps a locked item, which the player cannot take, unless you write `preventLoot: true`. A loot table can ask for a stage with the condition `chapters:has_stage`, from 1.10. See [[Stages-datapack]].
 - **Players read the name of the stage** when something is refused, and in the tooltip. Set it with `name`, or keep it secret with `hidden`: [[Stages-datapack]].
 
@@ -100,14 +107,11 @@ The last column says which of the mods above have something for it. How far each
 | Not in Chapters | Found in |
 | --- | --- |
 | Ores and blocks that look like another block | AStages, History Stages, ProgressiveStages, Decursio Stages, Another Stages, Stagelock |
-| Keeping players out of a structure | AStages, History Stages, ProgressiveStages, Decursio Stages |
-| Enchantments | AStages, History Stages, ProgressiveStages, Stagelock |
-| Stages for the whole server | AStages, History Stages, Another Stages, Stagelock |
 | Stages that end after a time | AStages, History Stages |
 
 Two more things:
 
-- **Chapters does not decide when a stage is earned.** A quest, an advancement function, a script or a command does.
+- **Chapters gives a stage by itself only for one of four things**, with `grantedBy`: an advancement, a kill, a dimension or an item. For research, playtime, costs or counts, use an advancement, a quest or a script.
 - **Pipes, and machines whose owner is not known, are not stopped.** See [[Limits]].
 
 If the pack depends on one of these, keep the mod that does it, for that part only. Do not lock the same item in two mods: the player would need a stage in each.

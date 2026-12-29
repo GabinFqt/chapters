@@ -23,21 +23,25 @@ ChaptersEvents.defineStage('mypack:iron_age', [
 ])
 ```
 
-Reload with `/reload`, `/chapters reload`, or `/kubejs reload server-scripts`. Each one runs the script again, so an edited stage changes and a deleted stage goes away. If a script fails to load, the stages it no longer defines stay locked until you fix it.
+Reload with `/reload`, `/chapters reload`, or `/kubejs reload server-scripts`. Each one runs the script again, so an edited stage changes and a deleted stage goes away.
+
+If a script fails, the stages that no script defines any more keep the last definition that worked in this world, on a reload and after a restart, until all scripts load again. The world remembers them in `<world>/data/chapters_known_stages.dat`. A script that never worked in this world has nothing to keep, so its locks are open. The log, the chat of the operators and `/chapters problems` name the error. To refuse to start instead, see [[Troubleshooting]].
 
 `defineStage` also works inside `ServerEvents.loaded`, but KubeJS fires that event **once, when the server starts**. No reload command runs it again, so edits and deletions there wait for a restart.
 
 Several `defineStage` calls in the same load are applied together.
 
+**Order.** Some rules look at the first stage, such as [`lootReplacement`](Restriction-flags#something-else-instead). The order is: the stage files, by the name of the file and then by namespace, then the stages of the scripts in the order in which they are defined, then those of other mods. A script that replaces a file takes the place of that file. KubeJS runs its scripts by their `priority`, then by name.
+
 ### `ChaptersEvents.defineStage(stageId, entries, restrictions)`
 
 | Argument | Meaning |
 | --- | --- |
-| `stageId` | `'mypack:iron_age'` |
+| `stageId` | `'mypack:iron_age'`. Without a namespace, `'iron_age'` becomes `'minecraft:iron_age'`, and `/chapters problems` says so |
 | `entries` | Strings, or objects `{ id: '…', hideInViewers: false }` |
-| `restrictions` | Optional defaults for the whole stage, such as `{ hideInViewers: false }`. Also `requires`, and `name` and `hidden`, for what players read: see [[Stages-datapack]] |
+| `restrictions` | Optional defaults for the whole stage, such as `{ hideInViewers: false }`. Also `requires`, `grantedBy` and `global`, and `name` and `hidden`, for what players read: see [[Stages-datapack]] |
 
-`restrictions` can be omitted. Missing flags stay at their default, which is `true` (fully locked) for all but `preventLoot`.
+`restrictions` can be omitted. Missing flags stay at their default, which is `true` (fully locked) for all but `preventLoot` and `preventEnter`. `lootReplacement: 'minecraft:coal'` goes there too, or on one entry.
 
 ### Prefixes
 
@@ -46,6 +50,7 @@ Several `defineStage` calls in the same load are applied together.
 | `'minecraft:diamond'` | One item |
 | `'#minecraft:swords'` | Item tag |
 | `'@create'` | Every item from that mod, plus its fluids and Mekanism chemicals |
+| `'mod:@create'` | Everything of that mod, of every kind below, dimensions, structures and the kinds that other mods add included |
 | `'fluid:minecraft:lava'` | One fluid |
 | `'fluid:#minecraft:water'` | Fluid tag |
 | `'fluid:@create'` | Fluids from that mod only |
@@ -64,11 +69,13 @@ Several `defineStage` calls in the same load are applied together.
 | `'block:#namespace:tag'`, `'block:@modid'` | Block tag, or every block of a mod |
 | `'screen:minecraft:anvil'` | One container screen, by the id of its menu type |
 | `'screen:@modid'` | Every container screen of a mod |
-| `'structure:minecraft:desert_pyramid'` | One structure: nothing inside is broken, placed, clicked or opened. Players can walk in. From 1.10 |
+| `'structure:minecraft:desert_pyramid'` | One structure: nothing inside is broken, placed, clicked or opened. Players can walk in, unless `preventEnter` is on. From 1.10 |
 | `'structure:#minecraft:village'`, `'structure:@modid'` | Structure tag, or every structure of a mod |
+| `'enchantment:minecraft:mending'` | One enchantment: not in the enchanting table, not added on an anvil, and what carries it is a locked item. From 1.10 |
+| `'enchantment:#minecraft:curse'`, `'enchantment:@modid'` | Enchantment tag, or every enchantment of a mod |
 | `'!create:wrench'`, `'fluid:!create:honey'` | Not this one. Takes it out of the `#` and `@` lines of the same kind in this stage |
 
-An item `'@mod'` line does **not** lock dimensions, entities, blocks, screens, or structures.
+An item `'@mod'` line does **not** lock dimensions, entities, blocks, screens, structures, or enchantments. `'mod:@mod'` does. To leave something out of it, write an exclusion of its kind, such as `'entity:!create:super_glue'`.
 
 Object form, when one entry needs different flags:
 
@@ -94,6 +101,20 @@ ChaptersEvents.defineStage('mypack:sky', [
 - `withStages`: this stage unlocks the entry only next to these.
 - `components` and `predicates`: only these stacks of the item are locked.
 
+### A stage that the game gives, and one for the whole server
+
+From 1.10. Also with the keys of a stage file:
+
+```js
+ChaptersEvents.defineStage('mypack:after_the_dragon', ['minecraft:elytra'], {
+  grantedBy: { kills: ['minecraft:ender_dragon'], advancements: ['mypack:secret'] },
+  global: true
+})
+```
+
+- `grantedBy`: any one of its `advancements`, `kills`, `dimensions` and `items` gives the stage.
+- `global`: once somebody has it, everybody has it.
+
 ### Remove a runtime stage
 
 ```js
@@ -113,6 +134,9 @@ This drops the KubeJS definition. It does not take the stage away from players w
 | `PlayerStages.of(player).add(stageId)` | Grant. `false` when nothing was added |
 | `PlayerStages.of(player).missingFor(stageId)` | The stages it still `requires`. Empty when it can be granted |
 | `PlayerStages.of(player).remove(stageId)` | Revoke |
+| `PlayerStages.addToServer(server, stageId)` | Give a `global` stage without a player. `false` when nothing was added |
+| `PlayerStages.removeFromServer(server, stageId)` | Take it away from everybody |
+| `PlayerStages.ofServer()` | The stages that the server has |
 
 ```js
 PlayerStages.of(player).add('mypack:iron_age')
@@ -133,7 +157,7 @@ With **FTB Teams** and `syncWithFtbTeams` left on (the default), these calls rea
 | `PlayerStages.of(player).isLocked(content)` | `true` while the player's stages do not unlock it |
 | `PlayerStages.of(player).unlockedBy(content)` | Stage ids of which **any one** unlocks it, or with `withStages`, those the player still lacks. Empty when it is not locked for the player |
 
-`content` is one id, written as in `defineStage`: `'minecraft:diamond'`, `'fluid:minecraft:lava'`, `'recipe:minecraft:diamond_pickaxe'`, `'dimension:minecraft:the_nether'`. `chemical:`, `entity:`, `block:`, `screen:`, `structure:` and the prefixes that other mods add work too. Tags and `@mod` are not accepted. An unknown item or fluid is a script error. A lock on some stacks of an item does not count here.
+`content` is one id, written as in `defineStage`: `'minecraft:diamond'`, `'fluid:minecraft:lava'`, `'recipe:minecraft:diamond_pickaxe'`, `'dimension:minecraft:the_nether'`. `chemical:`, `entity:`, `block:`, `screen:`, `structure:`, `enchantment:` and the prefixes that other mods add work too. Tags and `@mod` are not accepted. An unknown item or fluid is a script error. A lock on some stacks of an item does not count here.
 
 A restriction flag can still allow some uses of locked content. See [[Restriction-flags]].
 
@@ -157,7 +181,7 @@ Leave the id out to hear about every stage. Register them outside any event, in 
 | --- | --- |
 | `event.player` | The player who gained or lost the stage |
 | `event.stage` | The stage id |
-| `event.fromTeam` | `true` when the stage belongs to the player's FTB Teams party |
+| `event.fromTeam` | `true` when the stage belongs to the player's FTB Teams party. `false` for a stage of the server, which gives one event for each online player |
 
 They fire after the change, whatever caused it: `/chapters`, a script, an FTB Quests reward, a party join. In a party, **each online member** gets one event. Nothing fires at login for stages the player already had.
 

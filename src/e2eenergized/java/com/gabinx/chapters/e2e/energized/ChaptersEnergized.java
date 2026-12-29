@@ -25,6 +25,9 @@ public final class ChaptersEnergized {
         register(event, environment, "hooks", 40, MachineGameTests::everyHookFoundItsPlace);
         register(event, environment, "crusher", 600, MachineGameTests::crusher_followsTheStagesOfItsOwner);
         register(event, environment, "one_owner", 40, MachineGameTests::answerForOneOwner_staysWithTheirMachine);
+        register(event, environment, "next_recipe", 40, MachineGameTests::lockedFirstRecipe_leavesTheNextOne);
+        register(event, environment, "lookup_that_throws", 40, MachineGameTests::lookupThatThrows_leavesTheGateClosed);
+        register(event, environment, "lookup_of_another_thread", 100, MachineGameTests::lookupOfAnotherThread_doesNotTouchTheTick);
     }
 
     private static void register(

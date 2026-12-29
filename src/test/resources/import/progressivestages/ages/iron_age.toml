@@ -5,6 +5,7 @@ description = "Smelt iron to unlock iron tools and basic industrial blocks."
 icon = "minecraft:iron_pickaxe"
 unlock_message = "&6Iron Age unlocked."
 dependency = "stone_age"
+scope = "server"
 
 [display]
 frame = "task"
@@ -35,6 +36,7 @@ locked = ["id:minecraft:saddle"]
 
 [enchants]
 locked = ["id:minecraft:mending"]
+max_levels = ["minecraft:sharpness:3"]
 
 [crops]
 locked = []
@@ -42,3 +44,25 @@ locked = []
 [[triggers]]
 type = "advancement"
 advancement = "minecraft:story/smelt_iron"
+
+[[triggers]]
+mode = "any_of"
+
+  [[triggers.conditions]]
+  type = "kill"
+  entity = "tag:c:bosses"
+
+  [[triggers.conditions]]
+  type = "craft"
+  item = "minecraft:anvil"
+  count = 64
+
+[[triggers]]
+
+  [[triggers.conditions]]
+  type = "dimension"
+  dimension = "minecraft:the_nether"
+
+  [[triggers.conditions]]
+  type = "pickup"
+  item = "minecraft:blaze_rod"

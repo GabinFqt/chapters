@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -37,6 +38,7 @@ import java.util.function.Predicate;
  */
 @Mixin(CauldronInteractions.class)
 public abstract class CauldronInteractionsMixin {
+    @Guards("taking a locked fluid out of a cauldron with a bucket")
     @Inject(method = "fillBucket", at = @At("HEAD"), cancellable = true)
     private static void chapters$gateCauldronFill(
         BlockState state,
@@ -60,6 +62,7 @@ public abstract class CauldronInteractionsMixin {
         }
     }
 
+    @Guards("emptying a bucket of a locked fluid into a cauldron")
     @Inject(method = "emptyBucket", at = @At("HEAD"), cancellable = true)
     private static void chapters$gateCauldronEmpty(
         Level level,
@@ -85,6 +88,7 @@ public abstract class CauldronInteractionsMixin {
      * Bottles have no method of their own: the game registers one lambda for each. Gate them as they are registered,
      * because the name of a lambda changes with any edit of the class.
      */
+    @Guards("moving locked water between a bottle and a cauldron")
     @WrapOperation(
         method = "bootStrap",
         at = @At(

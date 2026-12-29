@@ -23,8 +23,11 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Whether a place is inside a locked structure. Asked for a click, a broken or placed block, never on a tick: where
- * players walk is not looked at. Without a lock on a structure an answer costs two field reads.
+ * Whether a place is inside a locked structure. Asked for a click, a broken or placed block, and once a second for where a
+ * player stands when a pack uses {@code preventEnter}. Without a lock on a structure an answer costs two field reads.
+ * <p>
+ * It never waits for the disk where a player stands: the game keeps every chunk that a structure of a loaded chunk can
+ * start in, at least up to its structures.
  */
 public final class StructureLocks {
     /** A vein miner asks for many blocks of one chunk in a row, and a structure can start in a chunk that is not loaded. */
@@ -58,7 +61,14 @@ public final class StructureLocks {
                 || LockResolver.isFree(serverPlayer)) {
             return null;
         }
-        ServerLevel level = serverPlayer.level();
+        return lockedAt(serverPlayer, serverPlayer.level(), pos, restriction);
+    }
+
+    /** In any world, for a player whom locks apply to. */
+    @Nullable
+    public static Identifier lockedAt(
+            ServerPlayer serverPlayer, ServerLevel level, BlockPos pos, Restriction restriction) {
+        StageBook book = StageManager.get().book();
         for (Found found : listedIn(level, ChunkPos.containing(pos), book)) {
             // The stages first: a village has a hundred pieces to go through.
             if (LockResolver.isBlocked(serverPlayer, ContentKind.STRUCTURE, found.id, restriction)

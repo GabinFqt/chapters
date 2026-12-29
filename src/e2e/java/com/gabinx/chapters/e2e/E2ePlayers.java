@@ -1,19 +1,25 @@
 package com.gabinx.chapters.e2e;
 
 import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.network.ClientboundIndexChangePayload;
 import com.gabinx.chapters.network.ClientboundIndexOfferPayload;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
 import com.gabinx.chapters.network.StageSync;
 import com.mojang.authlib.GameProfile;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.ConnectionProtocol;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -106,6 +112,25 @@ public final class E2ePlayers {
                 }
             }
             return false;
+        }
+    }
+
+    /** Whether the payload has locks in it: all of them, or those that a reload changed. */
+    public static boolean bringsLocks(CustomPacketPayload payload) {
+        return payload instanceof ClientboundStageIndicesPayload || payload instanceof ClientboundIndexChangePayload;
+    }
+
+    /** What the payload weighs on the network, before the game compresses it. */
+    @SuppressWarnings("unchecked")
+    public static int bytesOf(CustomPacketPayload payload) {
+        var codec = (StreamCodec<FriendlyByteBuf, CustomPacketPayload>) NetworkRegistry.getCodec(
+                payload.type().id(), ConnectionProtocol.PLAY, PacketFlow.CLIENTBOUND);
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        try {
+            codec.encode(buf, payload);
+            return buf.readableBytes();
+        } finally {
+            buf.release();
         }
     }
 

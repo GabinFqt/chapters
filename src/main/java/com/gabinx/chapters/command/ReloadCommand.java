@@ -43,7 +43,8 @@ final class ReloadCommand {
                     skipped.file()));
         }
         int count = stages.stageIds().size();
-        int problems = stages.problemCount() + stages.skippedFiles().size();
+        int problems = stages.problemCount() + stages.skippedFiles().size() + stages.scriptErrors().size()
+                + stages.unreadableStages().size();
         source.sendSuccess(
                 () -> problems == 0
                         ? Component.translatable("commands.chapters.reload.success", count)

@@ -571,14 +571,14 @@ dependencies {
     runtimeOnly("mezz.jei:jei-$minecraftVersion-neoforge:${runVersion("jei_version")}")
 
     // The api jar is enough: ChaptersReiView needs nothing else. The whole mod is on the classpath of the REI client runs.
-    compileOnly("me.shedaniel:RoughlyEnoughItems-api-neoforge:${property("rei_version")}") { isTransitive = false }
+    compileOnly("me.shedaniel:RoughlyEnoughItems-api-neoforge:${property("roughlyenoughitems_version")}") { isTransitive = false }
     val architectury = "dev.architectury:architectury-neoforge:${property("architectury_version")}"
     compileOnly(architectury) { isTransitive = false }
     listOf("e2ereiRuntimeOnly", "e2ereijeiRuntimeOnly").forEach { config ->
         // These classpaths do not take `implementation`: without this line they get the broken build.8 of KubeJS.
         config("dev.latvian.mods:better-advanced-tooltips:$batVersion")
         config(architectury)
-        config("me.shedaniel:RoughlyEnoughItems-neoforge:${runVersion("rei_version")}")
+        config("me.shedaniel:RoughlyEnoughItems-neoforge:${runVersion("roughlyenoughitems_version")}")
         config("me.shedaniel.cloth:cloth-config-neoforge:${property("cloth_config_version")}")
     }
 
@@ -589,11 +589,13 @@ dependencies {
     compileOnly("maven.modrinth:jade:${property("jade_version")}")
     runtimeOnly("maven.modrinth:jade:${runVersion("jade_version")}")
 
-    compileOnly("dev.ftb.mods:ftb-library-neoforge:${property("ftb_library_version")}")
-    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${property("ftb_teams_version")}")
-    runtimeOnly("dev.ftb.mods:ftb-library-neoforge:${runVersion("ftb_library_version")}")
-    runtimeOnly("dev.ftb.mods:ftb-teams-neoforge:${runVersion("ftb_teams_version")}")
-    runtimeOnly("dev.ftb.mods:ftb-quests-neoforge:${runVersion("ftb_quests_version")}")
+    compileOnly("dev.ftb.mods:ftb-library-neoforge:${property("ftblibrary_version")}")
+    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${property("ftbteams_version")}")
+    runtimeOnly("dev.ftb.mods:ftb-library-neoforge:${runVersion("ftblibrary_version")}")
+    runtimeOnly("dev.ftb.mods:ftb-teams-neoforge:${runVersion("ftbteams_version")}")
+    runtimeOnly("dev.ftb.mods:ftb-quests-neoforge:${runVersion("ftbquests_version")}")
+    // For the test that claims a real Stage Reward. The mod itself only knows the stages of FTB Library.
+    "e2eCompileOnly"("dev.ftb.mods:ftb-quests-neoforge:${property("ftbquests_version")}") { isTransitive = false }
 }
 
 tasks.withType<ProcessResources>().configureEach {

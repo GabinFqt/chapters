@@ -1,0 +1,5 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": ["minecraft:disc_fragment_5"],
+  "result": { "id": "minecraft:flint" }
+}

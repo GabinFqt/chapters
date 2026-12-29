@@ -21,6 +21,8 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
  * Structures of {@code e2e_structures}, in the half of the plot that starts at {@link #FROM}. One after the other: what
@@ -68,6 +70,40 @@ public class StructureGameTests {
             helper.assertTrue(lootFrom(helper, player, INSIDE) > 0, "the stage should fill the next chest");
             helper.succeed();
         });
+    }
+
+    /** Batch of its own like the others: what stands in this chunk is remembered for a second. */
+    public static void lockedStructure_canKeepPlayersOut(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        ServerPlayer builder = E2ePlayers.join(helper, true).player();
+        Vec3 within = helper.absoluteVec(Vec3.atBottomCenterOf(INSIDE));
+        Vec3 before = helper.absoluteVec(Vec3.atBottomCenterOf(OUTSIDE));
+        inside(helper, "minecraft:pillager_outpost", () -> {
+            // A test that stood here before can have left a block, and nobody is put back into one.
+            helper.setBlock(OUTSIDE, Blocks.AIR);
+            helper.assertTrue(walk(player, before).equals(before), "outside is free");
+            Vec3 after = walk(player, within);
+            helper.assertTrue(after.equals(before), "a player inside goes back to where they stood, " + before + ", was " + after);
+            helper.assertTrue(walk(builder, within).equals(within), "nothing stops a player in creative");
+            ServerPlayer late = E2ePlayers.join(helper, false).player();
+            helper.assertFalse(walk(late, within).equals(within), "who was never seen outside goes to the spawn");
+            E2eSupport.grant(player, E2eStages.OUTPOST);
+            helper.assertTrue(walk(player, within).equals(within), "the stage lets them in");
+            E2eSupport.revoke(player, E2eStages.OUTPOST);
+            helper.assertFalse(walk(player, within).equals(within), "and only as long as they have it");
+            helper.succeed();
+        });
+    }
+
+
+    /** Stands there on the tick of the check. */
+    private static Vec3 walk(ServerPlayer player, Vec3 to) {
+        player.teleportTo(to.x, to.y, to.z);
+        player.setOnGround(true);
+        player.tickCount = 10;
+        NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        return player.position();
     }
 
     private static void inside(GameTestHelper helper, String structure, Runnable test) {

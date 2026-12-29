@@ -4,6 +4,7 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.EntryOptions;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageFile;
+import com.gabinx.chapters.logic.StageGrants.Trigger;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
@@ -30,6 +31,10 @@ public final class StageImport {
     /** For the report of the mods whose lock on a structure is a wall around it. */
     static final String STRUCTURES_ARE_OPEN = "a locked structure kept players out. Here they can walk in, but not break, place,"
             + " click or open anything inside";
+
+    /** For the report of every mod that has something like {@code grantedBy}. */
+    static final String EARNED = "What gives a stage became 'grantedBy' where it is one advancement, kill, dimension or item."
+            + " Other ways, several at once and higher counts are listed above: write an advancement for them.";
 
     private final Map<Identifier, StageFile> stages = new LinkedHashMap<>();
     private final List<Rule> rules = new ArrayList<>();
@@ -85,6 +90,15 @@ public final class StageImport {
 
     StageFile stage(Identifier id) {
         return stages.computeIfAbsent(id, key -> new StageFile());
+    }
+
+    /** What gives a stage. An entry that cannot be written is noted. */
+    void grant(String where, StageFile file, Trigger trigger, String text) {
+        if (trigger.entry(text) == null) {
+            note(where, "'" + text + "' cannot give the stage in Chapters");
+        } else {
+            file.grant(trigger, text, true);
+        }
     }
 
     /** @param excluded entries without their {@code !}, by kind */

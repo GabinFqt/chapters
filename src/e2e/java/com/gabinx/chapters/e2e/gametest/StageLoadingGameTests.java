@@ -5,11 +5,14 @@ import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.event.LoadingProblems;
 import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.network.ClientboundIndexChangePayload;
 import com.gabinx.chapters.network.ClientboundIndexOfferPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.EncodedLockIndex;
 import com.gabinx.chapters.network.ServerboundIndexRequestPayload;
+import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
+import com.google.gson.JsonParser;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,12 +36,14 @@ import org.apache.commons.io.FileUtils;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -67,19 +72,69 @@ public class StageLoadingGameTests {
         helper.succeed();
     }
 
+    /** A reload with one more stage sends that stage alone. A client that has another list asks, and gets all of it once. */
+    public static void changedLocks_areSentWithoutTheOthers(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        E2ePlayers.Joined joined = E2ePlayers.join(helper);
+        List<CustomPacketPayload> replies = new ArrayList<>();
+        IPayloadContext client = context(joined, replies);
+        EncodedLockIndex first = only(helper, joined.drainPayloads(), ClientboundStageIndicesPayload.class).encoded();
+        try {
+            lockBarrier("[\"minecraft:barrier\"]");
+            ClientboundIndexChangePayload added =
+                    only(helper, joined.drainWithoutAnswering(), ClientboundIndexChangePayload.class);
+            helper.assertTrue(E2ePlayers.bytesOf(added) < 200, "one lock should be small, took " + E2ePlayers.bytesOf(added));
+            EncodedLockIndex second = added.change().appliedTo(first);
+            helper.assertTrue(second != null && second.index().equals(StageManager.get().book().index().forClients()),
+                    "the client should have the locks of the server");
+
+            // This client says that it has nothing. It asks twice, and the index is sent once.
+            ClientboundIndexChangePayload.handle(added, client);
+            ServerboundIndexRequestPayload request = only(helper, replies, ServerboundIndexRequestPayload.class);
+            ServerboundIndexRequestPayload.handle(request, client);
+            ServerboundIndexRequestPayload.handle(request, client);
+            ClientboundStageIndicesPayload whole =
+                    only(helper, joined.drainWithoutAnswering(), ClientboundStageIndicesPayload.class);
+            helper.assertTrue(whole.encoded().hash().equals(added.change().result()), "the whole index should be the one of the change");
+
+            // From here on the handlers keep what they got, and the next change is made from it.
+            ClientboundStageIndicesPayload.handle(whole, client);
+            replies.clear();
+            lockBarrier("[]");
+            ClientboundIndexChangePayload removed =
+                    only(helper, joined.drainWithoutAnswering(), ClientboundIndexChangePayload.class);
+            ClientboundIndexChangePayload.handle(removed, client);
+            helper.assertTrue(replies.isEmpty(), "a client in step should not ask");
+            helper.assertTrue(removed.change().result().equals(first.hash()), "the locks should be those of the login again");
+        } finally {
+            lockBarrier("[]");
+        }
+        helper.succeed();
+    }
+
+    private static void lockBarrier(String items) {
+        StageManager.get().updateFiles(Map.of(id("e2e_changed"),
+                JsonParser.parseString("{\"items\": " + items + "}").getAsJsonObject()));
+    }
+
     private static <T> T only(GameTestHelper helper, List<CustomPacketPayload> payloads, Class<T> type) {
         List<T> found = payloads.stream().filter(type::isInstance).map(type::cast).toList();
         helper.assertTrue(found.size() == 1, "expected one " + type.getSimpleName() + ", found " + found.size());
         return found.get(0);
     }
 
-    /** What the two handlers use: the player, and a reply that lands in {@code replies}. */
+    /** What the handlers use: the player, their connection, and a reply that lands in {@code replies}. */
     private static IPayloadContext context(E2ePlayers.Joined joined, List<CustomPacketPayload> replies) {
         return (IPayloadContext) Proxy.newProxyInstance(
                 IPayloadContext.class.getClassLoader(), new Class<?>[] {IPayloadContext.class}, (proxy, method, args) -> {
                     switch (method.getName()) {
                         case "player":
                             return joined.player();
+                        case "connection":
+                            return joined.player().connection.getConnection();
+                        case "enqueueWork":
+                            // For the screen of a client, which a server does not have.
+                            return null;
                         case "reply":
                             replies.add((CustomPacketPayload) args[0]);
                             return null;
@@ -99,7 +154,7 @@ public class StageLoadingGameTests {
             try {
                 helper.assertTrue(error == null, "reload failed: " + error);
                 long sent = joined.drainPayloads().stream()
-                        .filter(ClientboundStageIndicesPayload.class::isInstance)
+                        .filter(E2ePlayers::bringsLocks)
                         .count();
                 helper.assertTrue(sent == 0, "a reload that changes no lock should send no index, sent " + sent);
                 helper.succeed();
@@ -113,7 +168,7 @@ public class StageLoadingGameTests {
     public static void brokenFile_keepsItsStageOnReload(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         E2ePlayers.Joined joined = E2ePlayers.join(helper);
-        joined.drainPayloads();
+        EncodedLockIndex login = only(helper, joined.drainPayloads(), ClientboundStageIndicesPayload.class).encoded();
         MinecraftServer server = helper.getLevel().getServer();
         Path pack = server.getWorldPath(LevelResource.DATAPACK_DIR).resolve("chapters_e2e_broken");
         Path stages = pack.resolve("data/chapters/chapters/stages");
@@ -128,10 +183,11 @@ public class StageLoadingGameTests {
             helper.assertTrue(
                     stagesOfBarrier().containsAll(Set.of(id("e2e_bad_syntax"), id("e2e_bad_shape"), id("e2e_deleted"))),
                     "the three stages should load");
+            EncodedLockIndex changed =
+                    only(helper, joined.drainPayloads(), ClientboundIndexChangePayload.class).change().appliedTo(login);
             helper.assertTrue(
-                    only(helper, joined.drainPayloads(), ClientboundStageIndicesPayload.class).index().equals(
-                            StageManager.get().book().index().forClients()),
-                    "a reload that changes the locks should send the new index");
+                    changed != null && changed.index().equals(StageManager.get().book().index().forClients()),
+                    "a reload that changes the locks should bring the client up to date");
 
             Files.writeString(stages.resolve("e2e_bad_syntax.json"), "{\"items\": [");
             Files.writeString(stages.resolve("e2e_bad_shape.json"), "{\"items\": \"minecraft:barrier\"}");
@@ -149,6 +205,45 @@ public class StageLoadingGameTests {
             reload(server, false);
         }
         helper.assertTrue(stagesOfBarrier().isEmpty(), "the stages should go with the datapack");
+        helper.succeed();
+    }
+
+    /**
+     * Own batch, for the same reason. A server that starts has empty stages, and only the world knows what a broken file
+     * locked before. The start itself is in {@code scripts/dedicated-e2e.sh}.
+     */
+    public static void brokenFile_keepsItsStageInANewServer(GameTestHelper helper) throws Exception {
+        E2eSupport.prepare(helper);
+        MinecraftServer server = helper.getLevel().getServer();
+        E2ePlayers.Joined operator = E2ePlayers.join(helper);
+        server.getPlayerList().getOps().add(new ServerOpListEntry(
+                operator.player().nameAndId(), LevelBasedPermissionSet.GAMEMASTER, false));
+        Path pack = server.getWorldPath(LevelResource.DATAPACK_DIR).resolve("chapters_e2e_broken");
+        Path stages = pack.resolve("data/chapters/chapters/stages");
+        Field current = ServerState.class.getDeclaredField("current");
+        current.setAccessible(true);
+        Object state = current.get(null);
+        try {
+            Files.createDirectories(stages);
+            Files.writeString(pack.resolve("pack.mcmeta"),
+                    "{\"pack\": {\"description\": \"Chapters e2e\", \"pack_format\": 48}}");
+            Files.writeString(stages.resolve("e2e_known.json"), "{\"items\": [\"minecraft:barrier\"]}");
+            reload(server, true);
+            Files.writeString(stages.resolve("e2e_known.json"), "{\"items\": [");
+            ServerState.drop();
+            reload(server, true);
+            helper.assertTrue(stagesOfBarrier().equals(Set.of(id("e2e_known"))), "found " + stagesOfBarrier());
+
+            readChat(operator);
+            LoadingProblems.onLogin(new PlayerEvent.PlayerLoggedInEvent(operator.player()));
+            List<String> told = readChat(operator);
+            helper.assertTrue(told.equals(List.of("chapters.problems.file_kept")), "the operator should be told, read " + told);
+        } finally {
+            current.set(null, state);
+            server.getPlayerList().deop(operator.player().nameAndId());
+            FileUtils.deleteDirectory(pack.toFile());
+            reload(server, false);
+        }
         helper.succeed();
     }
 
@@ -181,7 +276,8 @@ public class StageLoadingGameTests {
             for (E2ePlayers.Joined joined : List.of(operator, visitor, operator)) {
                 LoadingProblems.onLogin(new PlayerEvent.PlayerLoggedInEvent(joined.player()));
             }
-            helper.assertTrue(readChat(operator).equals(List.of("chapters.problems.file")), "an operator should be told once");
+            helper.assertTrue(readChat(operator).equals(List.of("chapters.problems.file", "chapters.problems.file")),
+                    "an operator should be told at every login");
             helper.assertTrue(readChat(visitor).isEmpty(), "other players should not be told");
             try {
                 LoadingProblems.requireNone();

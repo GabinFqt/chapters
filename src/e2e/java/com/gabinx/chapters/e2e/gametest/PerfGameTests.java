@@ -9,12 +9,15 @@ import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.event.EntityHandler;
 import com.gabinx.chapters.event.InventoryAuditor;
 import com.gabinx.chapters.event.PickupHandler;
+import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.loot.LockedLootModifier;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.stage.GenericGate;
+import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.MachineOwners;
+import com.gabinx.chapters.stage.OwnerRevision;
 import com.gabinx.chapters.stage.StageManager;
 import com.gabinx.chapters.stage.StructureLocks;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
@@ -29,6 +32,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -44,6 +48,9 @@ import net.minecraft.world.item.crafting.CookingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.RecipeMap;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.world.level.block.Block;
@@ -55,10 +62,15 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
+import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -115,6 +127,7 @@ public class PerfGameTests {
         // Rebuild of every lock index from the loaded definitions (part of /reload and of every KubeJS flush).
         var definitions = new java.util.LinkedHashMap<>(StageManager.get().book().allDefinitions());
         report.add("rebuild_ms", median(7, () -> StageManager.get().book().replaceDatapack(definitions)));
+        measureRecipeWalk(solo.player().level().getServer(), report);
 
         // What a client does at a login for each recipe whose outputs it must not work out again.
         var recipes = helper.getLevel().recipeAccess().getRecipes();
@@ -205,6 +218,8 @@ public class PerfGameTests {
             }
         }
 
+        PerfNewStages.measure(helper, solo.player(), report);
+
         var server = solo.player().level().getServer();
         long reloadStart = System.nanoTime();
         // Read on a tick of the test: a failure thrown inside the reload's callback would be lost until the timeout.
@@ -229,6 +244,51 @@ public class PerfGameTests {
                 helper.fail(failure);
             }
         });
+    }
+
+    /**
+     * After a rebuild, once: which locked recipes the machines of other mods may still make. The recipes of the pack are
+     * of the game's own types, which are skipped, so this takes as many of a type that nobody knows. No limit: what one
+     * recipe costs is up to the mod that has it.
+     */
+    private static void measureRecipeWalk(MinecraftServer server, PerfRows report) {
+        RecipeManager manager = server.getRecipeManager();
+        RecipeMap ofThePack = manager.recipeMap();
+        RecipeType<SmeltingRecipe> unknown = RecipeType.simple(Identifier.fromNamespaceAndPath("chapters_e2e", "perf_type"));
+        List<RecipeHolder<?>> ofAnotherMod = new ArrayList<>();
+        for (int i = 0; i < 5_000; i++) {
+            Item result = BuiltInRegistries.ITEM.getValue(
+                    Identifier.fromNamespaceAndPath("chapters_e2e", "perf_" + i % 2_000));
+            ofAnotherMod.add(new RecipeHolder<>(
+                    ResourceKey.create(Registries.RECIPE, Identifier.fromNamespaceAndPath("chapters_e2e", "perf_walk_" + i)),
+                    new SmeltingRecipe(new Recipe.CommonInfo(true),
+                            new AbstractCookingRecipe.CookingBookInfo(CookingBookCategory.MISC, ""),
+                            Ingredient.of(Items.DIRT), new ItemStackTemplate(result), 0, 200) {
+                        @Override
+                        public RecipeType<SmeltingRecipe> getType() {
+                            return unknown;
+                        }
+                    }));
+        }
+        ServerStartedEvent started = new ServerStartedEvent(server);
+        try {
+            setRecipes(manager, RecipeMap.create(ofAnotherMod));
+            report.add("recipe_walk_ms", median(9, () -> UnenforcedRecipes.onServerStarted(started)));
+        } finally {
+            setRecipes(manager, ofThePack);
+            UnenforcedRecipes.onServerStarted(started);
+        }
+    }
+
+    /** Only a reload of the datapacks sets them. */
+    private static void setRecipes(RecipeManager manager, RecipeMap recipes) {
+        try {
+            Field field = RecipeManager.class.getDeclaredField("recipes");
+            field.setAccessible(true);
+            field.set(manager, recipes);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not replace the recipes", e);
+        }
     }
 
     /** Hits and spawn attempts on a locked entity, and a chest of 27 locked stacks. */
@@ -259,8 +319,60 @@ public class PerfGameTests {
             }
         })) * 1_000.0 / rolls);
         cow.discard();
+        measureFakePlayers(helper, player, report);
         measureMachines(helper, player, report);
         measureStructures(helper, player, report);
+    }
+
+    /**
+     * One action of a machine that acts as a player, as a Deployer does on every tick: it uses the item it holds on a
+     * block, and an item on the ground touches it. Its owner has the stage of the item, so nothing is refused.
+     */
+    private static void measureFakePlayers(GameTestHelper helper, ServerPlayer owner, PerfRows report) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = new BlockPos(3, 2, 3);
+        helper.setBlock(at, Blocks.CRAFTER);
+        MachineOwners.setOwner(level.getBlockEntity(helper.absolutePos(at)), owner);
+        ServerPlayer withOwnersId = FakePlayerFactory.get(level, owner.getGameProfile());
+        ServerPlayer insideMachine = FakePlayerFactory.getMinecraft(level);
+        insideMachine.setPos(helper.absolutePos(at).getCenter());
+        ChaptersAPI.addStage(owner, BULK);
+        report.add("fake_player_act_ns", actEveryTick(helper, withOwnersId));
+        report.add("fake_player_in_machine_act_ns", actEveryTick(helper, insideMachine));
+        ChaptersAPI.removeStage(owner, BULK);
+        helper.assertTrue(LockResolver.isUseLocked(withOwnersId, new ItemStack(BuiltInRegistries.ITEM.getValue(PROBE)))
+                && LockResolver.isUseLocked(insideMachine, new ItemStack(BuiltInRegistries.ITEM.getValue(PROBE))),
+                "both machines should follow their owner");
+        // The same action by the owner, to compare.
+        ChaptersAPI.addStage(owner, BULK);
+        report.add("real_player_act_ns", actEveryTick(helper, owner));
+        ChaptersAPI.removeStage(owner, BULK);
+        helper.setBlock(at, Blocks.AIR);
+    }
+
+    private static double actEveryTick(GameTestHelper helper, ServerPlayer player) {
+        ItemStack held = new ItemStack(BuiltInRegistries.ITEM.getValue(PROBE));
+        ItemEntity touched = new ItemEntity(helper.getLevel(), 0, 0, 0, held);
+        int ticks = 10_000;
+        Runnable acts = () -> repeat(ticks, () -> {
+            // All of this runs within one tick of the server: nothing that is remembered for a tick may help the next one.
+            OwnerRevision.next();
+            ItemEntityPickupEvent.Pre pickup = new ItemEntityPickupEvent.Pre(player, touched);
+            PickupHandler.onPickup(pickup);
+            if (LockResolver.isUseLocked(player, held)
+                    || LockResolver.isBlockLocked(player, Blocks.STONE, Restriction.INTERACT)
+                    || LockResolver.isBlockLocked(player, Blocks.STONE, Restriction.PLACE)
+                    || pickup.canPickup().isFalse()) {
+                throw new IllegalStateException("the owner has the stage");
+            }
+        });
+        // The best of some medians, after as many to warm up: another program can only make a run slower.
+        double best = Double.MAX_VALUE;
+        for (int attempt = 0; attempt < 10; attempt++) {
+            double millis = median(9, acts);
+            best = attempt < 5 ? best : Math.min(best, millis);
+        }
+        return best * 1_000_000.0 / ticks;
     }
 
     /** What a block entity pays for its tick, and a machine of another mod for a recipe that it found. */
@@ -286,18 +398,23 @@ public class PerfGameTests {
         report.add("machine_tick_ns", median(5, () -> repeat(ticks, () -> GenericGate.beforeTick(machine)))
                 * 1_000_000.0 / ticks);
 
-        SingleRecipeInput dirt = new SingleRecipeInput(new ItemStack(Items.DIRT));
         Optional<RecipeHolder<SmeltingRecipe>> free = recipeFor(Items.STONE);
         Optional<RecipeHolder<SmeltingRecipe>> locked = recipeFor(BuiltInRegistries.ITEM.getValue(PROBE));
-        helper.assertTrue(GenericGate.filter(free, dirt, level).isPresent(), "a free recipe should pass");
-        helper.assertTrue(GenericGate.filter(locked, dirt, level).isEmpty(), "a locked recipe should not");
+        helper.assertTrue(GenericGate.filter(free, inputOf(free), level).isPresent(), "a free recipe should pass");
+        helper.assertTrue(GenericGate.filter(locked, inputOf(locked), level).isEmpty(), "a locked recipe should not");
         int lookups = 200_000;
+        SingleRecipeInput freeInput = inputOf(free);
+        SingleRecipeInput lockedInput = inputOf(locked);
         report.add("machine_lookup_free_ns", median(5, () -> repeat(lookups,
-                () -> sink = GenericGate.filter(free, dirt, level))) * 1_000_000.0 / lookups);
+                () -> sink = GenericGate.filter(free, freeInput, level))) * 1_000_000.0 / lookups);
         report.add("machine_lookup_locked_ns", median(5, () -> repeat(lookups,
-                () -> sink = GenericGate.filter(locked, dirt, level))) * 1_000_000.0 / lookups);
+                () -> sink = GenericGate.filter(locked, lockedInput, level))) * 1_000_000.0 / lookups);
         GenericGate.endOfTick();
         helper.setBlock(at, Blocks.AIR);
+    }
+
+    private static SingleRecipeInput inputOf(Optional<RecipeHolder<SmeltingRecipe>> recipe) {
+        return new SingleRecipeInput(new ItemStack(recipe.orElseThrow().value().input().items().findFirst().orElseThrow()));
     }
 
     private static Optional<RecipeHolder<SmeltingRecipe>> recipeFor(Item result) {
@@ -356,15 +473,23 @@ public class PerfGameTests {
             Map.entry("party_add_ms", 0.22),
             Map.entry("party_remove_ms", 0.18),
             Map.entry("party_change_ms", 1.2),
+            Map.entry("fake_player_act_ns", 1_500.0),
+            Map.entry("fake_player_in_machine_act_ns", 1_550.0),
             Map.entry("machine_tick_off_ns", 10.0),
             Map.entry("machine_tick_ns", 13.0),
             Map.entry("machine_lookup_free_ns", 210.0),
             Map.entry("machine_lookup_locked_ns", 1_000.0),
             Map.entry("structure_check_ns", 180.0),
             Map.entry("structure_check_outside_ns", 180.0),
-            // These do not depend on the machine: a stage change never sends the lock list.
+            Map.entry("earn_other_item_ns", 300.0),
+            Map.entry("earn_same_item_ns", 300.0),
+            Map.entry("server_stage_per_player_ms", 0.11),
+            Map.entry("enchanted_item_check_ns", 480.0),
+            Map.entry("plain_item_check_ns", 100.0),
+            Map.entry("enchanting_draw_us", 8.3),
+            // These do not depend on the machine: a stage change sends the id of the stage, never the lock list.
             Map.entry("party_change_index_payloads", 0.0),
-            Map.entry("party_change_kib", 1.0),
+            Map.entry("party_change_kib", 0.1),
             Map.entry("migrate40_index_payloads", 0.0));
 
     /** A stage that locks 1 500 items. The median of some times each way. */
@@ -397,17 +522,10 @@ public class PerfGameTests {
                     continue;
                 }
                 totals[0]++;
-                RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
-                if (payload instanceof ClientboundStageIndicesPayload indices) {
+                if (E2ePlayers.bringsLocks(payload)) {
                     totals[1]++;
-                    ClientboundStageIndicesPayload.STREAM_CODEC.encode(buf, indices);
-                } else if (payload instanceof com.gabinx.chapters.network.ClientboundStagesPayload stages) {
-                    com.gabinx.chapters.network.ClientboundStagesPayload.STREAM_CODEC.encode(buf, stages);
-                } else if (payload instanceof com.gabinx.chapters.network.ClientboundStageDeltaPayload delta) {
-                    com.gabinx.chapters.network.ClientboundStageDeltaPayload.STREAM_CODEC.encode(buf, delta);
                 }
-                totals[2] += buf.readableBytes();
-                buf.release();
+                totals[2] += E2ePlayers.bytesOf(payload);
             }
         }
         return totals;

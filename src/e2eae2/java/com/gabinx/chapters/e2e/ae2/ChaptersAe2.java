@@ -24,7 +24,8 @@ public final class ChaptersAe2 {
                 event.registerEnvironment(id("all"), new TestEnvironmentDefinition.AllOf(List.of()));
         register(event, environment, "hooks", 40, Ae2GameTests::everyHookFoundItsPlace);
         register(event, environment, "terminal", 200, Ae2GameTests::terminal_refusesALockedRecipeAndKeepsTheIngredients);
-        register(event, environment, "inscriber_report", 40, Ae2GameTests::lockedInscriberRecipes_areReported);
+        register(event, environment, "inscriber", 400, Ae2GameTests::inscriber_followsTheStagesOfItsOwner);
+        register(event, environment, "transform_report", 40, Ae2GameTests::lockedTransformRecipes_areReported);
     }
 
     private static void register(

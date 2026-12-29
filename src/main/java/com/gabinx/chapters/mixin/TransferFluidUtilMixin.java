@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
@@ -37,6 +38,7 @@ import java.util.function.Predicate;
 @Mixin(value = FluidUtil.class, remap = false)
 public abstract class TransferFluidUtilMixin {
     /** Between a tank and the held container. A tank with several fluids still gives those that are not locked. */
+    @Guards("moving a locked fluid between a container and a tank that uses the newer fluid helper")
     @WrapOperation(
         method = "moveWithSound",
         at = @At(
@@ -63,6 +65,7 @@ public abstract class TransferFluidUtilMixin {
         return original.call(from, to, allowed, amount, transaction);
     }
 
+    @Guards("taking a locked fluid from the world with a container of another mod")
     @Inject(
         method = "tryPickupFluid(Lnet/neoforged/neoforge/transfer/ResourceHandler;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/BucketPickup;Lnet/neoforged/neoforge/transfer/transaction/TransactionContext;)Lnet/neoforged/neoforge/fluids/FluidStack;",
         at = @At("HEAD"),
@@ -77,6 +80,7 @@ public abstract class TransferFluidUtilMixin {
         }
     }
 
+    @Guards("placing a locked fluid with a container of another mod")
     @Inject(
         method = "tryPlaceFluid(Lnet/neoforged/neoforge/transfer/fluid/FluidResource;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;ZLnet/neoforged/neoforge/transfer/transaction/TransactionContext;)Z",
         at = @At("HEAD"),

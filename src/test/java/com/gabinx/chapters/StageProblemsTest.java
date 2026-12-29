@@ -1,5 +1,6 @@
 package com.gabinx.chapters;
 
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageContentCheck;
 import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageJsonCheck;
@@ -86,6 +87,22 @@ class StageProblemsTest {
                 "  test:stage: unknown item 'minecraft:dimaond'; unknown recipe 'test:none'; "
                         + "unknown dimension 'test:nowhere'; item tag '#test:none' is empty or unknown; "
                         + "'@absent' matches no item or fluid; and 1 more"
+        ), problems.lines());
+    }
+
+    /** Of a mod whose items the game has: only what the entry asked for is missing. */
+    @Test
+    void aWholeModOnlyNamesTheKindsThatItAskedFor() {
+        JsonObject json = JsonParser.parseString("""
+                {'items': ['minecraft:diamond'], 'fluid_namespaces': ['mekanism']}""").getAsJsonObject();
+        StageProblems problems = new StageProblems();
+        StageContentCheck.check(
+                List.of(StageDefinition.fromJson(STAGE, json)),
+                new FixedContentCatalog().add(ContentKind.ITEM, id("minecraft:diamond")).add(ContentKind.ITEM, id("mekanism:ingot")),
+                problems);
+        assertEquals(List.of(
+                "Stage definitions: 1 problem in 1 stage",
+                "  test:stage: '@mekanism' matches no fluid"
         ), problems.lines());
     }
 

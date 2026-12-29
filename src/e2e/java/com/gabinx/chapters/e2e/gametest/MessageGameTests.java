@@ -2,6 +2,8 @@ package com.gabinx.chapters.e2e.gametest;
 
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.compat.ftb.ChaptersStageProvider;
+import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
+import com.gabinx.chapters.compat.kubejs.bindings.ChaptersEventsBinding;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
@@ -98,7 +100,7 @@ public class MessageGameTests {
         assertSaid(helper, List.of(
                 "The item Sponge is locked for " + name + ". Any one of these stages opens it:",
                 "- Tool Age (chapters:e2e_use): missing",
-                "While it is locked, these flags apply: preventPickup, preventCraft, preventUse, preventStationCraft"),
+                "While it is locked, these flags apply: preventPickup, preventCraft, preventUse, preventStationCraft, preventTrade"),
                 locked.lines);
         E2eSupport.grant(player, E2eStages.USE);
         Answer open = asOperator(player, "chapters why item minecraft:sponge " + name);
@@ -191,6 +193,39 @@ public class MessageGameTests {
         helper.assertTrue(problems.result == before + 1, "one more problem, said " + problems.lines);
         helper.assertTrue(problems.lines.stream().anyMatch(line -> line.contains("'minecraft:e2e_planks'")
                 && line.contains("FTB Quests") && line.contains("Did you mean 'chapters:e2e_planks'?")), "said " + problems.lines);
+        helper.succeed();
+    }
+
+    /** Own batch, for the same reason. */
+    public static void stageWithoutANamespace_isAProblemWithItsRealId(GameTestHelper helper) throws CommandSyntaxException {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        int before = asOperator(player, "chapters problems").result;
+        new ChaptersEventsBinding().defineStage("e2e_bare", List.of());
+        helper.runAfterDelay(3, () -> {
+            Answer problems;
+            try {
+                problems = asOperator(player, "chapters problems");
+            } catch (CommandSyntaxException e) {
+                throw new IllegalStateException(e);
+            } finally {
+                ChaptersKubeJSBridge.clearStage(Identifier.parse("e2e_bare"));
+            }
+            helper.assertTrue(problems.result == before + 1 && problems.lines.stream().anyMatch(line ->
+                    line.contains("really 'minecraft:e2e_bare'") && line.contains("'mypack:e2e_bare'")), "said " + problems.lines);
+            helper.succeed();
+        });
+    }
+
+    /** What the pack author reads about the flags of a lock. */
+    public static void why_namesTheReplacementInLoot(GameTestHelper helper) throws CommandSyntaxException {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        List<String> lines = asOperator(player, "chapters why item minecraft:turtle_scute").lines;
+        helper.assertTrue(lines.contains("Loot gives this in its place: minecraft:rabbit_hide")
+                && lines.stream().anyMatch(line -> line.contains("preventLoot") && line.contains("preventTrade")), "said " + lines);
+        lines = asOperator(player, "chapters why structure minecraft:pillager_outpost").lines;
+        helper.assertTrue(lines.stream().anyMatch(line -> line.contains("preventEnter")), "said " + lines);
         helper.succeed();
     }
 

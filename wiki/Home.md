@@ -1,6 +1,6 @@
 # Chapters
 
-Chapters locks items, fluids, recipes, dimensions, entities, blocks, screens, and structures behind **stages** until you grant them.
+Chapters locks items, fluids, recipes, dimensions, entities, blocks, screens, structures, and enchantments behind **stages** until you grant them.
 
 A stage is an id you choose, like `mypack:iron_age`. `/chapters`, KubeJS, and the FTB Quests Stage fields all use that same id.
 
@@ -28,12 +28,12 @@ KubeJS is the way to define stages. Install it next to Chapters. A datapack work
 
 ```js
 ChaptersEvents.defineStage('mypack:iron_age', [
-  '@create',
+  'mod:@create',
   'dimension:minecraft:the_nether'
 ])
 ```
 
-`@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions, so the Nether is a separate line.
+`mod:@create` locks **everything** of that mod: items, fluids, recipes, blocks, entities, screens, and whatever else it has. A shorter `@create` locks its items, fluids, and Mekanism chemicals only. The Nether is not part of Create, so it is a separate line.
 
 ### 2. Look at the lock
 
@@ -47,6 +47,7 @@ Steve does not have the stage, so:
 
 - Create items are hidden in JEI, EMI and REI, cannot be picked up, and are dropped from the inventory (about once a second). Until then they cannot be used, worn, or placed
 - Create fluids cannot be placed or moved by the player with buckets and tanks
+- Create blocks that stand in the world cannot be used or broken, and their screens do not open
 - The Nether cannot be entered. A player already inside is sent back to the Overworld
 
 ### 3. Grant it
@@ -54,6 +55,14 @@ Steve does not have the stage, so:
 ```
 /chapters add Steve mypack:iron_age
 ```
+
+Or let the game give it, without a quest mod: here with the first iron ingot that the player holds.
+
+```js
+ChaptersEvents.defineStage('mypack:iron_age', ['mod:@create'], { grantedBy: { items: ['minecraft:iron_ingot'] } })
+```
+
+An advancement, a kill and a dimension work too: [[Stages-datapack]].
 
 From a script, when you have a player (quest reward, advancement, custom command):
 
@@ -73,6 +82,7 @@ Every lock is full until the stage is granted: hidden in JEI, EMI and REI, no pi
 | --- | --- |
 | `'minecraft:netherite_ingot'` | That item |
 | `'#minecraft:swords'` | Every item in the tag |
+| `'mod:@create'` | Everything of that mod, whatever its kind |
 | `'@create'` | That mod's items, fluids, and Mekanism chemicals |
 | `'fluid:minecraft:lava'` | That fluid only |
 | `'recipe:minecraft:diamond_pickaxe'` | That recipe id: the crafting grid, the vanilla stations, the terminals of AE2, the machines of Mekanism and Create, and the recipe viewers |
@@ -81,6 +91,7 @@ Every lock is full until the stage is granted: hidden in JEI, EMI and REI, no pi
 | `'block:minecraft:anvil'` | Placing, breaking and using that block |
 | `'screen:mekanism:enrichment_chamber'` | Opening that machine |
 | `'structure:minecraft:desert_pyramid'` | Breaking, placing and opening anything inside it |
+| `'enchantment:minecraft:mending'` | That enchantment: in the enchanting table, on the anvil, and every item or book that carries it |
 | `'chemical:mekanism:hydrogen'` | That Mekanism chemical, when Mekanism is installed |
 
 Full prefix list: [[KubeJS]]. More scripts: [[Examples]].
@@ -100,11 +111,13 @@ Ops, as usual.
 | --- | --- |
 | `/chapters add <players> <stage>` | Grants the stage. `@a` works. So does the name or the UUID of a player who is [away](#players-who-are-away) |
 | `/chapters remove <players> <stage>` | Revokes it, for the same players. Also works for a stage the player still has after you deleted it from the datapack or scripts |
-| `/chapters why` | Why the item in your hand is locked. Also `why item <id> [player]`, and `fluid`, `chemical`, `recipe`, `dimension`, `entity`, `block`, `screen` |
+| `/chapters why` | Why the item in your hand is locked. Also `why item <id> [player]`, and `fluid`, `chemical`, `recipe`, `dimension`, `entity`, `block`, `screen`, `structure`, `enchantment`. Operators also read what gives the stage |
 | `/chapters problems` | What is wrong with the stages: broken files, wrong ids, locks that do not work. Click to copy |
+| `/chapters add @server <stage>`, `remove @server <stage>` | The same for a stage of the [whole server](Stages-datapack#a-stage-for-the-whole-server) |
+| `/chapters list @server` | The stages that the server has |
 | `/chapters list` | Every stage, and how many online players have it |
 | `/chapters list <player>` | Stages that player has |
-| `/chapters info <stage>` | Where the stage comes from, what it requires, how much it locks, and who has it online |
+| `/chapters info <stage>` | Where the stage comes from, what it requires, what gives it, how much it locks, and who has it online |
 | `/chapters check <player> <stage>` | `true` or `false` |
 | `/chapters stage …` | Builds a stage in the game and writes its file: [[Stages-in-game]] |
 | `/chapters import <mod>` | Writes the stages of Stagelock, History Stages or ProgressiveStages as stage files: [[Coming-from-other-stage-mods]] |
@@ -114,7 +127,7 @@ Ops, as usual.
 
 `/chapters add` and `remove` take the name or the UUID of a player who has been on this server and is not online now. A selector such as `@a` only finds players who are online.
 
-- **Without FTB Teams**, the change waits for their next login, in the order of the commands. `requires` is checked at that moment, and the log says when it refuses. Until then, their machines follow the stages they had.
+- **Without FTB Teams**, the change waits for their next login, in the order of the commands. `requires` is checked at that moment. A stage that is refused then is not lost: operators are told, `/chapters problems` lists it, and Chapters tries again at each login. `/chapters remove` cancels it. Until then, their machines follow the stages they had.
 - **With FTB Teams** and shared stages, their team gets it at once, with the other members who are online.
 
 ## Pages

@@ -18,22 +18,14 @@ import java.util.function.Consumer;
 public record StageDisplay(@Nullable Component name, boolean hidden) {
     public static final StageDisplay DEFAULT = new StageDisplay(null, false);
 
-    private static final String NAME = "name";
-    private static final String HIDDEN = "hidden";
+    static final String NAME = "name";
+    static final String HIDDEN = "hidden";
 
     /** Reads the two keys of a stage file. A wrong value counts as missing: {@link #check} reports it. */
     public static StageDisplay fromJson(JsonObject json) {
         Component name = nameFrom(json.get(NAME));
         boolean hidden = isBoolean(json.get(HIDDEN)) && json.get(HIDDEN).getAsBoolean();
         return name == null && !hidden ? DEFAULT : new StageDisplay(name, hidden);
-    }
-
-    /** {@link #fromJson} for a script, which writes the two keys among the flags. Leaves only the flags in {@code json}. */
-    public static StageDisplay takeFrom(JsonObject json) {
-        StageDisplay display = fromJson(json);
-        json.remove(NAME);
-        json.remove(HIDDEN);
-        return display;
     }
 
     public static void check(JsonObject json, Consumer<String> problems) {

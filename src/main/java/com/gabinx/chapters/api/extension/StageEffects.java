@@ -24,7 +24,10 @@ public interface StageEffects {
     default void broadcastLocks() {
     }
 
-    /** Apply the locks at once to what the player already holds and to where they are. */
+    /**
+     * Apply the locks at once to what the player already holds and to where they are. After a loss or a change of the
+     * locks, not after a gain: more stages never lock anything.
+     */
     default void enforceLocks(ServerPlayer player) {
     }
 }

@@ -48,6 +48,11 @@ final class MemoizedCatalog implements ContentCatalog {
     }
 
     @Override
+    public boolean advancementExists(Identifier id) {
+        return source.advancementExists(id);
+    }
+
+    @Override
     public Set<Identifier> bucketItemsForFluid(Identifier fluidKindId) {
         return source.bucketItemsForFluid(fluidKindId);
     }

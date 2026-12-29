@@ -3,6 +3,7 @@ package com.gabinx.chapters;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.LockIndex;
 import com.gabinx.chapters.logic.LockRules;
+import com.gabinx.chapters.logic.LockTotals;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.RestrictionFlags;
 import com.gabinx.chapters.logic.StageBook;
@@ -44,6 +45,43 @@ class StageRulesTest {
             .addTag(ContentKind.RECIPE, id("mod:crushing"), id("mod:crush_ore"), id("other:crush_gem"))
             .add(ContentKind.RECIPE, id("mod:craft_wrench"));
     private final Map<ResourceLocation, StageDefinition> stages = new LinkedHashMap<>();
+
+    /** Whoever has neither stage gets the flags of both, so the exception of one of them does nothing. */
+    @Test
+    void contentWithOtherFlagsInASecondStageIsReported() {
+        stage(A, "{'items': ['@mod']}");
+        stage(B, "{'items': [{'id': 'mod:gem', 'preventUse': false}, {'id': 'mod:ore', 'preventUse': false}, 'mod:wrench']}");
+        StageProblems problems = new StageProblems();
+        StageRuleCheck.checkFlags(book(), problems);
+        assertEquals(1, problems.count(), problems.lines().toString());
+        String line = problems.lines().getLast();
+        assertTrue(line.contains("test:b: locks item 'mod:") && line.contains("' and 1 more of its kind")
+                && line.contains("than test:a"), line);
+        stage(B, "{'items': ['mod:gem']}");
+        problems = new StageProblems();
+        StageRuleCheck.checkFlags(book(), problems);
+        assertTrue(problems.isEmpty(), "the same flags are the usual way to give two ways to one item");
+    }
+
+    @Test
+    void theLogCountsWhatEachKindLocks() {
+        assertEquals("They lock nothing", LockTotals.of(book().index()));
+        stage(A, "{'items': ['@mod', {'id': 'mod:gem', 'components': '[damage=1]'}], 'recipes': ['mod:craft_wrench']}");
+        assertEquals("They lock 3 items, 1 recipe", LockTotals.of(book().index()));
+    }
+
+    /** {@code /chapters problems} asks while another thread can change the stages. */
+    @Test
+    void replacedFilesAreReadUnderTheLockOfTheBook() throws InterruptedException {
+        StageBook book = book();
+        Thread reader = new Thread(() -> StageRuleCheck.checkReplaced(book, new StageProblems()));
+        synchronized (book) {
+            reader.start();
+            reader.join(500);
+            assertTrue(reader.isAlive(), "it waits for the one who changes the stages");
+        }
+        reader.join();
+    }
 
     @Test
     void contentWithStagesNeedsAllOfThemOrAnotherStage() {

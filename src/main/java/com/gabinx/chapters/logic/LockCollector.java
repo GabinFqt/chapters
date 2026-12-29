@@ -42,6 +42,9 @@ final class LockCollector {
         }
     }
 
+    /** Two stages that list the same content and do not stop the same things. */
+    private final Map<List<ResourceLocation>, FlagConflict> conflicts = new LinkedHashMap<>();
+
     LockCollector(ContentKind kind, ContentCatalog catalog) {
         this.kind = kind;
         this.catalog = catalog;
@@ -123,6 +126,7 @@ final class LockCollector {
         Map<ResourceLocation, ContentLock> locks = new LinkedHashMap<>();
         Map<ResourceLocation, Set<ResourceLocation>> stagesById = new LinkedHashMap<>();
         whole.forEach((id, byStage) -> {
+            findConflicts(id, byStage);
             Set<ResourceLocation> stages = stagesOf(byStage);
             stagesById.put(id, stages);
             locks.put(id, new ContentLock(stages, flagsOf(byStage), List.of(), replacementOf(byStage)));
@@ -142,6 +146,26 @@ final class LockCollector {
                     id, new ContentLock(Set.of(), RestrictionFlags.ALL, read, null), (lock, added) -> lock.with(read)));
         }
         return Collections.unmodifiableMap(locks);
+    }
+
+    List<FlagConflict> conflicts() {
+        return List.copyOf(conflicts.values());
+    }
+
+    /** Against the first stage only: three stages that differ are said twice, not three times. */
+    private void findConflicts(ResourceLocation id, Map<ResourceLocation, Listing> byStage) {
+        if (byStage.size() < 2) {
+            return;
+        }
+        Map.Entry<ResourceLocation, Listing> first = null;
+        for (Map.Entry<ResourceLocation, Listing> other : byStage.entrySet()) {
+            if (first == null) {
+                first = other;
+            } else if (!first.getValue().flags.equals(other.getValue().flags)) {
+                conflicts.merge(List.of(first.getKey(), other.getKey()),
+                        new FlagConflict(kind, first.getKey(), other.getKey(), id, 1), FlagConflict::plus);
+            }
+        }
     }
 
     /** One object for equal answers: most content of a stage is locked by that stage alone. */

@@ -1,5 +1,6 @@
 package com.gabinx.chapters.compat.curios;
 
+import com.gabinx.chapters.api.ChaptersExtensions;
 import com.gabinx.chapters.event.InventoryAuditor;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.TriState;
@@ -18,12 +19,14 @@ import java.util.List;
  * A locked item does not go into a Curios slot, and one that is there already is taken off. Curios tells about each
  * change of a slot, so nothing here runs on a tick.
  */
+// The older kind of item handler is the one that Curios gives.
+@SuppressWarnings("removal")
 final class CuriosSlots {
     private CuriosSlots() {
     }
 
     static void register() {
-        InventoryAuditor.useExtraSlots(CuriosSlots::of);
+        ChaptersExtensions.registerSlots(CuriosSlots::of);
         NeoForge.EVENT_BUS.addListener(CuriosSlots::onCanEquip);
         NeoForge.EVENT_BUS.addListener(CurioChangeEvent.Item.class, CuriosSlots::onChanged);
         NeoForge.EVENT_BUS.addListener(CurioChangeEvent.State.class, CuriosSlots::onChanged);

@@ -62,6 +62,7 @@ record ProblemReport(List<Section> sections) {
         }
         add(sections, "hooks", HookCheck.missingAtStartup().stream().map(HookCheck.Hook::lock).distinct().toList());
         add(sections, "integrations", LoadingProblems.notConnected());
+        add(sections, "slower", LoadingProblems.slower());
         add(sections, "unenforced", UnenforcedRecipes.lines());
         add(sections, "grants", UnknownGrants.lines());
         return new ProblemReport(sections);

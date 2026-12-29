@@ -1,6 +1,8 @@
 package com.gabinx.chapters.compat.jei;
 
+import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.ItemVariant;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.runtime.IJeiRuntime;
@@ -25,9 +27,9 @@ final class JeiContents {
 
     static Map<ContentKind, JeiContent<?>> of(IJeiRuntime jei) {
         Map<ContentKind, JeiContent<?>> contents = new LinkedHashMap<>();
-        contents.put(ContentKind.ITEM, new JeiContent<>(jei, new Items()));
+        contents.put(ContentKind.ITEM, new JeiContent<>(jei, ContentKind.ITEM, new Items()));
         jei.getIngredientManager().getIngredientTypeChecked(FluidStack.class)
-                .ifPresent(type -> contents.put(ContentKind.FLUID, new JeiContent<>(jei, new FluidStacks(type))));
+                .ifPresent(type -> contents.put(ContentKind.FLUID, new JeiContent<>(jei, ContentKind.FLUID, new FluidStacks(type))));
         return contents;
     }
 
@@ -53,6 +55,16 @@ final class JeiContents {
         @Override
         public boolean standsFor(ItemStack listed, ItemStack plain) {
             return ItemStack.isSameItemSameComponents(listed, plain);
+        }
+
+        @Override
+        public boolean isVariantLocked(ClientStageView.Hidden locks, Identifier id, ItemStack stack) {
+            return locks.hidesVariant(id, stack);
+        }
+
+        @Override
+        public boolean matches(ItemVariant variant, ItemStack stack) {
+            return variant.matches().test(stack);
         }
     }
 

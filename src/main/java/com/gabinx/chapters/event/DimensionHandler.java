@@ -73,7 +73,7 @@ public final class DimensionHandler {
 
     private static boolean tryBlockPlayerTravel(ServerPlayer player, ResourceKey<Level> destination) {
         Identifier destId = destination.identifier();
-        if (!DimensionGate.shouldBlockTravel(isLocked(player, destination), false)) {
+        if (!isLocked(player, destination)) {
             return false;
         }
         LockMessages.travel(player, destId);

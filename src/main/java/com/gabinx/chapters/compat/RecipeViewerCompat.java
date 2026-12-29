@@ -3,17 +3,52 @@ package com.gabinx.chapters.compat;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
 import com.gabinx.chapters.compat.rei.ChaptersReiView;
+import com.gabinx.chapters.event.LoadingProblems;
+import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.logic.ClientRefreshCoalescer;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.stage.ClientStageIndices;
 import com.gabinx.chapters.stage.RegistryContentCatalog;
-import net.neoforged.fml.ModList;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.permissions.Permissions;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 public final class RecipeViewerCompat {
     private static final ClientRefreshCoalescer COALESCER = new ClientRefreshCoalescer(RecipeViewerCompat::applyNow);
 
+    private static final int TICKS_BEFORE_TELLING = 40;
+    /** EMI loads on its own thread. */
+    private static final Queue<String> untold = new ConcurrentLinkedQueue<>();
+
     private RecipeViewerCompat() {
+    }
+
+    /**
+     * Reports that a viewer has not the insides that Chapters reads, and what is slower because of it. The log and
+     * {@code /chapters problems} have it, and somebody who can act on it reads it in chat.
+     */
+    public static void worksSlower(String what, @Nullable Throwable cause) {
+        if (LoadingProblems.worksSlower(what)) {
+            Chapters.LOGGER.warn(what, cause);
+            untold.add(what);
+        }
+    }
+
+    /** At a tick and not at once: a viewer may start before the server has said whether this player is an operator. */
+    static void tellOperator() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (untold.isEmpty() || minecraft.player == null || minecraft.player.tickCount < TICKS_BEFORE_TELLING) {
+            return;
+        }
+        if (minecraft.hasSingleplayerServer() || minecraft.player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+            untold.forEach(what -> minecraft.player.sendSystemMessage(Component.translatable("chapters.problems.slower", what)));
+        }
+        untold.clear();
     }
 
     /** Mark the recipe viewer dirty; applied once at the end of the client tick. */
@@ -27,8 +62,8 @@ public final class RecipeViewerCompat {
     }
 
     private static void applyNow() {
-        boolean jei = ModList.get().isLoaded("jei");
-        boolean rei = ModList.get().isLoaded("roughlyenoughitems");
+        boolean jei = InstalledMods.isUsable("jei");
+        boolean rei = InstalledMods.isUsable("roughlyenoughitems");
         if (!jei && !rei) {
             return;
         }

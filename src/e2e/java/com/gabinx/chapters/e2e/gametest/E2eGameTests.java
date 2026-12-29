@@ -23,6 +23,7 @@ public final class E2eGameTests {
         if (Boolean.getBoolean("chapters.e2e.perf") && !Boolean.getBoolean("chapters.e2e")) {
             Holder<TestEnvironmentDefinition<?>> perf = alone(event, "perf");
             instance(event, perf, "perf_measure", 6000, PerfGameTests::measure);
+            instance(event, alone(event, "perf_players"), "perf_players", 6000, ManyPlayersPerfGameTests::hundredPlayers);
         }
         if (!Boolean.getBoolean("chapters.e2e.gametest")) {
             return;
@@ -185,6 +186,7 @@ public final class E2eGameTests {
         instance(event, normal, "screen_lock_locked_screen", 40, ScreenLockGameTests::lockedScreen_isRefusedWhateverOpensIt);
         instance(event, normal, "screen_lock_refused_screen", 40, ScreenLockGameTests::refusedScreen_leavesNothingOpen);
         instance(event, normal, "screen_lock_open_screen", 40, ScreenLockGameTests::openScreen_isClosedWhenLocked);
+        instance(event, alone(event, "extensions"), "api_extensions", 80, ApiGameTests::extensions_slotsStagesAndEffectsOfAnotherMod);
     }
 
     /** A test that no other one may run next to. */

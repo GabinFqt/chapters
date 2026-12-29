@@ -17,21 +17,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RecipeHiderTest {
     private long now;
     private final FakeViewer viewer = new FakeViewer();
-    /** The clock moves by one at each look, so a slice does {@code budget} steps. */
-    private final RecipeHider<String, String, FakeRecipe> hider = new RecipeHider<>(viewer, 3, 2, () -> now++);
+    /** The clock moves by one at each look, so a slice does {@link #BUDGET} steps. */
+    private static final int BUDGET = 3;
+    private final RecipeHider<String, String, FakeRecipe> hider = new RecipeHider<>(viewer, () -> now++);
 
     private int finish() {
         int slices = 0;
         while (hider.isBusy()) {
-            hider.runSlice();
+            hider.runSlice(BUDGET);
             slices++;
         }
         return slices;
     }
 
+    private static void slice(RecipeHider<?, ?, ?> hider, int budget, int checkBudget) {
+        if (hider.isBusy()) {
+            hider.runSlice(budget);
+        } else {
+            hider.runCheckSlice(checkBudget);
+        }
+    }
+
     private static void finishAll(RecipeHider<?, ?, ?> hider) {
         while (hider.isBusy() || hider.isChecking()) {
-            hider.runSlice();
+            slice(hider, BUDGET, 2);
         }
     }
 
@@ -75,6 +84,18 @@ class RecipeHiderTest {
     }
 
     @Test
+    void aLockThatAPassDoesNotFindIsLookedUpNextToIt() {
+        viewer.notFoundByPass.add("variant");
+        FakeRecipe variant = viewer.add("crafting", "variant");
+        FakeRecipe item = viewer.add("crafting", "a");
+        hider.hide(List.of("variant", "a"));
+        finish();
+        assertFalse(viewer.shows(variant) || viewer.shows(item));
+        assertEquals(1, viewer.passes);
+        assertEquals(1, viewer.lookups);
+    }
+
+    @Test
     void hidingAndShowingAreBothSpreadOverSlices() {
         List<String> locks = new ArrayList<>();
         for (int i = 0; i < 100; i++) {
@@ -82,13 +103,13 @@ class RecipeHiderTest {
             viewer.add("crafting", "item_" + i);
         }
         hider.hide(locks);
-        hider.runSlice();
+        hider.runSlice(BUDGET);
         assertTrue(viewer.hiddenCount() < 100, "one slice should not do everything");
         assertTrue(finish() > 1);
         assertEquals(100, viewer.hiddenCount());
 
         hider.show(locks);
-        hider.runSlice();
+        hider.runSlice(BUDGET);
         assertTrue(viewer.hiddenCount() > 0, "one slice should not show everything");
         assertTrue(finish() > 1);
         assertEquals(0, viewer.hiddenCount());
@@ -96,11 +117,11 @@ class RecipeHiderTest {
 
     @Test
     void aStepLongerThanTheBudgetStillComesToAnEnd() {
-        RecipeHider<String, String, FakeRecipe> slow = new RecipeHider<>(viewer, 3, 2, () -> now += 1_000);
+        RecipeHider<String, String, FakeRecipe> slow = new RecipeHider<>(viewer, () -> now += 1_000);
         FakeRecipe recipe = viewer.add("crafting", "a");
         slow.hide(List.of("a"));
         for (int i = 0; i < 10 && slow.isBusy(); i++) {
-            slow.runSlice();
+            slow.runSlice(BUDGET);
         }
         assertFalse(slow.isBusy());
         assertFalse(viewer.shows(recipe));
@@ -197,7 +218,7 @@ class RecipeHiderTest {
     private FakeRecipe hideAtLogin(FakeViewer started, List<String> locks) {
         locks.forEach(lock -> started.add("crafting", lock));
         FakeRecipe unlisted = started.addUnlisted("crafting", "b");
-        RecipeHider<String, String, FakeRecipe> login = new RecipeHider<>(started, 3, 2, () -> now++);
+        RecipeHider<String, String, FakeRecipe> login = new RecipeHider<>(started, () -> now++);
         login.hide(locks);
         finishAll(login);
         return unlisted;
@@ -238,6 +259,9 @@ class RecipeHiderTest {
         private Changes(int seed, boolean canReadOutputs) {
             Random random = new Random(seed);
             viewer.canReadOutputs = canReadOutputs;
+            if (seed % 3 == 0) {
+                viewer.notFoundByPass.addAll(List.of("item_0", "item_1"));
+            }
             for (int i = 0; i < 60; i++) {
                 String type = "type_" + i % 3;
                 String[] outputs = {"item_" + random.nextInt(12), "item_" + random.nextInt(12)};
@@ -252,8 +276,9 @@ class RecipeHiderTest {
                     hiddenByOther.add(i);
                 }
             }
-            RecipeHider<String, String, FakeRecipe> hider =
-                    new RecipeHider<>(viewer, 1 + random.nextInt(8), 1 + random.nextInt(4), () -> now++);
+            int budget = 1 + random.nextInt(8);
+            int checkBudget = 1 + random.nextInt(4);
+            RecipeHider<String, String, FakeRecipe> hider = new RecipeHider<>(viewer, () -> now++);
             for (int change = 0; change < 30; change++) {
                 Set<String> hide = new HashSet<>();
                 Set<String> show = new HashSet<>();
@@ -266,7 +291,7 @@ class RecipeHiderTest {
                 hider.show(show);
                 hider.hide(hide);
                 for (int slice = random.nextInt(30); slice > 0; slice--) {
-                    hider.runSlice();
+                    slice(hider, budget, checkBudget);
                 }
             }
             finishAll(hider);

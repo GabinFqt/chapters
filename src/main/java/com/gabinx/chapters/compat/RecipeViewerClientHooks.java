@@ -1,8 +1,8 @@
 package com.gabinx.chapters.compat;
 
 import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
+import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.stage.ClientStageCache;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -17,7 +17,7 @@ public final class RecipeViewerClientHooks {
     public static void register() {
         NeoForge.EVENT_BUS.addListener(RecipeViewerClientHooks::onClientTick);
         NeoForge.EVENT_BUS.addListener(RecipeViewerClientHooks::onLoggingOut);
-        if (ModList.get().isLoaded("jei")) {
+        if (InstalledMods.isUsable("jei")) {
             NeoForge.EVENT_BUS.addListener(ChaptersJeiModPlugin::onClientTick);
         }
     }
@@ -32,5 +32,6 @@ public final class RecipeViewerClientHooks {
 
     private static void onClientTick(ClientTickEvent.Post event) {
         RecipeViewerCompat.flushScheduled();
+        RecipeViewerCompat.tellOperator();
     }
 }

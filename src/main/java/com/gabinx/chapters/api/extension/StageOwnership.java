@@ -1,4 +1,4 @@
-package com.gabinx.chapters.stage;
+package com.gabinx.chapters.api.extension;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -9,8 +9,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Whose stages count for a player, and who else a change of them reaches. {@link PlayerStageOwnership} is the answer
- * without any other mod; the FTB Teams bridge puts its own in place through {@link EffectiveStages#use}.
+ * Whose stages count for a player, and who else a change of them reaches. Without any other mod, each player has their
+ * own. The bridge to FTB Teams is one of these, and a mod with other teams can register another one.
  * <p>
  * {@link #view(ServerPlayer)} runs on every lock check of content that some stage lists: it must neither copy nor parse.
  */
@@ -26,7 +26,9 @@ public interface StageOwnership {
     @Nullable
     Set<Identifier> view(MinecraftServer server, UUID playerId);
 
-    boolean has(ServerPlayer player, Identifier stage);
+    default boolean has(ServerPlayer player, Identifier stage) {
+        return view(player).contains(stage);
+    }
 
     /** @return {@code true} if the stage was not there before */
     boolean add(ServerPlayer player, Identifier stage);
@@ -52,7 +54,7 @@ public interface StageOwnership {
 
     /**
      * Whether {@link #add} and {@link #remove} already bring the change to every player concerned, through
-     * {@link StageChanges#publish}. Telling this player again would refresh their client twice.
+     * {@link com.gabinx.chapters.api.ChaptersExtensions#publishChanges}. Telling this player again would refresh their client twice.
      */
     boolean publishesChanges(ServerPlayer player);
 

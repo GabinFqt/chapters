@@ -1,8 +1,10 @@
 package com.gabinx.chapters.event;
 
+import com.gabinx.chapters.hook.InstalledMods;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.Collection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -14,9 +16,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class LoadingProblemsTest {
     @AfterEach
     void forget() throws ReflectiveOperationException {
-        var field = LoadingProblems.class.getDeclaredField("NOT_CONNECTED");
-        field.setAccessible(true);
-        ((List<?>) field.get(null)).clear();
+        for (String name : List.of("NOT_CONNECTED", "SLOWER")) {
+            var field = LoadingProblems.class.getDeclaredField(name);
+            field.setAccessible(true);
+            ((Collection<?>) field.get(null)).clear();
+        }
+    }
+
+    @Test
+    void aSlowerWayIsNoLockThatIsOff() {
+        assertTrue(LoadingProblems.worksSlower("a viewer"));
+        assertFalse(LoadingProblems.worksSlower("a viewer"), "said once");
+        assertDoesNotThrow(LoadingProblems::requireNone);
+        assertTrue(LoadingProblems.slower().contains("a viewer"));
+    }
+
+    @Test
+    void aModInAnotherVersionIsReported() {
+        LoadingProblems.reportLeftOut(List.of(new InstalledMods.LeftOut("jei", "20.1", "Chapters works with JEI 19.")));
+        assertThrows(IllegalStateException.class, LoadingProblems::requireNone);
+        assertTrue(LoadingProblems.lines().toString().contains("jei 20.1. Chapters works with JEI 19."));
     }
 
     @Test

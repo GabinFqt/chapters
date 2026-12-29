@@ -20,8 +20,7 @@ public abstract class ServerPlayerMixin {
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/MenuProvider;createMenu(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/inventory/AbstractContainerMenu;"
-            ),
-            require = 0
+            )
     )
     private AbstractContainerMenu chapters$refuseLockedScreen(
             @Nullable AbstractContainerMenu menu, @Local(argsOnly = true) MenuProvider provider) {

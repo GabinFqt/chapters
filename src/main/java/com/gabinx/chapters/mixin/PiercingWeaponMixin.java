@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** No event fires when a player stabs with a spear. */
 @Mixin(PiercingWeapon.class)
 public abstract class PiercingWeaponMixin {
-    @Inject(method = "attack", at = @At("HEAD"), cancellable = true, require = 0)
+    @Inject(method = "attack", at = @At("HEAD"), cancellable = true)
     private void chapters$refuseLockedWeapon(LivingEntity attacker, EquipmentSlot hand, CallbackInfo ci) {
         if (ItemUseHandler.refusesStab(attacker, hand)) {
             ci.cancel();

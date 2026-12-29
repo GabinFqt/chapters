@@ -5,10 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
-import java.util.List;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
  * JEI's "+" button fills a grid from its own packets, without a container click. All of them end here, on the server
@@ -16,16 +13,11 @@ import java.util.List;
  */
 @Mixin(targets = "mezz.jei.common.transfer.BasicRecipeTransferHandlerServer", remap = false)
 public abstract class BasicRecipeTransferHandlerServerMixin {
-    @Inject(
-        method = "calculateRequiredTransfers(Ljava/util/List;Lnet/minecraft/world/entity/player/Player;)Ljava/util/List;",
-        at = @At("HEAD"),
-        require = 0
-    )
-    private static void chapters$dropLockedBeforeTransfer(
-        List<?> operations, Player player, CallbackInfoReturnable<List<?>> cir
-    ) {
+    @ModifyVariable(method = "calculateRequiredTransfers", at = @At("HEAD"), argsOnly = true)
+    private static Player chapters$dropLockedBeforeTransfer(Player player) {
         if (player instanceof ServerPlayer serverPlayer) {
             InventoryAuditor.auditNow(serverPlayer);
         }
+        return player;
     }
 }

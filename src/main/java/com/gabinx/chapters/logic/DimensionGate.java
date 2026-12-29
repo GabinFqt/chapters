@@ -1,19 +1,10 @@
 package com.gabinx.chapters.logic;
 
 /**
- * Whether dimension travel should be cancelled, or a player already inside a locked dimension should be
- * ejected to the Overworld.
+ * Whether a player who is already inside a locked dimension should be ejected to the Overworld.
  */
 public final class DimensionGate {
     private DimensionGate() {
-    }
-
-    /**
-     * Block travel when the destination is locked and differs from the player's current dimension.
-     * Same-dimension teleports stay allowed even if that dimension is locked.
-     */
-    public static boolean shouldBlockTravel(boolean destinationLocked, boolean sameDimension) {
-        return destinationLocked && !sameDimension;
     }
 
     /**

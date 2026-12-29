@@ -1,14 +1,27 @@
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
+import java.util.Properties
 
 plugins {
     java
     eclipse
+    `maven-publish`
     id("net.neoforged.moddev") version "2.0.141"
     id("me.modmuss50.mod-publish-plugin") version "2.2.0"
     id("com.diffplug.spotless") version "8.12.0"
 }
+
+// -Plowest runs the game with the versions of lowest-versions.properties. Chapters is still compiled against those of
+// gradle.properties, like the jar that players get. Only NeoForge has one version for both.
+val lowestVersions = Properties().apply { file("lowest-versions.properties").inputStream().use { load(it) } }
+
+/**
+ * The version of a mod or of NeoForge in the runs. `-Pneo=<version>` is for the mods that need a newer NeoForge
+ * than Chapters does.
+ */
+fun runVersion(name: String) =
+    (if (hasProperty("lowest")) lowestVersions.getProperty(name) else null) ?: property(name).toString()
 
 group = property("mod_group_id")!!
 version = property("mod_version")!!
@@ -21,7 +34,18 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 }
 
-val enableMekanism = findProperty("enable_mekanism")?.toString()?.toBoolean() == true
+// Architectury and REI mark their classes with an annotation of Fabric, which no jar here has. The compiler warns about
+// each of them, and no option turns that off. Never part of a jar or of a run.
+val stubsSourceSet = sourceSets.create("stubs")
+dependencies {
+    compileOnly(stubsSourceSet.output)
+}
+
+// Every warning of the compiler stops the build of the mod itself. The harness and the tests are free.
+tasks.named<JavaCompile>("compileJava") {
+    // classfile: annotations that the jars of other mods carry without their classes. processing: Mixin has no processor here.
+    options.compilerArgs.addAll(listOf("-Xlint:all,-classfile,-processing", "-Xmaxwarns", "500", "-Werror"))
+}
 
 // Dev-only GameTests and the client harness. Not part of the published jar (jar uses source set main).
 val e2eSourceSet = sourceSets.create("e2e") {
@@ -30,6 +54,9 @@ val e2eSourceSet = sourceSets.create("e2e") {
     compileClasspath += sourceSets.main.get().output
     runtimeClasspath += sourceSets.main.get().output
 }
+
+// MachineSpeed, by which the time limits of the unit benchmark and of the game benchmarks follow the machine.
+listOf(sourceSets.test.get(), e2eSourceSet).forEach { it.java.srcDir("src/speed/java") }
 
 // Big datapack used only by the perf runs. Kept out of the normal GameTest and client runs.
 val generateE2ePerfPack = tasks.register("generateE2ePerfPack") {
@@ -185,11 +212,6 @@ repositories {
             includeGroup("dev.architectury")
         }
     }
-    maven("https://modmaven.dev/") {
-        content {
-            includeGroup("mekanism")
-        }
-    }
     maven("https://maven.theillusivec4.top/") {
         content {
             includeGroup("top.theillusivec4.curios")
@@ -208,7 +230,7 @@ repositories {
 }
 
 neoForge {
-    version = property("neo_version").toString()
+    version = findProperty("neo")?.toString() ?: runVersion("neo_version")
 
     addModdingDependenciesTo(e2eBareSourceSet)
     addModdingDependenciesTo(reiClientSourceSet)
@@ -309,7 +331,8 @@ neoForge {
         }
         // A client that joins a dedicated server over a real connection. scripts/dedicated-e2e.sh starts both. The server
         // has Chapters without the e2e mod: its locks come from the datapacks of src/e2e/dedicated.
-        val dedicatedPort = "25599"
+        // The script picks a free one, so that two of them can run at the same time.
+        val dedicatedPort = providers.environmentVariable("CHAPTERS_E2E_PORT").getOrElse("25599")
         val dedicatedServerDir = file("run-e2e-dedicated-server")
         create("dedicatedE2eServer") {
             server()
@@ -333,7 +356,7 @@ neoForge {
             server()
             gameDirectory = file("run-perf")
             mainClass.set("net.neoforged.fml.startup.GameTestServer")
-            programArguments.addAll("--tests", "chapters:perf_measure")
+            programArguments.addAll("--tests", "chapters:perf_*")
             systemProperty("neoforge.enableGameTest", "true")
             systemProperty("chapters.e2e.perf", "true")
             loadedMods.set(withPerf)
@@ -396,11 +419,13 @@ val slotModRuns = listOf("ae2", "curios").associateWith { mod ->
     }
 }
 dependencies {
-    "e2eae2Implementation"("org.appliedenergistics:appliedenergistics2:${property("ae2_version")}")
+    "e2eae2CompileOnly"("org.appliedenergistics:appliedenergistics2:${property("ae2_version")}")
+    "e2eae2RuntimeOnly"("org.appliedenergistics:appliedenergistics2:${runVersion("ae2_version")}")
     "e2eae2RuntimeOnly"("org.appliedenergistics:guideme:${property("guideme_version")}")
-    "e2ecuriosImplementation"("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}")
-    "e2ecuriosImplementation"("maven.modrinth:sophisticated-core:${property("sophisticated_core_version")}")
-    "e2ecuriosImplementation"("maven.modrinth:sophisticated-backpacks:${property("sophisticated_backpacks_version")}")
+    "e2ecuriosCompileOnly"("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}")
+    "e2ecuriosRuntimeOnly"("top.theillusivec4.curios:curios-neoforge:${runVersion("curios_version")}")
+    "e2ecuriosImplementation"("maven.modrinth:sophisticated-core:${runVersion("sophisticated_core_version")}")
+    "e2ecuriosImplementation"("maven.modrinth:sophisticated-backpacks:${runVersion("sophisticated_backpacks_version")}")
 }
 neoForge {
     slotModRuns.forEach { (mod, set) ->
@@ -426,17 +451,6 @@ tasks.test {
     useJUnitPlatform()
     // PerformanceTest writes its table there.
     systemProperty("chapters.perf.out", layout.buildDirectory.dir("perf").get().asFile.absolutePath)
-}
-
-sourceSets {
-    named("main") {
-        java {
-            if (!enableMekanism) {
-                exclude("**/compat/mekanism/**")
-                exclude("**/mixin/compat/mekanism/**")
-            }
-        }
-    }
 }
 
 /**
@@ -539,7 +553,7 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     compileOnly("dev.latvian.mods:kubejs-neoforge:${property("kubejs_version")}")
-    runtimeOnly("dev.latvian.mods:kubejs-neoforge:${property("kubejs_version")}")
+    runtimeOnly("dev.latvian.mods:kubejs-neoforge:${runVersion("kubejs_version")}")
     runtimeOnly("dev.latvian.mods:rhino:${property("rhino_version")}")
     // KubeJS 26.1.2-8.0.4 embeds better-advanced-tooltips build.8 (broken ItemStack mixin on 26.1.2).
     // JarJar build.9+ so NeoForge selects the fixed jar over KubeJS's embedded copy for published + dev runs.
@@ -551,45 +565,37 @@ dependencies {
         }
     })
     val minecraftVersion = property("minecraft_version").toString()
-    val jeiVersion = property("jei_version").toString()
-    compileOnly("mezz.jei:jei-$minecraftVersion-neoforge:$jeiVersion")
-    runtimeOnly("mezz.jei:jei-$minecraftVersion-neoforge:$jeiVersion")
+    compileOnly("mezz.jei:jei-$minecraftVersion-neoforge:${property("jei_version")}")
+    runtimeOnly("mezz.jei:jei-$minecraftVersion-neoforge:${runVersion("jei_version")}")
 
     // The api jar is enough: ChaptersReiView needs nothing else. The whole mod is on the classpath of the REI client runs.
-    val reiVersion = property("rei_version").toString()
-    compileOnly("me.shedaniel:RoughlyEnoughItems-api-neoforge:$reiVersion") { isTransitive = false }
+    compileOnly("me.shedaniel:RoughlyEnoughItems-api-neoforge:${property("rei_version")}") { isTransitive = false }
     val architectury = "dev.architectury:architectury-neoforge:${property("architectury_version")}"
     compileOnly(architectury) { isTransitive = false }
     listOf("e2ereiRuntimeOnly", "e2ereijeiRuntimeOnly").forEach { config ->
         config(architectury)
-        config("me.shedaniel:RoughlyEnoughItems-neoforge:$reiVersion")
+        config("me.shedaniel:RoughlyEnoughItems-neoforge:${runVersion("rei_version")}")
         config("me.shedaniel.cloth:cloth-config-neoforge:${property("cloth_config_version")}")
     }
 
-    if (enableMekanism) {
-        val mekanismVersion = property("mekanism_version").toString()
-        compileOnly("mekanism:Mekanism:$mekanismVersion:api")
-    }
     // The terminal is not in the api jar of AE2.
     compileOnly("org.appliedenergistics:appliedenergistics2:${property("ae2_version")}") { isTransitive = false }
     compileOnly("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}") { isTransitive = false }
 
     compileOnly("maven.modrinth:jade:${property("jade_version")}")
+    runtimeOnly("maven.modrinth:jade:${runVersion("jade_version")}")
 
-    val ftbLibraryVersion = property("ftb_library_version").toString()
-    val ftbTeamsVersion = property("ftb_teams_version").toString()
-    val ftbQuestsVersion = property("ftb_quests_version").toString()
-    compileOnly("dev.ftb.mods:ftb-library-neoforge:$ftbLibraryVersion")
-    compileOnly("dev.ftb.mods:ftb-teams-neoforge:$ftbTeamsVersion")
-    runtimeOnly("dev.ftb.mods:ftb-library-neoforge:$ftbLibraryVersion")
-    runtimeOnly("dev.ftb.mods:ftb-teams-neoforge:$ftbTeamsVersion")
-    runtimeOnly("dev.ftb.mods:ftb-quests-neoforge:$ftbQuestsVersion")
+    compileOnly("dev.ftb.mods:ftb-library-neoforge:${property("ftb_library_version")}")
+    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${property("ftb_teams_version")}")
+    runtimeOnly("dev.ftb.mods:ftb-library-neoforge:${runVersion("ftb_library_version")}")
+    runtimeOnly("dev.ftb.mods:ftb-teams-neoforge:${runVersion("ftb_teams_version")}")
+    runtimeOnly("dev.ftb.mods:ftb-quests-neoforge:${runVersion("ftb_quests_version")}")
 }
 
 tasks.withType<ProcessResources>().configureEach {
     val properties = mapOf(
         "minecraft_version" to project.property("minecraft_version"),
-        "neo_version" to project.property("neo_version"),
+        "lowest_neo_version" to lowestVersions.getProperty("neo_version"),
         "mod_id" to project.property("mod_id"),
         "mod_name" to project.property("mod_name"),
         "mod_version" to project.property("mod_version"),
@@ -626,7 +632,6 @@ publishMods {
             optional { slug = "jei" }
             optional { slug = "rei" }
             optional { slug = "kubejs" }
-            optional { slug = "mekanism" }
         }
     }
 
@@ -642,10 +647,66 @@ publishMods {
             optional { slug = "jei" }
             optional { slug = "roughly-enough-items" }
             optional { slug = "kubejs" }
-            optional { slug = "mekanism" }
             optional { slug = "ftb-library-forge" }
             optional { slug = "ftb-teams-forge" }
             optional { slug = "ftb-quests-forge" }
+        }
+    }
+}
+
+// The pages of the API for other mods, in the documentation site and next to the jar on Maven.
+val apiJavadoc = tasks.register<Javadoc>("apiJavadoc") {
+    group = "documentation"
+    description = "Javadoc of com.gabinx.chapters.api, the only stable packages."
+    val main = sourceSets.main.get()
+    source = main.java.matching { include("com/gabinx/chapters/api/**") }
+    classpath = main.compileClasspath + main.output
+    setDestinationDir(layout.buildDirectory.dir("docs/api").get().asFile)
+    title = "Chapters ${project.property("mod_version")} API"
+    (options as StandardJavadocDocletOptions).apply {
+        encoding = "UTF-8"
+        addStringOption("Xdoclint:all,-missing", "-quiet")
+        addBooleanOption("notimestamp", true)
+    }
+}
+val apiJavadocJar = tasks.register<Jar>("apiJavadocJar") {
+    archiveClassifier = "javadoc"
+    from(apiJavadoc)
+}
+val mainSourcesJar = tasks.register<Jar>("mainSourcesJar") {
+    archiveClassifier = "sources"
+    from(sourceSets.main.get().allSource)
+}
+
+// GitHub Packages, for mods that compile against Chapters. Three files and not the "java" component: its pom would make
+// every mod of the dev runs (JEI, KubeJS, FTB) a dependency.
+publishing {
+    publications.create<MavenPublication>("mod") {
+        artifactId = property("mod_id").toString()
+        artifact(tasks.jar)
+        artifact(mainSourcesJar)
+        artifact(apiJavadocJar)
+        pom {
+            name = property("mod_name").toString()
+            description = property("mod_description").toString()
+            url = "https://github.com/GabinFqt/chapters"
+            licenses {
+                license {
+                    name = "MIT"
+                    url = "https://github.com/GabinFqt/chapters/blob/26/LICENSE"
+                }
+            }
+            scm { url = "https://github.com/GabinFqt/chapters" }
+        }
+    }
+    // Only release.yml publishes, on a version tag. Anywhere else there is no repository to publish to.
+    if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+        repositories.maven("https://maven.pkg.github.com/GabinFqt/chapters") {
+            name = "GitHubPackages"
+            credentials {
+                username = providers.environmentVariable("GITHUB_ACTOR").orNull
+                password = providers.environmentVariable("GITHUB_TOKEN").orNull
+            }
         }
     }
 }

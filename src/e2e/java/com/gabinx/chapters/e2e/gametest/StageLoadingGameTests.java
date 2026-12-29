@@ -4,6 +4,7 @@ import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.event.LoadingProblems;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.network.ClientboundIndexOfferPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.EncodedLockIndex;
@@ -288,7 +289,7 @@ public class StageLoadingGameTests {
     }
 
     private static Set<Identifier> stagesOfBarrier() {
-        return StageManager.get().itemStagesIndexView().getOrDefault(BuiltInRegistries.ITEM.getKey(Items.BARRIER), Set.of());
+        return StageManager.get().book().index().stages(ContentKind.ITEM).getOrDefault(BuiltInRegistries.ITEM.getKey(Items.BARRIER), Set.of());
     }
 
     private static Identifier id(String path) {

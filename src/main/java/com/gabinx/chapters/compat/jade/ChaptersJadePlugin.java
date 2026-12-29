@@ -1,6 +1,7 @@
 package com.gabinx.chapters.compat.jade;
 
 import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.message.LockLine;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -18,7 +19,9 @@ import snownee.jade.api.config.IPluginConfig;
 public final class ChaptersJadePlugin implements IWailaPlugin {
     @Override
     public void registerClient(IWailaClientRegistration registration) {
-        registration.registerBlockComponent(LockedBlock.INSTANCE, Block.class);
+        if (InstalledMods.isUsable("jade")) {
+            registration.registerBlockComponent(LockedBlock.INSTANCE, Block.class);
+        }
     }
 
     private enum LockedBlock implements IBlockComponentProvider {

@@ -10,6 +10,7 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
+import com.gabinx.chapters.network.StageSync;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -154,7 +155,7 @@ public class TravelGameTests {
 
         // Definitions rebuilt while the player is dead: the broadcast must reach the old entity's connection.
         respawned.setHealth(0.0F);
-        ChaptersAPI.broadcastStageIndices();
+        StageSync.broadcastIndices();
         helper.assertTrue(applyToClient(joined, client) == 1, "a dead player should receive a rebuilt lock index");
         helper.succeed();
     }

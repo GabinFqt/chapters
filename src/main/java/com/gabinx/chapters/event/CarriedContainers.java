@@ -45,6 +45,8 @@ import java.util.UUID;
  * backpacks, say nothing when they change: they are opened when a screen closes, when one is picked up, at the first
  * check after a login, and when locks or stages change.
  */
+// The older kind of item handler is the one of ExtraSlots.
+@SuppressWarnings("removal")
 public final class CarriedContainers {
     /** Containers to leave alone, such as a bag that opens a storage shared between players. */
     public static final TagKey<Item> UNCHECKED = TagKey.create(

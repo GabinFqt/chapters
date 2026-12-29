@@ -23,8 +23,7 @@ public abstract class BlockItemMixin {
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/item/BlockItem;getPlacementState(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;"
-            ),
-            require = 0
+            )
     )
     private BlockState chapters$refuseLockedBlock(
             @Nullable BlockState state, @Local(argsOnly = true) BlockPlaceContext context) {

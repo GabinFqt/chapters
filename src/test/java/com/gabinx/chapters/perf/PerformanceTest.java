@@ -58,8 +58,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Runs in every build and fails it when Chapters gets slow. The pack: 40 000 items, half of them locked, 2 000 locked
  * fluids, 2 000 locked recipes, 200 stages, and a player who owns every other stage.
  * <p>
- * Times are medians after a warm-up, and each limit is at least five times what {@code wiki/Performance.md} shows, for
- * slow and busy CI machines. Sizes and allocations do not depend on the machine, so their limits are tight.
+ * Times are medians after a warm-up. Each limit is 2.5 times the slowest of three runs on the machine of
+ * {@link MachineSpeed}, and grows on a slower machine. {@code wiki/Performance.md} explains it.
  */
 class PerformanceTest {
     private static final int STAGES = 200;
@@ -126,7 +126,7 @@ class PerformanceTest {
             }
         }) / LOCKED_ITEMS;
         assertEquals(0, locked[0], "the player owns all five stages");
-        atMost("One lock check of an item that needs five stages", nanos, 2_000, "ns");
+        atMost("One lock check of an item that needs five stages", nanos, 950, "ns");
     }
 
     /**
@@ -170,7 +170,7 @@ class PerformanceTest {
             }
         }) / checks;
         assertEquals(0, blocked[0], "water is free");
-        atMost("One lock check of a potion with ten locks on components", nanos, 5_000, "ns");
+        atMost("One lock check of a potion with ten locks on components", nanos, 750, "ns");
     }
 
     /** One stage in four locks a whole mod, one a tag, and two list their items one by one. */
@@ -218,7 +218,7 @@ class PerformanceTest {
         locked[0] = 0;
         long allocated = allocatedBy(checkEveryItem);
         assertEquals(LOCKED_ITEMS / 2, locked[0], "the player owns every other stage");
-        atMost("One lock check", nanos, 1_000, "ns");
+        atMost("One lock check", nanos, 75, "ns");
         // Walking the stages of an item takes a small iterator. A copy of the player's stages would take thousands.
         atMost("Memory allocated by one lock check", (double) allocated / ITEMS.length, 100, "bytes");
     }
@@ -242,11 +242,11 @@ class PerformanceTest {
         List<Block> all = BuiltInRegistries.BLOCK.stream().toList();
         int[] locked = new int[1];
         double lockedNanos = medianNanos(() -> checkBlocks(book, all, locked)) / all.size();
-        assertEquals(50 * all.size(), locked[0], "every check of every run finds a locked block");
+        assertEquals(100 * all.size(), locked[0], "every check of every run finds a locked block");
         double freeNanos = medianNanos(() -> checkBlocks(empty, all, locked)) / all.size();
-        assertEquals(50 * all.size(), locked[0], "no block is locked without a stage");
-        atMost("One lock check of a locked block", lockedNanos, 1_000, "ns");
-        atMost("One lock check of a block in no stage", freeNanos, 500, "ns");
+        assertEquals(100 * all.size(), locked[0], "no block is locked without a stage");
+        atMost("One lock check of a locked block", lockedNanos, 230, "ns");
+        atMost("One lock check of a block in no stage", freeNanos, 90, "ns");
     }
 
     private static void checkBlocks(StageBook book, List<Block> blocks, int[] locked) {
@@ -260,7 +260,7 @@ class PerformanceTest {
     @Test
     void indexRebuild() {
         StageBook book = new StageBook(CATALOG);
-        atMost("Rebuild of the whole lock index", millis(() -> book.replaceDatapack(DEFINITIONS)), 250, "ms");
+        atMost("Rebuild of the whole lock index", millis(() -> book.replaceDatapack(DEFINITIONS)), 28, "ms");
     }
 
     @Test
@@ -271,12 +271,12 @@ class PerformanceTest {
         assertEquals(index.forClients(), EncodedLockIndex.decode(bytes).index());
         atMost("Lock list, size", bytes.length / 1024.0, 320, "KiB");
         atMost("Lock list, encoding (once per reload)",
-                millis(() -> sink = EncodedLockIndex.of(index).hash()), 150, "ms");
-        atMost("Lock list, decoding on the client", millis(() -> sink = EncodedLockIndex.decode(bytes)), 100, "ms");
+                millis(() -> sink = EncodedLockIndex.of(index).hash()), 33, "ms");
+        atMost("Lock list, decoding on the client", millis(() -> sink = EncodedLockIndex.decode(bytes)), 17, "ms");
         LockIndexCache cache = new LockIndexCache(directory);
         cache.save(sent);
         assertTrue(cache.load(sent.hash()).isPresent());
-        atMost("Lock list, reading the client's own copy", millis(() -> sink = cache.load(sent.hash())), 100, "ms");
+        atMost("Lock list, reading the client's own copy", millis(() -> sink = cache.load(sent.hash())), 18, "ms");
     }
 
     @Test
@@ -298,7 +298,7 @@ class PerformanceTest {
         client.setStages(OWNED);
         // Half of the locked items, and the buckets of half of the fluids.
         assertEquals(LOCKED_ITEMS / 2 + STAGES * FLUIDS_PER_STAGE / 2, client.hidden(CATALOG).of(ContentKind.ITEM).size());
-        atMost("What to hide after one stage change", millis, 25, "ms");
+        atMost("What to hide after one stage change", millis, 3.7, "ms");
     }
 
     /**
@@ -312,28 +312,28 @@ class PerformanceTest {
             viewer.add("type_" + i % 50, ITEMS[i].toString(), ITEMS[(i + 1) % ITEMS.length].toString());
         }
         List<String> locks = Arrays.stream(ITEMS, 0, LOCKED_ITEMS).map(Identifier::toString).toList();
-        long budget = 8_000_000L;
-        RecipeHider<String, String, FakeViewer.FakeRecipe> hider = new RecipeHider<>(viewer, budget, budget / 2, System::nanoTime);
+        RecipeHider<String, String, FakeViewer.FakeRecipe> hider = new RecipeHider<>(viewer, System::nanoTime);
         double[] longest = new double[1];
+        double[] longestSlices = new double[15];
         long[] hideNanos = new long[15];
         long[] showNanos = new long[15];
         for (int i = 0; i < 2 * hideNanos.length; i++) {
             int run = i % hideNanos.length;
+            longest[0] = 0;
             hideNanos[run] = finish(hider, () -> hider.hide(locks), longest);
             // The recipe before the first locked item makes it as a second output.
             assertEquals(LOCKED_ITEMS + 1, viewer.hiddenCount());
-            if (i == hideNanos.length - 1) {
-                longest[0] = 0;
-            }
             showNanos[run] = finish(hider, () -> hider.show(locks), longest);
             assertEquals(0, viewer.hiddenCount());
+            longestSlices[run] = longest[0];
         }
         assertEquals(0, viewer.lookups, "nobody should wait for thousands of lookups");
         Arrays.sort(hideNanos);
         Arrays.sort(showNanos);
-        atMost("Recipes of 20 000 locked items: hiding, all slices", hideNanos[hideNanos.length / 2] / 1e6, 500, "ms");
-        atMost("Recipes of 20 000 locked items: showing, all slices", showNanos[showNanos.length / 2] / 1e6, 500, "ms");
-        atMost("Recipes of 20 000 locked items: longest slice", longest[0] / 1e6, 100, "ms");
+        Arrays.sort(longestSlices);
+        atMost("Recipes of 20 000 locked items: hiding, all slices", hideNanos[hideNanos.length / 2] / 1e6, 60, "ms");
+        atMost("Recipes of 20 000 locked items: showing, all slices", showNanos[showNanos.length / 2] / 1e6, 25, "ms");
+        atMost("Recipes of 20 000 locked items: longest slice", longestSlices[longestSlices.length / 2] / 1e6, 25, "ms");
 
         finish(hider, () -> hider.hide(locks), longest);
         List<String> one = List.of(locks.getFirst());
@@ -341,7 +341,7 @@ class PerformanceTest {
             finish(hider, () -> hider.show(one), longest);
             finish(hider, () -> hider.hide(one), longest);
         });
-        atMost("One item unlocked and locked again, 20 000 others locked", single, 10, "ms");
+        atMost("One item unlocked and locked again, 20 000 others locked", single, 0.02, "ms");
     }
 
     private static long finish(RecipeHider<?, ?, ?> hider, Runnable change, double[] longest) {
@@ -349,7 +349,7 @@ class PerformanceTest {
         change.run();
         while (hider.isBusy()) {
             long slice = System.nanoTime();
-            hider.runSlice();
+            hider.runSlice(8_000_000L);
             longest[0] = Math.max(longest[0], System.nanoTime() - slice);
         }
         return System.nanoTime() - start;
@@ -369,7 +369,7 @@ class PerformanceTest {
                 sink = InventoryPlan.slotsToDrop(slots, BOOK, OWNED, item -> null);
             }
         }) / audits;
-        atMost("Inventory audit of one player, once per second", nanos / 1_000, 100, "µs");
+        atMost("Inventory audit of one player, once per second", nanos / 1_000, 3.5, "µs");
     }
 
     /** With FTB Teams each lock check of listed content reads the team's stages, stored as strings by another mod. */
@@ -388,7 +388,7 @@ class PerformanceTest {
                 sink = teams.get(team, stored);
             }
         }) / reads;
-        atMost("Reading the stages of a team that owns 10 000", nanos, 1_000, "ns");
+        atMost("Reading the stages of a team that owns 10 000", nanos, 85, "ns");
     }
 
     /** A lit furnace asks this on every tick. The output is free, then locked by a stage that the owner has. */
@@ -402,8 +402,8 @@ class PerformanceTest {
         double freeNanos = medianNanos(() -> smelt(recipe, free, ticks, blocked)) / ticks;
         double unlockedNanos = medianNanos(() -> smelt(recipe, unlocked, ticks, blocked)) / ticks;
         assertEquals(0, blocked[0]);
-        atMost("One tick of a lit furnace, output in no stage", freeNanos, 1_000, "ns");
-        atMost("One tick of a lit furnace, output unlocked by its owner", unlockedNanos, 1_000, "ns");
+        atMost("One tick of a lit furnace, output in no stage", freeNanos, 160, "ns");
+        atMost("One tick of a lit furnace, output unlocked by its owner", unlockedNanos, 160, "ns");
     }
 
     /** What a hit, a right click and a spawn attempt ask, with every type of a very large game locked. */
@@ -430,7 +430,7 @@ class PerformanceTest {
             }
         }) / types.length;
         assertEquals(types.length, refused[0]);
-        atMost("One check of an entity", nanos, 1_000, "ns");
+        atMost("One check of an entity", nanos, 75, "ns");
     }
 
     /** A chest of 27 stacks, half of them locked with {@code preventLoot}. A pack without the flag stops before that. */
@@ -461,7 +461,7 @@ class PerformanceTest {
             }
         }) / rolls;
         assertEquals(27 * rolls / 2, removed[0]);
-        atMost("One loot roll of 27 stacks", nanos / 1_000, 50, "µs");
+        atMost("One loot roll of 27 stacks", nanos / 1_000, 5, "µs");
     }
 
     private static void smelt(Identifier recipe, Identifier output, int ticks, int[] blocked) {
@@ -472,8 +472,10 @@ class PerformanceTest {
         }
     }
 
-    private static void atMost(String what, double measured, double limit, String unit) {
-        String line = String.format(Locale.ROOT, "| %s | %.4g %s | %.0f %s |", what, measured, unit, limit, unit);
+    /** The limit of a time follows the speed of the machine. That of a size does not. */
+    private static void atMost(String what, double measured, double measuredLimit, String unit) {
+        double limit = unit.endsWith("s") && !unit.equals("bytes") ? measuredLimit * MachineSpeed.factor() : measuredLimit;
+        String line = String.format(Locale.ROOT, "| %s | %.4g %s | %.4g %s |", what, measured, unit, limit, unit);
         REPORT.add(line);
         assertTrue(measured <= limit, line);
     }
@@ -482,18 +484,23 @@ class PerformanceTest {
         return medianNanos(action) / 1e6;
     }
 
+    /** The best of three medians: another program can only make a run slower. */
     private static double medianNanos(Runnable action) {
         for (int i = 0; i < 25; i++) {
             action.run();
         }
+        double best = Double.MAX_VALUE;
         long[] nanos = new long[25];
-        for (int i = 0; i < nanos.length; i++) {
-            long start = System.nanoTime();
-            action.run();
-            nanos[i] = System.nanoTime() - start;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            for (int i = 0; i < nanos.length; i++) {
+                long start = System.nanoTime();
+                action.run();
+                nanos[i] = System.nanoTime() - start;
+            }
+            Arrays.sort(nanos);
+            best = Math.min(best, nanos[nanos.length / 2]);
         }
-        Arrays.sort(nanos);
-        return nanos[nanos.length / 2];
+        return best;
     }
 
     private static long allocatedBy(Runnable action) {
@@ -514,6 +521,8 @@ class PerformanceTest {
         Files.createDirectories(out);
         List<String> lines = new ArrayList<>(List.of("| What | Measured | Limit |", "| --- | --- | --- |"));
         lines.addAll(REPORT);
+        lines.add("");
+        lines.add(String.format(Locale.ROOT, "Machine speed factor: %.2f.", MachineSpeed.factor()));
         Files.write(out.resolve("performance.md"), lines);
     }
 }

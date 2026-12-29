@@ -1,6 +1,5 @@
 package com.gabinx.chapters.e2e.client;
 
-import com.gabinx.chapters.compat.rei.ChaptersReiView;
 import dev.architectury.fluid.FluidStack;
 import me.shedaniel.rei.api.client.REIRuntime;
 import me.shedaniel.rei.api.client.registry.entry.EntryRegistry;
@@ -24,7 +23,7 @@ final class ReiProbes {
     }
 
     static boolean ready() {
-        return ChaptersReiView.isSettled();
+        return ModInternals.reiSettled();
     }
 
     /** A different object after each REI load. The list starts with content that no test locks. */

@@ -3,7 +3,9 @@ package com.gabinx.chapters.compat.jei;
 import com.gabinx.chapters.compat.RecipeHash;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.HiddenChange;
 import com.gabinx.chapters.logic.RecipeHider;
+import com.google.common.collect.Lists;
 import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.category.IRecipeCategory;
@@ -15,20 +17,22 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /** The recipes of one JEI runtime, as {@link RecipeHider} sees them. */
 final class JeiRecipes implements RecipeHider.Viewer<Lock, IRecipeType<?>, Object> {
-    /** Render thread time spent on recipes in one client tick. */
-    private static final long BUDGET_NANOS = 8_000_000L;
-    /** The same for the lookups after a pass. The locked items are out of the list, so nobody waits for them. */
+    /** Render thread time in one client tick for the lookups after a pass. Everything else is done: nobody waits for them. */
     private static final long CHECK_BUDGET_NANOS = 4_000_000L;
+    private static final int TOLD_AT_ONCE = 1_000;
 
     private final IJeiRuntime jei;
     private final IRecipeManager manager;
@@ -38,7 +42,12 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, IRecipeType<?>, Objec
     private final JeiAddOns addOns;
     private final JeiCompleteLocks completeLocks;
     private final RecipeHider<Lock, IRecipeType<?>, Object> hider =
-            new RecipeHider<>(this, BUDGET_NANOS, CHECK_BUDGET_NANOS, System::nanoTime);
+            new RecipeHider<>(this, System::nanoTime);
+    /** The changes that {@link #hider} does not know yet, in their order. */
+    private final Deque<Runnable> toTell = new ArrayDeque<>();
+    /** Locked recipe ids that were not looked for in every category yet, and the categories left. */
+    private final Set<Identifier> idsToHide = new HashSet<>();
+    private final Deque<IRecipeType<?>> typesToSearch = new ArrayDeque<>();
 
     JeiRecipes(IJeiRuntime jei, Map<ContentKind, JeiContent<?>> contents) {
         this.jei = jei;
@@ -64,48 +73,89 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, IRecipeType<?>, Objec
     }
 
     boolean isBusy() {
-        return hider.isBusy();
+        return hasToPrepare() || hasIdsToHide() || hider.isBusy();
     }
 
     boolean isChecking() {
         return hider.isChecking();
     }
 
-    void work() {
-        hider.runSlice();
+    void work(long budgetNanos) {
+        hider.runSlice(budgetNanos);
     }
 
-    void show(ClientStageView.Hidden unlocked) {
-        List<Lock> locks = new ArrayList<>();
-        unlocked.ids().keySet().forEach(kind -> locks.addAll(locks(kind, unlocked)));
-        hider.show(locks);
+    void check() {
+        hider.runCheckSlice(CHECK_BUDGET_NANOS);
     }
 
-    /** Hides the recipes with these ids at once: one pass over all recipes, however many ids there are. */
-    void hideIds(Set<Identifier> ids) {
-        if (ids.isEmpty()) {
-            return;
+    /** Notes the change. {@link #prepare}, {@link #hideSomeIds} and {@link #work} do it, in this order. */
+    void follow(HiddenChange change) {
+        ClientStageView.Hidden unlocked = change.toShow();
+        ClientStageView.Hidden locked = change.toHide();
+        for (ContentKind kind : unlocked.ids().keySet()) {
+            tell(kind, unlocked, hider::show);
         }
-        hider.hideNow(ids.stream().map(id -> new Lock(ContentKind.RECIPE, id)).toList(), finds -> {
-            for (IRecipeType<?> type : types()) {
-                finds.found(
-                        type,
-                        manager.createRecipeLookup(type).includeHidden().get()
-                                .filter(recipe -> recipe instanceof RecipeHolder<?> holder && ids.contains(holder.id().identifier()))
-                                .toList(),
-                        () -> visibleRecipes(type),
-                        recipe -> new Lock(ContentKind.RECIPE, ((RecipeHolder<?>) recipe).id().identifier()));
-            }
-        });
+        List<Lock> unlockedVariants = variantLocks(unlocked);
+        List<Lock> lockedVariants = variantLocks(locked);
+        toTell.add(() -> hider.show(unlockedVariants));
+        // Every recipe that shows locked content in an output slot, whatever its category.
+        for (ContentKind kind : contents.keySet()) {
+            tell(kind, locked, hider::hide);
+        }
+        toTell.add(() -> hider.hide(lockedVariants));
+
+        idsToHide.removeAll(unlocked.of(ContentKind.RECIPE));
+        Set<Identifier> newIds = locked.of(ContentKind.RECIPE);
+        if (!newIds.isEmpty()) {
+            idsToHide.addAll(newIds);
+            typesToSearch.clear();
+            typesToSearch.addAll(types());
+        }
     }
 
-    /** Hides every recipe that shows locked content in an output slot, whatever its category. Takes some ticks. */
-    void hideOutputs(ClientStageView.Hidden locked) {
-        contents.keySet().forEach(kind -> hider.hide(locks(kind, locked)));
+    private void tell(ContentKind kind, ClientStageView.Hidden hidden, Consumer<List<Lock>> hider) {
+        for (List<Identifier> part : Lists.partition(List.copyOf(hidden.of(kind)), TOLD_AT_ONCE)) {
+            toTell.add(() -> hider.accept(part.stream().map(id -> new Lock(kind, id)).toList()));
+        }
     }
 
-    private static List<Lock> locks(ContentKind kind, ClientStageView.Hidden hidden) {
-        return hidden.of(kind).stream().map(id -> new Lock(kind, id)).toList();
+    boolean hasToPrepare() {
+        return !toTell.isEmpty();
+    }
+
+    /** Gives a part of the change to the hider. Thousands of locks at once would take some milliseconds. */
+    void prepare() {
+        toTell.remove().run();
+    }
+
+    boolean hasIdsToHide() {
+        return !typesToSearch.isEmpty();
+    }
+
+    /** Hides the recipes of one category that have a locked id: one pass over them, however many ids there are. */
+    void hideSomeIds() {
+        IRecipeType<?> type = typesToSearch.remove();
+        List<Object> found = idsToHide.isEmpty() ? List.of() : recipes(type).stream()
+                .filter(recipe -> recipe instanceof RecipeHolder<?> holder && idsToHide.contains(holder.id()))
+                .toList();
+        if (!found.isEmpty()) {
+            List<Lock> locks = found.stream().map(JeiRecipes::idLock).distinct().toList();
+            hider.hideNow(locks, finds -> finds.found(type, found, () -> visibleRecipes(type, found), JeiRecipes::idLock));
+        }
+        if (typesToSearch.isEmpty()) {
+            idsToHide.clear();
+        }
+    }
+
+    private static Lock idLock(Object recipe) {
+        return new Lock(ContentKind.RECIPE, ((RecipeHolder<?>) recipe).id().identifier());
+    }
+
+    private static List<Lock> variantLocks(ClientStageView.Hidden hidden) {
+        List<Lock> locks = new ArrayList<>();
+        hidden.variants().forEach((id, variants) ->
+                variants.forEach(variant -> locks.add(new Lock(ContentKind.ITEM, id, variant))));
+        return locks;
     }
 
     @Override
@@ -125,15 +175,45 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, IRecipeType<?>, Objec
 
     /**
      * JEI also leaves out by itself the entries of a linked recipe (such as armor trims) whose ingredient is gone.
+     * <p>
+     * It answers recipe by recipe, in the order of {@link #recipes}, and needs 8 ms for each of its firework star samples:
+     * it builds their pages again. They come last, so the question ends before them, and they count as visible.
      */
     @Override
-    public Collection<Object> visibleRecipes(IRecipeType<?> type) {
-        return manager.createRecipeLookup(type).get().<Object>map(recipe -> recipe).toList();
+    public Collection<Object> visibleRecipes(IRecipeType<?> type, List<Object> asked) {
+        List<Object> visible = new ArrayList<>(asked.size());
+        Object last = null;
+        for (Object recipe : asked) {
+            if (isSampleOfJei(recipe)) {
+                visible.add(recipe);
+            } else {
+                last = recipe;
+            }
+        }
+        if (last != null) {
+            Object end = last;
+            // The predicate runs once for each recipe, until it has met the last one.
+            manager.createRecipeLookup(type).get().takeWhile(recipe -> {
+                visible.add(recipe);
+                return recipe != end;
+            }).forEach(recipe -> { });
+        }
+        return visible;
+    }
+
+    private static boolean isSampleOfJei(Object recipe) {
+        return recipe instanceof RecipeHolder<?> holder && holder.id().identifier().getPath().contains("/jei_samples/");
     }
 
     @Override
     public Collection<Lock> outputs(IRecipeType<?> type, Object recipe) {
         return outputs.of(type, recipe);
+    }
+
+    /** The memory of the outputs only has ids, so that it holds whatever the locks are. */
+    @Override
+    public boolean isFoundByPass(Lock lock) {
+        return lock.variant() == null;
     }
 
     @Override
@@ -179,7 +259,10 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, IRecipeType<?>, Objec
             IRecipeType<?> type = category.getRecipeType();
             finds.found(
                     type,
-                    manager.createRecipeLookup(type).limitFocus(foci).includeHidden().get().toList(),
+                    manager.createRecipeLookup(type).limitFocus(foci).includeHidden().get()
+                            // The plain stack also finds recipes of the item that make a stack without a lock.
+                            .filter(recipe -> lock.variant() == null || outputs.makes(type, recipe, lock))
+                            .toList(),
                     () -> manager.createRecipeLookup(type).limitFocus(foci).get().toList(),
                     recipe -> lock);
         }
@@ -187,17 +270,17 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, IRecipeType<?>, Objec
 
     @Override
     public void hide(IRecipeType<?> type, Collection<Object> recipes) {
-        change(manager::hideRecipes, type, recipes);
+        manager.hideRecipes(typed(type), recipes);
     }
 
     @Override
     public void show(IRecipeType<?> type, Collection<Object> recipes) {
-        change(manager::unhideRecipes, type, recipes);
+        manager.unhideRecipes(typed(type), recipes);
     }
 
-    /** The recipes were read from {@code type}, so the unchecked casts hold. */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void change(BiConsumer<IRecipeType, Collection> call, IRecipeType<?> type, Collection<?> recipes) {
-        call.accept(type, recipes);
+    /** The recipes were read from {@code type}, so the unchecked cast holds. */
+    @SuppressWarnings("unchecked")
+    private static IRecipeType<Object> typed(IRecipeType<?> type) {
+        return (IRecipeType<Object>) type;
     }
 }

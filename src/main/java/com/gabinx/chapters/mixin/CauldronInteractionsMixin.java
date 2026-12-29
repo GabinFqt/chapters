@@ -35,10 +35,6 @@ import java.util.function.Predicate;
  * Cauldrons fill and empty buckets and bottles without going through {@code FluidUtil}, {@code BucketItem#use} or
  * {@code BottleItem#use}. Gate both on {@code preventTransfer}, like the bucket and fluid-handler paths.
  */
-/**
- * Cauldrons fill and empty buckets and bottles without going through {@code FluidUtil}, {@code BucketItem#use} or
- * {@code BottleItem#use}. Gate both on {@code preventTransfer}, like the bucket and fluid-handler paths.
- */
 @Mixin(CauldronInteractions.class)
 public abstract class CauldronInteractionsMixin {
     @Inject(method = "fillBucket", at = @At("HEAD"), cancellable = true)

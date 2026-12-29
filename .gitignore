@@ -48,7 +48,7 @@ AGENTS.md
 .cursor/
 
 # Accidentally vendored sources (do not commit)
-net/
+/net/
 
 # Portage / probe leftovers
 tmp-*/

@@ -48,9 +48,10 @@ public final class ChaptersConfig {
         builder.push("machines");
         LOCK_MACHINES_BY_OWNER = builder
                 .comment(
-                        "When true (default), furnaces, blast furnaces, smokers, brewing stands and Crafters refuse a craft that is locked",
-                        "for the player who placed them (or for that player's FTB team). A machine with no known owner,",
-                        "such as one placed before this option existed, always crafts. When false, these blocks always craft.",
+                        "When true (default), a machine refuses a craft that is locked for the player who placed it (or for that",
+                        "player's FTB team): furnaces, blast furnaces, smokers, brewing stands, Crafters, and the machines of",
+                        "Mekanism, Create and any mod that asks Chapters. A machine with no known owner, such as one placed",
+                        "before Chapters was there, always crafts. When false, these machines always craft.",
                         "One entry can opt out with the preventStationCraft flag instead.")
                 .define("lockMachinesByOwner", true);
         builder.pop();

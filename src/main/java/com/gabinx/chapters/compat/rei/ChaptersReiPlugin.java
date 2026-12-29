@@ -1,5 +1,6 @@
 package com.gabinx.chapters.compat.rei;
 
+import com.gabinx.chapters.hook.InstalledMods;
 import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
 import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
 import me.shedaniel.rei.api.common.plugins.PluginManager;
@@ -14,21 +15,27 @@ import me.shedaniel.rei.forge.REIPluginClient;
  */
 @REIPluginClient
 public final class ChaptersReiPlugin implements REIClientPlugin {
+    private final boolean usable = InstalledMods.isUsable("roughlyenoughitems");
+
     @Override
     public void registerDisplays(DisplayRegistry registry) {
-        registry.registerVisibilityPredicate(new LockedRecipes());
+        if (usable) {
+            registry.registerVisibilityPredicate(new LockedRecipes());
+        }
     }
 
     /** REI gives the plugin to two of its managers, so this comes more than once, always before REI touches its lists. */
     @Override
     public void preStage(PluginManager<REIClientPlugin> manager, ReloadStage stage) {
-        ChaptersReiView.onReiLoading(stage == ReloadStage.START);
+        if (usable) {
+            ChaptersReiView.onReiLoading(stage == ReloadStage.START);
+        }
     }
 
     /** More than once too, always after every manager is done. */
     @Override
     public void postStage(PluginManager<REIClientPlugin> manager, ReloadStage stage) {
-        if (stage == ReloadStage.END) {
+        if (usable && stage == ReloadStage.END) {
             ChaptersReiView.onReiLoaded();
         }
     }

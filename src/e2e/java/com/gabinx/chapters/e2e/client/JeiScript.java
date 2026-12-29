@@ -1,6 +1,5 @@
 package com.gabinx.chapters.e2e.client;
 
-import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
 import com.gabinx.chapters.stage.LockResolver;
 import dev.ftb.mods.ftblibrary.integration.stages.StageHelper;
 import net.minecraft.client.Minecraft;
@@ -17,6 +16,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -61,12 +61,13 @@ final class JeiScript {
 
     static void build() {
         // Items leave JEI at once, their recipes over the next ticks.
-        until("0.recipes", () -> !ChaptersJeiModPlugin.hasPendingOutputs(), 200,
+        until("0.recipes", () -> !ModInternals.jeiBusy(), 200,
                 "recipes of locked content should be hidden soon after joining");
-        until("0.unlisted", () -> !ChaptersJeiModPlugin.hasPendingChecks(), 600,
+        until("0.unlisted", () -> !ModInternals.jeiChecking(), 600,
                 "every locked item should have been asked for");
         check("12A.3", () -> !JeiProbes.unlistedRecipeVisible(),
                 "a recipe that JEI only gives for one item should be hidden with this item");
+        JeiFallbackScript.build();
         // Visible even while locked (hideInJei false).
         check("1A.1", () -> JeiProbes.itemVisible(Items.AMETHYST_SHARD), "amethyst shard should be visible");
         check("2A.1", () -> JeiProbes.itemVisible(Items.QUARTZ), "quartz should be visible");
@@ -97,6 +98,10 @@ final class JeiScript {
                 && !JeiProbes.itemVisible(Items.LAVA_BUCKET), "lava and lava bucket should be hidden");
         check("7A.1", () -> !JeiProbes.fluidVisible(Fluids.WATER)
                 && !JeiProbes.itemVisible(Items.WATER_BUCKET), "water and water bucket should be hidden");
+        check("8A.1", () -> !JeiProbes.potionVisible(Potions.STRENGTH) && JeiProbes.potionVisible(Potions.SWIFTNESS),
+                "only the potion that the stage names should be hidden");
+        check("8A.2", () -> !JeiProbes.brewingVisible(Potions.STRENGTH) && JeiProbes.brewingVisible(Potions.SWIFTNESS),
+                "only the brewing recipes of the locked potion should be hidden");
         // The server does not send the hand back after a refused use: a predicted success would leave a ghost bucket.
         check("7A.2-place", () -> clientRefusesBucket(Items.WATER_BUCKET, Blocks.STONE),
                 "the client should not predict that locked water is poured");
@@ -115,6 +120,8 @@ final class JeiScript {
         check("13.2", JeiScript::heldItemUseLocked, "the client should predict that the locked item is refused");
         check("14.1-tooltip", () -> tooltipHas(Items.SPONGE, "chapters.tooltip.locked_by"),
                 "the tooltip of a locked item should name its stage");
+        check("14.1-jade", () -> JadeProbes.saysLocked(Blocks.SPONGE), "Jade should say that a sponge is locked");
+        check("14.2-jade", () -> !JadeProbes.saysLocked(Blocks.STONE), "Jade should say nothing about stone");
         check("14.2-tooltip", () -> !tooltipHas(Items.STICK, "chapters.tooltip.locked"),
                 "the tooltip of a free item should have no line of ours");
         check("15.1-place", () -> !clientPlaces(Items.REDSTONE_TORCH),
@@ -197,6 +204,17 @@ final class JeiScript {
         command("chapters remove @s chapters:e2e_recipe_spyglass");
         settle();
         check("5C.1", () -> !JeiProbes.spyglassRecipeVisible(), "spyglass recipe should hide again");
+
+        command("chapters add @s chapters:e2e_rules_first");
+        command("chapters add @s chapters:e2e_rules");
+        settle();
+        check("8B.1", () -> JeiProbes.potionVisible(Potions.STRENGTH) && JeiProbes.brewingVisible(Potions.STRENGTH),
+                "the potion and its brewing recipes should be back with the stage");
+        command("chapters remove @s chapters:e2e_rules");
+        command("chapters remove @s chapters:e2e_rules_first");
+        settle();
+        check("8C.1", () -> !JeiProbes.potionVisible(Potions.STRENGTH) && !JeiProbes.brewingVisible(Potions.STRENGTH)
+                && JeiProbes.potionVisible(Potions.SWIFTNESS), "the potion should hide again");
 
         // Two stages lock the same item. Hiding it must wait until both are gone.
         check("9.1", () -> !JeiProbes.itemVisible(Items.DIAMOND)
@@ -363,7 +381,7 @@ final class JeiScript {
         settle();
         check("11I.9", () -> JeiProbes.itemVisible(Items.BIRCH_PLANKS) && !JeiProbes.itemVisible(Items.WHITE_WOOL),
                 "planks stay visible when only the big stage is removed");
-        ViewerTiming.build("jei", JeiProbes::itemVisible, () -> !ChaptersJeiModPlugin.hasPendingOutputs(), Items.WHITE_WOOL);
+        ViewerTiming.build("jei", JeiProbes::itemVisible, () -> !ModInternals.jeiBusy(), Items.WHITE_WOOL);
     }
 
     private static boolean quartzDroppedByServerTick() {

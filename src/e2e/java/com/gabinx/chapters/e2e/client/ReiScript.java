@@ -1,6 +1,5 @@
 package com.gabinx.chapters.e2e.client;
 
-import com.gabinx.chapters.compat.rei.ChaptersReiView;
 import com.gabinx.chapters.hook.HookCheck;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -13,6 +12,7 @@ import java.util.Locale;
 import static com.gabinx.chapters.e2e.client.HarnessSteps.check;
 import static com.gabinx.chapters.e2e.client.HarnessSteps.command;
 import static com.gabinx.chapters.e2e.client.HarnessSteps.id;
+import static com.gabinx.chapters.e2e.client.HarnessSteps.pause;
 import static com.gabinx.chapters.e2e.client.HarnessSteps.settle;
 import static com.gabinx.chapters.e2e.client.HarnessSteps.step;
 import static com.gabinx.chapters.e2e.client.HarnessSteps.until;
@@ -105,9 +105,11 @@ final class ReiScript {
         untilLoadedAgain("rei.reload");
         check("rei.reload.1", () -> ReiProbes.itemVisible(Items.PRISMARINE_SHARD), "an owned item should stay visible");
         check("rei.reload.2", ReiScript::planksHidden, "locked planks should stay hidden");
-        step(() -> loadBefore = ReiProbes.loadMarker());
         rejoin("rei.rejoin");
-        untilLoadedAgain("rei.rejoin.loaded");
+        // REI keeps its lists when it made them a few seconds ago. Time for it to start, if it makes them again.
+        pause(100);
+        until("rei.rejoin.loaded", ReiProbes::ready, "REI should be done");
+        settle();
         check("rei.rejoin.1", () -> ReiProbes.itemVisible(Items.PRISMARINE_SHARD), "an owned item should stay visible");
         check("rei.rejoin.2", ReiScript::planksHidden, "locked planks should stay hidden");
         command("chapters add @s chapters:e2e_planks");
@@ -123,7 +125,7 @@ final class ReiScript {
             check("timing.rei.order", () -> ReiProbes.position(Items.SPONGE) == spongeBefore,
                     "the list should have its old order after everything was hidden and shown");
             step(() -> ViewerTiming.report("timing.rei.list", String.format(Locale.ROOT,
-                    "%.1f ms to change the list for the real locks", ChaptersReiView.lastWork().workNanos() / 1e6)));
+                    "%.1f ms to change the list for the real locks", LogTap.lastWork("REI matches the locks").workNanos() / 1e6)));
         }
     }
 

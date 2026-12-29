@@ -1,5 +1,6 @@
 package com.gabinx.chapters.e2e.bare;
 
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSource;
@@ -28,11 +29,11 @@ public class BareGameTests {
         helper.assertFalse(ModList.get().isLoaded("kubejs"), "this run must not load KubeJS");
         helper.assertFalse(StageManager.get().book().needsRunningServer(), "a dimension tag would hide the defect");
         helper.assertTrue(
-                StageManager.get().itemStagesIndexView()
+                StageManager.get().book().index().stages(ContentKind.ITEM)
                         .getOrDefault(BuiltInRegistries.ITEM.getKey(Items.OAK_PLANKS), Set.of()).contains(TAGS),
                 "oak planks should be locked through #minecraft:planks");
         helper.assertTrue(
-                StageManager.get().fluidStagesIndexView()
+                StageManager.get().book().index().stages(ContentKind.FLUID)
                         .getOrDefault(BuiltInRegistries.FLUID.getKey(Fluids.LAVA), Set.of()).contains(TAGS),
                 "lava should be locked through #minecraft:lava");
         helper.succeed();
@@ -43,7 +44,7 @@ public class BareGameTests {
         helper.assertTrue(StageManager.get().get(id("bad_shape")).isEmpty(), "the bad file should define no stage");
         helper.assertTrue(StageManager.get().get(id("mistakes")).isPresent(), "a file with bad entries should still load");
         helper.assertTrue(
-                StageManager.get().itemStagesIndexView().containsKey(BuiltInRegistries.ITEM.getKey(Items.EMERALD)),
+                StageManager.get().book().index().stages(ContentKind.ITEM).containsKey(BuiltInRegistries.ITEM.getKey(Items.EMERALD)),
                 "the good entry of that file should still lock");
         helper.assertTrue(
                 StageManager.get().filesWithoutStage().equals(List.of("data/chapters_bare/chapters/stages/bad_shape.json")),

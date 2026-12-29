@@ -130,14 +130,6 @@ class DimensionLockTest {
     }
 
     @Test
-    void travelBlockedOnlyWhenDestinationLockedAndDifferent() {
-        assertTrue(DimensionGate.shouldBlockTravel(true, false));
-        assertFalse(DimensionGate.shouldBlockTravel(true, true));
-        assertFalse(DimensionGate.shouldBlockTravel(false, false));
-        assertFalse(DimensionGate.shouldBlockTravel(false, true));
-    }
-
-    @Test
     void ejectOnlyWhenCurrentLockedAndOverworldFree() {
         assertTrue(DimensionGate.shouldEject(true, false));
         assertFalse(DimensionGate.shouldEject(true, true));

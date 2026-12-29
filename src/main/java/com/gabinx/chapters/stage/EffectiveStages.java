@@ -1,5 +1,6 @@
 package com.gabinx.chapters.stage;
 
+import com.gabinx.chapters.api.extension.StageOwnership;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,13 +15,18 @@ import java.util.UUID;
  * through here, to the {@link StageOwnership} in place.
  */
 public final class EffectiveStages {
-    private static StageOwnership ownership = new PlayerStageOwnership();
+    private static final StageOwnership OWN_STAGES = new PlayerStageOwnership();
+    private static volatile StageOwnership ownership = OWN_STAGES;
 
     private EffectiveStages() {
     }
 
-    /** Called once while the mod is constructed, by the bridge of a mod that shares stages between players. */
-    public static void use(StageOwnership next) {
+    /** See {@link com.gabinx.chapters.api.ChaptersExtensions#registerOwnership}. */
+    public static synchronized void use(StageOwnership next) {
+        Extensions.requireOpen();
+        if (ownership != OWN_STAGES) {
+            throw new IllegalStateException("Chapters: whose stages count is already decided by " + ownership.getClass().getName());
+        }
         ownership = next;
     }
 

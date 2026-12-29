@@ -2,10 +2,12 @@ package com.gabinx.chapters.e2e.gametest;
 
 import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.api.ChaptersClientAPI;
+import com.gabinx.chapters.api.ChaptersExtensions;
 import com.gabinx.chapters.api.LockFlag;
 import com.gabinx.chapters.api.LockKind;
 import com.gabinx.chapters.api.StageInfo;
 import com.gabinx.chapters.api.TeamStageResult;
+import com.gabinx.chapters.e2e.E2eExtension;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
@@ -20,6 +22,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluids;
@@ -97,6 +100,40 @@ public class ApiGameTests {
                 ChaptersAPI.getStagesUnlockingItem(player, Items.PRISMARINE_SHARD).isEmpty(),
                 "an unlocked item should name no stage");
         helper.succeed();
+    }
+
+    /** What {@link E2eExtension} registers in its constructor. A batch of its own: a new stage reaches every player. */
+    public static void extensions_slotsStagesAndEffectsOfAnotherMod(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper).player();
+        helper.assertTrue(
+                ChaptersAPI.getStagesUnlockingItem(player, Items.MUSIC_DISC_5).equals(Set.of(E2eExtension.MOD_STAGE)),
+                "a stage of the mod should lock its item");
+
+        ChaptersAPI.addStage(player, E2eExtension.MOD_STAGE);
+        E2eExtension.slotOf(player).setStackInSlot(0, new ItemStack(Items.MUSIC_DISC_5));
+        ChaptersAPI.removeStage(player, E2eExtension.MOD_STAGE);
+        helper.assertTrue(E2eExtension.slotOf(player).getStackInSlot(0).isEmpty(), "the slot of the mod should be emptied");
+        helper.assertTrue(E2eExtension.wasEnforced(player), "the mod should be told to apply its locks");
+
+        try {
+            ChaptersExtensions.registerSlots(any -> List.of());
+            helper.fail("an extension that comes after the mods are constructed should be refused");
+        } catch (IllegalStateException expected) {
+            // What is registered stays for the whole run.
+        }
+        helper.assertFalse(ChaptersAPI.isItemLocked(player, Items.DISC_FRAGMENT_5), "nothing defines the other stage yet");
+        E2eExtension.defineLaterStage(true);
+        helper.runAfterDelay(2, () -> {
+            boolean locked = ChaptersAPI.isItemLocked(player, Items.DISC_FRAGMENT_5);
+            boolean still = ChaptersAPI.isItemLocked(player, Items.MUSIC_DISC_5);
+            E2eExtension.defineLaterStage(false);
+            helper.assertTrue(locked && still, "a new revision should bring its stages within a tick");
+            helper.runAfterDelay(2, () -> {
+                helper.assertFalse(ChaptersAPI.isItemLocked(player, Items.DISC_FRAGMENT_5), "and take the old ones away");
+                helper.succeed();
+            });
+        });
     }
 
     /** Without team stages the id is an online player's, and the grant is an ordinary one that a listener can refuse. */

@@ -13,7 +13,7 @@ description='''${mod_description}'''
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"
-versionRange="[${neo_version},)"
+versionRange="[${lowest_neo_version},)"
 ordering="NONE"
 side="BOTH"
 
@@ -24,52 +24,142 @@ versionRange="[${minecraft_version}]"
 ordering="NONE"
 side="BOTH"
 
+# The optional mods. A version outside the range of an "optional" entry stops the game, so those take any version. The
+# "discouraged" entry of each mod names the versions that Chapters does not support: the game warns about them at startup
+# and starts, and Chapters leaves the mod alone (InstalledMods). Each lower bound is a version of lowest-versions.properties.
+
 [[dependencies.${mod_id}]]
 modId="kubejs"
 type="optional"
-versionRange="[26.1.2-8.0.3,)"
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="kubejs"
+type="discouraged"
+reason="Chapters works with KubeJS 26.1.2-8.0.4 or later, before 26.2. It leaves this version alone, so its locks do nothing there."
+versionRange="(,26.1.2-8.0.4),[26.2,)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="jei"
 type="optional"
-versionRange="[29,)"
+versionRange="[0,)"
 ordering="NONE"
-side="CLIENT"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="jei"
+type="discouraged"
+reason="Chapters works with JEI 29.21 or later, before 30. It leaves this version alone, so its locks do nothing there."
+versionRange="(,29.21),[30,)"
+ordering="NONE"
+side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="roughlyenoughitems"
 type="optional"
-versionRange="[26.1.818,)"
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="roughlyenoughitems"
+type="discouraged"
+reason="Chapters works with REI 26.1.818 or later, before 27. It leaves this version alone, so its locks do nothing there."
+versionRange="(,26.1.818),[27,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="jade"
+type="optional"
+versionRange="[0,)"
 ordering="NONE"
 side="CLIENT"
 
 [[dependencies.${mod_id}]]
-modId="mekanism"
+modId="jade"
+type="discouraged"
+reason="Chapters works with Jade 26.1.12 or later, before 27. It leaves this version alone, so its locks do nothing there."
+versionRange="(,26.1.12),[27,)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.${mod_id}]]
+modId="ae2"
 type="optional"
-versionRange="[10.7.19,)"
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="ae2"
+type="discouraged"
+reason="Chapters works with Applied Energistics 2 26.1.15-beta or later, before 27. It leaves this version alone, so its locks do nothing there."
+versionRange="(,26.1.15-beta),[27,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="curios"
+type="optional"
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="curios"
+type="discouraged"
+reason="Chapters works with Curios 15.0.1 or later, before 16. It leaves this version alone, so its locks do nothing there."
+versionRange="(,15.0.1),[16,)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="ftblibrary"
 type="optional"
-versionRange="[26.1.2,)"
+versionRange="[0,)"
+ordering="BEFORE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="ftblibrary"
+type="discouraged"
+reason="Chapters works with FTB Library 26.1.2.6 or later, before 26.2. It leaves this version alone, so its locks do nothing there."
+versionRange="(,26.1.2.6),[26.2,)"
 ordering="BEFORE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="ftbteams"
 type="optional"
-versionRange="[26.1.2,)"
+versionRange="[0,)"
+ordering="BEFORE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="ftbteams"
+type="discouraged"
+reason="Chapters works with FTB Teams 26.1.2.4 or later, before 26.2. It leaves this version alone, so its locks do nothing there."
+versionRange="(,26.1.2.4),[26.2,)"
 ordering="BEFORE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="ftbquests"
 type="optional"
-versionRange="[26.1.2,)"
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="ftbquests"
+type="discouraged"
+reason="Chapters works with FTB Quests 26.1.2.2 or later, before 26.2. It leaves this version alone, so its locks do nothing there."
+versionRange="(,26.1.2.2),[26.2,)"
 ordering="NONE"
 side="BOTH"
 

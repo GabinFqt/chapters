@@ -2,6 +2,7 @@ package com.gabinx.chapters;
 
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
 import com.gabinx.chapters.event.ServerStopHandler;
+import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.LockIndex;
 import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.network.EncodedLockIndex;
@@ -50,7 +51,7 @@ class ServerStateTest {
     void theStagesAndLocksOfTheServerAreGone() {
         StageManager.get().book().replaceDatapack(Map.of(STAGE, StageDefinition.fromJson(
                 STAGE, JsonParser.parseString("{\"recipes\":[\"test:recipe\"]}").getAsJsonObject())));
-        assertFalse(StageManager.get().recipeStagesIndexView().isEmpty());
+        assertFalse(StageManager.get().book().index().stages(ContentKind.RECIPE).isEmpty());
         assertNotEquals(emptyHash(), StageSync.currentIndex().hash());
 
         stop();

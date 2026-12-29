@@ -33,21 +33,21 @@ Client and server need this same version: the lock list is sent in a new way.
 - **`name` and `hidden`** in a stage file or a script set that name, or keep the stage secret. Options `showStageNames` and `lockedTooltip` turn it off.
 - **`/chapters why`** explains a lock: its stages, which of them the player has, alone or through the party, and the flags that apply. For the item in the hand, or any item, fluid, chemical, recipe or dimension. `playersCanAskWhy` opens the first form to players.
 - **`/chapters problems`** shows in chat what is wrong with the stages: broken files, wrong ids, locks that another mod breaks. Click to copy.
-- **What is open**: `/chapters problems` ends with what the options of the server leave open. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits#what-is-open-unless-you-close-it).
+- **What is open**: `/chapters problems` ends with what the options of the server leave open. See [Limits](https://gabinfqt.github.io/chapters/Limits#what-is-open-unless-you-close-it).
 - **Open machines are a choice, not a problem**: with `lockMachinesByOwner` or `lockMachinesOfOtherMods` off, recipe types that machines may craft are no longer counted as problems or told at login. One line names the option. With both on, the log has one warning for all these types.
 - **`/chapters list`** and **`/chapters info <stage>`** show every stage, what it locks and who has it.
 
 ## Easier to write
 - **Unknown stage**: a quest reward, a script, a command or another mod that gives a stage nobody defined is now reported in the log, once, with the id you probably meant.
 - **Stage id without a namespace**: `iron_age` is really `minecraft:iron_age`. The log and `/chapters problems` now say so.
-- **JSON schema** for stage files: completion and checks in your editor. See [Stages-datapack](https://github.com/GabinFqt/chapters/wiki/Stages-datapack).
+- **JSON schema** for stage files: completion and checks in your editor. See [Stages-datapack](https://gabinfqt.github.io/chapters/Stages-datapack).
 - **`hideInViewers`** is the new name of `hideInJei`, since it covers EMI and REI too. The old name still works.
-- **`/chapters stage`** builds a stage in the game: `create`, then `add hand`, `add block looking-at`, `add entity looking-at`, `add screen open`, `add dimension here`, or any id, tag or mod. `flag`, `requires`, `granted-by`, `global`, `name`, `show` and `save`. It writes a stage file in a datapack of the world, locks at once without a `/reload`, and never replaces a file you made or edited unless you say `force`. See [Build a stage in the game](https://github.com/GabinFqt/chapters/wiki/Stages-in-game).
+- **`/chapters stage`** builds a stage in the game: `create`, then `add hand`, `add block looking-at`, `add entity looking-at`, `add screen open`, `add dimension here`, or any id, tag or mod. `flag`, `requires`, `granted-by`, `global`, `name`, `show` and `save`. It writes a stage file in a datapack of the world, locks at once without a `/reload`, and never replaces a file you made or edited unless you say `force`. See [Build a stage in the game](https://gabinfqt.github.io/chapters/Stages-in-game).
 - **`/chapters import`** writes the stages of Stagelock, History Stages or ProgressiveStages as stage files, with what gives them and those of the whole server, and a report of what was not translated.
-- New wiki page for packs that [come from another stage mod](https://github.com/GabinFqt/chapters/wiki/Coming-from-other-stage-mods), and [one table](https://github.com/GabinFqt/chapters/wiki/Minecraft-versions) of what is different on Minecraft 26.
+- New wiki page for packs that [come from another stage mod](https://gabinfqt.github.io/chapters/Coming-from-other-stage-mods), and [one table](https://gabinfqt.github.io/chapters/Minecraft-versions) of what is different on Minecraft 26.
 
 ## Roughly Enough Items
-- **REI is the third recipe viewer**, next to JEI and EMI: locked items, fluids and recipes are hidden, and come back with the stage, without a REI reload. A lock on one potion or one enchanted book hides that stack only. It needs REI 16.0.754 or later. What can still show is in [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
+- **REI is the third recipe viewer**, next to JEI and EMI: locked items, fluids and recipes are hidden, and come back with the stage, without a REI reload. A lock on one potion or one enchanted book hides that stack only. It needs REI 16.0.754 or later. What can still show is in [Limits](https://gabinfqt.github.io/chapters/Limits).
 
 ## Just Enough Items
 - **No more freeze at login**: on a pack with 20 000 locked items, they leave JEI over several frames. Before, one frame took 0.2 to 0.5 s.
@@ -56,11 +56,11 @@ Client and server need this same version: the lock list is sent in a new way.
 
 ## Closed ways around a lock
 - **Mekanism machines**: they refuse a locked recipe, or one that makes a locked item, fluid or chemical, for the player who placed them. Factories, the Thermal Evaporation Plant, the Robit and the Formulaic Assemblicator too. Machines from before this version follow their Mekanism owner, so they are locked as well.
-- **Create machines**: the same for mixing, compacting, pressing, crushing, milling, cutting, deploying, filling, emptying, the fan, mechanical crafting and sequenced assembly, and for casings and sandpaper by hand. Create machines placed before this version are not locked. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits) for what stays open.
-- **Machines of other mods**: most of them now refuse a locked recipe too, for the player who placed them, without an integration for each mod. Tried with Farmer's Delight and Energized Power. Option `lockMachinesOfOtherMods`, on by default, and block tag `chapters:unchecked_machines` for machines to leave alone. Machines placed before this version are not locked. Which ones still craft is in [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
+- **Create machines**: the same for mixing, compacting, pressing, crushing, milling, cutting, deploying, filling, emptying, the fan, mechanical crafting and sequenced assembly, and for casings and sandpaper by hand. Create machines placed before this version are not locked. See [Limits](https://gabinfqt.github.io/chapters/Limits) for what stays open.
+- **Machines of other mods**: most of them now refuse a locked recipe too, for the player who placed them, without an integration for each mod. Tried with Farmer's Delight and Energized Power. Option `lockMachinesOfOtherMods`, on by default, and block tag `chapters:unchecked_machines` for machines to leave alone. Machines placed before this version are not locked. Which ones still craft is in [Limits](https://gabinfqt.github.io/chapters/Limits).
 - **Machines that nobody placed by hand**: with `machinesWithoutOwner = "NEAREST_PLAYER"`, the nearest player becomes their owner. By default they still craft everything.
 - To keep the old behaviour for an entry, set `preventStationCraft: false` on it.
-- **Whose stages count for a machine**: one rule for furnaces, the Crafter, the brewing stand, Mekanism, Create and the machines of other mods. A machine works for whoever placed it, and for the last player who really used it (opened its screen or put something in) with a stage that it lacked. Option `machinesWorkForLastUser`, on by default, turns that second part off. Nobody takes a result out of a furnace or a Mekanism machine that is locked for them. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits#whose-stages-count-for-a-machine).
+- **Whose stages count for a machine**: one rule for furnaces, the Crafter, the brewing stand, Mekanism, Create and the machines of other mods. A machine works for whoever placed it, and for the last player who really used it (opened its screen or put something in) with a stage that it lacked. Option `machinesWorkForLastUser`, on by default, turns that second part off. Nobody takes a result out of a furnace or a Mekanism machine that is locked for them. See [Limits](https://gabinfqt.github.io/chapters/Limits#whose-stages-count-for-a-machine).
 - **Machines that act as a player**, such as a Deployer, follow the locks of their owner when the owner is known, and what they place belongs to that owner. New option `fakePlayersFollowOwner`, on by default.
 - **AE2**: the crafting terminals no longer craft a locked item or recipe, and a refused craft costs nothing. The Inscriber refuses a locked recipe for the player who placed it. Inscribers placed before this version are not locked. The autocrafting follows too: no pattern is written for a locked recipe, a network does not plan with one, and a Molecular Assembler waits for the stage.
 - **Containers**: a locked item inside a shulker box, a bundle or a backpack that a player carries is thrown out too. New option `checkCarriedContainers`, on by default, and item tag `chapters:unchecked_containers` for containers to leave alone.
@@ -71,7 +71,7 @@ Client and server need this same version: the lock list is sent in a new way.
 
 ## Changed
 - **NeoForge 21.1.166** or later is enough. Chapters asked for 21.1.264 before.
-- **Versions of other mods**: the game now warns at startup when JEI, EMI, REI, Jade, KubeJS, an FTB mod, Mekanism, Create, AE2, Curios or Accessories has a version that Chapters does not support. It starts all the same, and Chapters leaves that mod alone. The versions are in [Limits](https://github.com/GabinFqt/chapters/wiki/Limits#versions-of-other-mods).
+- **Versions of other mods**: the game now warns at startup when JEI, EMI, REI, Jade, KubeJS, an FTB mod, Mekanism, Create, AE2, Curios or Accessories has a version that Chapters does not support. It starts all the same, and Chapters leaves that mod alone. The versions are in [Limits](https://gabinfqt.github.io/chapters/Limits#versions-of-other-mods).
 - **Creative**: no lock applies to a player in creative or spectator any more. Before, only the use, wearing and menu locks were off.
 - **Leaving a party**: `keepPartyStagesOnLeave` is now off by default. A player who leaves an FTB party keeps their own stages, not a copy of what the others earned. A config file that already has the option keeps its value.
 
@@ -108,7 +108,7 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Second login**: JEI starts again at each login, but Chapters now remembers what each recipe makes until you close the game. A recipe that a `/reload` or another server changed is read again.
 - **Big unlocks**: items and recipes that come back are spread over client ticks, like hiding. Before, a stage with thousands of items was shown in one frame.
 - **Refused machines**: a machine that asks for a locked recipe on every tick no longer searches all recipes again after a login, a new stage or a few seconds, only when its items or the recipes change.
-- **Measured before each release**: three new client runs time JEI, EMI and REI with 20 000 locked items, and a server benchmark times a real server. They also run every night and before each merge into `main`, and fail when a time is above twice its limit. Every push times the lock checks alone. The numbers are on the wiki page [Performance](https://github.com/GabinFqt/chapters/wiki/Performance).
+- **Measured before each release**: three new client runs time JEI, EMI and REI with 20 000 locked items, and a server benchmark times a real server. They also run every night and before each merge into `main`, and fail when a time is above twice its limit. Every push times the lock checks alone. The numbers are on the wiki page [Performance](https://gabinfqt.github.io/chapters/Performance).
 
 ## For mods
 - `LockKind.ENTITY`, `BLOCK`, `SCREEN`, `STRUCTURE` and `ENCHANTMENT`, and new `LockFlag`s: `PREVENT_ATTACK`, `PREVENT_INTERACT`, `PREVENT_SPAWN`, `PREVENT_LOOT`, `PREVENT_PLACE`, `PREVENT_BREAK`, `PREVENT_OPEN`, `PREVENT_TRADE`, `PREVENT_ENTER`.
@@ -160,7 +160,7 @@ Client and server need this same version: the lock list is sent in a new way.
 - **`/reload`**: the lock list is sent only when a lock has changed.
 - **FTB Teams**: reading the stages of a team takes the same time whatever their number.
 - **Many players**: the server prepares the lock list once after a reload, instead of once for each player.
-- **Measured at every build**: the wiki has a new page, [Performance](https://github.com/GabinFqt/chapters/wiki/Performance), with the numbers for 20 000 locked items. The build fails when one of them gets out of hand.
+- **Measured at every build**: the wiki has a new page, [Performance](https://gabinfqt.github.io/chapters/Performance), with the numbers for 20 000 locked items. The build fails when one of them gets out of hand.
 
 ## Safer
 - **Thrown items**: an item that a lock throws out no longer despawns or burns, and only its owner or a member of their FTB team can pick it up.

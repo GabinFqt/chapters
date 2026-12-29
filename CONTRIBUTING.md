@@ -10,9 +10,9 @@ Requirements: Java 21. Gradle downloads NeoForge and the other mods, in the vers
 ./gradlew build
 ```
 
-Wiki sources live in [`wiki/`](wiki/). Keep `wiki/` and [`DESCRIPTION.md`](DESCRIPTION.md) identical on `main` and `26`. Publish with `./scripts/publish-wiki.sh` (needs [`gh`](https://cli.github.com/) auth). Create the wiki's first page on GitHub if `*.wiki.git` is missing.
+The pages of the documentation live in [`wiki/`](wiki/). Keep `wiki/` and [`DESCRIPTION.md`](DESCRIPTION.md) identical on `main` and `26`. A push to `main` publishes them at https://gabinfqt.github.io/chapters/: there is nothing to run. The GitHub Wiki of the repository holds one page that sends readers there, and a link to an old wiki page lands on it.
 
-The same pages make a documentation site, with a search, the JSON schema and the Javadoc of the API: `./gradlew apiJavadoc && python3 docs-site/prepare.py && mkdocs serve` (`pip install -r docs-site/requirements.txt` first). The **Docs** workflow builds it when a push changes one of them, and keeps it as an artifact. A push that changes nothing else than pages runs only that. It is not published. A new page of `wiki/` goes in the `nav` of [`mkdocs.yml`](mkdocs.yml) too, or the build fails.
+The same pages make a documentation site, with a search, the JSON schema and the Javadoc of the API: `./gradlew apiJavadoc && python3 docs-site/prepare.py && mkdocs serve` (`pip install -r docs-site/requirements.txt` first). The **Docs** workflow builds it when a push changes one of them, and publishes it from `main`. A push that changes nothing else than pages runs only that. A new page of `wiki/` goes in the `nav` of [`mkdocs.yml`](mkdocs.yml) too, or the build fails.
 
 The rule for which package may use which is in [`stage/package-info.java`](src/main/java/com/gabinx/chapters/stage/package-info.java), and `PackageRulesTest` checks it: the core (`logic`, `stage`) never uses the packages above it.
 
@@ -41,7 +41,7 @@ Two more are for the reader to check:
 - What needs no game goes in `logic` and gets a unit test. The rest is a GameTest, in the source set of the mod that it needs.
 - After adding or removing a GameTest, change its count in [`scripts/test-runs.txt`](scripts/test-runs.txt). It is there once, for the usual versions and the lowest ones.
 - A GameTest runs next to others in one world. Look only at your own players and blocks, and put an option back in a `finally`.
-- A time limit is chosen as [the wiki says](https://github.com/GabinFqt/chapters/wiki/Performance#how-it-is-measured). A time above it is only reported, and one above twice that fails the run when a second measure confirms it. A run on a loaded machine proves nothing.
+- A time limit is chosen as [the wiki says](https://gabinfqt.github.io/chapters/Performance#how-it-is-measured). A time above it is only reported, and one above twice that fails the run when a second measure confirms it. A run on a loaded machine proves nothing.
 
 ## Testing
 

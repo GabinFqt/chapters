@@ -119,7 +119,7 @@ public final class StageChanges {
     public static Away changeAway(MinecraftServer server, UUID playerId, ResourceLocation stage, boolean add) {
         Set<ResourceLocation> owned = EffectiveStages.storedAway(playerId);
         if (owned == null) {
-            PendingChanges.get(server).put(playerId, stage, add);
+            PendingChanges.get(server).put(playerId, stage, add ? PendingChanges.Change.ADD : PendingChanges.Change.REMOVE);
             return Away.AT_LOGIN;
         }
         boolean changes = owned.contains(stage) != add;

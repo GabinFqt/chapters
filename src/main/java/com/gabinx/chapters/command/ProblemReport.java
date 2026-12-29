@@ -9,6 +9,7 @@ import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
 import com.gabinx.chapters.logic.StageRuleCheck;
 import com.gabinx.chapters.message.UnknownGrants;
+import com.gabinx.chapters.stage.PendingChanges;
 import com.gabinx.chapters.stage.StageManager;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -66,6 +67,7 @@ record ProblemReport(List<Section> sections) {
         add(sections, "slower", LoadingProblems.slower());
         add(sections, "unenforced", UnenforcedRecipes.lines());
         add(sections, "grants", UnknownGrants.lines());
+        add(sections, "refused", PendingChanges.refused(server));
         return new ProblemReport(sections);
     }
 

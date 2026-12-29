@@ -4,13 +4,16 @@ import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.hook.InstalledMods;
+import com.gabinx.chapters.stage.PendingChanges;
 import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -119,12 +122,21 @@ public final class LoadingProblems {
     }
 
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player
-                && (player.hasPermissions(2) || player.server.isSingleplayerOwner(player.getGameProfile()))) {
+        if (event.getEntity() instanceof ServerPlayer player && isOperator(player)) {
             List<Component> lines = lines();
             boolean isNew = !lines.equals(TOLD.get().put(player.getUUID(), lines));
             (isNew ? lines : shortened(openFiles())).forEach(player::sendSystemMessage);
         }
+    }
+
+    private static boolean isOperator(ServerPlayer player) {
+        return player.hasPermissions(2) || player.server.isSingleplayerOwner(player.getGameProfile());
+    }
+
+    /** Those who are online. The others read {@link #lines} when they come. */
+    static void tellOperators(MinecraftServer server, Component line) {
+        server.getPlayerList().getPlayers().stream().filter(LoadingProblems::isOperator)
+                .forEach(player -> player.sendSystemMessage(line));
     }
 
     static List<Component> lines() {
@@ -147,6 +159,11 @@ public final class LoadingProblems {
             lines.add(Component.translatable("chapters.problems.unenforced", UnenforcedRecipes.found().entrySet().stream()
                     .map(type -> type.getKey() + " (" + type.getValue().total() + ")")
                     .collect(Collectors.joining(", "))));
+        }
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        int refused = server == null ? 0 : PendingChanges.refused(server).size();
+        if (refused > 0) {
+            lines.add(Component.translatable("chapters.problems.refused_count", refused));
         }
         return shortened(lines);
     }

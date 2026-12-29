@@ -30,6 +30,8 @@ public final class MachineOwnerHandler {
     }
 
     public static void onPlaced(BlockEvent.EntityPlaceEvent event) {
+        // Some machines place the block in hand next to them when they are clicked. That takes the item, but not to put it in.
+        CLICK.get().updateAndGet(click -> click != null && click.player == event.getEntity() ? null : click);
         BlockEntity placed = event.getLevel().getBlockEntity(event.getPos());
         if (placed == null || !MachineOwners.remembers(placed)) {
             return;

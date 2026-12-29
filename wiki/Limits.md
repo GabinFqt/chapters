@@ -41,7 +41,7 @@ To leave the stations open:
 One rule, from 1.10, for the furnaces, the Crafter, the brewing stand, the machines of Mekanism and Create, the Inscriber of AE2, and the [machines of other mods](#machines-of-other-mods) that Chapters can stop:
 
 1. A machine makes what the player who **placed** it may make, also while they are offline.
-2. It also makes what the last player who **used it** with a stage that it lacked may make. Used means that its screen opened for them, or that something went from their hand into it: a click with a wrench, or a block put against it, does not count. So in a base that two players share, the one with the stage opens the machine of the other one once, and it works from then on, for both. It forgets that player when it is broken, or when somebody else brings another stage.
+2. It also makes what the last player who **used it** with a stage that it lacked may make. Used means that its screen opened for them, or that something went from their hand into it: a click with a wrench, or a block put against it, does not count. A machine without a screen that takes nothing by hand, such as a Millstone or a Mechanical Mixer, therefore only works for who placed it. So in a base that two players share, the one with the stage opens the machine of the other one once, and it works from then on, for both. It forgets that player when it is broken, or when somebody else brings another stage.
 3. When nobody knows who placed it, it makes everything, unless you [choose otherwise](#machines-without-a-known-owner).
 4. A player takes out of its **result slot** only what they may make themselves. So a player without the stage can fill the furnace of a player who has it, and cannot take what it made.
 

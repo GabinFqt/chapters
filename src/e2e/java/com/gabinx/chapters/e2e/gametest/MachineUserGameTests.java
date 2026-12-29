@@ -21,8 +21,10 @@ import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.entity.player.UseItemOnBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -90,7 +92,7 @@ public class MachineUserGameTests {
         ServerPlayer advanced = E2ePlayers.join(helper).player();
         E2eSupport.grant(advanced, E2eStages.STATIONS);
         BlockPos pos = E2eSupport.placeAs(helper, builder, Items.FURNACE, MACHINE_POS);
-        ItemStack hand = new ItemStack(Items.STONE, 2);
+        ItemStack hand = new ItemStack(Items.STONE, 3);
         advanced.setItemInHand(InteractionHand.MAIN_HAND, hand);
 
         click(helper, advanced, pos, UseItemOnBlockEvent.UsePhase.BLOCK);
@@ -99,6 +101,15 @@ public class MachineUserGameTests {
         click(helper, advanced, pos, UseItemOnBlockEvent.UsePhase.BLOCK);
         helper.assertTrue(E2eSupport.smeltCactus(helper, pos).isEmpty(), "what the item itself uses up is not put in");
 
+        // A machine of Create places the block in hand next to it.
+        NeoForge.EVENT_BUS.post(new BlockEvent.EntityPlaceEvent(
+                BlockSnapshot.create(helper.getLevel().dimension(), helper.getLevel(), pos.above()),
+                Blocks.AIR.defaultBlockState(), advanced));
+        hand.shrink(1);
+        click(helper, advanced, pos, UseItemOnBlockEvent.UsePhase.ITEM_AFTER_BLOCK);
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).isEmpty(), "a block that the click places is not put in");
+
+        click(helper, advanced, pos, UseItemOnBlockEvent.UsePhase.BLOCK);
         hand.shrink(1);
         click(helper, advanced, pos, UseItemOnBlockEvent.UsePhase.ITEM_AFTER_BLOCK);
         helper.assertTrue(E2eSupport.smeltCactus(helper, pos).is(Items.GREEN_DYE), "what the block took should count");

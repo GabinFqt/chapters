@@ -80,11 +80,11 @@ They sync the clients and check inventories and dimensions themselves. With FTB 
 
 `getStage` returns a `StageInfo`: its `id()`, what it `requires()`, and its `entries(LockKind.ITEM)`, with for each the text, the active `LockFlag`s, `withStages`, and the components. It is a read-only copy of what the pack wrote. Tags are not resolved in it: to know what is locked, use the queries below.
 
-`addTeamStage` returns `ADDED`, `ALREADY_PRESENT`, or `UNAVAILABLE` when nothing could be stored, so you can try again later. That is also the answer while the team lacks a stage that this one `requires`: `getStage(id)` tells which ones it names, and the log says which one is missing. A player's personal team has the player's id, also while they are in a party: pass the party's id to reach the party. Without FTB Teams, or with `syncWithFtbTeams` off, pass the id of an online player.
+`addTeamStage` returns `ADDED`, `ALREADY_PRESENT`, or `UNAVAILABLE` when nothing could be stored, so you can try again later. That is also the answer when a listener refuses the stage, and while the team lacks a stage that this one `requires`: `getStage(id)` tells which ones it names, and the log says which one is missing. A player's personal team has the player's id, also while they are in a party: pass the party's id to reach the party. Without FTB Teams, or with `syncWithFtbTeams` off, pass the id of an online player.
 
 ## Events
 
-Listen on `NeoForge.EVENT_BUS`, server side. All four are nested in `StageEvent`, with `getEntity()`, `getStage()`, and `isFromTeam()`.
+Listen on `NeoForge.EVENT_BUS`, server side. The first four are nested in `StageEvent`, with `getEntity()`, `getStage()`, and `isFromTeam()`.
 
 | Event | When |
 | --- | --- |
@@ -92,6 +92,7 @@ Listen on `NeoForge.EVENT_BUS`, server side. All four are nested in `StageEvent`
 | `StageEvent.Removed` | The player has lost the stage |
 | `StageEvent.Adding` | Before a grant. Cancel to refuse it |
 | `StageEvent.Removing` | Before a revoke. Cancel to refuse it |
+| `OfflineStageAddingEvent` | Before a grant with no player online to ask for: a player who is away, a team with nobody online, the whole server. Cancel to refuse it. It has `getServer()`, `getStage()` and `getOwner()`, the id of the player or team, `null` for the server |
 
 ```java
 NeoForge.EVENT_BUS.addListener((StageEvent.Added event) ->
@@ -104,7 +105,10 @@ A party shares one set of stages:
 
 - `Added` and `Removed` fire **once per online member** whose stages really changed. `isFromTeam()` is `true`.
 - `Adding` and `Removing` fire **once**, for the player the request was made on. Cancelling refuses the change for the whole party.
-- `Adding` and `Removing` do not fire for a party join or leave, for `addTeamStage` on a team, or when another mod (or an FTB Quests Stage Reward set as a team reward) writes the team's stages itself.
+- For a stage given to a team, by `addTeamStage`, by another mod that writes the team's stages, or by an FTB Quests Stage Reward set as a team reward, `Adding` fires for **each member online** until one is refused. When another mod wrote the stage, the team has it already while you are asked, and loses it when you cancel.
+- `Adding` and `Removing` do not fire for a party join or leave. `Removing` does not fire either for a player who is away, for a stage taken from the whole server, or when another mod writes the team's stages.
+
+To refuse a stage whatever gives it, listen to `Adding` and to `OfflineStageAddingEvent`. A command for a player who is away, without FTB Teams, waits for their login, and `Adding` fires then.
 
 Nothing fires at login for stages the player already had. A member who was offline gets no event for what the party gained meanwhile. Read `getStages` at login if you need to catch up.
 

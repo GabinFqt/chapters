@@ -14,7 +14,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
  * {@code ChaptersAPI.getStages} at login to catch up. Nothing is posted at login for stages the player already had.
  * <p>
  * {@link Adding} and {@link Removing} come before a change and can cancel it. They are posted <b>once per request</b>,
- * for the player it was made on, because a party has one shared set: cancelling keeps the stage as it was for everyone.
+ * for the player it was made on, because a party has one shared set: cancelling keeps the stage as it was for everyone. A
+ * stage given to a team by its id is asked for each member who is online.
  */
 public abstract class StageEvent extends PlayerEvent {
     private final ServerPlayer player;
@@ -58,8 +59,10 @@ public abstract class StageEvent extends PlayerEvent {
 
     /**
      * A stage the player does not have is about to be added. Cancel to refuse it; the caller then sees that nothing
-     * was added. Not posted for a party join or leave, for {@code ChaptersAPI.addTeamStage} on a team, nor when another
-     * mod writes the stages of a team itself.
+     * was added. For a team it is posted for each member who is online, until one is refused. When another mod has written
+     * the stage into the team itself, it is there already, and goes again when you cancel.
+     * <p>
+     * With nobody online, {@link OfflineStageAddingEvent} is posted instead. Not posted for a party join or leave.
      */
     public static final class Adding extends StageEvent implements ICancellableEvent {
         public Adding(ServerPlayer player, ResourceLocation stage, boolean fromTeam) {
@@ -67,7 +70,10 @@ public abstract class StageEvent extends PlayerEvent {
         }
     }
 
-    /** A stage the player has is about to be removed. Same rules as {@link Adding}. */
+    /**
+     * A stage the player has is about to be removed. Cancel to keep it. Not posted for a party join or leave, for a player
+     * who is away, for a stage taken from the whole server, nor when another mod writes the stages of a team itself.
+     */
     public static final class Removing extends StageEvent implements ICancellableEvent {
         public Removing(ServerPlayer player, ResourceLocation stage, boolean fromTeam) {
             super(player, stage, fromTeam);

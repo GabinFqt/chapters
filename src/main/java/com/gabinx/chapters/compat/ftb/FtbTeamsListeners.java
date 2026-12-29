@@ -20,6 +20,8 @@ import dev.ftb.mods.ftbteams.api.event.TeamPropertiesChangedEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.ArrayList;
@@ -38,6 +40,8 @@ final class FtbTeamsListeners {
     }
 
     static void register() {
+        NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> FtbTeamsBridge.rememberAll());
+        TeamEvent.DELETED.register(event -> FtbTeamsBridge.forget(event.getTeam()));
         TeamEvent.PROPERTIES_CHANGED.register(FtbTeamsListeners::onPropertiesChanged);
         TeamEvent.PLAYER_CHANGED.register(FtbTeamsListeners::onPlayerChangedTeam);
         TeamEvent.PLAYER_JOINED_PARTY.register(FtbTeamsListeners::onJoinedParty);
@@ -55,25 +59,28 @@ final class FtbTeamsListeners {
         // Also while the option is off: it can be turned on later.
         FtbTeamsBridge.forgetParsed(team);
         if (!TeamStageOwnership.isOn()) {
+            FtbTeamsBridge.remember(team);
             return;
         }
-        // The previous properties are no guide here: TeamStagesHelper edits the set before it copies them.
         FtbTeamsBridge.adoptSharedDefault(team);
         List<ServerPlayer> online = onlineMembers(team);
         if (!ownWrite) {
+            // The previous properties are no guide here: TeamStagesHelper edits the set before it copies them.
+            Set<ResourceLocation> before = FtbTeamsBridge.lastKnown(team);
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
             Set<ResourceLocation> global = StageChanges.globalOnTeam(
-                    online, toResourceLocations(FtbTeamsBridge.readStageStrings(team)));
+                    before, toResourceLocations(FtbTeamsBridge.readStageStrings(team)));
             if (!global.isEmpty()) {
                 FtbTeamsBridge.takeOut(team, global);
-                MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
                 global.forEach(stage -> StageChanges.addToTeam(server, team.getId(), stage));
             }
-            Set<ResourceLocation> refused = StageChanges.refusedOnTeam(
-                    online, team.getId(), toResourceLocations(FtbTeamsBridge.readStageStrings(team)));
+            Set<ResourceLocation> refused = StageChanges.refusedOnTeam(server, team.getId(), team.getMembers(), before,
+                    toResourceLocations(FtbTeamsBridge.readStageStrings(team)));
             if (!refused.isEmpty()) {
                 FtbTeamsBridge.takeOut(team, refused);
             }
         }
+        FtbTeamsBridge.remember(team);
         FtbTeamsBridge.updateBrought(
                 team, brought -> brought.keepOnly(toResourceLocations(FtbTeamsBridge.readStageStrings(team))));
         StageChanges.publish(online);

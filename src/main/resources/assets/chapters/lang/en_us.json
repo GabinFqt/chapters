@@ -167,6 +167,7 @@
   "commands.chapters.error.requires": "%s cannot have stage '%s' yet. It requires: %s",
   "commands.chapters.error.server_requires": "The server cannot have stage '%s' yet. It requires: %s",
   "commands.chapters.error.not_global": "Stage '%s' belongs to each player or party. Write \"global\": true in it for a stage of the server.",
+  "commands.chapters.error.server_refused": "Another mod or script refused to give the server stage '%s'.",
   "commands.chapters.error.refused": "Another mod or script refused the change for %s: stage '%s'.",
   "commands.chapters.error.unknown_stage": "Unknown stage: %s",
   "commands.chapters.error.unknown_stage_meant": "Unknown stage: %s. Did you mean %s?"

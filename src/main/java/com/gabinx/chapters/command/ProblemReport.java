@@ -61,6 +61,7 @@ record ProblemReport(List<Section> sections) {
         if (!lines.isEmpty()) {
             sections.add(new Section("stages", Math.max(found.count(), stages.problemCount()), lines));
         }
+        add(sections, "scripts", scriptLines(stages));
         add(sections, "sources", stages.unreadableStages());
         add(sections, "hooks", HookCheck.missingAtStartup().stream().map(HookCheck.Hook::lock).distinct().toList());
         add(sections, "integrations", LoadingProblems.notConnected());
@@ -90,6 +91,15 @@ record ProblemReport(List<Section> sections) {
         }
     }
 
+    private static List<String> scriptLines(StageManager stages) {
+        List<String> lines = new ArrayList<>(stages.scriptErrors());
+        if (stages.mayMissScriptStages()) {
+            lines.add("this world has never seen the scripts work, so stages may be missing (what they lock is open)");
+        }
+        stages.keptScriptStages().forEach(id -> lines.add(id + " is not defined now (it keeps the previous definition)"));
+        return lines;
+    }
+
     private static String skippedLine(StageManager.SkippedFile skipped, Map<String, String> reasons) {
         String reason = reasons.get(skipped.file());
         return skipped.file()
@@ -101,6 +111,7 @@ record ProblemReport(List<Section> sections) {
         StageContentCheck.check(book.allDefinitions().values(), book.catalog(), found);
         StageRuleCheck.check(book.allDefinitions(), found);
         StageRuleCheck.checkReplaced(book, found);
+        StageRuleCheck.checkFlags(book, found);
     }
 
     /** @return the files that cannot be read as a stage, with the reason */

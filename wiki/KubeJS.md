@@ -23,11 +23,15 @@ ChaptersEvents.defineStage('mypack:iron_age', [
 ])
 ```
 
-Reload with `/reload`, `/chapters reload`, or `/kubejs reload server-scripts`. Each one runs the script again, so an edited stage changes and a deleted stage goes away. If a script fails to load, the stages it no longer defines stay locked until you fix it.
+Reload with `/reload`, `/chapters reload`, or `/kubejs reload server-scripts`. Each one runs the script again, so an edited stage changes and a deleted stage goes away.
+
+If a script fails, the stages that no script defines any more keep the last definition that worked in this world, on a reload and after a restart, until all scripts load again. The world remembers them in `<world>/data/chapters_known_stages.dat`. A script that never worked in this world has nothing to keep, so its locks are open. The log, the chat of the operators and `/chapters problems` name the error. To refuse to start instead, see [[Troubleshooting]].
 
 `defineStage` also works inside `ServerEvents.loaded`, but KubeJS fires that event **once, when the server starts**. No reload command runs it again, so edits and deletions there wait for a restart.
 
 Several `defineStage` calls in the same load are applied together.
+
+**Order.** Some rules look at the first stage, such as [`lootReplacement`](Restriction-flags#something-else-instead). The order is: the stage files, by the name of the file and then by namespace, then the stages of the scripts in the order in which they are defined, then those of other mods. A script that replaces a file takes the place of that file. KubeJS runs its scripts by their `priority`, then by name.
 
 ### `ChaptersEvents.defineStage(stageId, entries, restrictions)`
 

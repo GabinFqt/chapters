@@ -17,6 +17,11 @@ import com.gabinx.chapters.stage.OwnerRevision;
 import com.gabinx.chapters.stage.PlayerStages;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.ftb.mods.ftbquests.quest.Chapter;
+import dev.ftb.mods.ftbquests.quest.Quest;
+import dev.ftb.mods.ftbquests.quest.ServerQuestFile;
+import dev.ftb.mods.ftbquests.quest.TeamData;
+import dev.ftb.mods.ftbquests.quest.reward.StageReward;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
 import dev.ftb.mods.ftbteams.api.TeamStagesHelper;
@@ -26,20 +31,28 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.Date;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -279,6 +292,56 @@ public class TeamGameTests {
             b.getInventory().clearContent();
             E2eSupport.revoke(b, E2eStages.FULL_PRISMARINE);
         }
+        helper.succeed();
+    }
+
+    /** Somebody trades while the party gets two stages at once: their screen has to change with the first one of them. */
+    @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
+    public static void party_severalStagesAtOnce_refreshTheTrades(GameTestHelper helper) {
+        Party party = party(helper);
+        ServerPlayer b = party.b.player();
+        b.setGameMode(GameType.SURVIVAL);
+        AbstractVillager trader = helper.spawnWithNoFreeWill(EntityType.VILLAGER, new BlockPos(3, 1, 3));
+        trader.getOffers().clear();
+        trader.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD), new ItemStack(Items.PHANTOM_MEMBRANE), 9, 1, 0));
+        trader.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD), new ItemStack(Items.STICK), 9, 1, 0));
+        b.interactOn(trader, InteractionHand.MAIN_HAND);
+        helper.assertValueEqual(offersSent(party.b), 1, "offers without the stage");
+        TeamStagesHelper.addTeamStages(party.team, List.of(E2eStages.TRADES.toString(), E2eStages.PLANKS.toString()));
+        helper.assertValueEqual(offersSent(party.b), 2, "offers once the stages have come");
+        b.closeContainer();
+        trader.discard();
+        helper.succeed();
+    }
+
+    /** How long the last list of offers was that went to the client, or -1 when none went. */
+    private static int offersSent(E2ePlayers.Joined joined) {
+        joined.channel().runPendingTasks();
+        int last = -1;
+        Object message;
+        while ((message = joined.channel().readOutbound()) != null) {
+            if (message instanceof ClientboundMerchantOffersPacket packet) {
+                last = packet.getOffers().size();
+            }
+        }
+        return last;
+    }
+
+    /** A real quest of FTB Quests, which claims its Stage Reward by itself once it is completed. */
+    @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
+    public static void questReward_givesTheStage(GameTestHelper helper) {
+        Solo solo = solo(helper);
+        ServerPlayer player = solo.player();
+        ServerQuestFile file = ServerQuestFile.INSTANCE;
+        Chapter chapter = new Chapter(file.newID(), file, file.getDefaultChapterGroup());
+        Quest quest = new Quest(file.newID(), chapter);
+        quest.addReward(new StageReward(file.newID(), quest, E2eStages.PLANKS.toString()));
+        TeamData progress = file.getOrCreateTeamData(solo.team());
+        progress.checkAutoCompletion(quest);
+        helper.assertFalse(ChaptersAPI.hasStage(player, E2eStages.PLANKS), "the quest is not done yet");
+        progress.setCompleted(quest.id, new Date());
+        progress.checkAutoCompletion(quest);
+        helper.assertTrue(ChaptersAPI.hasStage(player, E2eStages.PLANKS), "the reward should give the stage");
         helper.succeed();
     }
 

@@ -57,6 +57,10 @@ public final class E2eStages {
     /** Locks the frost walker enchantment. */
     public static final ResourceLocation ENCHANT = id("e2e_enchant");
 
+    /** Each has one smelting and one crafting recipe. Those of both take the same ingredient, a disc fragment. */
+    public static final ResourceLocation TWIN_A = id("e2e_twin_a");
+    public static final ResourceLocation TWIN_B = id("e2e_twin_b");
+
     private E2eStages() {
     }
 

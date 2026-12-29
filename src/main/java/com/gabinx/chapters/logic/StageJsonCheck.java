@@ -84,7 +84,7 @@ public final class StageJsonCheck {
     }
 
     /** Checks the keys that say how a stage is had, and leaves the others alone. */
-    public static void checkRules(JsonObject json, Consumer<String> problems) {
+    private static void checkRules(JsonObject json, Consumer<String> problems) {
         checkStageIds("\"" + StageDefinition.REQUIRES + "\"", json.get(StageDefinition.REQUIRES), problems);
         StageGrants.check(json.get(StageGrants.KEY), problems);
         JsonElement global = json.get(StageDefinition.GLOBAL);

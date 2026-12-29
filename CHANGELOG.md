@@ -58,7 +58,7 @@ Client and server need this same version: the lock list is sent in a new way.
 - **Machines of other mods**: most of them now refuse a locked recipe too, for the player who placed them, without an integration for each mod. Tried with Farmer's Delight and Energized Power. Option `lockMachinesOfOtherMods`, on by default, and block tag `chapters:unchecked_machines` for machines to leave alone. Machines placed before this version are not locked. Which ones still craft is in [Limits](https://github.com/GabinFqt/chapters/wiki/Limits).
 - **Machines that nobody placed by hand**: with `machinesWithoutOwner = "NEAREST_PLAYER"`, the nearest player becomes their owner. By default they still craft everything.
 - To keep the old behaviour for an entry, set `preventStationCraft: false` on it.
-- **Whose stages count for a machine**: one rule for furnaces, the Crafter, the brewing stand, Mekanism, Create and the machines of other mods. A machine works for whoever placed it, and for the last player who clicked it with a stage that it lacked. Nobody takes a result out of a furnace or a Mekanism machine that is locked for them. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits#whose-stages-count-for-a-machine).
+- **Whose stages count for a machine**: one rule for furnaces, the Crafter, the brewing stand, Mekanism, Create and the machines of other mods. A machine works for whoever placed it, and for the last player who really used it (opened its screen or put something in) with a stage that it lacked. Option `machinesWorkForLastUser`, on by default, turns that second part off. Nobody takes a result out of a furnace or a Mekanism machine that is locked for them. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits#whose-stages-count-for-a-machine).
 - **Machines that act as a player**, such as a Deployer, follow the locks of their owner when the owner is known, and what they place belongs to that owner. New option `fakePlayersFollowOwner`, on by default.
 - **AE2**: the crafting terminals no longer craft a locked item or recipe, and a refused craft costs nothing. The Inscriber refuses a locked recipe for the player who placed it. Inscribers placed before this version are not locked.
 - **Containers**: a locked item inside a shulker box, a bundle or a backpack that a player carries is thrown out too. New option `checkCarriedContainers`, on by default, and item tag `chapters:unchecked_containers` for containers to leave alone.
@@ -106,9 +106,23 @@ Client and server need this same version: the lock list is sent in a new way.
 - **New kinds of content**: a mod can add its own with `LockKind`, and packs lock it like items.
 - **Machines**: `MachineGate` tells a mod whether the player who placed a machine may craft a recipe or an output. `coversRecipeTypes` takes its recipe types out of the report of open recipes.
 - **Extensions**: with `ChaptersExtensions`, a mod adds player slots, stages, its own teams, or something to do after a change.
-- `ChaptersAPI.getStage` describes a stage with a type of the API. The deprecated `getDefinition`, `syncAll`, `syncStages`, `syncStageIndicesToPlayer` and `broadcastStageIndices` are gone: every change syncs by itself.
+- `ChaptersAPI.getStage` describes a stage with a type of the API.
 - **GitHub Packages** has the jar with its sources and Javadoc: `com.gabinx.chapters:chapters:1.10`. Modrinth Maven stays.
 - Lock queries take an `ItemStack`, and see locks on components.
+- Some calls are gone. A mod or script that uses them has to change:
+
+| Removed in 1.10 | Use this |
+| --- | --- |
+| `ChaptersAPI.getDefinition(id)` | `ChaptersAPI.getStage(id)` |
+| `itemStagesIndexView().get(itemId)`, `fluidStagesIndexView()` and the other index views | In a mod, `ChaptersAPI.getStagesUnlockingItem(player, stack)` and its twins. In a script, `PlayerStages.of(player).unlockedBy(content)` |
+| `syncAll`, `syncStages`, `syncStageIndicesToPlayer`, `broadcastStageIndices` | Nothing to call: every change syncs by itself |
+
+In a script, a message that says why an item is refused is now:
+
+```js
+const stages = PlayerStages.of(event.player).unlockedBy(event.item.id)
+if (!stages.isEmpty()) event.player.displayClientMessage(Text.red(`${event.item.hoverName.string} is locked: get ${stages.join(' or ')} first`), true)
+```
 
 ## Under the hood
 - Everything the mod remembers about a server is in one object, dropped when the server stops. The client does the same for its connection.

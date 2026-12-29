@@ -144,6 +144,8 @@ A stage that is gained checks no inventory, because more stages never lock anyth
 
 A change of one lock, as a `/reload` brings it, sends 9 KiB to the 100 players together. Before, it sent 11 364 KiB: the whole list of this pack to each of them. The server takes 12 to 23 ms for it (41), as before: nearly all of that is the rebuild of the locks.
 
+After each load of the stages, once the server runs, Chapters also reads **every recipe** once, to tell the pack author which locked ones a machine of another mod may still make. Recipes of the game's own types, of Mekanism, Create and the Inscriber are skipped, and so is everything when nothing locks a craft. For each other recipe it asks for its result and does one lock check: 2.5 to 4.5 ms for 5 000 of them on the same machine (`recipe_walk_ms`). The server waits for it, once: at the start, and at the end of a `/reload` or another change of the stages. No other tick does it. It has no limit, because a mod decides what it costs to ask its recipes for their result.
+
 Run both yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv` and `run-perf/perf-players.tsv`, and those of each push are on the page of the run, under `server-performance`.
 
 ## Compared with other stage mods

@@ -1,0 +1,6 @@
+{
+  "recipes": [
+    "chapters:e2e_twin_smelting_b",
+    "chapters:e2e_twin_crafting_b"
+  ]
+}

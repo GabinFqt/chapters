@@ -35,8 +35,6 @@ public record StageDefinition(
         boolean global) {
     public static final String REQUIRES = "requires";
     public static final String GLOBAL = "global";
-    /** How a stage is had, next to what it locks. A script writes these among the flags. */
-    private static final List<String> RULES = List.of(REQUIRES, StageGrants.KEY, GLOBAL);
 
     public StageDefinition {
         Objects.requireNonNull(id, "id");
@@ -74,17 +72,6 @@ public record StageDefinition(
             }
         }
         return builder.build();
-    }
-
-    /** Takes {@link #RULES} out of what a script writes among the flags. */
-    public static JsonObject takeRules(JsonObject flags) {
-        JsonObject rules = new JsonObject();
-        for (String key : RULES) {
-            if (flags.has(key)) {
-                rules.add(key, flags.remove(key));
-            }
-        }
-        return rules;
     }
 
     /**
@@ -146,7 +133,7 @@ public record StageDefinition(
             return this;
         }
 
-        /** Reads {@link #RULES}, of which any can be missing. What is wrong is reported by {@link StageJsonCheck}. */
+        /** How the stage is had, next to what it locks. Any of the keys can be missing. What is wrong is reported by {@link StageJsonCheck}. */
         public Builder rules(JsonObject json) {
             grants = StageGrants.fromJson(json.get(StageGrants.KEY));
             global = json.get(GLOBAL) instanceof JsonPrimitive value && value.isBoolean() && value.getAsBoolean();

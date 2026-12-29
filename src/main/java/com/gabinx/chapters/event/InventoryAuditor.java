@@ -10,6 +10,7 @@ import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -90,25 +91,11 @@ public final class InventoryAuditor {
             if (stack.isEmpty()) {
                 continue;
             }
-            ItemStack drop = stack.copy();
-            if (carried) {
-                player.containerMenu.setCarried(ItemStack.EMPTY);
-            } else {
-                inventory.setItem(slot, ItemStack.EMPTY);
-            }
-            ItemStack kind = drop.copy();
-            ItemStack left = LockedDrops.drop(player, drop);
-            if (left.isEmpty()) {
-                thrownOut = thrownOut.isEmpty() ? kind : thrownOut;
-                continue;
-            }
-            if (carried && player.containerMenu.getCarried().isEmpty()) {
-                player.containerMenu.setCarried(left);
-            } else if (!carried && inventory.getItem(slot).isEmpty()) {
-                inventory.setItem(slot, left);
-            } else {
-                // Whoever refused the throw has already put a part of the stack back into this slot.
-                LockedDrops.returnLeftover(player, left);
+            boolean gone = LockedDrops.takeOut(player, carried
+                    ? SlotAccess.of(player.containerMenu::getCarried, player.containerMenu::setCarried)
+                    : SlotAccess.forContainer(inventory, slot));
+            if (gone && thrownOut.isEmpty()) {
+                thrownOut = stack;
             }
         }
         if (!thrownOut.isEmpty()) {

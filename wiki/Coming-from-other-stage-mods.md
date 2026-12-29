@@ -69,7 +69,8 @@ What the import does with the differences:
 | A stage | An id with a namespace, `mypack:iron_age`. Without a namespace it means `minecraft:iron_age`, which is nearly always a mistake |
 | A list of known stages, such as `known_stages.json` in Game Stages Reborn | No list. A stage exists as soon as a script or a file defines it |
 | `/gamestage add <player> <stage>` (GameStages README) | `/chapters add <player> mypack:iron_age`. There are `remove`, `check` and `list` too |
-| An item, a tag, a whole mod | `'minecraft:iron_ingot'`, `'#minecraft:swords'`, `'@create'` |
+| An item, a tag, the items and fluids of a mod | `'minecraft:iron_ingot'`, `'#minecraft:swords'`, `'@create'` |
+| Everything of a mod, its blocks, mobs and screens too | `'mod:@create'`, from 1.10 |
 | A whole mod except one item | `'@create'` and `'!create:wrench'`, from 1.10 |
 | One potion or one enchanted book | An entry with `components` or `predicates`, from 1.10: [[Stages-datapack]] |
 | A stage that comes after another | `requires`, from 1.10: [[Stages-datapack]] |
@@ -78,7 +79,8 @@ What the import does with the differences:
 | A mob | `'entity:minecraft:villager'` |
 | A block: placing, breaking, clicking | `'block:minecraft:anvil'`, from 1.10 |
 | A menu: a machine or container screen | `'screen:minecraft:anvil'`, from 1.10 |
-| What is inside a structure | `'structure:minecraft:desert_pyramid'`, from 1.10. Players can walk in, unless `preventEnter` is on |
+| What is inside a structure | `'structure:minecraft:desert_pyramid'`, from 1.10. Players can walk in |
+| Keeping players out of a structure | `{ id: 'structure:minecraft:desert_pyramid', preventEnter: true }`, from 1.10. See [Limits](Limits#keeping-players-out) |
 | An enchantment | `'enchantment:minecraft:mending'`, from 1.10 |
 | A trigger that gives a stage | `grantedBy`, from 1.10: an advancement, a kill, a dimension or an item. See [[Stages-datapack]] |
 | A stage for the whole server | `global: true`, from 1.10. See [[Stages-datapack]] |

@@ -3,6 +3,7 @@ package com.gabinx.chapters.e2e.create;
 import com.gabinx.chapters.api.MachineGate;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
 import com.gabinx.chapters.e2e.E2ePlayers;
+import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.gabinx.chapters.hook.HookCheck;
@@ -115,18 +116,23 @@ public class MachineRecipeGameTests {
                 .thenSucceed();
     }
 
+    /** By hand, because a Create machine has no screen that could open. */
     @GameTest(template = "empty", timeoutTicks = 400)
-    public static void millstone_worksForAPlayerWhoUsesIt(GameTestHelper helper) {
+    public static void drain_worksForAPlayerWhoPutsSomethingIn(GameTestHelper helper) {
         ServerPlayer owner = CreateFixtures.join(helper);
         ServerPlayer advanced = E2ePlayers.join(helper, false).player();
         E2eSupport.grant(advanced, MACHINES);
-        MillstoneBlockEntity machine = millstone(helper, owner, new BlockPos(2, 3, 5));
-        BlockPos at = machine.getBlockPos();
-        advanced.gameMode.useItemOn(advanced, helper.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND,
-                new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
+        // Another stage of the harness locks the bottle.
+        E2eSupport.grant(advanced, E2eStages.USE);
+        CreateFixtures.place(helper, owner, "item_drain", WORK, state -> state);
+        advanced.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.HONEY_BOTTLE));
+        useOnWork(helper, advanced);
+        helper.assertTrue(advanced.getMainHandItem().is(Items.GLASS_BOTTLE), "the drain should take the honey");
         helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> CreateFixtures.insert(helper, WORK, Direction.NORTH, new ItemStack(Items.HONEY_BOTTLE)))
                 .thenWaitUntil(() -> helper.assertTrue(
-                        machine.outputInv.getStackInSlot(0).is(Items.FLINT), "it should work for whoever used it"))
+                        CreateFixtures.dropped(helper, Items.GLASS_BOTTLE) == 1, "it should work for whoever used it"))
                 .thenSucceed();
     }
 

@@ -16,7 +16,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeCache;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -28,9 +30,11 @@ import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
 import java.util.AbstractList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 /**
  * The crusher of Energized Power, which Chapters knows nothing about. It asks the recipe manager directly and keeps its
@@ -107,6 +111,44 @@ public class MachineGameTests {
         }
         helper.assertTrue(shared.get(level, bone).isPresent(), "a lookup outside a tick has no owner");
         helper.assertTrue(MachineGate.getOwner(unchecked) == null, "nobody needs the owner of a machine that is left alone");
+        helper.succeed();
+    }
+
+    /** Two recipes take an echo shard. A machine that may not use the first one gets the second, however it asks. */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void lockedFirstRecipe_leavesTheNextOne(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerLevel level = helper.getLevel();
+        ServerPlayer owner = E2ePlayers.join(helper).player();
+        ServerPlayer another = E2ePlayers.join(helper).player();
+        BlockEntity machine = level.getBlockEntity(E2eSupport.placeAs(helper, owner, machine("crusher"), FIRST));
+        BlockEntity ofAnother = level.getBlockEntity(E2eSupport.placeAs(helper, another, machine("crusher"), SECOND));
+        CraftingInput shard = CraftingInput.of(1, 1, List.of(new ItemStack(Items.ECHO_SHARD)));
+        ResourceLocation first = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, shard, level).orElseThrow().id();
+        ResourceLocation a = ResourceLocation.fromNamespaceAndPath("chapters_energized", "twin_a");
+        ResourceLocation b = ResourceLocation.fromNamespaceAndPath("chapters_energized", "twin_b");
+        ResourceLocation next = first.equals(a) ? b : a;
+        // The stages have the names of the recipes. One check and one cache for both machines, as some mods have.
+        E2eSupport.grant(owner, next);
+        var check = RecipeManager.createCheck(RecipeType.CRAFTING);
+        RecipeCache cache = new RecipeCache(10);
+        List<Supplier<Optional<RecipeHolder<CraftingRecipe>>>> ways = List.of(
+                () -> level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, shard, level),
+                () -> check.getRecipeFor(shard, level),
+                () -> cache.get(level, shard));
+        GenericGate.refresh();
+        try {
+            for (int way = 0; way < ways.size(); way++) {
+                for (int again = 0; again < 2; again++) {
+                    GenericGate.beforeTick(ofAnother);
+                    helper.assertTrue(ways.get(way).get().isEmpty(), "both recipes are locked for the other machine, way " + way);
+                    GenericGate.beforeTick(machine);
+                    helper.assertValueEqual(ways.get(way).get().map(RecipeHolder::id), Optional.of(next), "the recipe of way " + way);
+                }
+            }
+        } finally {
+            GenericGate.endOfTick();
+        }
         helper.succeed();
     }
 

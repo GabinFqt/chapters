@@ -4,6 +4,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -31,6 +32,7 @@ public final class StageBook {
      * @param hidesTrades whether some item, filled bucket or enchantment has {@link Restriction#TRADE} on
      * @param keepsOut    whether some structure has {@link Restriction#ENTER} on
      * @param grants      what gives stages
+     * @param conflicts   for the report only
      */
     private record Built(
             Map<ResourceLocation, ContentLock>[] locks,
@@ -38,7 +40,8 @@ public final class StageBook {
             boolean removesLoot,
             boolean hidesTrades,
             boolean keepsOut,
-            GrantIndex grants) {
+            GrantIndex grants,
+            List<FlagConflict> conflicts) {
         Map<ResourceLocation, ContentLock> locks(ContentKind kind) {
             return locks[kind.ordinal()];
         }
@@ -88,6 +91,11 @@ public final class StageBook {
         }
     }
 
+    /** How many stages come from scripts and mods. */
+    public synchronized int runtimeCount() {
+        return runtimeDefinitions.size();
+    }
+
     public synchronized void setRuntimeDefinitions(Collection<StageDefinition> runtime) {
         setRuntimeLocked(runtime);
         rebuildLocked();
@@ -101,10 +109,12 @@ public final class StageBook {
         @SuppressWarnings({"unchecked", "rawtypes"})
         Map<ResourceLocation, ContentLock>[] locksByKind = new Map[kinds.length];
         LockIndex.Builder index = new LockIndex.Builder();
+        List<FlagConflict> conflicts = new ArrayList<>();
         for (ContentKind kind : kinds) {
             LockCollector collected = new LockCollector(kind, catalog);
             merged.values().forEach(collected::add);
             locksByKind[kind.ordinal()] = collected.finish(index);
+            conflicts.addAll(collected.conflicts());
         }
         boolean removesLoot = canRestrict(locksByKind[ContentKind.ITEM.ordinal()], Restriction.LOOT)
                 || canRestrict(locksByKind[ContentKind.FLUID.ordinal()], Restriction.LOOT)
@@ -115,7 +125,7 @@ public final class StageBook {
                 || canRestrict(locksByKind[ContentKind.ENCHANTMENT.ordinal()], Restriction.TRADE);
         boolean keepsOut = canRestrict(locksByKind[ContentKind.STRUCTURE.ordinal()], Restriction.ENTER);
         built = new Built(locksByKind, index.build(), removesLoot, hidesTrades, keepsOut,
-                new GrantIndex(merged.values(), catalog));
+                new GrantIndex(merged.values(), catalog), List.copyOf(conflicts));
     }
 
     private static boolean canRestrict(Map<ResourceLocation, ContentLock> locks, Restriction restriction) {
@@ -142,8 +152,13 @@ public final class StageBook {
         return merged;
     }
 
+    /** Stages that say something else about the same content. */
+    List<FlagConflict> flagConflicts() {
+        return built.conflicts;
+    }
+
     /** Stages that a file defines and that the other kind of definition, from a script or a mod, has changed. */
-    Set<ResourceLocation> replacedFiles() {
+    synchronized Set<ResourceLocation> replacedFiles() {
         Set<ResourceLocation> replaced = new LinkedHashSet<>();
         datapackDefinitions.forEach((id, file) -> {
             StageDefinition runtime = runtimeDefinitions.get(id);

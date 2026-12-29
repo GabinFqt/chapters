@@ -123,7 +123,7 @@ ChaptersEvents.defineStage('mypack:deep_mining', [
 - It turns `preventLoot` on by itself, so chests, mob drops, fishing and ores all follow it. In an ore, the diamond becomes coal.
 - As a third argument, `{ lootReplacement: 'minecraft:coal' }`, or in the `restrictions` of a stage file, it counts for every item and fluid of the stage. An entry with `preventLoot: false` keeps its own loot. Structures do not follow it: their chests stay full unless you write `preventLoot`.
 - When the replacement is locked for the player too, its own replacement counts. If it has none, the loot is lost.
-- When several stages lock the item, the first one with a replacement decides.
+- When several stages lock the item, the first one with a replacement decides, in the [order of the stages](KubeJS#define).
 - For other changes, such as a chance or a different amount, see the loot condition in [[Stages-datapack]].
 
 ### What `preventTrade` does

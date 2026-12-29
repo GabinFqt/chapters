@@ -1,5 +1,6 @@
 package com.gabinx.chapters.e2e.gametest;
 
+import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
@@ -19,7 +20,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.entity.player.UseItemOnBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -48,6 +53,66 @@ public class MachineUserGameTests {
         E2eSupport.logOut(advanced);
         helper.assertTrue(E2eSupport.smeltCactus(helper, pos).is(Items.GREEN_DYE),
                 "a user who brings no stage should not take the place of the last one, not even while that one is away");
+        helper.succeed();
+    }
+
+    /** A visitor who puts a block against the furnace has not used it. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void clickThatDoesNotUseTheMachine_doesNotCount(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer builder = E2ePlayers.join(helper).player();
+        ServerPlayer advanced = E2ePlayers.join(helper, false).player();
+        E2eSupport.grant(advanced, E2eStages.STATIONS);
+        BlockPos pos = E2eSupport.placeAs(helper, builder, Items.FURNACE, MACHINE_POS);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        ItemStack stone = new ItemStack(Items.STONE);
+        advanced.setItemInHand(InteractionHand.MAIN_HAND, stone);
+        advanced.setShiftKeyDown(true);
+        advanced.gameMode.useItemOn(advanced, helper.getLevel(), stone, InteractionHand.MAIN_HAND, hit);
+        helper.assertTrue(helper.getLevel().getBlockState(pos.above()).is(Blocks.STONE), "the click should place the block");
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).isEmpty(), "the furnace should still work for its owner alone");
+
+        advanced.setShiftKeyDown(false);
+        use(helper, advanced, pos);
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).is(Items.GREEN_DYE), "opening its screen should count");
+        ChaptersConfig.MACHINES_WORK_FOR_LAST_USER.set(false);
+        try {
+            helper.assertTrue(E2eSupport.smeltCactus(helper, pos).isEmpty(), "the pack can keep machines to who placed them");
+        } finally {
+            ChaptersConfig.MACHINES_WORK_FOR_LAST_USER.set(true);
+        }
+        helper.succeed();
+    }
+
+    /** For machines without a screen. No block of the game is one, so the click is posted in the order the game does. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void itemPutInByHand_counts(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer builder = E2ePlayers.join(helper).player();
+        ServerPlayer advanced = E2ePlayers.join(helper).player();
+        E2eSupport.grant(advanced, E2eStages.STATIONS);
+        BlockPos pos = E2eSupport.placeAs(helper, builder, Items.FURNACE, MACHINE_POS);
+        ItemStack hand = new ItemStack(Items.STONE, 3);
+        advanced.setItemInHand(InteractionHand.MAIN_HAND, hand);
+
+        click(helper, advanced, pos, UseItemOnBlockEvent.UsePhase.BLOCK);
+        click(helper, advanced, pos, UseItemOnBlockEvent.UsePhase.ITEM_AFTER_BLOCK);
+        hand.shrink(1);
+        click(helper, advanced, pos, UseItemOnBlockEvent.UsePhase.BLOCK);
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).isEmpty(), "what the item itself uses up is not put in");
+
+        // A machine of Create places the block in hand next to it.
+        NeoForge.EVENT_BUS.post(new BlockEvent.EntityPlaceEvent(
+                BlockSnapshot.create(helper.getLevel().dimension(), helper.getLevel(), pos.above()),
+                Blocks.AIR.defaultBlockState(), advanced));
+        hand.shrink(1);
+        click(helper, advanced, pos, UseItemOnBlockEvent.UsePhase.ITEM_AFTER_BLOCK);
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).isEmpty(), "a block that the click places is not put in");
+
+        click(helper, advanced, pos, UseItemOnBlockEvent.UsePhase.BLOCK);
+        hand.shrink(1);
+        click(helper, advanced, pos, UseItemOnBlockEvent.UsePhase.ITEM_AFTER_BLOCK);
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).is(Items.GREEN_DYE), "what the block took should count");
         helper.succeed();
     }
 
@@ -121,6 +186,12 @@ public class MachineUserGameTests {
         helper.assertFalse(places(helper, another, Items.SPONGE), "the machine of somebody else has another owner");
         helper.assertTrue(places(helper, machine, Items.SPONGE), "and the first one keeps its own");
         helper.succeed();
+    }
+
+    private static void click(GameTestHelper helper, ServerPlayer player, BlockPos pos, UseItemOnBlockEvent.UsePhase phase) {
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        NeoForge.EVENT_BUS.post(new UseItemOnBlockEvent(
+                new UseOnContext(helper.getLevel(), player, InteractionHand.MAIN_HAND, player.getMainHandItem(), hit), phase));
     }
 
     /** A right click on the block, the way the packet does it. */

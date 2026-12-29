@@ -1,0 +1,94 @@
+name: Full
+
+# Every test run of the mod, before a branch goes into main: gh workflow run full.yml --ref <branch>
+# Its last job, all-green, is the one to look at. A push starts only the three groups of build.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      trend:
+        description: Add the times of this run to the trend of its branch, as the nightly run does for main
+        type: boolean
+        default: false
+  schedule:
+    # Every night on main, also to keep the trend of the times.
+    - cron: '17 2 * * *'
+  # The release workflow runs all of this before it publishes.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-${{ contains(fromJSON('["refs/heads/main", "refs/heads/26"]'), github.ref) && github.run_id || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  # A job prepares the game once and then starts the runs of its group, which scripts/test-runs.txt lists. A run that fails
+  # does not stop the others: the page of the workflow run has a line for each of them.
+  tests:
+    name: ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # All the groups of scripts/test-runs.txt: OptionalModsTest compares them.
+        group: [fast, mods, client, client-viewers, perf, lowest-servers, lowest-newer, lowest-clients]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/tests
+        with:
+          group: ${{ matrix.group }}
+
+  # One name for all of them. always(): a job that is skipped counts as a success for GitHub.
+  all-green:
+    needs: tests
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every other job succeeded
+        run: |
+          echo "The groups of tests: ${{ needs.tests.result }}"
+          [ "${{ needs.tests.result }}" = success ]
+
+  # One line for each benchmark and each night, in one file that every night takes over from the last one.
+  trend:
+    needs: tests
+    if: always() && (github.event_name == 'schedule' || inputs.trend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: measures-*
+          path: build/measures
+          merge-multiple: true
+
+      # An error of the API stops the job. Starting a new file then would lose the nights before.
+      - name: The trend so far
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build/trend
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=performance-trend&per_page=100" --jq \
+            '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == env.GITHUB_REF_NAME)] | max_by(.created_at) | .id // empty')
+          if [ -n "$last" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$last/zip" > build/trend.zip
+            unzip -o build/trend.zip -d build/trend
+          fi
+
+      - name: Add this run
+        run: python3 scripts/trend.py build/measures build/trend/trend.jsonl
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: performance-trend
+          path: build/trend/trend.jsonl
+          retention-days: 90

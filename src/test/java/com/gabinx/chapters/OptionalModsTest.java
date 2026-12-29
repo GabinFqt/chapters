@@ -101,7 +101,7 @@ class OptionalModsTest {
         }
     }
 
-    /** Every GameTest run has a job with the lowest versions too, and a workflow starts every group of the list. */
+    /** Every GameTest run has a job with the lowest versions too, and the full workflow starts every group of the list. */
     @Test
     void theWorkflowRunsTheSameGameTestsWithTheLowestVersions() throws IOException {
         Set<String> groups = new TreeSet<>();
@@ -117,9 +117,14 @@ class OptionalModsTest {
             boolean gameTests = !run[2].equals("report") && !run[2].equals("-");
             assertTrue(!gameTests || run[3].equals("perf") || !run[4].equals("-"), run[0] + " has no run with the lowest versions");
         }
-        Matcher matrix = Pattern.compile("group: \\[(.+)]").matcher(Files.readString(ProjectFiles.find(".github/workflows/build.yml")));
-        assertTrue(matrix.find());
-        assertEquals(groups, new TreeSet<>(List.of(matrix.group(1).split(", "))));
+        assertEquals(groups, groupsOf("full.yml"));
+        assertTrue(groups.containsAll(groupsOf("build.yml")));
+    }
+
+    private static Set<String> groupsOf(String workflow) throws IOException {
+        Matcher matrix = Pattern.compile("group: \\[(.+)]").matcher(Files.readString(ProjectFiles.find(".github/workflows/" + workflow)));
+        assertTrue(matrix.find(), workflow);
+        return new TreeSet<>(List.of(matrix.group(1).split(", ")));
     }
 
     private static String constant(String code, String name) {

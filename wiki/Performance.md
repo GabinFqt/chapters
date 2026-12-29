@@ -93,7 +93,7 @@ At the **next login**, JEI has forgotten everything too, so the recipes must be 
 
 ### Measured in the game
 
-Three client runs do this on every push, one with each recipe viewer. Their pack locks every item and fluid of the game and of the mods in the run: 20 000 items of a test mod and all the vanilla ones. It has 20 000 recipes that make them, half crafting and half smithing, and 2 000 locked recipe ids. The run fails when a time is above twice its limit, and again in a second run.
+Three client runs do this every night and before each merge into `main`, one with each recipe viewer. Their pack locks every item and fluid of the game and of the mods in the run: 20 000 items of a test mod and all the vanilla ones. It has 20 000 recipes that make them, half crafting and half smithing, and 2 000 locked recipe ids. The run fails when a time is above twice its limit, and again in a second run.
 
 Each cell has the slowest of three runs, then the limit. *Work* is the time taken from the render thread, *longest* is the most of it in one frame, *in all* is until everything shows.
 
@@ -114,13 +114,13 @@ A frame is longer than 8 ms when JEI needs that long to answer one question, mos
 
 These are the times of an Apple M1 Max on December 28, 2026, with 21 347 locked items, 21 299 recipes and 2 001 locked recipe ids, while other builds ran on it.
 
-To read the times of the last push, open a run of the **Build** workflow on GitHub: they are on its page, under `perf`. The full names are `timing.large.jei.first-login`, `timing.large.emi.first-login`, `timing.large.rei.first-login` and so on.
+To read the last times, open a run of the **Full** workflow on GitHub: they are on its page, under `perf`. The full names are `timing.large.jei.first-login`, `timing.large.emi.first-login`, `timing.large.rei.first-login` and so on.
 
 Before Chapters 1.10, JEI was asked about each locked item. The same workflow then needed 2.2 s for 1 332 vanilla items, at every login.
 
 ## On a running server
 
-`PerfGameTests` runs on every push too, on a real server with 2 000 items, 60 stages, 5 000 recipes and an FTB party. It covers what the table above leaves out: a whole login, a pickup, a hit, a chest, a stage change with what it sends, an inventory check with the slots read from the player. The slowest of three runs on an Apple M1 Max: 15 ms for a login, 0.0024 ms for a pickup, 0.02 ms for an inventory check, 0.03 ms for a stage change, 0.1 to 0.5 ms for one in a party of two. For the world: 0.0007 ms to ask whether a locked cow can be hurt by the player, of which half is the game itself, 0.0001 ms for a spawn attempt, and 0.01 ms to take 27 locked stacks out of a chest. For a machine of another mod: 0.7 ns more for each block entity tick while something locks a craft (2.7 ns for the call, 2.0 ns when nothing does), 48 ns for a recipe in no stage, and 264 ns for a locked one. 1 000 machines that search on every tick and find a locked recipe take 0.26 ms. For a click in a chunk with a locked structure: 87 ns.
+`PerfGameTests` runs with them, on a real server with 2 000 items, 60 stages, 5 000 recipes and an FTB party. It covers what the table above leaves out: a whole login, a pickup, a hit, a chest, a stage change with what it sends, an inventory check with the slots read from the player. The slowest of three runs on an Apple M1 Max: 15 ms for a login, 0.0024 ms for a pickup, 0.02 ms for an inventory check, 0.03 ms for a stage change, 0.1 to 0.5 ms for one in a party of two. For the world: 0.0007 ms to ask whether a locked cow can be hurt by the player, of which half is the game itself, 0.0001 ms for a spawn attempt, and 0.01 ms to take 27 locked stacks out of a chest. For a machine of another mod: 0.7 ns more for each block entity tick while something locks a craft (2.7 ns for the call, 2.0 ns when nothing does), 48 ns for a recipe in no stage, and 264 ns for a locked one. 1 000 machines that search on every tick and find a locked recipe take 0.26 ms. For a click in a chunk with a locked structure: 87 ns.
 
 For a machine that acts as a player, such as a Deployer: one action with five checks takes 0.0006 ms, against 0.0005 ms for a real player. The checks of one action look for the owner of the machine once. Before, each of them looked again, and the action took 0.0009 ms. 1 000 such machines that act on every tick take 0.6 ms.
 
@@ -140,7 +140,7 @@ A stage that is gained checks no inventory, because more stages never lock anyth
 
 A change of one lock, as a `/reload` brings it, sends 9 KiB to the 100 players together. Before, it sent 11 364 KiB: the whole list of this pack to each of them. The server takes 12 to 23 ms for it (41), as before: nearly all of that is the rebuild of the locks.
 
-Run both yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv` and `run-perf/perf-players.tsv`, and those of each push are on the page of the run, under `perf`.
+Run both yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv` and `run-perf/perf-players.tsv`, and those of GitHub are on the page of a **Full** run, under `perf`.
 
 ## Compared with other stage mods
 
@@ -190,7 +190,7 @@ How to read this:
 - A **time** above its limit is reported on the page of the run, and nothing fails. The machines of GitHub are shared, and the same code took up to 1.8 times its limit there.
 - A **time above twice its limit** is measured a second time in the same job. If it is above again, the run fails.
 
-So a change that makes something a few times slower is stopped, and a smaller one shows in the reports. Each run keeps its numbers as JSON, in the artifacts named `measures-`. To change a limit after a change that costs more on purpose, do these steps again.
+So a change that makes something a few times slower is stopped, and a smaller one shows in the reports. Each run keeps its numbers as JSON, in the artifacts named `measures-`. The run of every night adds them to one file, `performance-trend`, and shows which ones are above their usual value. To change a limit after a change that costs more on purpose, do these steps again.
 
 Run it yourself with `./gradlew test --tests '*PerformanceTest'`. The numbers are written to `build/perf/perf-unit.tsv`, and `python3 scripts/measures.py unit build/perf/perf-unit.tsv` shows them with their limits.
 

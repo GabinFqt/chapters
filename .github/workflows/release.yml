@@ -35,10 +35,14 @@ jobs:
           fi
           echo "Tag $GITHUB_REF_NAME matches mod_version."
 
-  # Unit tests, every GameTest run and the client harness. Nothing is published unless all of them pass.
+  # Every test run, the lowest versions and the large packs included. Nothing is published unless all of them pass.
   checks:
     needs: guard
-    uses: ./.github/workflows/build.yml
+    # What the jobs of full.yml may ask for.
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/full.yml
 
   release:
     needs: checks

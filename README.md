@@ -126,7 +126,7 @@ The rule for which package may use which is in [`stage/package-info.java`](src/m
 
 A warning of the compiler stops the build of the mod (`-Xlint:all -Werror`). The tests and the harness may have some.
 
-The lowest versions of NeoForge and of the other mods are in [`lowest-versions.properties`](lowest-versions.properties). `-Plowest` runs any task with them, and the jobs whose name starts with `lowest-` do it on every push. A mod that needs a newer NeoForge gets it with `-Pneo=<version>`. To raise or lower one, change that file and the range in `neoforge.mods.toml`: `OptionalModsTest` compares them, and whatever else names these mods.
+The lowest versions of NeoForge and of the other mods are in [`lowest-versions.properties`](lowest-versions.properties). `-Plowest` runs any task with them, and the jobs of the **Full** workflow whose name starts with `lowest-` do it. A mod that needs a newer NeoForge gets it with `-Pneo=<version>`. To raise or lower one, change that file and the range in `neoforge.mods.toml`: `OptionalModsTest` compares them, and whatever else names these mods.
 
 No mixin may stop the game, or fail in silence. `MixinRulesTest` reads the sources and checks these rules:
 
@@ -138,7 +138,7 @@ No mixin may stop the game, or fail in silence. `MixinRulesTest` reads the sourc
 
 ### Releases
 
-Tag this branch `v1.0`, `v1.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v1.*` tag runs GitHub Actions. A tag that differs from `mod_version` stops there. Then come every job of `build.yml` (unit tests, GameTests, client harness), and, only if they all pass, the GitHub Release, Modrinth and CurseForge via `publishMods`. Use `v2.*` only on branch `26`.
+Tag this branch `v1.0`, `v1.1`, … matching `mod_version` in [`gradle.properties`](gradle.properties). Pushing a `v1.*` tag runs GitHub Actions. A tag that differs from `mod_version` stops there. Then comes the whole **Full** workflow, and, only if every job of it passes, the GitHub Release, Modrinth and CurseForge via `publishMods`. Use `v2.*` only on branch `26`.
 
 Publishing uses the [`mod-publish-plugin`](https://modmuss50.github.io/mod-publish-plugin/).
 
@@ -158,7 +158,16 @@ The release workflow then publishes the jar, its sources and the Javadoc of the 
 
 ### Testing
 
-`./gradlew test` runs the unit tests. The other runs start the game, and [`scripts/test-runs.txt`](scripts/test-runs.txt) lists them all with the job that does each. To do what a job does, name its group: `python3 scripts/run-tests.py mods`. It builds the game once, starts each run even when one before it failed, checks the number of tests, and shows a table at the end. The logs are in `build/test-runs/`. One run alone, with Gradle:
+`./gradlew test` runs the unit tests. The other runs start the game, and [`scripts/test-runs.txt`](scripts/test-runs.txt) lists them all with the job that does each. To do what a job does, name its group: `python3 scripts/run-tests.py mods`. It builds the game once, starts each run even when one before it failed, checks the number of tests, and shows a table at the end. The logs are in `build/test-runs/`.
+
+On GitHub there are two tiers:
+
+- **Build**, on every push: the groups `fast` (compilation, unit tests, the two main servers), `mods` and `client`. Three jobs.
+- **Full**, before a branch goes into `main`: every group, the other recipe viewers, the benchmarks and the lowest versions included. Start it with `gh workflow run full.yml --ref <branch>`. Its last job, `all-green`, succeeds only when every other one did. It belongs to the commit, so a branch that goes into `main` with `git merge --ff-only` needs no other run. It also runs every night on `main`, and before a release.
+
+`gh api repos/GabinFqt/chapters/commits/<commit>/check-runs --jq '.check_runs[] | select(.name == "all-green") | .conclusion'` says whether a commit has passed it.
+
+One run alone, with Gradle:
 
 ```bash
 ./gradlew runGameTestServer

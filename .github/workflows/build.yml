@@ -1,5 +1,6 @@
 name: Build
 
+# The fast tier, on every push. The other groups of scripts/test-runs.txt are in full.yml, before a merge into main.
 on:
   push:
     branches: ['**']
@@ -14,8 +15,6 @@ on:
       - 'schema/**'
   pull_request:
     paths: *code
-  # The release workflow runs these same jobs before it publishes.
-  workflow_call:
 
 # A new push stops the run of the one before on the same branch. Every commit of the two main lines keeps its own run.
 concurrency:
@@ -32,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [fast, mods, client, client-viewers, perf, lowest-servers, lowest-newer, lowest-clients]
+        group: [fast, mods, client]
     steps:
       - uses: actions/checkout@v5
 

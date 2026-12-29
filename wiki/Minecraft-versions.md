@@ -5,7 +5,7 @@ One wiki serves both lines of Chapters. This page is the list of what differs. T
 | | Minecraft 1.21.1 | Minecraft 26.1.2 |
 | --- | --- | --- |
 | Chapters | **1.x** | **2.x** |
-| NeoForge | 21.1.264 or later | 26.1.2.94 or later |
+| NeoForge | 21.1.166 or later | 26.1.2.94 or later |
 | Java | 21 | 25 |
 | Where a page says "from 1.10" | 1.10 | 2.10. There is no 2.9: what came with 1.9 is in 2.10 |
 

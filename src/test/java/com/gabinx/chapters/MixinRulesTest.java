@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The rules for mixins that the README writes down, read from the sources: a change in the game or in another mod may
+ * The rules for mixins that CONTRIBUTING.md writes down, read from the sources: a change in the game or in another mod may
  * cost one lock, never the game, and never in silence.
  */
 class MixinRulesTest {

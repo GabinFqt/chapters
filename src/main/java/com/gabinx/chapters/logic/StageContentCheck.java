@@ -79,7 +79,10 @@ public final class StageContentCheck {
         return all;
     }
 
-    /** One line can fill the lists of a whole family, so it is wrong only when it matches nothing in any of them. */
+    /**
+     * One line can fill the lists of a whole family, so it is wrong only when it matches nothing in any of them. The mod
+     * may have content of another kind, such as items for a line that asks for its fluids, so only the kinds asked count.
+     */
     private static void namespaces(
             StageDefinition def, List<ContentKind> family, ContentCatalog catalog, Consumer<String> out) {
         List<ContentKind> checked = family.stream().filter(CHECKED::contains).toList();
@@ -91,8 +94,10 @@ public final class StageContentCheck {
             boolean found = family.stream().anyMatch(kind -> modsOf(def, kind).contains(namespace)
                     && !catalog.inNamespace(kind, namespace).isEmpty());
             if (!found) {
-                out.accept("'@" + namespace + "' matches no "
-                        + checked.stream().map(ContentKind::noun).collect(Collectors.joining(" or ")));
+                out.accept("'@" + namespace + "' matches no " + checked.stream()
+                        .filter(kind -> modsOf(def, kind).contains(namespace))
+                        .map(ContentKind::noun)
+                        .collect(Collectors.joining(" or ")));
             }
         }
     }

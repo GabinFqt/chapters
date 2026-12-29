@@ -46,6 +46,21 @@ Neither one brings other mods with it. To have Chapters in your dev runs too, ad
 
 Use a **1.x** version for Minecraft 1.21 and a **2.x** version for Minecraft 26. If Chapters is optional for your mod, only touch its classes after `ModList.get().isLoaded("chapters")`.
 
+## Coming from 1.8
+
+| Removed in 1.10 | Use this |
+| --- | --- |
+| `ChaptersAPI.getDefinition(id)` | `ChaptersAPI.getStage(id)` |
+| `itemStagesIndexView().get(itemId)`, `fluidStagesIndexView()` and the other index views | In a mod, `ChaptersAPI.getStagesUnlockingItem(player, stack)` and its twins. In a script, `PlayerStages.of(player).unlockedBy(content)` |
+| `syncAll`, `syncStages`, `syncStageIndicesToPlayer`, `broadcastStageIndices` | Nothing to call: every change syncs by itself |
+
+The index views listed every stage of an item, for everybody. The calls that replace them answer for one player: the set is empty when nothing is locked for them, and a filled bucket is also locked by its fluid. A script that says why an item is refused:
+
+```js
+const stages = PlayerStages.of(event.player).unlockedBy(event.item.id)
+if (!stages.isEmpty()) event.player.displayClientMessage(Text.red(`${event.item.hoverName.string} is locked: get ${stages.join(' or ')} first`), true)
+```
+
 ## Stages
 
 `ChaptersAPI`, on the server thread:
@@ -62,7 +77,7 @@ Use a **1.x** version for Minecraft 1.21 and a **2.x** version for Minecraft 26.
 
 They sync the clients and check inventories and dimensions themselves. With FTB Teams, they read and write the team. See [[FTB-integration]].
 
-`getStage` returns a `StageInfo`: its `id()`, what it `requires()`, and its `entries(LockKind.ITEM)`, with for each the text, the active `LockFlag`s, `withStages`, and the components. It is a read-only copy of what the pack wrote. Tags are not resolved in it: to know what is locked, use the queries below. It replaces `getDefinition`, which showed an internal type and is gone in 1.10, with `syncAll`, `syncStages`, `syncStageIndicesToPlayer` and `broadcastStageIndices`: every change syncs by itself.
+`getStage` returns a `StageInfo`: its `id()`, what it `requires()`, and its `entries(LockKind.ITEM)`, with for each the text, the active `LockFlag`s, `withStages`, and the components. It is a read-only copy of what the pack wrote. Tags are not resolved in it: to know what is locked, use the queries below.
 
 `addTeamStage` returns `ADDED`, `ALREADY_PRESENT`, or `UNAVAILABLE` when nothing could be stored, so you can try again later. That is also the answer while the team lacks a stage that this one `requires`: `getStage(id)` tells which ones it names, and the log says which one is missing. A player's personal team has the player's id, also while they are in a party: pass the party's id to reach the party. Without FTB Teams, or with `syncWithFtbTeams` off, pass the id of an online player.
 
@@ -174,7 +189,7 @@ if (!MachineGate.mayCraft(this, recipe.id(), result)) {
 | `coversRecipeTypes(ids...)` | Once: every machine that uses these recipe types asks |
 | `getOwner(machine)`, `setOwner(machine, player)` | For a machine that is not placed like a block |
 
-For a block, the last player who used it with a stage that the owner lacks counts too: see the [rule](Limits#whose-stages-count-for-a-machine). For that, the block must be tracked and answer a right click. The answer is `true` when nobody knows the owner (unless the pack sets `machinesWithoutOwner`), when the owner has the stage, also offline, and when the pack sets `lockMachinesByOwner = false`. It follows `preventStationCraft`. Ask for each output when there are several, and do not keep the answer for more than a second: the owner can gain the stage at any moment. A check is a few hash lookups, or nothing when no stage locks a craft.
+For a block, the last player who used it with a stage that the owner lacks counts too: see the [rule](Limits#whose-stages-count-for-a-machine). For that, the block must be tracked, and a right click must open its screen or put the item in hand into it. The answer is `true` when nobody knows the owner (unless the pack sets `machinesWithoutOwner`), when the owner has the stage, also offline, and when the pack sets `lockMachinesByOwner = false`. It follows `preventStationCraft`. Ask for each output when there are several, and do not keep the answer for more than a second: the owner can gain the stage at any moment. A check is a few hash lookups, or nothing when no stage locks a craft.
 
 Chapters only sees recipes, so it warns the pack author about locked ones in any recipe type that it does not know, `mymod:crushing` for instance. Once **all** your machines of that type ask, say so with `coversRecipeTypes`, and the warning goes away. It also goes away by itself when a machine has asked the game for that type in its tick. An id that no recipe type has is ignored.
 

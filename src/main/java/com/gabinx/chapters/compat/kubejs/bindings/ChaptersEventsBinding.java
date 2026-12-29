@@ -3,10 +3,6 @@ package com.gabinx.chapters.compat.kubejs.bindings;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeEvents;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
-import com.gabinx.chapters.logic.EntryOptions;
-import com.gabinx.chapters.logic.StageDefinition;
-import com.gabinx.chapters.logic.StageDisplay;
-import com.gabinx.chapters.logic.StageJsonCheck;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -15,7 +11,6 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.function.Consumer;
 
 public final class ChaptersEventsBinding {
     private static final Gson GSON = new Gson();
@@ -63,25 +58,16 @@ public final class ChaptersEventsBinding {
             }
         }
 
-        EntryOptions defaults = EntryOptions.DEFAULT;
-        StageDisplay display = StageDisplay.DEFAULT;
-        JsonElement requires = null;
+        JsonObject options = null;
         if (restrictions != null) {
-            JsonElement el = GSON.toJsonTree(restrictions);
-            if (el.isJsonObject()) {
-                JsonObject flags = el.getAsJsonObject();
-                Consumer<String> problems = problem -> Chapters.LOGGER.warn("Stage {}: {}", stageId, problem);
-                StageDisplay.check(flags, problems);
-                display = StageDisplay.takeFrom(flags);
-                requires = flags.remove(StageDefinition.REQUIRES);
-                StageJsonCheck.checkFlags("restrictions", flags, problems);
-                defaults = EntryOptions.ofStage(flags);
+            JsonElement json = GSON.toJsonTree(restrictions);
+            if (json.isJsonObject()) {
+                options = json.getAsJsonObject();
             } else {
-                Chapters.LOGGER.warn("Stage {}: the restrictions must be an object, found {}", stageId, el);
+                Chapters.LOGGER.warn("Stage {}: the restrictions must be an object, found {}", stageId, json);
             }
         }
-
-        ChaptersKubeJSBridge.defineStage(stageId, entries, defaults, display, requires);
+        ChaptersKubeJSBridge.defineStage(stageId, entries, options);
     }
 
     public void clearStage(String id) {

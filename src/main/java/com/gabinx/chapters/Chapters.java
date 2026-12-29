@@ -98,7 +98,10 @@ public final class Chapters {
         NeoForge.EVENT_BUS.addListener(LoadingProblems::onServerStarted);
         NeoForge.EVENT_BUS.addListener(LoadingProblems::onLogin);
         NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlaced);
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, MachineOwnerHandler::onUsed);
+        // Cancelled too: that is how a locked item in hand lets the block answer.
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, MachineOwnerHandler::onClick);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, MachineOwnerHandler::onOpened);
+        NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onServerTick);
         NeoForge.EVENT_BUS.addListener(MachineOwnerHandler::onPlayerSaved);
         NeoForge.EVENT_BUS.addListener(InventoryAuditor::onTick);
         NeoForge.EVENT_BUS.addListener(InventoryAuditor::onGameModeChange);

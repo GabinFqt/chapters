@@ -111,6 +111,50 @@ public class HookGameTests {
     }
 
     /**
+     * A recipe that gives something back: in the slot when the last item left it, else in the inventory. The player gets
+     * the ingredients again, and keeps nothing of what came back.
+     */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void removedOutput_givesBackIngredientsThatLeaveSomething(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        ServerTickEvent.Post endOfTick = new ServerTickEvent.Post(() -> true, player.server);
+        ItemStack[] cake = new ItemStack[9];
+        for (int slot = 0; slot < 9; slot++) {
+            cake[slot] = new ItemStack(slot < 3 ? Items.MILK_BUCKET : slot == 4 ? Items.EGG
+                    : slot < 6 ? Items.SUGAR : Items.WHEAT);
+        }
+        CraftingMenu menu = E2eSupport.openCraftingTable(player, cake);
+        Container matrix = menu.getSlot(1).container;
+        craftLocked(player, menu, Items.CAKE);
+        for (int slot = 0; slot < 9; slot++) {
+            matrix.setItem(slot, slot < 3 ? new ItemStack(Items.BUCKET) : ItemStack.EMPTY);
+        }
+        CraftingHandler.onServerTick(endOfTick);
+        for (int slot = 0; slot < 9; slot++) {
+            helper.assertTrue(ItemStack.matches(matrix.getItem(slot), cake[slot].copyWithCount(1)),
+                    "slot " + slot + " of the cake should be back, was " + matrix.getItem(slot));
+        }
+
+        ItemStack[] honey = new ItemStack[9];
+        for (int slot : new int[] {4, 5, 7, 8}) {
+            honey[slot] = new ItemStack(Items.HONEY_BOTTLE, 2);
+        }
+        menu = E2eSupport.openCraftingTable(player, honey);
+        matrix = menu.getSlot(1).container;
+        E2eSupport.give(player, Items.GLASS_BOTTLE, 1);
+        craftLocked(player, menu, Items.HONEY_BLOCK);
+        for (int slot : new int[] {4, 5, 7, 8}) {
+            matrix.removeItem(slot, 1);
+        }
+        E2eSupport.give(player, Items.GLASS_BOTTLE, 4);
+        CraftingHandler.onServerTick(endOfTick);
+        helper.assertTrue(matrix.getItem(4).getCount() == 2 && matrix.getItem(8).getCount() == 2, "the honey should be back");
+        helper.assertTrue(E2eSupport.count(player, Items.GLASS_BOTTLE) == 1, "without the bottles, but for the one of the player");
+        helper.succeed();
+    }
+
+    /**
      * The order of the crafting terminal of AE2 ({@code CraftingTermSlot#craftItem}): the event first, with the grid as a
      * plain container, then the stack goes to the cursor or the inventory. src/e2eae2 has the real terminal.
      */
@@ -144,7 +188,11 @@ public class HookGameTests {
     }
 
     private static void craftLocked(ServerPlayer player, CraftingMenu menu) {
-        ItemStack crafted = new ItemStack(Items.SPYGLASS);
+        craftLocked(player, menu, Items.SPYGLASS);
+    }
+
+    private static void craftLocked(ServerPlayer player, CraftingMenu menu, Item output) {
+        ItemStack crafted = new ItemStack(output);
         menu.setCarried(crafted);
         CraftingHandler.onCrafted(new PlayerEvent.ItemCraftedEvent(player, crafted, menu.getSlot(1).container));
     }

@@ -75,6 +75,16 @@ public final class StageRuleCheck {
         }
     }
 
+    /** Content that two stages list with different flags. Either stage opens it, but until then the flags add up. */
+    public static void checkFlags(StageBook book, StageProblems problems) {
+        for (FlagConflict conflict : book.flagConflicts()) {
+            String what = conflict.kind().noun() + " '" + conflict.example() + "'"
+                    + (conflict.count() == 1 ? "" : " and " + (conflict.count() - 1) + " more of its kind");
+            problems.add(conflict.second(), "locks " + what + " with other flags than " + conflict.first()
+                    + ": without both stages, whatever one of them stops is stopped, and either one opens it");
+        }
+    }
+
     /** The way from a stage back to itself along {@code requires}, or an empty list. */
     private static List<ResourceLocation> loopFrom(ResourceLocation start, Map<ResourceLocation, StageDefinition> all) {
         List<ResourceLocation> path = new ArrayList<>(List.of(start));

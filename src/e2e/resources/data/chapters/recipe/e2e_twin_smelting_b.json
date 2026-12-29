@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": { "item": "minecraft:disc_fragment_5" },
+  "result": { "id": "minecraft:flint" },
+  "cookingtime": 100
+}

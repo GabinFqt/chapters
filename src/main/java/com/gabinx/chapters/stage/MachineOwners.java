@@ -31,7 +31,8 @@ import java.util.function.Predicate;
  * <ol>
  * <li>It makes what the player who <b>placed</b> it may make.</li>
  * <li>It also makes what the last player who <b>used it by hand</b> with a stage that it lacked may make. So a player
- * with the stage is never stopped by a machine that somebody else placed.</li>
+ * with the stage is never stopped by a machine that somebody else placed. Used means that its screen opened or that
+ * something went from the hand into it, and the pack can turn this rule off.</li>
  * <li>When nobody knows who placed it, it makes everything, unless the pack gives such machines to the nearest player:
  * see {@link #resolve}.</li>
  * <li>A player takes out of its result slot only what they may make themselves, whoever it worked for. Only where
@@ -110,8 +111,11 @@ public final class MachineOwners {
                 player.getUUID(), player.getData(ChaptersRegistries.PLAYER_STAGES).view());
     }
 
-    /** For a click on the machine. Keeps the player when they have a stage that nobody has brought to it yet. */
+    /** For a player who has really used it. Keeps them when they have a stage that nobody has brought to it yet. */
     public static void onUsedBy(BlockEntity machine, ServerPlayer player) {
+        if (!ChaptersConfig.machinesWorkForLastUser()) {
+            return;
+        }
         UUID placer = ownerOf(machine);
         UUID user = machine.getExistingDataOrNull(ChaptersRegistries.MACHINE_USER);
         if (player.getUUID().equals(placer) || player.getUUID().equals(user)) {
@@ -144,7 +148,8 @@ public final class MachineOwners {
         if (placer == null || !locked.test(placer)) {
             return false;
         }
-        UUID user = machine.getExistingDataOrNull(ChaptersRegistries.MACHINE_USER);
+        UUID user = ChaptersConfig.machinesWorkForLastUser()
+                ? machine.getExistingDataOrNull(ChaptersRegistries.MACHINE_USER) : null;
         return user == null || locked.test(user);
     }
 

@@ -31,8 +31,10 @@ public abstract class RecipeCacheMixin {
 
     @Guards(Guards.OTHER_MACHINES)
     @ModifyReturnValue(method = "get", at = @At("RETURN"))
-    private <T extends RecipeHolder<?>> Optional<T> chapters$hideLockedRecipe(
-            Optional<T> found, @Local(argsOnly = true) Level level) {
-        return GenericGate.filter(found, level);
+    private Optional<RecipeHolder<CraftingRecipe>> chapters$hideLockedRecipe(
+            Optional<RecipeHolder<CraftingRecipe>> found,
+            @Local(argsOnly = true) CraftingInput input,
+            @Local(argsOnly = true) Level level) {
+        return GenericGate.filter(found, input, level);
     }
 }

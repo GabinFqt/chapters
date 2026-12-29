@@ -46,6 +46,10 @@ public final class E2eStages {
     /** Phantom membranes. Turtle scutes become rabbit hides in loot, and ghast tears turtle scutes, so hides too. */
     public static final ResourceLocation TRADES = id("e2e_trades");
 
+    /** Each has one smelting and one crafting recipe. Those of both take the same ingredient, a disc fragment. */
+    public static final ResourceLocation TWIN_A = id("e2e_twin_a");
+    public static final ResourceLocation TWIN_B = id("e2e_twin_b");
+
     private E2eStages() {
     }
 

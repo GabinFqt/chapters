@@ -39,7 +39,7 @@ The slug stays `chapters` on both sites, so every existing link keeps working.
 - **Blocks.** No placing, breaking or clicking.
 - **Screens.** The screen of a machine does not open, whatever mod it comes from.
 - **Mobs.** No hurting, no right click, and no spawning near a player who lacks the stage.
-- **Structures.** Nothing inside is broken, placed, clicked or opened. Players can still walk in.
+- **Structures.** Nothing inside is broken, placed, clicked or opened. Players can still walk in, unless you say otherwise.
 - **Loot.** On request, a locked item leaves chests, mob drops, fishing and ores.
 - **Fluids.** The player cannot place them or move them with buckets, bottles, cauldrons and tanks.
 - **Dimensions.** Travel is cancelled (portals, `/tp`). Players already inside are sent back to the Overworld.
@@ -80,7 +80,7 @@ Chapters says what it does not stop. The full list is on the [Limits](https://gi
 
 - A few machines keep their own recipe lists and can still craft a locked recipe. Chapters names them in the log and in `/chapters problems`. Lock the item as well, or the screen of the machine.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
-- A locked structure can be entered, and ores are not disguised.
+- A locked structure can be entered unless you turn `preventEnter` on (Minecraft 1.21.1), and ores are not disguised.
 
 ### Commands
 
@@ -131,7 +131,7 @@ Copy from the next line through the end of this section.
 - **Blocks.** No placing, breaking or clicking.
 - **Screens.** The screen of a machine does not open, whatever mod it comes from.
 - **Mobs.** No hurting, no right click, and no spawning near a player who lacks the stage.
-- **Structures.** Nothing inside is broken, placed, clicked or opened. Players can still walk in.
+- **Structures.** Nothing inside is broken, placed, clicked or opened. Players can still walk in, unless you say otherwise.
 - **Loot.** On request, a locked item leaves chests, mob drops, fishing and ores.
 - **Fluids.** The player cannot place them or move them with buckets, bottles, cauldrons and tanks.
 - **Dimensions.** Travel is cancelled (portals, /tp). Players already inside are sent back to the Overworld.
@@ -164,7 +164,7 @@ Chapters says what it does not stop. The full list is on the wiki page Limits.
 
 - A few machines keep their own recipe lists and can still craft a locked recipe. Chapters names them in the log and in /chapters problems. Lock the item as well, or the screen of the machine.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
-- A locked structure can be entered, and ores are not disguised.
+- A locked structure can be entered unless you turn `preventEnter` on (Minecraft 1.21.1), and ores are not disguised.
 
 ## Commands
 

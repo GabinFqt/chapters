@@ -11,7 +11,7 @@
 #
 # run                      folder                 tests   group           lowest          neo
 build                      -                      -       fast            -               -
-gameTestServer             run-gametest           184     fast            lowest-servers  -
+gameTestServer             run-gametest           190     fast            lowest-servers  -
 bareGameTestServer         run-bare               4       fast            lowest-servers  -
 
 mekanismGameTestServer     run-mek                25      mods            lowest-newer    21.1.194
@@ -20,7 +20,7 @@ ae2GameTestServer          run-ae2                4       mods            lowest
 curiosGameTestServer       run-curios             5       mods            lowest-servers  -
 accessoriesGameTestServer  run-accessories        2       mods            lowest-servers  -
 farmersGameTestServer      run-farmers            6       mods            lowest-servers  -
-energizedGameTestServer    run-energized          5       mods            lowest-servers  -
+energizedGameTestServer    run-energized          6       mods            lowest-servers  -
 
 clientE2e                  run-e2e                report  client          lowest-clients  -
 dedicated                  run-e2e-dedicated      report  client          -               -

@@ -1,12 +1,16 @@
 package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.api.extension.StageSource;
+import com.gabinx.chapters.logic.StageDefinition;
+import com.gabinx.chapters.logic.StageProblems;
 import com.gabinx.chapters.stage.StageManager.RuntimeStages;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,8 +26,11 @@ class RuntimeSourcesTest {
     private static final ResourceLocation STAGE = ResourceLocation.fromNamespaceAndPath("test", "stage");
     private static final ResourceLocation OTHER = ResourceLocation.fromNamespaceAndPath("test", "other");
 
-    private final RuntimeSources sources = new RuntimeSources();
+    private KnownStages world = new KnownStages();
+    private RuntimeSources sources = new RuntimeSources(() -> world);
     private final BrokenSource broken = new BrokenSource();
+    private RuntimeStages nextLoad;
+    private final Supplier<RuntimeStages> scripts = () -> nextLoad;
 
     private static final class BrokenSource implements StageSource {
         private int revision;
@@ -95,6 +102,62 @@ class RuntimeSourcesTest {
         };
         assertEquals(Set.of(STAGE), ids(sources.takeChanges(List.of(scripts), List.of(broken))));
         assertEquals(1, sources.unreadable().size());
+    }
+
+    @Test
+    void aBrokenScriptKeepsTheStagesThatTheWorldKnowsAcrossARestart() {
+        assertEquals(Set.of(STAGE, OTHER), ids(load(List.of(), STAGE, OTHER)));
+        assertNull(sources.brokenScripts());
+        restart();
+
+        assertEquals(Set.of(STAGE, OTHER), ids(load(List.of("a.js#3: oops"), OTHER)));
+        assertEquals(new RuntimeSources.BrokenScripts(List.of("a.js#3: oops"), List.of(STAGE), false), sources.brokenScripts());
+        // A second start with the same error finds them too.
+        restart();
+        assertEquals(Set.of(STAGE, OTHER), ids(load(List.of("a.js#3: oops"))));
+
+        assertEquals(Set.of(OTHER), ids(load(List.of(), OTHER)), "mended, and the script does not define it any more");
+        assertNull(sources.brokenScripts());
+        restart();
+        assertEquals(Set.of(OTHER), ids(load(List.of("a.js#3: oops"))));
+    }
+
+    /** Nobody can say which stages are missing then, so the operators have to hear that locks are open. */
+    @Test
+    void scriptsThatNeverWorkedMayMissStages() {
+        load(List.of("a.js#3: oops"), STAGE);
+        assertTrue(sources.brokenScripts().open());
+        restart();
+        assertEquals(Set.of(STAGE), ids(load(List.of("a.js#1: oops"))), "what was read is kept all the same");
+        assertTrue(sources.brokenScripts().open());
+    }
+
+    @Test
+    void anUnreadableStageOfAScriptHasItsDefinitionOfTheWorld() {
+        load(List.of(), STAGE);
+        restart();
+        Supplier<RuntimeStages> script = () -> new RuntimeStages(List.of(), new StageProblems(),
+                Map.of(STAGE, new IllegalStateException("bad object")), new StageManager.ScriptLoad(Map.of(), List.of()));
+        assertEquals(Set.of(STAGE), ids(sources.takeChanges(List.of(script), List.of())));
+        assertEquals(1, sources.unreadable().size());
+        assertEquals(List.of(), sources.unreadableAndOpen());
+    }
+
+    private void restart() {
+        world = KnownStages.load(world.save(new CompoundTag(), null), null);
+        sources = new RuntimeSources(() -> world);
+    }
+
+    private RuntimeStages load(List<String> errors, ResourceLocation... defined) {
+        Map<ResourceLocation, JsonObject> files = new LinkedHashMap<>();
+        for (ResourceLocation id : defined) {
+            files.put(id, json("{\"items\": [\"minecraft:stick\"]}"));
+        }
+        List<StageDefinition> definitions = files.entrySet().stream()
+                .map(file -> StageDefinition.fromJson(file.getKey(), file.getValue())).toList();
+        nextLoad = new RuntimeStages(
+                definitions, new StageProblems(), Map.of(), new StageManager.ScriptLoad(files, errors));
+        return sources.takeChanges(List.of(scripts), List.of());
     }
 
     private RuntimeStages take() {

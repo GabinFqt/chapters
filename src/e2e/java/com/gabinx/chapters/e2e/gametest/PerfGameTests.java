@@ -9,6 +9,7 @@ import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.event.EntityHandler;
 import com.gabinx.chapters.event.InventoryAuditor;
 import com.gabinx.chapters.event.PickupHandler;
+import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.loot.LockedLootModifier;
@@ -30,6 +31,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -42,6 +44,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CookingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -54,11 +59,14 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -118,6 +126,7 @@ public class PerfGameTests {
         // Rebuild of every lock index from the loaded definitions (part of /reload and of every KubeJS flush).
         var definitions = new java.util.LinkedHashMap<>(StageManager.get().book().allDefinitions());
         report.add("rebuild_ms", median(7, () -> StageManager.get().book().replaceDatapack(definitions)));
+        measureRecipeWalk(solo.player().server, report);
 
         // What a client does at a login for each recipe whose outputs it must not work out again.
         var recipes = helper.getLevel().getRecipeManager().getRecipes();
@@ -233,6 +242,37 @@ public class PerfGameTests {
         });
     }
 
+    /**
+     * After a rebuild, once: which locked recipes the machines of other mods may still make. The recipes of the pack are
+     * of the game's own types, which are skipped, so this takes as many of a type that nobody knows. No limit: what one
+     * recipe costs is up to the mod that has it.
+     */
+    private static void measureRecipeWalk(MinecraftServer server, PerfRows report) {
+        RecipeManager manager = server.getRecipeManager();
+        List<RecipeHolder<?>> ofThePack = List.copyOf(manager.getRecipes());
+        RecipeType<SmeltingRecipe> unknown = RecipeType.simple(ResourceLocation.fromNamespaceAndPath("chapters_e2e", "perf_type"));
+        List<RecipeHolder<?>> ofAnotherMod = new ArrayList<>();
+        for (int i = 0; i < 5_000; i++) {
+            ItemStack result = new ItemStack(BuiltInRegistries.ITEM.get(
+                    ResourceLocation.fromNamespaceAndPath("chapters_e2e", "perf_" + i % 2_000)));
+            ofAnotherMod.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath("chapters_e2e", "perf_walk_" + i),
+                    new SmeltingRecipe("", CookingBookCategory.MISC, Ingredient.of(Items.DIRT), result, 0, 200) {
+                        @Override
+                        public RecipeType<?> getType() {
+                            return unknown;
+                        }
+                    }));
+        }
+        ServerStartedEvent started = new ServerStartedEvent(server);
+        try {
+            manager.replaceRecipes(ofAnotherMod);
+            report.add("recipe_walk_ms", median(9, () -> UnenforcedRecipes.onServerStarted(started)));
+        } finally {
+            manager.replaceRecipes(ofThePack);
+            UnenforcedRecipes.onServerStarted(started);
+        }
+    }
+
     /** Hits and spawn attempts on a locked entity, and a chest of 27 locked stacks. */
     private static void measureWorld(GameTestHelper helper, ServerPlayer player, PerfRows report) {
         Cow cow = helper.spawnWithNoFreeWill(EntityType.COW, 3, 1, 3);
@@ -342,15 +382,21 @@ public class PerfGameTests {
 
         Optional<RecipeHolder<SmeltingRecipe>> free = recipeFor(Items.STONE);
         Optional<RecipeHolder<SmeltingRecipe>> locked = recipeFor(BuiltInRegistries.ITEM.get(PROBE));
-        helper.assertTrue(GenericGate.filter(free, level).isPresent(), "a free recipe should pass");
-        helper.assertTrue(GenericGate.filter(locked, level).isEmpty(), "a locked recipe should not");
+        helper.assertTrue(GenericGate.filter(free, inputOf(free), level).isPresent(), "a free recipe should pass");
+        helper.assertTrue(GenericGate.filter(locked, inputOf(locked), level).isEmpty(), "a locked recipe should not");
         int lookups = 200_000;
+        SingleRecipeInput freeInput = inputOf(free);
+        SingleRecipeInput lockedInput = inputOf(locked);
         report.add("machine_lookup_free_ns", median(5, () -> repeat(lookups,
-                () -> sink = GenericGate.filter(free, level))) * 1_000_000.0 / lookups);
+                () -> sink = GenericGate.filter(free, freeInput, level))) * 1_000_000.0 / lookups);
         report.add("machine_lookup_locked_ns", median(5, () -> repeat(lookups,
-                () -> sink = GenericGate.filter(locked, level))) * 1_000_000.0 / lookups);
+                () -> sink = GenericGate.filter(locked, lockedInput, level))) * 1_000_000.0 / lookups);
         GenericGate.endOfTick();
         helper.setBlock(at, Blocks.AIR);
+    }
+
+    private static SingleRecipeInput inputOf(Optional<RecipeHolder<SmeltingRecipe>> recipe) {
+        return new SingleRecipeInput(recipe.orElseThrow().value().getIngredients().getFirst().getItems()[0]);
     }
 
     private static Optional<RecipeHolder<SmeltingRecipe>> recipeFor(Item result) {

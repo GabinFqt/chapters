@@ -7,6 +7,7 @@ import com.gabinx.chapters.stage.Extensions;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
@@ -56,19 +57,9 @@ public final class ExtraSlotAudit {
                 if (worn.isEmpty() || !refusesWearing(player, worn)) {
                     continue;
                 }
-                ItemStack moved = worn.copy();
-                slots.setStackInSlot(slot, ItemStack.EMPTY);
-                if (!LockResolver.isRestricted(player, moved, Restriction.INVENTORY)) {
-                    player.getInventory().add(moved);
-                }
-                if (!moved.isEmpty()) {
-                    ItemStack left = LockedDrops.drop(player, moved);
-                    if (slots.getStackInSlot(slot).isEmpty()) {
-                        slots.setStackInSlot(slot, left);
-                    } else {
-                        LockedDrops.returnLeftover(player, left);
-                    }
-                }
+                int index = slot;
+                LockedDrops.takeOut(player, SlotAccess.of(
+                        () -> slots.getStackInSlot(index), stack -> slots.setStackInSlot(index, stack)));
                 LockMessages.use(player, worn);
             }
         }

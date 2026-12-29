@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # A dedicated server and a real client that joins it over the network. See DedicatedScript for what the client checks.
 # When the server stops, a second one with the locks of src/e2e/dedicated/second takes the same address.
-# In the end the world of the first one starts again with a broken stage file, which must not open its locks.
+# In the end the world of the first one starts again with a broken stage file and then with a broken KubeJS script, which
+# must not open their locks, and with strictLoading must stop the server.
 #
 # ./scripts/dedicated-e2e.sh                needs a display: CI runs it under xvfb
 # ./scripts/dedicated-e2e.sh --server-only  no client and no window: the servers start, load their datapack and listen
@@ -119,14 +120,42 @@ else
   stop_servers
 fi
 
-echo '{"items": [' > "$server_dir/world-first/datapacks/first/data/chapters_dedi/chapters/stages/sea.json"
-serve broken:first &
+sea=$server_dir/world-first/datapacks/first/data/chapters_dedi/chapters/stages/sea.json
+script=$server_dir/kubejs/server_scripts/chapters_dedi.js
+mkdir -p "$(dirname "$script")"
+
+echo '{"items": [' > "$sea"
+echo "ChaptersEvents.defineStage('chapters_dedi:scripted', ['minecraft:emerald'])" > "$script"
+serve broken:first script:first &
 serve_pid=$!
 wait_for broken 'For help, type "help"'
 wait_for broken "sea.json"
 echo "chapters problems" >&3
 wait_for broken "sea.json (its stage keeps the previous definition)"
+# The next start of this world, whose script stops before it defines its stage.
+cp src/e2e/dedicated/first/data/chapters_dedi/chapters/stages/sea.json "$sea"
+{ echo "nothingHasThisName.oops()"; cat "$script"; } > "$script.new"
+mv "$script.new" "$script"
 echo "stop" >&3
 wait_for broken "All dimensions are saved"
-wait "$serve_pid"
 echo "The first world started with a broken stage file and kept its locks."
+
+wait_for script 'For help, type "help"'
+echo "chapters info chapters_dedi:scripted" >&3
+wait_for script "Defined by a KubeJS script"
+echo "chapters problems" >&3
+wait_for script "chapters_dedi:scripted is not defined now"
+wait_for script "chapters_dedi.js#1"
+echo "stop" >&3
+wait_for script "All dimensions are saved"
+wait "$serve_pid"
+echo "It started with a broken script and kept its locks."
+
+config=$server_dir/config/chapters-common.toml
+sed 's/strictLoading = false/strictLoading = true/' "$config" > "$config.new"
+mv "$config.new" "$config"
+serve strict:first &
+serve_pid=$!
+wait_for strict "Chapters: strictLoading is on and some locks are off"
+wait "$serve_pid"
+echo "It refused to start with a broken script and strictLoading."

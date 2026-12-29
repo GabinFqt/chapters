@@ -13,6 +13,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -25,8 +26,12 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.level.block.entity.CrafterBlockEntity;
@@ -114,7 +119,8 @@ public class StationGameTests {
         BlockPos pos = helper.absolutePos(MACHINE_POS);
         helper.getLevel().setBlock(pos, Blocks.FURNACE.defaultBlockState(), 3);
         BlockEntity furnace = helper.getLevel().getBlockEntity(pos);
-        BlockPos farAway = pos.above(200);
+        // Clear of the player that the natural spawn test keeps 150 blocks up, maybe right over this one.
+        BlockPos farAway = pos.above(250);
         helper.getLevel().setBlock(farAway, Blocks.FURNACE.defaultBlockState(), 3);
         ChaptersConfig.MACHINES_WITHOUT_OWNER.set(UnknownOwner.NEAREST_PLAYER);
         try {
@@ -164,6 +170,52 @@ public class StationGameTests {
         pulse(helper, pos);
         helper.assertTrue(crafter.getItem(0).getCount() == 1, "the owner's stage should let the Crafter run");
         helper.succeed();
+    }
+
+    /** Two recipes take the same item. The game only finds the first one, also when it is the locked one. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void lockedFirstRecipe_leavesTheNextOne(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer owner = E2ePlayers.join(helper, false).player();
+        ItemStack fragment = new ItemStack(Items.DISC_FRAGMENT_5);
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = E2eSupport.placeAs(helper, owner, Items.FURNACE, MACHINE_POS);
+        BlockPos crafterPos = E2eSupport.placeAs(helper, owner, Items.CRAFTER, MACHINE_POS.above(2));
+        CrafterBlockEntity crafter = (CrafterBlockEntity) level.getBlockEntity(crafterPos);
+        crafter.setItem(0, fragment.copyWithCount(3));
+        helper.assertTrue(smeltFragment(helper, pos).isEmpty(), "both recipes are locked");
+        helper.assertTrue(preview(crafter, owner).isEmpty(), "in the Crafter too");
+
+        RecipeHolder<?> smelted = level.getRecipeManager()
+                .getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(fragment), level).orElseThrow();
+        boolean firstIsA = smelted.id().getPath().endsWith("_a");
+        E2eSupport.grant(owner, firstIsA ? E2eStages.TWIN_B : E2eStages.TWIN_A);
+        ItemStack made = smeltFragment(helper, pos);
+        helper.assertTrue(made.is(firstIsA ? Items.FLINT : Items.BOWL), "the furnace should make the allowed one, made " + made);
+        E2eSupport.revoke(owner, firstIsA ? E2eStages.TWIN_B : E2eStages.TWIN_A);
+
+        RecipeHolder<?> crafted = level.getRecipeManager()
+                .getRecipeFor(RecipeType.CRAFTING, crafter.asCraftInput(), level).orElseThrow();
+        firstIsA = crafted.id().getPath().endsWith("_a");
+        E2eSupport.grant(owner, firstIsA ? E2eStages.TWIN_B : E2eStages.TWIN_A);
+        made = preview(crafter, owner);
+        helper.assertTrue(made.is(firstIsA ? Items.FLINT : Items.BOWL), "the Crafter should make the allowed one, shows " + made);
+        pulse(helper, crafterPos);
+        helper.assertTrue(crafter.getItem(0).getCount() == 2, "and it should craft it");
+        E2eSupport.grant(owner, firstIsA ? E2eStages.TWIN_A : E2eStages.TWIN_B);
+        helper.assertTrue(preview(crafter, owner).is(firstIsA ? Items.BOWL : Items.FLINT), "with both stages, the first one again");
+        helper.succeed();
+    }
+
+    /** Both recipes take 100 ticks, half as long as the game takes for no recipe. */
+    private static ItemStack smeltFragment(GameTestHelper helper, BlockPos pos) {
+        AbstractFurnaceBlockEntity furnace = (AbstractFurnaceBlockEntity) helper.getLevel().getBlockEntity(pos);
+        furnace.setItem(1, new ItemStack(Items.COAL));
+        furnace.setItem(0, new ItemStack(Items.DISC_FRAGMENT_5));
+        for (int tick = 0; tick < 110; tick++) {
+            AbstractFurnaceBlockEntity.serverTick(helper.getLevel(), pos, helper.getLevel().getBlockState(pos), furnace);
+        }
+        return furnace.getItem(2);
     }
 
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)

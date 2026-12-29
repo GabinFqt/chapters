@@ -515,7 +515,7 @@ NeoForge refuses the connection when one side has Chapters and the other does no
 
 ## Versions of other mods
 
-On Minecraft **1.21**. Every mod but NeoForge is optional. The whole test suite of Chapters runs on the oldest and on the newest version of this table at each change.
+On Minecraft **1.21**. Every mod but NeoForge is optional. The server tests of Chapters, and the client tests with one of JEI, EMI and REI, run on the oldest and on the newest version of this table before a change goes into the main branch. The client tests with Mekanism or with two recipe viewers only run on the newest.
 
 | Mod | Oldest that works | Newest tested | Not from |
 | --- | --- | --- | --- |

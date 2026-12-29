@@ -33,7 +33,7 @@ import java.util.List;
 /**
  * Takes the items out of a loot roll that are locked with {@code preventLoot} for the player who caused it, or gives their
  * {@code lootReplacement}, and takes everything out of a chest in a structure that is locked that way. Loot that no
- * player caused stays whole, and so does what a machine gets: automation is free everywhere in this mod.
+ * player caused stays whole, and so does what a machine gets when nobody knows whom it works for.
  * <p>
  * What a piglin gives for gold is such a roll too. It follows {@code preventTrade}, like the offers of a villager.
  */

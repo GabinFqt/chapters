@@ -10,6 +10,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -23,6 +24,8 @@ public final class OwnerStages extends SavedData {
     private static final Factory<OwnerStages> FACTORY = new Factory<>(OwnerStages::new, OwnerStages::load);
 
     private final Map<UUID, PlayerStages> byOwner = new HashMap<>();
+    /** Owners whose entry could not be read. They get another one at their next login. */
+    private final Set<UUID> damaged = new HashSet<>();
 
     public static OwnerStages get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE);
@@ -46,7 +49,7 @@ public final class OwnerStages extends SavedData {
 
     /** Refreshes a player who already placed a machine; others are not worth storing. */
     public void refresh(UUID owner, Set<ResourceLocation> stages) {
-        if (byOwner.containsKey(owner)) {
+        if (byOwner.containsKey(owner) || damaged.remove(owner)) {
             remember(owner, stages);
         }
     }
@@ -57,7 +60,12 @@ public final class OwnerStages extends SavedData {
             UUID owner = parseId(key);
             if (owner != null) {
                 PlayerStages.CODEC.parse(NbtOps.INSTANCE, tag.get(key))
-                        .ifSuccess(stages -> loaded.byOwner.put(owner, stages));
+                        .ifSuccess(stages -> loaded.byOwner.put(owner, stages))
+                        .ifError(error -> {
+                            loaded.damaged.add(owner);
+                            Chapters.LOGGER.warn("Could not read the stages of {} in {}. Their machines may craft everything"
+                                    + " until they log in: {}", owner, FILE, error.message());
+                        });
             }
         }
         return loaded;

@@ -1,6 +1,9 @@
 package com.gabinx.chapters.event;
 
+import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -56,6 +59,33 @@ public final class LockedDrops {
             keepForOwner(player, entity);
         }
         return ItemStack.EMPTY;
+    }
+
+    /**
+     * Empties a slot that holds a stack the player may not have there. A stack that they may still carry goes to their
+     * inventory, and what does not fit, or any other stack, is thrown out.
+     *
+     * @return whether all of it has left the slot, which is nearly always so
+     */
+    static boolean takeOut(ServerPlayer player, SlotAccess slot) {
+        // Others may still read the stack that was there, so move a copy and leave that object whole.
+        ItemStack moved = slot.get().copy();
+        slot.set(ItemStack.EMPTY);
+        if (!LockResolver.isRestricted(player, moved, Restriction.INVENTORY)) {
+            // Takes what fits out of the stack.
+            player.getInventory().add(moved);
+        }
+        ItemStack left = moved.isEmpty() ? moved : drop(player, moved);
+        if (left.isEmpty()) {
+            return true;
+        }
+        if (slot.get().isEmpty()) {
+            slot.set(left);
+        } else {
+            // Whoever refused the throw has already put a part of the stack back into this slot.
+            returnLeftover(player, left);
+        }
+        return false;
     }
 
     /** For what {@link #drop} hands back when its place is taken by now. Nothing of it is ever lost. */

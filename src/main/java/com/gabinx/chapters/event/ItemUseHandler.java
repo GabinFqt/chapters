@@ -1,11 +1,11 @@
 package com.gabinx.chapters.event;
 
-import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
@@ -120,21 +120,9 @@ public final class ItemUseHandler {
         if (!LockResolver.isUseLocked(player, worn)) {
             return;
         }
-        // The equipment event still reads the worn stack after us, so move a copy and leave that object whole.
-        ItemStack moved = worn.copy();
-        player.setItemSlot(slot, ItemStack.EMPTY);
-        if (!LockResolver.isRestricted(player, moved, Restriction.INVENTORY)) {
-            // Takes what fits out of the stack.
-            player.getInventory().add(moved);
-        }
-        if (!moved.isEmpty()) {
-            ItemStack left = LockedDrops.drop(player, moved);
-            if (player.getItemBySlot(slot).isEmpty()) {
-                player.setItemSlot(slot, left);
-            } else {
-                LockedDrops.returnLeftover(player, left);
-            }
-        }
+        // The equipment event still reads the worn stack after us. This leaves that object whole.
+        LockedDrops.takeOut(player, SlotAccess.of(
+                () -> player.getItemBySlot(slot), stack -> player.setItemSlot(slot, stack)));
         LockMessages.use(player, worn);
     }
 }

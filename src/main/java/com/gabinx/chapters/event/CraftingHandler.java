@@ -69,8 +69,9 @@ public final class CraftingHandler {
 
         ItemStack output = crafted.copy();
         List<ItemStack> remainders = recipe == null ? null : remaindersOf(recipe, grid);
-        removeOutput(player, crafted);
-        if (remainders != null) {
+        if (!removeOutput(player, crafted)) {
+            CraftRefund.notFound(player, output);
+        } else if (remainders != null) {
             CraftRefund.expect(player, output, grid, remainders);
         }
         player.containerMenu.broadcastChanges();
@@ -186,7 +187,10 @@ public final class CraftingHandler {
             return refusesResult(player, slot);
         }
         RecipeHolder<?> used = slot.container instanceof ResultContainer container ? container.getRecipeUsed() : null;
-        if (!(slot instanceof ResultSlot)) {
+        RecipeHolder<?> shown = used == null ? recipeShown(player, menu, slot) : null;
+        if (shown != null) {
+            used = shown;
+        } else if (!(slot instanceof ResultSlot)) {
             if (!StationGate.isLockedResult(player, slot)) {
                 return false;
             }
@@ -202,6 +206,29 @@ public final class CraftingHandler {
         }
         tellBlocked(player, result, itemLocked, used);
         return true;
+    }
+
+    /**
+     * The recipe behind a result that the menu says nothing about, as in the crafting table of another mod: what the grid
+     * in the same menu makes, when that is what the slot shows. Refusing the click costs nothing, where undoing the craft
+     * can.
+     */
+    @Nullable
+    private static RecipeHolder<?> recipeShown(ServerPlayer player, AbstractContainerMenu menu, Slot result) {
+        if (StageManager.get().book().index().stages(ContentKind.RECIPE).isEmpty()
+                || result.container == player.getInventory()
+                || result.mayPlace(result.getItem())) {
+            return null;
+        }
+        for (Slot slot : menu.slots) {
+            if (slot.container instanceof CraftingContainer grid) {
+                CraftingInput input = grid.asCraftInput();
+                RecipeHolder<CraftingRecipe> recipe = recipeOf(player, grid, input, result.getItem());
+                return recipe != null && ItemStack.isSameItem(
+                        recipe.value().assemble(input, player.registryAccess()), result.getItem()) ? recipe : null;
+            }
+        }
+        return null;
     }
 
     /** A double click takes equal stacks out of every slot of the screen. */
@@ -259,22 +286,28 @@ public final class CraftingHandler {
     }
 
     /**
-     * Removes the very stack of the craft, on the cursor or in the inventory. An equal stack may be one the player
-     * already owned. When it is in neither, the grid hands it over after the event, as the AE2 terminal does: emptied
-     * here, there is nothing left to hand over.
+     * Removes the very stack of the craft, on the cursor or in the inventory, or as much of the same item as this click
+     * has added to them. Otherwise an equal stack may be one the player already owned, and stays. The grid can still hand
+     * the output over after the event, as the AE2 terminal does: the stack is emptied here, so nothing is left to hand
+     * over, unless it was a copy.
+     *
+     * @return whether all of the output was found and is gone
      */
-    private static void removeOutput(ServerPlayer player, ItemStack crafted) {
+    private static boolean removeOutput(ServerPlayer player, ItemStack crafted) {
         if (player.containerMenu.getCarried() == crafted) {
             player.containerMenu.setCarried(ItemStack.EMPTY);
-            return;
+            return true;
         }
         Inventory inventory = player.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             if (inventory.getItem(slot) == crafted) {
                 inventory.setItem(slot, ItemStack.EMPTY);
-                return;
+                return true;
             }
         }
+        ResultClick click = ResultClick.of(player, crafted);
+        boolean found = click != null && click.takeMerged(crafted.getCount()) == crafted.getCount();
         crafted.setCount(0);
+        return found;
     }
 }

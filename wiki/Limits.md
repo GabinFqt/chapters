@@ -8,7 +8,12 @@ Chapters blocks locked recipe ids and craft-locked items on the **vanilla crafti
 
 The crafting terminals of **Applied Energistics 2**, wireless ones too, still show a locked result. Clicking it gives nothing and costs nothing.
 
-The crafting grid of another mod can show a locked result and let the player take it. Chapters then removes the output and puts the ingredients back into the grid. What the recipe leaves, like the buckets of a cake, is taken back in exchange. The ingredients are lost when that mod fills its grid from a network, or puts what the recipe leaves somewhere else than in the grid or the inventory.
+The crafting grid of another mod can show a locked result. When Chapters can read that grid, it refuses the click before anything is crafted. Otherwise the player takes the result, and Chapters takes it out of their hands again and puts the ingredients back into the grid. What the recipe leaves, like the buckets of a cake, is taken back in exchange.
+
+The ingredients only come back when Chapters has found the whole result and taken it. They are lost when:
+
+- that mod hands the result over in a way that Chapters does not see, or throws it on the ground. The log names the screen, once
+- that mod fills its grid from a network, or puts what the recipe leaves somewhere else than in the grid or the inventory
 
 ## Vanilla stations
 

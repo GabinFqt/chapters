@@ -9,6 +9,8 @@ public final class E2eStages {
     public static final ResourceLocation FULL_PRISMARINE = id("e2e_full_prismarine");
     public static final ResourceLocation PLANKS = id("e2e_planks");
     public static final ResourceLocation RECIPE_SPYGLASS = id("e2e_recipe_spyglass");
+    /** Three ladders in one craft, which stack: seven sticks. */
+    public static final ResourceLocation RECIPE_LADDER = id("e2e_recipe_ladder");
     public static final ResourceLocation LAVA_NO_TRANSFER = id("e2e_lava_no_transfer");
     public static final ResourceLocation WATER_TRANSFER = id("e2e_water_transfer");
     public static final ResourceLocation END_TRAVEL = id("e2e_end_travel");

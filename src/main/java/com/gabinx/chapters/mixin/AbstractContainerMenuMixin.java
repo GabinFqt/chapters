@@ -2,6 +2,7 @@ package com.gabinx.chapters.mixin;
 
 import com.gabinx.chapters.event.CraftingHandler;
 import com.gabinx.chapters.event.InventoryClicks;
+import com.gabinx.chapters.event.ResultClick;
 import com.gabinx.chapters.hook.Guards;
 import com.gabinx.chapters.stage.ChemicalInteractionActor;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -30,7 +31,7 @@ public abstract class AbstractContainerMenuMixin {
         }
     }
 
-    @Guards("moving a locked Mekanism chemical through a menu")
+    @Guards("moving a locked Mekanism chemical through a menu, and taking back what the crafting grid of another mod made with a locked recipe")
     @WrapOperation(
         method = "clicked(IILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V",
         at = @At(
@@ -38,16 +39,20 @@ public abstract class AbstractContainerMenuMixin {
             target = "Lnet/minecraft/world/inventory/AbstractContainerMenu;doClick(IILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V"
         )
     )
-    private void chapters$holdChemicalActor(
+    private void chapters$aroundClick(
         AbstractContainerMenu menu, int slotId, int button, ClickType clickType, Player player, Operation<Void> original
     ) {
         Player outer = ChemicalInteractionActor.get();
         ChemicalInteractionActor.set(player);
+        boolean remembered = ResultClick.begin(menu, slotId, player);
         try {
             original.call(menu, slotId, button, clickType, player);
         } finally {
             // A click can throw, and a mod can catch it: the player must not stay the actor of what the server does next.
             ChemicalInteractionActor.set(outer);
+            if (remembered) {
+                ResultClick.end();
+            }
         }
     }
 }

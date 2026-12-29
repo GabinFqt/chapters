@@ -42,9 +42,24 @@ public class ManyPlayersPerfGameTests {
     private static final Map<String, Double> LIMITS = Map.ofEntries(
             Map.entry("players100_stage_read_ns", 500.0),
             Map.entry("players100_checks_of_one_second_ms", 2.9),
-            Map.entry("players100_party_grant_ms", 3.6),
-            // One message for each player, whatever the number of stages and locks.
-            Map.entry("players100_party_grant_payloads", 1.0 * PLAYERS));
+            Map.entry("players100_party_grant_ms", 1.2),
+            Map.entry("players100_party_loss_ms", 4.3),
+            Map.entry("players100_reload_one_lock_ms", 41.0),
+            Map.entry("parties25_stage_read_ns", 500.0),
+            Map.entry("parties25_checks_of_one_second_ms", 2.9),
+            Map.entry("parties25_party_grant_ms", 0.045),
+            Map.entry("parties25_party_loss_ms", 0.14),
+            Map.entry("alone100_stage_read_ns", 500.0),
+            Map.entry("alone100_checks_of_one_second_ms", 2.9),
+            Map.entry("alone100_party_grant_ms", 0.03),
+            Map.entry("alone100_party_loss_ms", 0.06),
+            // One message for each member, with the stage alone.
+            Map.entry("players100_party_grant_payloads", 1.0 * PLAYERS),
+            Map.entry("players100_party_grant_kib", 3.0),
+            Map.entry("parties25_party_grant_payloads", 4.0),
+            Map.entry("alone100_party_grant_payloads", 1.0),
+            // The one lock that changed, for each player. The whole list would be 11 364 KiB.
+            Map.entry("players100_reload_one_lock_kib", 12.0));
 
     private static volatile boolean sink;
 

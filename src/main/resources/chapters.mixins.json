@@ -57,6 +57,13 @@
     "compat.mekanism.TileEntityFormulaicAssemblicatorMixin",
     "compat.roughlyenoughitems.InputSlotCrafterMixin"
   ],
+  "client": [
+    "compat.emi.SlotWidgetMixin",
+    "compat.jei.RecipeSlotIngredientsMixin",
+    "compat.jei.RecipeSlotMixin",
+    "compat.jei.TagContentTooltipComponentMixin",
+    "compat.roughlyenoughitems.EntryWidgetMixin"
+  ],
   "injectors": {
     "defaultRequire": 0
   }

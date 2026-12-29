@@ -4,7 +4,7 @@ What Chapters actually stops, and what it leaves alone, on Minecraft 1.21. What 
 
 ## Vanilla crafting grid
 
-Chapters blocks locked recipe ids and craft-locked items on the **vanilla crafting grid** (the 2x2 inventory grid and the 3x3 table).
+Chapters blocks locked recipe ids and craft-locked items on the **vanilla crafting grid** (the 2x2 inventory grid and the 3x3 table). The result stays empty and, from 1.10, a message above the hotbar says why once the grid has not changed for half a second.
 
 The crafting terminals of **Applied Energistics 2**, wireless ones too, still show a locked result. Clicking it gives nothing and costs nothing.
 
@@ -20,7 +20,7 @@ The same locks also apply to these blocks, from 1.8.
 | Campfire | The player who puts the food on it |
 | Furnace, blast furnace, smoker, Crafter, brewing stand | The player who **placed** it, or that player's FTB team. See [Whose stages count for a machine](#whose-stages-count-for-a-machine) |
 
-The stonecutter still lists a locked recipe. Choosing it gives nothing. A result that was already on screen when the player lost the stage cannot be taken either.
+The stonecutter still lists a locked recipe. Choosing it gives nothing. From 1.10, both say why above the hotbar, like the crafting grid. A result that was already on screen when the player lost the stage cannot be taken either.
 
 A locked furnace does not burn fuel and does not consume its input. A locked Crafter clicks and keeps its ingredients. Both start again as soon as the owner gains the stage. They keep following the owner's stages while the owner is offline.
 
@@ -281,6 +281,8 @@ When the player gains a stage that lists the content, JEI shows it again. A reci
 While still locked, JEI hides the content if **at least one** of its stages has `hideInViewers: true`. A stage with `hideInViewers: false` leaves it on screen and can still block pickup or crafting.
 
 A lock on **some stacks** of an item (`components`, `predicates`) hides them, and the recipes that make them, in JEI and in REI. EMI hides the stacks, and keeps the recipes that make them. The player still cannot pick them up, keep them or use them.
+
+A **recipe slot** that accepts several items shows the one the player carries, or else turns through the unlocked ones, in JEI, EMI and REI. This is about items: a slot of fluids or chemicals is as the viewer draws it. In EMI, a click on the slot still opens everything it accepts. Before JEI 19.76, the locked items in the tooltip have their padlock but are not dark. Option `recipeSlotsShowUnlocked`.
 
 If JEI shows a locked item, or the reverse, after a `/chapters reload`, reconnect, or toggle `/chapters add` and `remove` once. See [[Troubleshooting]].
 

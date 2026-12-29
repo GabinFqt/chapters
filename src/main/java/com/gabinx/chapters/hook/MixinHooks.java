@@ -39,8 +39,10 @@ final class MixinHooks {
         try (Reader config = new InputStreamReader(open(classes, CONFIG), StandardCharsets.UTF_8)) {
             JsonObject json = JsonParser.parseReader(config).getAsJsonObject();
             String root = json.get("package").getAsString() + ".";
-            for (JsonElement mixin : json.getAsJsonArray("mixins")) {
-                found.add(read(classes, root, mixin.getAsString()));
+            for (String side : List.of("mixins", "client")) {
+                for (JsonElement mixin : json.getAsJsonArray(side)) {
+                    found.add(read(classes, root, mixin.getAsString()));
+                }
             }
         } catch (IOException e) {
             throw new IllegalStateException("The Chapters jar is damaged", e);
@@ -57,7 +59,8 @@ final class MixinHooks {
         for (MethodNode method : node.methods) {
             Object lock = valueOf(method.invisibleAnnotations, GUARDS, "value");
             if (lock != null) {
-                hooks.add(new Hook(method.name, (String) lock));
+                boolean display = Boolean.TRUE.equals(valueOf(method.invisibleAnnotations, GUARDS, "display"));
+                hooks.add(new Hook(method.name, (String) lock, display));
             }
         }
         return new HookedClass(mixin.substring(mixin.lastIndexOf('.') + 1), targetOf(node), modOf(mixin), List.copyOf(hooks));

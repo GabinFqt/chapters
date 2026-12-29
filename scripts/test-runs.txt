@@ -11,7 +11,7 @@
 #
 # run                      folder                 tests   group           lowest          neo
 build                      -                      -       fast            -               -
-gameTestServer             run-gametest           180     fast            lowest-servers  -
+gameTestServer             run-gametest           184     fast            lowest-servers  -
 bareGameTestServer         run-bare               4       fast            lowest-servers  -
 
 mekanismGameTestServer     run-mek                25      mods            lowest-newer    21.1.194

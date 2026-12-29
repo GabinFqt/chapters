@@ -14,7 +14,11 @@ public final class ChaptersMessages {
         gameBus.addListener(StageNames::onDatapackSync);
         // Last, to see what every other listener has decided.
         gameBus.addListener(EventPriority.LOWEST, LockMessages::onPickup);
-        gameBus.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> LockMessages.forget(event.getEntity().getUUID()));
+        gameBus.addListener(LockedGrids::onServerTick);
+        gameBus.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
+            LockMessages.forget(event.getEntity().getUUID());
+            LockedGrids.forget(event.getEntity().getUUID());
+        });
         gameBus.addListener(UnknownGrants::onStageAdded);
     }
 }

@@ -1,0 +1,17 @@
+{
+  "pools": [
+    { "rolls": 1, "entries": [{ "type": "minecraft:item", "name": "minecraft:stick" }] },
+    { "rolls": 1, "entries": [{ "type": "minecraft:item", "name": "minecraft:phantom_membrane" }] },
+    { "rolls": 1, "entries": [{ "type": "minecraft:item", "name": "minecraft:ghast_tear" }] },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:turtle_scute",
+          "functions": [{ "function": "minecraft:set_count", "count": 40 }]
+        }
+      ]
+    }
+  ]
+}

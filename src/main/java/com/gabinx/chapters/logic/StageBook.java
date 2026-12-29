@@ -28,8 +28,15 @@ public final class StageBook {
     /**
      * @param locks       by kind ordinal: content id → lock. A flat array, so a lookup costs one array read
      * @param removesLoot whether some item, filled bucket or structure has {@link Restriction#LOOT} on
+     * @param hidesTrades whether some item or filled bucket has {@link Restriction#TRADE} on
+     * @param keepsOut    whether some structure has {@link Restriction#ENTER} on
      */
-    private record Built(Map<ResourceLocation, ContentLock>[] locks, LockIndex index, boolean removesLoot) {
+    private record Built(
+            Map<ResourceLocation, ContentLock>[] locks,
+            LockIndex index,
+            boolean removesLoot,
+            boolean hidesTrades,
+            boolean keepsOut) {
         Map<ResourceLocation, ContentLock> locks(ContentKind kind) {
             return locks[kind.ordinal()];
         }
@@ -100,7 +107,10 @@ public final class StageBook {
         boolean removesLoot = canRestrict(locksByKind[ContentKind.ITEM.ordinal()], Restriction.LOOT)
                 || canRestrict(locksByKind[ContentKind.FLUID.ordinal()], Restriction.LOOT)
                 || canRestrict(locksByKind[ContentKind.STRUCTURE.ordinal()], Restriction.LOOT);
-        built = new Built(locksByKind, index.build(), removesLoot);
+        boolean hidesTrades = canRestrict(locksByKind[ContentKind.ITEM.ordinal()], Restriction.TRADE)
+                || canRestrict(locksByKind[ContentKind.FLUID.ordinal()], Restriction.TRADE);
+        boolean keepsOut = canRestrict(locksByKind[ContentKind.STRUCTURE.ordinal()], Restriction.ENTER);
+        built = new Built(locksByKind, index.build(), removesLoot, hidesTrades, keepsOut);
     }
 
     private static boolean canRestrict(Map<ResourceLocation, ContentLock> locks, Restriction restriction) {
@@ -237,6 +247,47 @@ public final class StageBook {
     /** True when no lock takes anything out of loot, as in every pack that does not ask for it. */
     public boolean leavesLootAlone() {
         return !built.removesLoot;
+    }
+
+    /** True when no lock can hide a trade or a part of a barter, so that merchants keep their whole list. */
+    public boolean leavesTradesAlone() {
+        return !built.hidesTrades;
+    }
+
+    /** Whether some structure keeps players from walking in, as only a pack that asks for it has. */
+    public boolean keepsPlayersOut() {
+        return built.keepsOut;
+    }
+
+    /**
+     * What a player gets in place of a stack for which {@link #isStackRestricted} is true, or {@code null} for nothing.
+     * The lock that refuses the stack says it: the one on the item, then on such stacks, then on the fluid in the bucket.
+     */
+    @Nullable
+    public ResourceLocation lootReplacement(
+            ResourceLocation itemId,
+            @Nullable ResourceLocation bucketFluidId,
+            ItemStack stack,
+            Set<ResourceLocation> ownedStages,
+            Restriction restriction) {
+        Built current = built;
+        ContentLock lock = current.locks(ContentKind.ITEM).get(itemId);
+        if (isRestricted(lock, ownedStages, restriction)) {
+            return lock.lootReplacement();
+        }
+        ItemVariant variant = lock == null ? null : lock.restrictedVariant(stack, ownedStages, restriction);
+        if (variant != null) {
+            return variant.lock().lootReplacement();
+        }
+        ContentLock inBucket = bucketFluidId == null ? null : current.locks(ContentKind.FLUID).get(bucketFluidId);
+        return isRestricted(inBucket, ownedStages, restriction) ? inBucket.lootReplacement() : null;
+    }
+
+    /** What the lock of this content gives in loot, whoever asks. {@code null} for nothing. */
+    @Nullable
+    public ResourceLocation lootReplacement(ContentKind kind, ResourceLocation id) {
+        ContentLock lock = built.locks(kind).get(id);
+        return lock == null ? null : lock.lootReplacement();
     }
 
     /** True when no stage lists anything of this kind, so that its handler can stop at once. */

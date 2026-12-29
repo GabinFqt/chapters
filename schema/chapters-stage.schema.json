@@ -24,7 +24,7 @@
       "$ref": "#/definitions/stages"
     },
     "items": {
-      "description": "Item ids, #tags, or @mod for a whole mod. @mod also locks the fluids and Mekanism chemicals of the mod. A ! in front leaves something out of the #tags and @mods of this list.",
+      "description": "Item ids, #tags, or @mod for a whole mod. @mod also locks the fluids and Mekanism chemicals of the mod. mod:@create is the same as create in mods. A ! in front leaves something out of the #tags and @mods of this list.",
       "type": "array",
       "items": {
         "$ref": "#/definitions/entry"
@@ -93,6 +93,13 @@
         "$ref": "#/definitions/entry"
       }
     },
+    "mods": {
+      "description": "Mod ids: everything of the mod is locked, its items, fluids, chemicals, recipes, blocks, entities, screens, dimensions, structures and what other mods add to this list of kinds. A ! in the list of a kind leaves something out.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/mod"
+      }
+    },
     "namespaces": {
       "description": "Mod ids. Same as @mod in items.",
       "type": "array",
@@ -153,7 +160,7 @@
     },
     "idOrGroup": {
       "type": "string",
-      "pattern": "^\\s*(!\\s*)?(([#]\\s*)?([a-z0-9_.-]+:)?[a-z0-9/._-]+|@\\s*[a-z0-9_.-]+)\\s*$"
+      "pattern": "^\\s*((!\\s*)?(([#]\\s*)?([a-z0-9_.-]+:)?[a-z0-9/._-]+|@\\s*[a-z0-9_.-]+)|mod:@\\s*[a-z0-9_.-]+)\\s*$"
     },
     "mod": {
       "anyOf": [
@@ -258,6 +265,15 @@
         },
         "preventOpen": {
           "$ref": "#/definitions/flags/properties/preventOpen"
+        },
+        "preventTrade": {
+          "$ref": "#/definitions/flags/properties/preventTrade"
+        },
+        "preventEnter": {
+          "$ref": "#/definitions/flags/properties/preventEnter"
+        },
+        "lootReplacement": {
+          "$ref": "#/definitions/flags/properties/lootReplacement"
         }
       },
       "patternProperties": {
@@ -358,6 +374,20 @@
           "description": "Screens: it does not open, whatever opens it. Structures: no container inside opens. On by default.",
           "type": "boolean",
           "default": true
+        },
+        "preventTrade": {
+          "description": "Items, and filled buckets of a locked fluid: villagers and wandering traders do not offer a trade that sells or costs it, and piglins do not give it for gold. On by default.",
+          "type": "boolean",
+          "default": true
+        },
+        "preventEnter": {
+          "description": "Structures: a player who walks into one of its pieces is put back to where they last stood outside. Looked at once a second. Off by default.",
+          "type": "boolean",
+          "default": false
+        },
+        "lootReplacement": {
+          "description": "Items, and filled buckets of a locked fluid: the item that loot gives in its place, as many of it. Turns preventLoot on for them. For what a piglin gives it counts with preventTrade.",
+          "$ref": "#/definitions/id"
         }
       },
       "patternProperties": {

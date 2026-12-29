@@ -41,7 +41,7 @@ public final class ChaptersKubeJSBridge {
 
     /** One stage as the script wrote it. */
     private record Raw(
-            List<Object> entries, RestrictionFlags defaults, StageDisplay display, @Nullable JsonElement requires) {
+            List<Object> entries, EntryOptions defaults, StageDisplay display, @Nullable JsonElement requires) {
     }
 
     private ChaptersKubeJSBridge() {
@@ -52,19 +52,18 @@ public final class ChaptersKubeJSBridge {
     }
 
     public static void defineStage(ResourceLocation id, Collection<?> entries, RestrictionFlags defaults) {
-        defineStage(id, entries, defaults, StageDisplay.DEFAULT, null);
+        defineStage(id, entries, EntryOptions.of(defaults), StageDisplay.DEFAULT, null);
     }
 
     /** @param requires a list of stage ids, or {@code null} */
     public static void defineStage(
             ResourceLocation id,
             Collection<?> entries,
-            @Nullable RestrictionFlags defaults,
+            EntryOptions defaults,
             StageDisplay display,
             @Nullable JsonElement requires) {
         Scripted scripted = SCRIPTED.get();
-        RestrictionFlags flags = defaults == null ? RestrictionFlags.ALL : defaults;
-        scripted.stages.put(id, new Raw(new ArrayList<>(entries), flags, display, requires));
+        scripted.stages.put(id, new Raw(new ArrayList<>(entries), defaults, display, requires));
         if (scripted.previousScriptBody != null) {
             scripted.fromScriptBody.add(id);
         } else {
@@ -144,7 +143,7 @@ public final class ChaptersKubeJSBridge {
                 continue;
             }
             String raw;
-            EntryOptions options = EntryOptions.of(stage.defaults());
+            EntryOptions options = stage.defaults();
             if (lock instanceof Map<?, ?> map) {
                 JsonObject obj = GSON.toJsonTree(map).getAsJsonObject();
                 JsonElement idEl = obj.has("id") ? obj.get("id") : obj.get("item");
@@ -153,7 +152,7 @@ public final class ChaptersKubeJSBridge {
                     continue;
                 }
                 raw = idEl.getAsString();
-                StageJsonCheck.checkEntryFlags("'" + raw + "'", obj, problems);
+                StageJsonCheck.checkEntryFlags("'" + raw + "'", ContentKind.ofScriptEntry(raw), obj, problems);
                 options = EntryOptions.fromJson(stage.defaults(), obj);
             } else {
                 raw = lock.toString();

@@ -121,6 +121,12 @@ public final class LockMessages {
                 LockResolver.stagesUnlocking(player, ContentKind.STRUCTURE, structure));
     }
 
+    /** The player was put back outside the structure. */
+    public static void entering(ServerPlayer player, ResourceLocation structure) {
+        tell(player, "enter", structure, Component.literal(structure.toString()),
+                LockResolver.stagesUnlocking(player, ContentKind.STRUCTURE, structure));
+    }
+
     /** The player was sent out of a dimension. */
     public static void ejected(ServerPlayer player, ResourceLocation dimension) {
         tell(player, "ejected", dimension, Component.literal(dimension.toString()),

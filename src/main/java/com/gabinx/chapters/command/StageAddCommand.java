@@ -1,6 +1,7 @@
 package com.gabinx.chapters.command;
 
 import com.gabinx.chapters.authoring.StageDrafts;
+import com.gabinx.chapters.logic.ContentEntry;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.EntryOptions;
 import com.gabinx.chapters.logic.StageDefinition;
@@ -111,7 +112,7 @@ final class StageAddCommand {
             throw StageEditCommand.error("commands.chapters.edit.already", script);
         }
         source.sendSuccess(() -> Component.translatable("commands.chapters.edit.added", script), false);
-        ResourceLocation id = text.matches("[!#@].*") ? null : ResourceLocation.tryParse(text);
+        ResourceLocation id = text.matches("[!#@].*") || kind == ContentKind.ITEM && ContentEntry.wholeMod(text) != null ? null : ResourceLocation.tryParse(text);
         if (id != null && !StageManager.get().book().catalog().exists(kind, id)) {
             // Kept: the mod that has it may be missing on this server only.
             source.sendSuccess(

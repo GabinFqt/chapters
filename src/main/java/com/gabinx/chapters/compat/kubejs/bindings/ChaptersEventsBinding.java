@@ -3,7 +3,7 @@ package com.gabinx.chapters.compat.kubejs.bindings;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeEvents;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
-import com.gabinx.chapters.logic.RestrictionFlags;
+import com.gabinx.chapters.logic.EntryOptions;
 import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageDisplay;
 import com.gabinx.chapters.logic.StageJsonCheck;
@@ -63,7 +63,7 @@ public final class ChaptersEventsBinding {
             }
         }
 
-        RestrictionFlags defaults = RestrictionFlags.ALL;
+        EntryOptions defaults = EntryOptions.DEFAULT;
         StageDisplay display = StageDisplay.DEFAULT;
         JsonElement requires = null;
         if (restrictions != null) {
@@ -75,7 +75,7 @@ public final class ChaptersEventsBinding {
                 display = StageDisplay.takeFrom(flags);
                 requires = flags.remove(StageDefinition.REQUIRES);
                 StageJsonCheck.checkFlags("restrictions", flags, problems);
-                defaults = RestrictionFlags.fromJson(flags);
+                defaults = EntryOptions.ofStage(flags);
             } else {
                 Chapters.LOGGER.warn("Stage {}: the restrictions must be an object, found {}", stageId, el);
             }

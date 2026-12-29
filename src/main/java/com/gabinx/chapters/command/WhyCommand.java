@@ -174,6 +174,10 @@ final class WhyCommand {
                     ? Component.translatable("commands.chapters.why.no_flags")
                     : Component.translatable("commands.chapters.why.flags", flags), false);
         }
+        if (operator && lock.lootReplacement() != null) {
+            source.sendSuccess(() -> Component.translatable(
+                    "commands.chapters.why.replacement", lock.lootReplacement().toString()), false);
+        }
     }
 
     private static void tellStage(

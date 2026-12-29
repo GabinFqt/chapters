@@ -21,6 +21,8 @@
     "FlintAndSteelItemMixin",
     "FluidUtilMixin",
     "HopperBlockEntityMixin",
+    "MerchantContainerMixin",
+    "MerchantMenuMixin",
     "NaturalSpawnerMixin",
     "RecipeCacheMixin",
     "RecipeManagerMixin",

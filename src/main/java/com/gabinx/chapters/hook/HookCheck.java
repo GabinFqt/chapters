@@ -78,6 +78,10 @@ public final class HookCheck {
                     new Hook("chapters$blockTransferByStack", "moving an exact amount of a locked fluid between a container and a tank"))),
             new HookedClass("HopperBlockEntityMixin", "net.minecraft.world.level.block.entity.HopperBlockEntity", null, List.of(
                     new Hook("chapters$leaveKeptStack", "keeping hoppers away from what a lock threw out of an inventory"))),
+            new HookedClass("MerchantContainerMixin", "net.minecraft.world.inventory.MerchantContainer", null, List.of(
+                    new Hook("chapters$refuseLockedTrade", "refusing a trade for or with a locked item"))),
+            new HookedClass("MerchantMenuMixin", "net.minecraft.world.inventory.MerchantMenu", null, List.of(
+                    new Hook("chapters$hideLockedTrades", "choosing the right trade from a list without the locked ones"))),
             new HookedClass("NaturalSpawnerMixin", "net.minecraft.world.level.NaturalSpawner", null, List.of(
                     new Hook("chapters$refuseLockedSpawn", "natural spawns of a locked entity"))),
             new HookedClass("RecipeCacheMixin", "net.minecraft.world.item.crafting.RecipeCache", null, List.of(
@@ -94,7 +98,8 @@ public final class HookCheck {
                             "paying a villager with a locked item from the trade list (the inventory check still runs every second)"))),
             new HookedClass("ServerPlayerMixin", "net.minecraft.server.level.ServerPlayer", null, List.of(
                     new Hook("chapters$refuseLockedScreen",
-                            "refusing a locked screen before it opens (it still closes at once)"))),
+                            "refusing a locked screen before it opens (it still closes at once)"),
+                    new Hook("chapters$hideLockedTrades", "hiding the trades of a villager for or with a locked item"))),
             new HookedClass("SmithingMenuMixin", "net.minecraft.world.inventory.SmithingMenu", null, List.of(
                     new Hook("chapters$hideLockedResult", "locked recipes in the smithing table"))),
             new HookedClass("StonecutterMenuMixin", "net.minecraft.world.inventory.StonecutterMenu", null, List.of(

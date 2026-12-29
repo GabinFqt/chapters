@@ -1,6 +1,7 @@
 package com.gabinx.chapters.command;
 
 import com.gabinx.chapters.logic.ContentCatalog;
+import com.gabinx.chapters.logic.ContentEntry;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -37,12 +38,23 @@ final class EntryArgument {
         return StringArgumentType.getString(ctx, NAME).trim();
     }
 
+    static CompletableFuture<Suggestions> suggestIds(ContentKind kind, SuggestionsBuilder builder) {
+        offer(builder, "", builder.getRemaining(), StageManager.get().book().catalog().ids(kind));
+        return builder.buildFuture();
+    }
+
     private static CompletableFuture<Suggestions> suggest(ContentKind kind, SuggestionsBuilder builder) {
         String typed = builder.getRemaining();
         String not = typed.startsWith("!") ? "!" : "";
         String entry = typed.substring(not.length());
         ContentCatalog catalog = StageManager.get().book().catalog();
-        if (!kind.hasGroups()) {
+        if (kind == ContentKind.ITEM && typed.startsWith("mod:")) {
+            String mod = typed.substring("mod:".length()).replaceFirst("@", "").toLowerCase(Locale.ROOT);
+            Stream.of(ContentKind.values()).filter(ContentKind::hasGroups).flatMap(catalog::ids)
+                    .map(ResourceLocation::getNamespace).distinct().filter(name -> name.startsWith(mod))
+                    .sorted().limit(MAX_SUGGESTIONS)
+                    .forEach(name -> builder.suggest(ContentEntry.WHOLE_MOD_PREFIX + name));
+        } else if (!kind.hasGroups()) {
             offer(builder, "", typed, catalog.ids(kind));
         } else if (entry.startsWith("#")) {
             offer(builder, not + "#", entry.substring(1), catalog.tags(kind));
@@ -54,6 +66,9 @@ final class EntryArgument {
             offer(builder, not, entry, catalog.ids(kind));
             if (entry.isEmpty()) {
                 builder.suggest(not + "#").suggest(not + "@");
+                if (kind == ContentKind.ITEM && not.isEmpty()) {
+                    builder.suggest(ContentEntry.WHOLE_MOD_PREFIX);
+                }
             }
         }
         return builder.buildFuture();

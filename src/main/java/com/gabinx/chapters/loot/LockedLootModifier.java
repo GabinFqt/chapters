@@ -2,6 +2,7 @@ package com.gabinx.chapters.loot;
 
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
+import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
 import com.gabinx.chapters.stage.StructureLocks;
@@ -9,8 +10,11 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.RandomizableContainer;
+import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BrushableBlockEntity;
@@ -23,14 +27,22 @@ import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
 import net.neoforged.neoforge.common.loot.LootModifier;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Takes the items out of a loot roll that are locked with {@code preventLoot} for the player who caused it, and
- * everything out of a chest in a structure that is locked that way. Loot that no
+ * Takes the items out of a loot roll that are locked with {@code preventLoot} for the player who caused it, or gives their
+ * {@code lootReplacement}, and takes everything out of a chest in a structure that is locked that way. Loot that no
  * player caused stays whole, and so does what a machine gets: automation is free everywhere in this mod.
+ * <p>
+ * What a piglin gives for gold is such a roll too. It follows {@code preventTrade}, like the offers of a villager.
  */
 public final class LockedLootModifier extends LootModifier {
     public static final MapCodec<LockedLootModifier> CODEC =
             RecordCodecBuilder.mapCodec(instance -> codecStart(instance).apply(instance, LockedLootModifier::new));
+
+    /** A replacement can be locked itself, and then its own one counts. Two that name each other end here. */
+    private static final int MAX_REPLACEMENTS = 8;
 
     public LockedLootModifier(LootItemCondition[] conditions) {
         super(conditions);
@@ -38,7 +50,17 @@ public final class LockedLootModifier extends LootModifier {
 
     @Override
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> loot, LootContext context) {
-        if (StageManager.get().book().leavesLootAlone() || loot.isEmpty()) {
+        StageBook book = StageManager.get().book();
+        if (loot.isEmpty() || book.leavesLootAlone() && book.leavesTradesAlone()) {
+            return loot;
+        }
+        Piglin piglin = LootPlayer.barteringPiglin(context);
+        if (piglin != null) {
+            ServerPlayer customer = book.leavesTradesAlone() ? null : LootPlayer.customerOf(piglin);
+            return customer == null || LockResolver.isFree(customer)
+                    ? loot : withoutLocked(loot, customer, Restriction.TRADE, null);
+        }
+        if (book.leavesLootAlone()) {
             return loot;
         }
         ServerPlayer player = LootPlayer.of(context);
@@ -49,9 +71,41 @@ public final class LockedLootModifier extends LootModifier {
             loot.clear();
             return loot;
         }
-        BlockState broken = context.getParamOrNull(LootContextParams.BLOCK_STATE);
-        loot.removeIf(stack -> LockResolver.isRestricted(player, stack, Restriction.LOOT) && !isItself(broken, stack));
+        return withoutLocked(loot, player, Restriction.LOOT, context.getParamOrNull(LootContextParams.BLOCK_STATE));
+    }
+
+    private static ObjectArrayList<ItemStack> withoutLocked(
+            ObjectArrayList<ItemStack> loot, ServerPlayer player, Restriction restriction, @Nullable BlockState broken) {
+        List<ItemStack> instead = new ArrayList<>();
+        loot.removeIf(stack -> {
+            if (!LockResolver.isRestricted(player, stack, restriction) || isItself(broken, stack)) {
+                return false;
+            }
+            ItemStack given = replacement(player, stack, restriction);
+            while (!given.isEmpty()) {
+                instead.add(given.split(given.getMaxStackSize()));
+            }
+            return true;
+        });
+        loot.addAll(instead);
         return loot;
+    }
+
+    /** As many of the item that the lock names, or nothing. */
+    private static ItemStack replacement(ServerPlayer player, ItemStack locked, Restriction restriction) {
+        ItemStack stack = locked;
+        for (int i = 0; i < MAX_REPLACEMENTS; i++) {
+            ResourceLocation id = LockResolver.lootReplacement(player, stack, restriction);
+            if (id == null) {
+                return ItemStack.EMPTY;
+            }
+            // An unknown id gives air, which is nothing too: StageContentCheck has told the pack author.
+            stack = new ItemStack(BuiltInRegistries.ITEM.get(id), locked.getCount());
+            if (!LockResolver.isRestricted(player, stack, restriction)) {
+                return stack;
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     /** Only for what a chest, a pot or suspicious sand holds. A reward can be given to somebody who stands there. */

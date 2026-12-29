@@ -1,10 +1,14 @@
 package com.gabinx.chapters.e2e.create;
 
 import com.gabinx.chapters.api.MachineGate;
+import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.gabinx.chapters.hook.HookCheck;
+import com.gabinx.chapters.logic.ContentKind;
+import com.gabinx.chapters.logic.LockIndex;
+import com.gabinx.chapters.stage.StageManager;
 import com.simibubi.create.AllDataComponents;
 import com.simibubi.create.content.equipment.sandPaper.SandPaperItemComponent;
 import com.simibubi.create.content.kinetics.base.DirectionalAxisKineticBlock;
@@ -15,6 +19,7 @@ import net.minecraft.core.Direction.Axis;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -35,6 +40,10 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
 import static com.gabinx.chapters.e2e.create.CreateFixtures.MACHINES;
 import static com.gabinx.chapters.e2e.create.CreateFixtures.SPEED;
 
@@ -54,6 +63,25 @@ public class MachineRecipeGameTests {
         helper.assertTrue(UnenforcedRecipes.found().keySet().stream().noneMatch(type -> type.startsWith("create:")),
                 "machines that ask are not open, found " + UnenforcedRecipes.found());
         helper.succeed();
+    }
+
+    /** One line for everything of a mod. Own batch: it locks what the other tests use. */
+    @GameTest(template = "empty", batch = "chapters_create_whole_mod", timeoutTicks = 40)
+    public static void wholeMod_isLockedInEveryKind(GameTestHelper helper) {
+        ResourceLocation stage = MACHINES.withPath("whole_mod");
+        ChaptersKubeJSBridge.defineStage(stage, List.of("mod:@create", "entity:!create:super_glue"));
+        helper.runAfterDelay(3, () -> {
+            LockIndex index = StageManager.get().book().index();
+            ChaptersKubeJSBridge.clearStage(stage);
+            Map.of(ContentKind.ITEM, "wrench", ContentKind.FLUID, "honey", ContentKind.BLOCK, "millstone",
+                    ContentKind.ENTITY, "contraption", ContentKind.SCREEN, "schematic_table",
+                    ContentKind.RECIPE, "milling/gravel").forEach((kind, id) -> helper.assertTrue(
+                            index.stages(kind).getOrDefault(ResourceLocation.fromNamespaceAndPath("create", id), Set.of()).contains(stage),
+                            kind.noun() + " " + id + " should be locked"));
+            helper.assertFalse(index.stages(ContentKind.ENTITY).containsKey(
+                    ResourceLocation.fromNamespaceAndPath("create", "super_glue")), "an exclusion of one kind should count");
+            helper.succeed();
+        });
     }
 
     /** The mixer only has the recipe itself, whose id comes from a table that is built again when this list is another. */

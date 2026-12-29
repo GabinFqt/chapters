@@ -49,7 +49,7 @@ class LockExplanationTest {
         LockExplanation lock = diamond(Set.of());
         assertTrue(lock.isLocked());
         assertEquals(Map.of(SOFT, false, HARD, false), lock.stages());
-        assertEquals(List.of(Restriction.PICKUP, Restriction.JEI, Restriction.USE), lock.stops());
+        assertEquals(List.of(Restriction.PICKUP, Restriction.JEI, Restriction.USE, Restriction.TRADE), lock.stops());
     }
 
     @Test

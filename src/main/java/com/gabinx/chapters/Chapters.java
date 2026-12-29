@@ -27,6 +27,7 @@ import com.gabinx.chapters.event.ReturnedItems;
 import com.gabinx.chapters.event.ScreenLockHandler;
 import com.gabinx.chapters.event.ServerStopHandler;
 import com.gabinx.chapters.event.StageEffectsHandler;
+import com.gabinx.chapters.event.StructureEntryHandler;
 import com.gabinx.chapters.event.StructureLockHandler;
 import com.gabinx.chapters.event.UnenforcedRecipes;
 import com.gabinx.chapters.event.WaitingStacks;
@@ -85,6 +86,7 @@ public final class Chapters {
         EntityHandler.register(NeoForge.EVENT_BUS);
         BlockLockHandler.register(NeoForge.EVENT_BUS);
         StructureLockHandler.register(NeoForge.EVENT_BUS);
+        NeoForge.EVENT_BUS.addListener(StructureEntryHandler::onTick);
         NeoForge.EVENT_BUS.addListener(ScreenLockHandler::onOpened);
         NeoForge.EVENT_BUS.addListener(StageDrafts::onMenuOpened);
         NeoForge.EVENT_BUS.addListener(CraftingHandler::onCrafted);

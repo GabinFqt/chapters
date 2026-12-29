@@ -55,6 +55,14 @@ public final class LockResolver {
                 BuiltInRegistries.ITEM.getKey(item), bucketFluidId(item), stack, owned, restriction);
     }
 
+    /** What loot gives this player in place of a stack that {@code restriction} refuses, {@code null} for nothing. */
+    @Nullable
+    public static ResourceLocation lootReplacement(ServerPlayer player, ItemStack stack, Restriction restriction) {
+        Item item = stack.getItem();
+        return StageManager.get().book().lootReplacement(
+                BuiltInRegistries.ITEM.getKey(item), bucketFluidId(item), stack, EffectiveStages.view(player), restriction);
+    }
+
     /** Without the stack, a lock on some stacks of the item does not count. */
     public static boolean isItemRestricted(Item item, Set<ResourceLocation> owned, Restriction restriction) {
         return StageManager.get().book().isItemOrFluidBucketRestricted(

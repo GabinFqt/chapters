@@ -9,19 +9,20 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
  * The text of one stage file, changed line by line: what the {@code /chapters stage} commands and the importers write.
  * Everything it does not understand in a file it was given stays there.
  * <p>
  * Entries are named as in a script: {@code minecraft:stick}, {@code #c:ingots}, {@code @create}, {@code fluid:minecraft:lava},
- * {@code block:!minecraft:anvil}.
+ * {@code block:!minecraft:anvil}, {@code mod:@create}.
  */
 public final class StageFile {
     /** The {@code $id} of {@code schema/chapters-stage.schema.json}, so that an editor checks the file. */
@@ -148,13 +149,22 @@ public final class StageFile {
                 return false;
             }
         }
+        String wholeMod = kind == ContentKind.ITEM ? ContentEntry.wholeMod(normal) : null;
+        if (wholeMod != null) {
+            listAt(ContentEntry.WHOLE_MOD_LIST).add(write(wholeMod, options));
+            return true;
+        }
         boolean inTagList = kind.tagListKey() != null && (normal.startsWith("#") || normal.startsWith("!#"));
         String key = inTagList ? kind.tagListKey() : kind.listKey();
+        listAt(key).add(write(inTagList ? normal.replaceFirst("#", "") : normal, options));
+        return true;
+    }
+
+    private JsonArray listAt(String key) {
         if (!(json.get(key) instanceof JsonArray)) {
             json.add(key, new JsonArray());
         }
-        json.getAsJsonArray(key).add(write(inTagList ? normal.replaceFirst("#", "") : normal, options));
-        return true;
+        return json.getAsJsonArray(key);
     }
 
     /** @return how many lines went */
@@ -169,12 +179,26 @@ public final class StageFile {
      */
     public int flag(String script, Restriction flag, boolean on) {
         boolean inherited = stageFlags().allows(flag);
+        return changeOptions(script, entry -> set(entry, flag, on, inherited));
+    }
+
+    /**
+     * Sets what loot gives in place of an entry, which asks for {@code preventLoot} by itself.
+     *
+     * @param item {@code null} for nothing of its own: what the stage says counts again
+     * @return how many lines have this entry
+     */
+    public int lootReplacement(String script, @Nullable ResourceLocation item) {
+        return changeOptions(script, entry -> setReplacement(entry, item));
+    }
+
+    private int changeOptions(String script, Consumer<JsonObject> options) {
         return change(script, element -> {
             JsonObject entry = element.isJsonObject() ? element.getAsJsonObject().deepCopy() : new JsonObject();
             if (element.isJsonPrimitive()) {
                 entry.addProperty("id", element.getAsString().trim());
             }
-            set(entry, flag, on, inherited);
+            options.accept(entry);
             boolean plain = entry.size() == 1 && entry.has("id");
             return plain ? entry.get("id") : entry;
         });
@@ -182,17 +206,45 @@ public final class StageFile {
 
     /** Sets one flag of the whole stage. */
     public void flagStage(Restriction flag, boolean on) {
+        changeStage(flags -> set(flags, flag, on, flag.isOnByDefault()));
+    }
+
+    /** Sets what loot gives in place of every item and fluid of the stage, {@code null} for nothing. */
+    public void lootReplacementOfStage(@Nullable ResourceLocation item) {
+        changeStage(flags -> setReplacement(flags, item));
+    }
+
+    private void changeStage(Consumer<JsonObject> change) {
         JsonObject flags = json.get("restrictions") instanceof JsonObject given ? given : new JsonObject();
-        set(flags, flag, on, flag.isOnByDefault());
+        change.accept(flags);
         setOrRemove("restrictions", flags);
     }
 
+    /** A replacement for the whole stage turns {@code preventLoot} on, so an entry has to say when it wants none. */
     private RestrictionFlags stageFlags() {
-        return json.get("restrictions") instanceof JsonObject flags ? RestrictionFlags.fromJson(flags) : RestrictionFlags.ALL;
+        if (!(json.get("restrictions") instanceof JsonObject restrictions)) {
+            return RestrictionFlags.ALL;
+        }
+        EntryOptions options = EntryOptions.ofStage(restrictions);
+        return options.lootReplacement() == null ? options.flags() : options.flags().with(Restriction.LOOT);
+    }
+
+    /** An object that turns {@code preventLoot} off next to a replacement would contradict itself. */
+    private static void setReplacement(JsonObject options, @Nullable ResourceLocation item) {
+        options.remove(EntryOptions.LOOT_REPLACEMENT);
+        if (item != null) {
+            if (EntryOptions.keepsLoot(options)) {
+                Restriction.LOOT.keys().forEach(options::remove);
+            }
+            options.addProperty(EntryOptions.LOOT_REPLACEMENT, item.toString());
+        }
     }
 
     private static void set(JsonObject flags, Restriction flag, boolean on, boolean inherited) {
         flag.keys().forEach(flags::remove);
+        if (flag == Restriction.LOOT && !on) {
+            flags.remove(EntryOptions.LOOT_REPLACEMENT);
+        }
         if (on != inherited) {
             flags.addProperty(flag.key(), on);
         }
@@ -239,7 +291,8 @@ public final class StageFile {
     }
 
     private static List<String> listsOf(ContentKind kind) {
-        return Arrays.asList(kind.namespaceListKey(), kind.listKey(), kind.tagListKey()).stream()
+        return Stream.of(kind == ContentKind.ITEM ? ContentEntry.WHOLE_MOD_LIST : null,
+                        kind.namespaceListKey(), kind.listKey(), kind.tagListKey())
                 .filter(Objects::nonNull)
                 .toList();
     }
@@ -262,6 +315,8 @@ public final class StageFile {
             raw = raw.startsWith("@") ? raw : "@" + raw;
         } else if (key.equals(kind.tagListKey())) {
             raw = ContentKind.asTag(raw);
+        } else if (key.equals(ContentEntry.WHOLE_MOD_LIST)) {
+            raw = ContentEntry.WHOLE_MOD_PREFIX + (raw.startsWith("@") ? raw.substring(1) : raw);
         }
         return new Entry(kind, normalized(kind, raw), options);
     }
@@ -276,6 +331,10 @@ public final class StageFile {
     /** Without spaces, and with the namespace that the game would add. */
     private static String normalized(ContentKind kind, String raw) {
         String text = raw.trim();
+        String wholeMod = kind == ContentKind.ITEM ? ContentEntry.wholeMod(text) : null;
+        if (wholeMod != null) {
+            return ContentEntry.WHOLE_MOD_PREFIX + wholeMod;
+        }
         if (kind.hasGroups()) {
             if (text.startsWith("@")) {
                 return "@" + text.substring(1).trim();

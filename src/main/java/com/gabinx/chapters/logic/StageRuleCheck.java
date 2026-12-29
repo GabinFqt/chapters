@@ -3,6 +3,7 @@ package com.gabinx.chapters.logic;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,9 +23,13 @@ public final class StageRuleCheck {
     public static void check(Map<ResourceLocation, StageDefinition> all, StageProblems problems) {
         for (StageDefinition stage : all.values()) {
             Consumer<String> out = problems.forStage(stage.id());
+            if (hasNoNamespace(stage.id())) {
+                out.accept("its id has no namespace of its own, so it is really '" + stage.id()
+                        + "'. Put the name of your pack in front, such as 'mypack:" + stage.id().getPath() + "'");
+            }
             for (ResourceLocation required : stage.requires()) {
                 if (!all.containsKey(required)) {
-                    out.accept("requires '" + required + "', which no file or script defines");
+                    out.accept("requires '" + required + "', which no file or script defines" + namespaceHint(required, all.keySet()));
                 }
             }
             List<ResourceLocation> loop = loopFrom(stage.id(), all);
@@ -38,10 +43,28 @@ public final class StageRuleCheck {
                 if (other.equals(stage.id())) {
                     out.accept(EntryOptions.WITH_STAGES + " names the stage itself, which is always needed");
                 } else if (!all.containsKey(other)) {
-                    out.accept(EntryOptions.WITH_STAGES + " names '" + other + "', which no file or script defines");
+                    out.accept(EntryOptions.WITH_STAGES + " names '" + other + "', which no file or script defines" + namespaceHint(other, all.keySet()));
                 }
             }
         }
+    }
+
+    /** The game reads {@code iron_age} as {@code minecraft:iron_age}, and nobody means that for a stage. */
+    private static boolean hasNoNamespace(ResourceLocation stage) {
+        return stage.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE);
+    }
+
+    /** For a stage that is not defined: that its namespace may be missing, and the stage it probably means. */
+    public static String namespaceHint(ResourceLocation unknown, Collection<ResourceLocation> defined) {
+        if (!hasNoNamespace(unknown)) {
+            return "";
+        }
+        return ": an id without a namespace means '" + ResourceLocation.DEFAULT_NAMESPACE + ":'" + defined.stream()
+                .filter(stage -> stage.getPath().equals(unknown.getPath()))
+                .sorted()
+                .findFirst()
+                .map(stage -> ", so write '" + stage + "'")
+                .orElse("");
     }
 
     /** Said for each load: the file still looks right, and nothing in the game shows that nobody reads it. */

@@ -26,6 +26,7 @@ import java.util.function.Predicate;
  * @param isLocked   whether nothing the player has opens it
  * @param stops      the flags that are on for it while it is locked, without those that mean nothing for its kind
  * @param components which stacks of the item it is about, or {@code null} for all of them
+ * @param lootReplacement the item that loot gives in its place, or {@code null}
  */
 record LockExplanation(
         ContentKind kind,
@@ -34,13 +35,15 @@ record LockExplanation(
         SortedMap<ResourceLocation, SortedMap<ResourceLocation, Boolean>> with,
         boolean isLocked,
         List<Restriction> stops,
-        @Nullable String components) {
+        @Nullable String components,
+        @Nullable ResourceLocation lootReplacement) {
 
     /** The table "Which flags actually run" of the wiki. A kind that is not in it, of another mod, shows all of its flags. */
     private static final Map<ContentKind, Set<Restriction>> RELEVANT = Map.of(
             ContentKind.ITEM, EnumSet.of(Restriction.PICKUP, Restriction.INVENTORY, Restriction.USE, Restriction.CRAFT,
-                    Restriction.STATION, Restriction.JEI, Restriction.LOOT),
-            ContentKind.FLUID, EnumSet.of(Restriction.TRANSFER, Restriction.INVENTORY, Restriction.JEI, Restriction.LOOT),
+                    Restriction.STATION, Restriction.JEI, Restriction.LOOT, Restriction.TRADE),
+            ContentKind.FLUID, EnumSet.of(Restriction.TRANSFER, Restriction.INVENTORY, Restriction.JEI, Restriction.LOOT,
+                    Restriction.TRADE),
             ContentKind.CHEMICAL, EnumSet.of(Restriction.TRANSFER, Restriction.JEI),
             ContentKind.RECIPE, EnumSet.of(Restriction.CRAFT, Restriction.STATION, Restriction.JEI),
             ContentKind.DIMENSION, EnumSet.of(Restriction.TRAVEL),
@@ -48,17 +51,18 @@ record LockExplanation(
             ContentKind.BLOCK, EnumSet.of(Restriction.PLACE, Restriction.BREAK, Restriction.INTERACT),
             ContentKind.SCREEN, EnumSet.of(Restriction.OPEN),
             ContentKind.STRUCTURE, EnumSet.of(Restriction.PLACE, Restriction.BREAK, Restriction.INTERACT, Restriction.OPEN,
-                    Restriction.LOOT));
+                    Restriction.LOOT, Restriction.ENTER));
 
     static LockExplanation of(StageBook book, ContentKind kind, ResourceLocation id, Set<ResourceLocation> owned) {
         // Asked for a player without any stage: these are the flags of the lock itself.
         return of(kind, id, book.index().stages(kind).getOrDefault(id, Set.of()), owned,
-                flag -> book.isRestricted(kind, id, Set.of(), flag), null);
+                flag -> book.isRestricted(kind, id, Set.of(), flag), null, book.lootReplacement(kind, id));
     }
 
     /** A lock on some stacks of an item. */
     static LockExplanation of(ResourceLocation item, VariantLock lock, Set<ResourceLocation> owned) {
-        return of(ContentKind.ITEM, item, lock.stages(), owned, lock.flags()::allows, lock.components());
+        return of(ContentKind.ITEM, item, lock.stages(), owned, lock.flags()::allows, lock.components(),
+                lock.lootReplacement());
     }
 
     private static LockExplanation of(
@@ -67,7 +71,8 @@ record LockExplanation(
             Set<ResourceLocation> defining,
             Set<ResourceLocation> owned,
             Predicate<Restriction> isOn,
-            @Nullable String components) {
+            @Nullable String components,
+            @Nullable ResourceLocation lootReplacement) {
         SortedMap<ResourceLocation, SortedMap<ResourceLocation, Boolean>> with = new TreeMap<>();
         if (defining instanceof StageGroups groups) {
             for (ResourceLocation stage : groups) {
@@ -81,7 +86,8 @@ record LockExplanation(
                 .filter(flag -> relevant.contains(flag) && isOn.test(flag))
                 .toList();
         return new LockExplanation(
-                kind, id, owns(defining, owned), with, LockRules.isLocked(defining, owned), stops, components);
+                kind, id, owns(defining, owned), with, LockRules.isLocked(defining, owned), stops, components,
+                lootReplacement);
     }
 
     private static SortedMap<ResourceLocation, Boolean> owns(Set<ResourceLocation> stages, Set<ResourceLocation> owned) {

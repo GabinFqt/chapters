@@ -3,6 +3,8 @@ package com.gabinx.chapters.loot;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.TraceableEntity;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import org.jetbrains.annotations.Nullable;
@@ -26,6 +28,21 @@ public final class LootPlayer {
             player = playerIn(context.getParamOrNull(LootContextParams.ATTACKING_ENTITY));
         }
         return player != null ? player : playerIn(context.getParamOrNull(LootContextParams.THIS_ENTITY));
+    }
+
+    /** The piglin that gives something for gold here, or {@code null} for any other roll. Its death has a damage source. */
+    @Nullable
+    static Piglin barteringPiglin(LootContext context) {
+        return context.getParamOrNull(LootContextParams.THIS_ENTITY) instanceof Piglin piglin
+                && !context.hasParam(LootContextParams.DAMAGE_SOURCE)
+                && !context.hasParam(LootContextParams.ORIGIN) ? piglin : null;
+    }
+
+    /** The player a piglin throws its goods to. Without one in sight it throws them anywhere, and nobody bought them. */
+    @Nullable
+    static ServerPlayer customerOf(Piglin piglin) {
+        return piglin.getBrain().getMemory(MemoryModuleType.NEAREST_VISIBLE_PLAYER).orElse(null) instanceof ServerPlayer player
+                ? player : null;
     }
 
     /** A fishing hook or a lit TNT stands for the player it comes from. */

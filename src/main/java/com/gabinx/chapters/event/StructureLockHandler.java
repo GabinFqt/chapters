@@ -30,8 +30,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Locked structures: a player does not break, place, click or open anything inside their pieces. Nobody is kept from
- * walking in, because that would take a look at where each player stands on every tick.
+ * Locked structures: a player does not break, place, click or open anything inside their pieces. Walking in is
+ * the matter of {@link StructureEntryHandler}, and only for a pack that asks for it.
  * <p>
  * Server only. A client does not know where structures are, so what it did on its own is put right after the refusal.
  */

@@ -1,5 +1,9 @@
 {
   "items": [
-    "minecraft:prismarine_shard"
+    {
+      "id": "minecraft:prismarine_shard",
+      "preventTrade": false,
+      "_why": "so that the tests of the trading slots reach them"
+    }
   ]
 }

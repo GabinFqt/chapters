@@ -174,47 +174,51 @@ public class ItemUseGameTests {
         helper.succeed();
     }
 
-    /** A mod can cancel the toss event, and vanilla then forgets the stack, which the lock has already taken away. */
+    /** Mods can cancel the toss event and keep an item out of the world. The lock has already taken the stack by then. */
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
     public static void refusedThrow_doesNotDeleteTheStack(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
-        AtomicBoolean handBack = new AtomicBoolean();
+        AtomicBoolean handBack = new AtomicBoolean(true);
         Consumer<ItemTossEvent> refuse = (ItemTossEvent event) -> {
             event.setCanceled(true);
-            if (handBack.get()) {
-                player.getInventory().add(event.getEntity().getItem().copy());
-            }
+            player.getInventory().add(event.getEntity().getItem().copy());
         };
         Consumer<EntityJoinLevelEvent> noItems = (EntityJoinLevelEvent event) -> {
-            if (event.getEntity() instanceof ItemEntity) {
+            if (event.getEntity() instanceof ItemEntity entity) {
                 event.setCanceled(true);
+                if (handBack.get()) {
+                    player.getInventory().add(entity.getItem().copy());
+                }
             }
         };
         NeoForge.EVENT_BUS.addListener(refuse);
         try {
-            handBack.set(true);
             E2eSupport.give(player, Items.PRISMARINE_SHARD, 5);
             E2eSupport.settle(player);
-            helper.assertTrue(
-                    E2eSupport.count(player, Items.PRISMARINE_SHARD) == 5
-                            && droppedStacks(helper, player, Items.PRISMARINE_SHARD).isEmpty(),
-                    "a stack handed back by the mod that refuses the throw should not be duplicated");
+            helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 0, "the locked stack should leave");
+            ItemEntity thrown = droppedNear(helper, player, Items.PRISMARINE_SHARD);
+            helper.assertTrue(thrown.getItem().getCount() == 5, "a refused toss should still put the whole stack on the ground");
+            thrown.discard();
 
-            handBack.set(false);
+            E2eSupport.give(player, Items.PRISMARINE_SHARD, 5);
             NeoForge.EVENT_BUS.addListener(noItems);
             try {
                 E2eSupport.settle(player);
+                helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 5,
+                        "a stack handed back by the mod that keeps it out of the world should stay as it is");
+                handBack.set(false);
+                E2eSupport.settle(player);
+                helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 0,
+                        "a stack that cannot reach the ground should wait for its owner");
             } finally {
                 NeoForge.EVENT_BUS.unregister(noItems);
             }
-            helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 5,
-                    "a stack that cannot reach the ground should go back to its slot");
-
-            E2eSupport.settle(player);
-            helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 0, "the locked stack should leave");
-            helper.assertTrue(droppedNear(helper, player, Items.PRISMARINE_SHARD).getItem().getCount() == 5,
-                    "a refused throw should still put the whole stack on the ground");
+            E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
+            helper.assertTrue(
+                    E2eSupport.count(player, Items.PRISMARINE_SHARD) == 5
+                            && droppedStacks(helper, player, Items.PRISMARINE_SHARD).isEmpty(),
+                    "the stage should give it back once, not twice");
 
             for (int slot = 0; slot < 36; slot++) {
                 player.getInventory().setItem(slot, new ItemStack(Items.DIRT, 64));

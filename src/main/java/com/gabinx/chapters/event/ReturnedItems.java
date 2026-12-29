@@ -113,8 +113,9 @@ public final class ReturnedItems extends SavedData {
         for (ItemStack stack : due) {
             // Takes what fits out of the stack. The rest lies at their feet, like any gift of the game.
             player.getInventory().add(stack);
-            if (!stack.isEmpty()) {
-                player.drop(stack, false);
+            ItemStack left = stack.isEmpty() ? stack : LockedDrops.putOnGround(player, stack, entity -> { });
+            if (!left.isEmpty()) {
+                returned.keep(player.getUUID(), left);
             }
         }
     }

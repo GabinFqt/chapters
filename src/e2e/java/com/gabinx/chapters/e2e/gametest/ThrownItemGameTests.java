@@ -8,6 +8,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -171,6 +172,80 @@ public class ThrownItemGameTests {
         E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
         helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 5, "the stack should not be lost");
         helper.succeed();
+    }
+
+    /** A mod cancels the toss because it takes the stack itself, to a place that Chapters cannot see. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void throwThatAnotherModTakesOver_isNotDoubled(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        SimpleContainer elsewhere = new SimpleContainer(1);
+        Consumer<ItemTossEvent> takeOver = (ItemTossEvent event) -> {
+            event.setCanceled(true);
+            elsewhere.setItem(0, event.getEntity().getItem().copy());
+        };
+        E2eSupport.give(player, Items.PRISMARINE_SHARD, 5);
+        NeoForge.EVENT_BUS.addListener(takeOver);
+        try {
+            E2eSupport.settle(player);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(takeOver);
+        }
+        int all = elsewhere.getItem(0).getCount() + shardsOf(helper, player);
+        helper.assertTrue(all == 5, "there were 5 shards, and now there are " + all);
+        helper.succeed();
+    }
+
+    /** Nobody minds the toss, but the item may not enter the world. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void stackThatMayNotEnterTheWorld_isNotLost(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        Consumer<EntityJoinLevelEvent> noItems = (EntityJoinLevelEvent event) -> {
+            if (event.getEntity() instanceof ItemEntity) {
+                event.setCanceled(true);
+            }
+        };
+        E2eSupport.give(player, Items.PRISMARINE_SHARD, 5);
+        NeoForge.EVENT_BUS.addListener(noItems);
+        try {
+            E2eSupport.settle(player);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(noItems);
+        }
+        int all = shardsOf(helper, player);
+        helper.assertTrue(all == 5, "there were 5 shards, and now there are " + all);
+        helper.succeed();
+    }
+
+    /** What was kept is given back to a full inventory, and another mod cancels every toss. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void stackGivenBack_isNotLostWhenTheTossIsRefused(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        ItemEntity kept = throwOut(helper, player, 5);
+        kept.setPos(kept.getX(), helper.getLevel().getMinBuildHeight() - 100, kept.getZ());
+        kept.tick();
+        fillWith(player, Items.DIRT);
+        Consumer<ItemTossEvent> refuse = (ItemTossEvent event) -> event.setCanceled(true);
+        NeoForge.EVENT_BUS.addListener(refuse);
+        try {
+            E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(refuse);
+        }
+        int all = E2eSupport.count(player, Items.PRISMARINE_SHARD) + helper.getLevel()
+                .getEntitiesOfClass(ItemEntity.class, new AABB(player.blockPosition()).inflate(3)).stream()
+                .filter(entity -> entity.getItem().is(Items.PRISMARINE_SHARD)).mapToInt(entity -> entity.getItem().getCount()).sum();
+        helper.assertTrue(all == 5, "there were 5 shards, and now there are " + all);
+        helper.succeed();
+    }
+
+    /** On the ground around the player and in their inventory, with what is kept for them, which the stage gives back. */
+    private static int shardsOf(GameTestHelper helper, ServerPlayer player) {
+        E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
+        return E2eSupport.count(player, Items.PRISMARINE_SHARD)
+                + waitingFor(helper, player).stream().mapToInt(entity -> entity.getItem().getCount()).sum();
     }
 
     private static void fillWith(ServerPlayer player, Item item) {

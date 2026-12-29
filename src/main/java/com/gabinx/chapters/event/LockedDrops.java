@@ -1,5 +1,6 @@
 package com.gabinx.chapters.event;
 
+import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.server.level.ServerPlayer;
@@ -7,6 +8,10 @@ import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.function.Consumer;
 
 /** What happens to a stack that a lock takes from a player: where it goes, who can pick it up, and when there are too many. */
 public final class LockedDrops {
@@ -27,38 +32,51 @@ public final class LockedDrops {
 
     /**
      * Throws a locked stack on the ground, marked so the pickup handler does not hand it back while it is locked. The
-     * caller has already taken the stack from the player, and a mod can refuse the throw ({@code ItemTossEvent}): the
-     * stack is then put on the ground without asking.
+     * caller has already taken the stack from the player. What another mod does not let onto the ground is kept for them.
      *
      * @return what could not leave the player and must be put back, almost always empty
      */
     static ItemStack drop(ServerPlayer player, ItemStack stack) {
         boolean waits = canThrowOut(player);
-        if (!waits && ReturnedItems.get(player.server).hold(player.getUUID(), stack)) {
+        ReturnedItems returned = ReturnedItems.get(player.server);
+        if (!waits && returned.hold(player.getUUID(), stack)) {
             return ItemStack.EMPTY;
         }
+        ItemStack left = putOnGround(player, stack, entity -> {
+            entity.getPersistentData().putBoolean(DROPPED_BY_LOCK, true);
+            if (waits) {
+                keepForOwner(player, entity);
+            }
+        });
+        return left.isEmpty() || returned.hold(player.getUUID(), left) ? ItemStack.EMPTY : left;
+    }
+
+    /**
+     * Throws a stack like the player does, without {@code ItemTossEvent}. A mod that cancels that event may have taken the
+     * stack or not, and nothing tells which: the stack would be there twice, or nowhere.
+     *
+     * @param onGround gets the entity once it is in the world
+     * @return what is left when a mod keeps the entity out of the world: without what it took, or gave back to the player
+     */
+    static ItemStack putOnGround(ServerPlayer player, ItemStack stack, Consumer<ItemEntity> onGround) {
         ItemStack kind = stack.copy();
-        int before = countOf(player, kind);
-        ItemEntity entity = player.drop(stack, false);
+        // The game would add the entity itself, and not say whether that worked.
+        Collection<ItemEntity> captured = player.captureDrops(new ArrayList<>());
+        ItemEntity entity = player.drop(stack, false, false);
+        player.captureDrops(captured);
         if (entity == null) {
-            // Some mods hand the stack back when they refuse the throw. Dropping it as well would duplicate it.
-            int returned = countOf(player, kind) - before;
-            int lost = Math.min(stack.getCount(), kind.getCount() - returned);
-            if (lost <= 0) {
-                return ItemStack.EMPTY;
-            }
-            ItemStack left = kind.copyWithCount(lost);
-            entity = new ItemEntity(player.level(), player.getX(), player.getEyeY() - 0.3, player.getZ(), left);
-            entity.setPickUpDelay(40);
-            if (!player.level().addFreshEntity(entity)) {
-                return left;
-            }
+            return stack;
         }
-        entity.getPersistentData().putBoolean(DROPPED_BY_LOCK, true);
-        if (waits) {
-            keepForOwner(player, entity);
+        int before = countOf(player, kind);
+        if (player.level().addFreshEntity(entity)) {
+            onGround.accept(entity);
+            return ItemStack.EMPTY;
         }
-        return ItemStack.EMPTY;
+        int returned = Math.max(0, countOf(player, kind) - before);
+        ItemStack left = kind.copyWithCount(Math.max(0, Math.min(entity.getItem().getCount(), kind.getCount() - returned)));
+        Chapters.LOGGER.warn("Another mod kept {} out of the world, which a lock took from {} or gives back to them. {} are back"
+                + " in their inventory, and Chapters keeps {}", kind, player.getGameProfile().getName(), returned, left.getCount());
+        return left;
     }
 
     /**

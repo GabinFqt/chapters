@@ -28,10 +28,6 @@ final class PerfRows {
         measured.put(name, value);
     }
 
-    double get(String name) {
-        return measured.get(name);
-    }
-
     /** Before the limits are looked at: the numbers matter most when one of them is too high. */
     void write(MinecraftServer server, String file) {
         StringBuilder text = new StringBuilder();

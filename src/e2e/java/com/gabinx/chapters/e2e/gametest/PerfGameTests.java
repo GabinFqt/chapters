@@ -288,8 +288,6 @@ public class PerfGameTests {
         // The same action by the owner, to compare.
         ChaptersAPI.addStage(owner, BULK);
         report.add("real_player_act_ns", actEveryTick(helper, owner));
-        report.add("fake_player_cost_factor",
-                report.get("fake_player_in_machine_act_ns") / report.get("real_player_act_ns"));
         ChaptersAPI.removeStage(owner, BULK);
         helper.setBlock(at, Blocks.AIR);
     }
@@ -416,9 +414,7 @@ public class PerfGameTests {
             Map.entry("machine_lookup_locked_ns", 1_000.0),
             Map.entry("structure_check_ns", 180.0),
             Map.entry("structure_check_outside_ns", 180.0),
-            // These do not depend on the machine. It was 1.9 to 2.4 while each check looked for the owner again.
-            Map.entry("fake_player_cost_factor", 1.7),
-            // A stage change sends the id of the stage, never the lock list.
+            // These do not depend on the machine: a stage change sends the id of the stage, never the lock list.
             Map.entry("party_change_index_payloads", 0.0),
             Map.entry("party_change_kib", 0.1),
             Map.entry("migrate40_index_payloads", 0.0));

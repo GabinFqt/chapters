@@ -118,7 +118,8 @@ public class PerfGameTests {
 
         // What a client does at a login for each recipe whose outputs it must not work out again.
         var recipes = helper.getLevel().recipeAccess().getRecipes();
-        report.add("recipe_hash_us", median(5, () -> {
+        // The first passes cost 5 to 30 us, until Java has compiled the code: 5 passes would mostly measure that.
+        report.add("recipe_hash_us", median(25, () -> {
             RecipeHash hash = new RecipeHash(helper.getLevel().registryAccess());
             recipes.forEach(recipe -> sink = hash.of(recipe.value()));
         }) * 1_000.0 / recipes.size());

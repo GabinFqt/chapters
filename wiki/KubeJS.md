@@ -33,11 +33,11 @@ Several `defineStage` calls in the same load are applied together.
 
 | Argument | Meaning |
 | --- | --- |
-| `stageId` | `'mypack:iron_age'` |
+| `stageId` | `'mypack:iron_age'`. Without a namespace, `'iron_age'` becomes `'minecraft:iron_age'`, and `/chapters problems` says so |
 | `entries` | Strings, or objects `{ id: '…', hideInViewers: false }` |
 | `restrictions` | Optional defaults for the whole stage, such as `{ hideInViewers: false }`. Also `requires`, and `name` and `hidden`, for what players read: see [[Stages-datapack]] |
 
-`restrictions` can be omitted. Missing flags stay at their default, which is `true` (fully locked) for all but `preventLoot`.
+`restrictions` can be omitted. Missing flags stay at their default, which is `true` (fully locked) for all but `preventLoot` and `preventEnter`. `lootReplacement: 'minecraft:coal'` goes there too, or on one entry.
 
 ### Prefixes
 
@@ -46,6 +46,7 @@ Several `defineStage` calls in the same load are applied together.
 | `'minecraft:diamond'` | One item |
 | `'#minecraft:swords'` | Item tag |
 | `'@create'` | Every item from that mod, plus its fluids and Mekanism chemicals |
+| `'mod:@create'` | Everything of that mod, of every kind below, dimensions, structures and the kinds that other mods add included |
 | `'fluid:minecraft:lava'` | One fluid |
 | `'fluid:#minecraft:water'` | Fluid tag |
 | `'fluid:@create'` | Fluids from that mod only |
@@ -64,11 +65,11 @@ Several `defineStage` calls in the same load are applied together.
 | `'block:#namespace:tag'`, `'block:@modid'` | Block tag, or every block of a mod |
 | `'screen:minecraft:anvil'` | One container screen, by the id of its menu type |
 | `'screen:@modid'` | Every container screen of a mod |
-| `'structure:minecraft:desert_pyramid'` | One structure: nothing inside is broken, placed, clicked or opened. Players can walk in. From 1.10 |
+| `'structure:minecraft:desert_pyramid'` | One structure: nothing inside is broken, placed, clicked or opened. Players can walk in, unless `preventEnter` is on. From 1.10 |
 | `'structure:#minecraft:village'`, `'structure:@modid'` | Structure tag, or every structure of a mod |
 | `'!create:wrench'`, `'fluid:!create:honey'` | Not this one. Takes it out of the `#` and `@` lines of the same kind in this stage |
 
-An item `'@mod'` line does **not** lock dimensions, entities, blocks, screens, or structures.
+An item `'@mod'` line does **not** lock dimensions, entities, blocks, screens, or structures. `'mod:@mod'` does. To leave something out of it, write an exclusion of its kind, such as `'entity:!create:super_glue'`.
 
 Object form, when one entry needs different flags:
 

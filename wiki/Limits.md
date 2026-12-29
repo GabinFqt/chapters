@@ -38,7 +38,7 @@ To leave the stations open:
 
 ## Whose stages count for a machine
 
-One rule, from 1.10, for the furnaces, the Crafter, the brewing stand, the machines of Mekanism and Create, and the [machines of other mods](#machines-of-other-mods) that Chapters can stop:
+One rule, from 1.10, for the furnaces, the Crafter, the brewing stand, the machines of Mekanism and Create, the Inscriber of AE2, and the [machines of other mods](#machines-of-other-mods) that Chapters can stop:
 
 1. A machine makes what the player who **placed** it may make, also while they are offline.
 2. It also makes what the last player who **clicked it** with a stage that it lacked may make. So in a base that two players share, the one with the stage opens the machine of the other one once, and it works from then on, for both. It forgets that player when it is broken, or when somebody else brings another stage.
@@ -111,6 +111,16 @@ These still work without the stage:
 
 If an update of one of these mods moves what Chapters hooks, the log and `/chapters problems` say which lock is off, and the recipe types are listed as open again.
 
+## The Inscriber of AE2
+
+From 1.10, the Inscriber refuses a recipe whose id or result is locked for whoever placed it, by the [rule above](#whose-stages-count-for-a-machine). It keeps its items and uses no energy, and starts by itself when the stage comes.
+
+- It asks when it looks for a recipe, so an operation that is already running finishes after the stage is taken away.
+- When the stage comes while its owner is offline, it starts at the next change of its content.
+- An Inscriber that stood before the update has no owner: see [below](#machines-without-a-known-owner).
+- What it makes stays in its result slot for everybody. Lock the item to guard the slot.
+- The other recipes of AE2, such as crystals in water and the Charger, are not covered.
+
 ## Machines of other mods
 
 From 1.10, Chapters also stops machines of mods that it does not know. Most machines ask the game for a recipe while they tick. Chapters knows which block is ticking, and takes a locked recipe out of the answer when the block may not make it: for whom it works is the [rule above](#whose-stages-count-for-a-machine). The machine then sees nothing to do and keeps its input. It starts when it asks again after the stage.
@@ -143,12 +153,12 @@ With either value, a lock on the **screen** of the machine, such as `screen:meka
 
 These find their recipes without asking the game in their own tick, so Chapters does not see it:
 
-- **Mods that keep their own list of recipes**: Immersive Engineering, Modern Industrialization, most machines of Industrial Foregoing, the Inscriber of AE2, the Empowerer of Actually Additions, the Slicer of Ender IO. In Energized Power, the machines where the player picks the recipe, and the auto-crafters.
+- **Mods that keep their own list of recipes**: Immersive Engineering, Modern Industrialization, most machines of Industrial Foregoing, the Empowerer of Actually Additions, the Slicer of Ender IO. In Energized Power, the machines where the player picks the recipe, and the auto-crafters.
 - **Machines that work on a click**, such as the Cutting Board of Farmer's Delight, and those that work in a random or scheduled tick, or as an entity.
 - **Mods that share one answer between all their machines**: Iron Furnaces, the compacting of Sophisticated Storage, and two machines of Industrial Foregoing. A recipe hidden from one owner would be hidden from everybody, so these blocks are in `chapters:unchecked_machines`.
 - A block that another one makes tick faster by calling it directly, during those extra ticks. A mod that replaces the recipe search of the game, such as FastSuite, can take the lock away from all of them.
 
-When the stages load, Chapters writes one warning in the log for each recipe type that may stay open, such as `ae2:inscriber`, with the number of recipes, and tells the operators in chat at login. `/chapters problems` lists them too. Set `preventStationCraft: false` on an entry to say that this is meant. A machine of another mod that uses the recipes of a vanilla block, such as an electric furnace, is not counted. Neither are the recipe types of Mekanism and Create that the section above covers, those that a mod declares with [`MachineGate`](For-mod-developers#lock-your-machines), and those that a machine has asked for in its tick.
+When the stages load, Chapters writes one warning in the log for each recipe type that may stay open, such as `ae2:transform`, with the number of recipes, and tells the operators in chat at login. `/chapters problems` lists them too. Set `preventStationCraft: false` on an entry to say that this is meant. A machine of another mod that uses the recipes of a vanilla block, such as an electric furnace, is not counted. Neither are the recipe types of Mekanism, Create and the Inscriber that the sections above cover, those that a mod declares with [`MachineGate`](For-mod-developers#lock-your-machines), and those that a machine has asked for in its tick.
 
 JEI, EMI and REI can hide the recipe while such a machine still performs it. If the machine must stay closed, lock the **item** as well (so it is dropped from the inventory) or lock its **screen**: see [Screens](#screens).
 
@@ -214,7 +224,7 @@ Only what a **player** does is stopped. These still work:
 
 A mod that sets a block without telling NeoForge about it is not seen either.
 
-An `@mod` line for items does not lock the blocks of that mod. Write `block:@create`.
+An `@mod` line for items does not lock the blocks of that mod. Write `block:@create`, or `mod:@create` for everything.
 
 ## Screens
 
@@ -320,7 +330,7 @@ A player who is already inside is sent to the **Overworld spawn** on login, on r
 
 If the Overworld is locked for them too, they are **not** moved. That avoids a loop. Unlock the Overworld, or do not lock it, if you still want the eject.
 
-An item `@mod` line does not lock dimensions. Use `dimension:`.
+An item `@mod` line does not lock dimensions. Use `dimension:`, or `mod:@…` for everything of the mod.
 
 ## Entities
 
@@ -350,7 +360,7 @@ A mob that spawned next to a player who has the stage can walk to one who has no
 
 - What a mob wore or picked up. Those drops come from no loot table
 - What another mod adds to the loot after Chapters has looked. NeoForge calls the loot modifiers of all mods in no fixed order
-- Trades, piglin barter, gifts of villagers and cats, and quest rewards
+- Gifts of villagers and cats, and quest rewards. Trades and piglin barter have [a flag of their own](Restriction-flags#what-preventtrade-does)
 - An item inside another one, such as a filled shulker box or bundle
 
 The other flags still refuse such an item: the player cannot pick it up or take it out of the chest.
@@ -359,29 +369,48 @@ A chest rolls its loot once, for the player who opens it **first**. What was tak
 
 To turn the removal off for some tables, override `data/chapters/loot_modifiers/remove_locked_items.json` in a datapack and write `conditions` in it, as in a loot table.
 
+## Trades
+
+From 1.10. `preventTrade` works on every trader that uses the trading screen of the game, those of other mods too. These still trade a locked item:
+
+- Machines that trade with a villager without that screen
+- A piglin that sees no player. The nearest one it sees counts, not the one who gave the gold
+
 ## Structures
 
 From 1.10. A locked structure (`structure:` in KubeJS, `structures` in a stage file) protects what is **inside** it. Until the stage is there, a player cannot break, place or click blocks, open containers, use buckets, or take paintings, item frames and chest minecarts there. With `preventLoot: true`, its chests, pots and suspicious blocks give nothing.
 
-**Nobody is kept from walking in.** That would mean looking at where each player stands, against every structure around, on every tick. Chapters only looks when a player does something to a block. To keep players out, lock the dimension, or the mobs inside.
+Players can still walk in and fight the mobs, unless you keep them out.
+
+### Keeping players out
+
+`preventEnter: true` on a structure, or on the stage, puts a player who walks in back to where they last stood outside. It is off by default.
+
+- Chapters looks once a second, and only when a stage uses this flag. A fast player can be inside for that long. They still cannot touch anything there.
+- Who has no such place goes to the Overworld spawn: a player who logs in inside, one who was inside when they lost the stage, or one whose place has been built over. When the spawn is in a locked structure or the Overworld is locked, they stay.
+- They leave the horse, boat or minecart they ride.
+- Only the pieces count. A player can walk between the houses of a village.
+- Players in creative and spectator mode go where they want.
+
+### What the lock covers
 
 - Inside means inside the box of one of its pieces. The box of a house also holds some air and ground around it.
 - One structure can be generated many times. The lock counts for all of them, in every dimension.
 - The client does not know where structures are. A block that is refused can vanish or show for a moment before the server puts it back.
 - Explosions, pistons, machines and projectiles still work in it, and so does a hopper under a chest. Mobs can be fought.
 - What players build inside is protected too. Think of a base in a village before you lock it, and lock it before the world is in use.
-- An `@mod` line for items does not lock the structures of the mod. Write `structure:@mod`.
+- An `@mod` line for items does not lock the structures of the mod. Write `structure:@mod`, or `mod:@mod` for everything.
 
 ## Ore disguise
 
 A locked ore looks like itself. Other stage mods show it as stone: see [[Coming-from-other-stage-mods]]. Chapters will not do this. The server sends a chunk once to every player who sees it. To show it differently to each one, it would have to read and write again every section of every chunk for each player, then send all the chunks around them at each stage change. That cost grows with players and view distance, and maps and other client mods would read the disguise as the real world.
 
-Use a block lock on the ore, so that it cannot be mined, and `preventLoot` on what it gives, for the ways around it:
+Use a block lock on the ore, so that it cannot be mined, and `preventLoot` or a `lootReplacement` on what it gives, for the ways around it:
 
 ```js
 ChaptersEvents.defineStage('mypack:deep_ores', [
   'block:#c:ores/diamond',
-  { id: 'minecraft:diamond', preventLoot: true }
+  { id: 'minecraft:diamond', lootReplacement: 'minecraft:coal' }
 ])
 ```
 

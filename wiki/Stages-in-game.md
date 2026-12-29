@@ -29,6 +29,7 @@ Nothing is locked before `save`. Then the locks are in place at once, for everyb
 | `/chapters stage add …` | Puts something in the stage: see [below](#what-you-can-add) |
 | `/chapters stage remove <entry>` | Takes it out |
 | `/chapters stage flag <entry> <flag> on` or `off` | Sets a flag of one entry, or of the whole stage with `*` as the entry. See [[Restriction-flags]] |
+| `/chapters stage flag <entry> lootReplacement <item>` or `off` | What loot gives in place of the entry, or of every item of the stage with `*` |
 | `/chapters stage requires add <stage>`, `requires remove <stage>` | Stages that a player must have before this one |
 | `/chapters stage name <text>` | What players read for this stage |
 | `/chapters stage show` | What is in it. Click the title to copy the file, or a line to remove it |
@@ -50,6 +51,7 @@ What is not saved is lost when the server stops.
 | `dimension here` | The dimension you are in |
 | `structure here`, `structure looking-at` | The structure you stand in, or the one around the block you look at |
 | `screen open` | The last container screen you opened. Open the machine, close it, and run this |
+| `mod:@create` | Everything of a mod |
 | `block <id>`, `entity <id>`, `fluid <id>`, `dimension <id>`, `screen <id>`, `structure <id>`, `recipe <id>`, `chemical <id>` | The same by id. `#tag`, `@mod` and `!` work too |
 | `recipe #<type>` | Every recipe of a type, such as `#minecraft:smelting` |
 

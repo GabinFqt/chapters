@@ -32,12 +32,12 @@ Lock Create, and keep the Nether closed, until the iron age.
 
 ```js
 ChaptersEvents.defineStage('mypack:iron_age', [
-  '@create',
+  'mod:@create',
   'dimension:minecraft:the_nether'
 ])
 ```
 
-`@create` covers that mod's items and fluids (and Mekanism chemicals). Dimensions need their own line. Create machines can still craft other unlocked items: see [[Limits]].
+`mod:@create` covers everything of that mod: items, fluids, recipes, blocks, entities, screens. To let players see and break the blocks of others, use `'@create'` instead, which covers its items and fluids (and Mekanism chemicals). Create machines can still craft other unlocked items: see [[Limits]].
 
 ---
 
@@ -105,6 +105,30 @@ ChaptersEvents.defineStage('mypack:late_dims', [
 Portals and `/tp` are cancelled. A player already inside is sent to the Overworld spawn on login, on respawn, and when the stage is removed. If the Overworld is locked too, they stay where they are (so two locked dimensions cannot bounce forever).
 
 `'dimension:@aether'` locks every loaded dimension from that namespace. An item `@mod` line does not.
+
+---
+
+## Coal instead of diamonds
+
+```js
+ChaptersEvents.defineStage('mypack:deep_mining', [
+  { id: 'minecraft:diamond', lootReplacement: 'minecraft:coal' }
+])
+```
+
+Until the stage, a diamond in a chest, from a mob, on a fishing rod or in an ore is a piece of coal. Villagers do not offer diamond trades to that player either, because `preventTrade` is on by default. See [[Restriction-flags]].
+
+---
+
+## Nobody enters the ancient city
+
+```js
+ChaptersEvents.defineStage('mypack:deep_dark', [
+  { id: 'structure:minecraft:ancient_city', preventEnter: true }
+])
+```
+
+A player who walks into it is put back outside within a second. What happens after a login inside: [[Limits]].
 
 ---
 

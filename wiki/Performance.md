@@ -41,8 +41,11 @@ What a pack can add in 1.10 costs this:
 - `!`, `recipe:@mod` and `recipe_type:`: nothing in a check. They are resolved in the rebuild. `recipe:@mod` and `recipe_type:` read every recipe once for each mod or type named.
 - `requires`: only read when a stage is given or when another mod changes an FTB team.
 - Entities: nothing on a tick. `preventSpawn` is one lookup when a mob would appear. For a natural spawn it uses the player that the game has already found. For a spawner it looks for the nearest player, once, and only for a type that a stage locks. `preventAttack` runs each time something is about to be hurt, and stops at once when no living thing caused it. The owner of a pet is only looked for when the target is locked.
-- `preventLoot`: one lookup for each stack when loot is rolled. In a pack that never writes it, one variable is read.
-- `structure:`: nothing on a tick, and nothing about where players walk. When a player clicks, breaks or places a block, Chapters asks the game which structures are in that chunk, and keeps the answer for a second while the clicks stay in that chunk. When no stage locks a structure, it only looks at an empty table.
+- `preventLoot`: one lookup for each stack when loot is rolled. In a pack that never writes it, one variable is read. `lootReplacement` adds a new stack for each one taken out: a roll of four stacks with two replaced took 0.001 ms instead of 0.0003 ms.
+- `preventTrade`: up to three lookups for each trade when a trading screen opens and when a payment in it changes, about 0.0001 ms for each trade. Piglins cost what `preventLoot` does, once for each barter.
+- `mod:@create`: nothing in a check. The rebuild reads the list of each kind once more.
+- `structure:`: nothing on a tick. When a player clicks, breaks or places a block, Chapters asks the game which structures are in that chunk, and keeps the answer for a second while the clicks stay in that chunk. When no stage locks a structure, it only looks at an empty table.
+- `preventEnter`: once a second for each player, that same question for where they stand: 0.00003 to 0.0003 ms, with one piece to compare. The game keeps the structures around a loaded chunk in memory, and no block is read. When no stage uses the flag, one variable is read.
 - A machine of **another mod**: one field is written before each block entity ticks, and only while something locks a craft. Otherwise one variable is read. When a machine finds a recipe in its tick, that recipe gets the check of a furnace. A search that finds nothing costs nothing more, and neither do machines that ask for no recipe.
 - `chapters:has_stage`: one lookup in the player's stages, when the loot table asks.
 - A kind of content or a machine that another mod adds: the same lookup as an item or a furnace, each time that mod asks.
@@ -50,6 +53,7 @@ What a pack can add in 1.10 costs this:
 - `screen:`: one check when a screen opens. Nothing while it is open. When no stage locks a screen, it only looks at an empty table.
 - A machine of **Mekanism**: the check of a furnace for each output, when it takes up a recipe and once a second while it works on it. The ticks between compare one number. A machine without a recipe, or one that waits for energy or for room, checks nothing. A Formulaic Assemblicator checks at each craft. While a lock holds a finished one back it remembers the refusal, and checks again when its recipe, the locks or somebody's stages change.
 - A machine of **Create**: the same check, each time it has found a recipe for an item or a basin. Spouts and Item Drains search a second time, because Create does not tell which recipe it found: twice for each filled item, once for each emptied one. A machine that has nothing to do checks nothing.
+- The **Inscriber** of AE2: the same check, 0.0002 ms, when its content changes and it has found a recipe. Nothing on its ticks. One that was refused looks again when somebody's stages change.
 - Some of these machines only know the recipe and not its id. Chapters then reads all recipes once after each load, at the first question, to build a table.
 
 When no stage locks an item, a fluid, a recipe or a chemical, all of these stop after a few field reads.

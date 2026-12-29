@@ -10,7 +10,7 @@ Most packs should use KubeJS. Start on [[Home]] if you can ship scripts. To writ
 data/<namespace>/chapters/stages/<name>.json
 ```
 
-The stage id is `<namespace>:<name>`.
+The stage id is `<namespace>:<name>`. Use the name of your pack as the namespace. An id written without one, in a script, a quest or `requires`, means `minecraft:<name>`: `/chapters problems` and the log then give the id that is really used.
 
 `data/mypack/chapters/stages/iron_age.json` is the stage `mypack:iron_age`.
 
@@ -24,12 +24,12 @@ This is the datapack form of the KubeJS iron-age stage: all of Create, and the N
 
 ```json
 {
-  "items": ["@create"],
+  "mods": ["create"],
   "dimensions": ["minecraft:the_nether"]
 }
 ```
 
-`@create` inside `items` also locks that mod's fluids and its Mekanism chemicals. Dimensions, entities, blocks, screens and structures are only locked by their own lists. Check and grant:
+`mods` locks everything of a mod, whatever its kind. `"@create"` inside `items` is less: the items, the fluids and the Mekanism chemicals of that mod. Check and grant:
 
 ```
 /chapters check Steve mypack:iron_age
@@ -47,6 +47,7 @@ Omit any key you do not use.
 | `name` | What players read for this stage: a text, a translation key, or a text component. See [below](#a-name-for-players) |
 | `hidden` | `true`: players are never told which stage they need |
 | `items` | Item ids (`minecraft:diamond`), item tags (`#minecraft:swords`), or a mod (`@create`). `@` also locks that mod's fluids and Mekanism chemicals |
+| `mods` | Mod ids. Everything of these mods, of every kind in this table. A `!` in the list of a kind leaves something out. Same as `mod:@create` in a script. From 1.10 |
 | `fluids` | Fluid ids, `#` fluid tags, or `@` for every fluid from a mod |
 | `chemicals` | Mekanism chemical ids, tags, or `@mod`. Accepted and ignored when Mekanism is not installed |
 | `recipes` | Recipe ids (`minecraft:diamond_pickaxe`), or `@` for every recipe id of a mod: the crafting grid, the vanilla stations, the terminals of AE2, the machines of Mekanism and Create, and the recipe viewers. See [[Limits]] |
@@ -60,7 +61,7 @@ Omit any key you do not use.
 | `fluid_namespaces` | Extra mod ids, fluids only |
 | `chemical_namespaces` | Extra mod ids, chemicals only |
 | `requires` | Stage ids a player must have before this stage can be given. See [below](#a-stage-that-requires-others) |
-| `restrictions` | Stage-wide flags. All `true` if you omit it, except `preventLoot`. See [[Restriction-flags]] |
+| `restrictions` | Stage-wide flags. All `true` if you omit it, except `preventLoot` and `preventEnter`. Also `lootReplacement`, for the item that loot gives in place of the locked ones. See [[Restriction-flags]] |
 
 ### Prefixes
 
@@ -84,6 +85,7 @@ Omit any key you do not use.
 - It does not touch an id you list by itself: `["create:wrench", "!create:wrench"]` still locks the wrench, and the log says so.
 - It does not touch other stages. If another one lists the wrench, the wrench is locked there.
 - `"@create"` in `items` also locks fluids and chemicals. To leave a fluid out, write `"!create:honey"` in `fluids`.
+- With `"mods": ["create"]`, write the exclusion in the list of its kind: `"!create:wrench"` in `items`, `"!@create"` in `entities` for all its entities.
 
 ### One entry with different flags
 
@@ -219,7 +221,7 @@ You can also name it in one file, with `"$schema"` and that address. Chapters ig
 Every start and every `/reload` checks the stages and writes what it found in `logs/latest.log`. `/chapters problems` shows the same in chat:
 
 - A file that is not valid JSON or not an object, or a key that should be a list and is not, is skipped as a whole. The other files still load. The line starts with `Skipped stage file` and names the file and the key. On a `/reload`, a stage that was already loaded keeps its previous definition until the file is fixed, so a typo does not open its locks. At a server start there is nothing to keep: the stage is missing and what it locks is open. Every operator is then told in chat at login, once, with the name of the file. To refuse to start instead, see [[Troubleshooting]].
-- Everything else is listed once, stage by stage, under `Stage definitions: N problems`: an entry that is not a valid id, an item, fluid, recipe, dimension, entity, block or screen that does not exist, an empty tag, an `@mod` that matches nothing, a flag that is not `true` or `false`, a `requires` or `withStages` that names an unknown stage or goes round in a circle, a `!` with nothing to take it out of, components that cannot be read, a key that Chapters does not know, such as `hideInJEI`. The rest of the stage still locks.
+- Everything else is listed once, stage by stage, under `Stage definitions: N problems`: an entry that is not a valid id, an item, fluid, recipe, dimension, entity, block or screen that does not exist, an empty tag, an `@mod` that matches nothing, a flag that is not `true` or `false`, a `requires` or `withStages` that names an unknown stage or goes round in a circle, a `!` with nothing to take it out of, a stage id without a namespace, a `lootReplacement` that is no item, components that cannot be read, a key that Chapters does not know, such as `hideInJEI`. The rest of the stage still locks.
 
 To leave a note in a file, start the key with `_`, as in `"_comment"`: those keys are not listed.
 

@@ -23,10 +23,11 @@ This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 
 - **Entities.** The player cannot hurt them or right click them, and they do not spawn next to a player without the stage.
 - **Blocks.** The player cannot place, break, or use them. Their items are a separate line.
 - **Screens.** A container screen does not open, whatever opens it. This closes a machine of any mod.
-- **Structures.** Nothing inside is broken, placed, or opened. Players can still walk in.
+- **Structures.** Nothing inside is broken, placed, or opened. Players can still walk in, unless `preventEnter` keeps them out.
+- **Trades.** Villagers, wandering traders and piglins do not offer a locked item, or ask for one.
 - **Machines.** A furnace, a machine of Mekanism or Create, and most machines of other mods refuse a locked recipe for the player who placed them.
-- **Loot.** `preventLoot` takes a locked item out of chests, mob drops, and fishing. It is off by default. Loot tables can also ask for a stage.
-- **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions, entities, blocks, screens, or structures. Add a `dimension:`, `entity:`, `block:`, `screen:` or `structure:` line for those.
+- **Loot.** `preventLoot` takes a locked item out of chests, mob drops, and fishing, and `lootReplacement` gives something else. Off by default. Loot tables can also ask for a stage.
+- **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions, entities, blocks, screens, or structures. `mod:@create` locks everything the mod has.
 - **Mekanism chemicals**, when Mekanism is installed. The player cannot move them by hand. JEI and EMI hide them. This exists on the 1.21 line only.
 
 You can soften a lock (keep it visible in JEI, EMI and REI, or let the player hold the item). See [Restriction flags](https://github.com/GabinFqt/chapters/wiki/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
@@ -41,7 +42,7 @@ Install KubeJS. Put this in `kubejs/server_scripts/stages.js`:
 
 ```js
 ChaptersEvents.defineStage('mypack:iron_age', [
-  '@create',
+  'mod:@create',
   'dimension:minecraft:the_nether'
 ])
 ```

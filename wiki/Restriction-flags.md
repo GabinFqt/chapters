@@ -1,6 +1,6 @@
 # Restriction flags
 
-Flags choose **which** behaviours stay on while the player does not have the stage. If you omit them, every flag is `true` except `preventLoot`: the lock is full. That is what you want for almost every stage.
+Flags choose **which** behaviours stay on while the player does not have the stage. If you omit them, every flag is `true` except `preventLoot` and `preventEnter`: the lock is full. That is what you want for almost every stage.
 
 Set a flag to `false` to turn that one behaviour off. Flags do not imply each other, with one exception: `preventCraft: false` also opens the stations. `dropFromInventory: false` leaves pickup and crafting blocked.
 
@@ -65,9 +65,12 @@ Turn `preventPickup` off too if ground loot should be pickable. Turn `preventUse
 | `preventInteract` | Entities, blocks, structures | No right click on it. Entities: no trading, taming, riding, feeding, shearing, or milking. Blocks: no answer to a click, so no screen, and no tool or other item works on it. Another block can still be put against it. Structures: the same for each block inside |
 | `preventSpawn` | Entities | It does not spawn while the nearest player lacks the stage: naturally, or from a spawner |
 | `preventLoot` | Items, filled buckets of a locked fluid, structures | **Off by default.** Taken out of the loot the player causes: chests, mob drops, fishing, ores. On a structure: its chests, pots and suspicious blocks give nothing |
+| `lootReplacement` | Items, filled buckets of a locked fluid | Not a flag but an item id: loot gives this item in its place. Turns `preventLoot` on for the entry. See [below](#something-else-instead) |
+| `preventTrade` | Items, filled buckets of a locked fluid | A villager or a wandering trader does not offer a trade that sells it or costs it, and a piglin does not give it for gold. See [below](#what-preventtrade-does) |
 | `preventPlace` | Blocks, structures | The player cannot place the block, from either hand, or make it with a tool. Structures: no block and no bucket inside |
 | `preventBreak` | Blocks, structures | The player cannot break it, by hand or with a tool. Structures: nothing inside |
 | `preventOpen` | Screens, structures | The screen does not open, whatever opens it. One that is open closes when the player loses the stage. Structures: no container inside opens by a click |
+| `preventEnter` | Structures | **Off by default.** A player who walks into one of its pieces is put back to where they last stood outside. See [Limits](Limits#keeping-players-out) |
 
 Who a furnace or a Crafter answers to, other machines, and pipes: [[Limits]].
 
@@ -105,7 +108,31 @@ ChaptersEvents.defineStage('mypack:nether_loot', [
 - The player who counts opens the chest, kills the mob (also with an arrow or a pet), holds the fishing rod, or breaks the ore.
 - Loot without a player stays whole: a hopper that opens a chest, a mob killed by a fall, a machine.
 - A block that drops **itself** keeps its drop, so breaking a locked machine or shulker box does not destroy it.
-- To give something else instead, see the loot condition in [[Stages-datapack]].
+
+### Something else instead
+
+`lootReplacement` names an item that loot gives in place of the locked one, as many of it:
+
+```js
+ChaptersEvents.defineStage('mypack:deep_mining', [
+  { id: 'minecraft:diamond', lootReplacement: 'minecraft:coal' },
+  { id: 'minecraft:emerald', lootReplacement: 'minecraft:coal' }
+])
+```
+
+- It turns `preventLoot` on by itself, so chests, mob drops, fishing and ores all follow it. In an ore, the diamond becomes coal.
+- As a third argument, `{ lootReplacement: 'minecraft:coal' }`, or in the `restrictions` of a stage file, it counts for every item and fluid of the stage. An entry with `preventLoot: false` keeps its own loot. Structures do not follow it: their chests stay full unless you write `preventLoot`.
+- When the replacement is locked for the player too, its own replacement counts. If it has none, the loot is lost.
+- When several stages lock the item, the first one with a replacement decides.
+- For other changes, such as a chance or a different amount, see the loot condition in [[Stages-datapack]].
+
+### What `preventTrade` does
+
+On by default. The player does not see the trades of a villager or a wandering trader that sell a locked item or ask for one. The trader keeps all of them: another player with the stage sees them, and this one does as soon as the stage comes, also with the screen open. A trader with nothing else to offer opens an empty list.
+
+A piglin throws its goods to the nearest player it sees. What is locked for that player is left out, or becomes its `lootReplacement`. With nobody in sight, it gives everything.
+
+To stop all trades with a mob, lock the mob: `'entity:minecraft:villager'`.
 
 ### Creative, spectator, and machines
 
@@ -148,6 +175,7 @@ ChaptersEvents.defineStage(
     dropFromInventory: false,
     preventCraft: false,
     preventStationCraft: false,
+    preventTrade: false,
     hideInViewers: false,
     preventTransfer: false,
     preventTravel: false,
@@ -166,15 +194,15 @@ Every entry accepts every flag name. Handlers ignore the ones that are not their
 
 | Entry | Flags that do something |
 | --- | --- |
-| Item (`'minecraft:…'`, `'#tag'`, `'@mod'`) | `preventPickup`, `dropFromInventory`, `preventUse`, `preventCraft`, `preventStationCraft`, `hideInViewers`, `preventLoot` |
-| Fluid (`'fluid:…'`) | `preventTransfer`, `preventStationCraft`, `hideInViewers`, `preventLoot`. Filled buckets follow the fluid for the inventory drop, for loot and for JEI |
+| Item (`'minecraft:…'`, `'#tag'`, `'@mod'`) | `preventPickup`, `dropFromInventory`, `preventUse`, `preventCraft`, `preventStationCraft`, `hideInViewers`, `preventLoot`, `lootReplacement`, `preventTrade` |
+| Fluid (`'fluid:…'`) | `preventTransfer`, `preventStationCraft`, `hideInViewers`, `preventLoot`, `lootReplacement`, `preventTrade`. Filled buckets follow the fluid for the inventory drop, for loot, for trades and for JEI |
 | Chemical (`'chemical:…'`, with Mekanism) | `preventTransfer`, `preventStationCraft`, `hideInViewers` |
 | Recipe (`'recipe:…'`) | `preventCraft`, `preventStationCraft`, `hideInViewers` |
 | Dimension (`'dimension:…'`) | `preventTravel` |
 | Entity (`'entity:…'`) | `preventAttack`, `preventInteract`, `preventSpawn` |
 | Block (`'block:…'`) | `preventPlace`, `preventBreak`, `preventInteract` |
 | Screen (`'screen:…'`) | `preventOpen` |
-| Structure (`'structure:…'`) | `preventBreak`, `preventPlace`, `preventInteract`, `preventOpen`, `preventLoot` |
+| Structure (`'structure:…'`) | `preventBreak`, `preventPlace`, `preventInteract`, `preventOpen`, `preventLoot`, `preventEnter` |
 
 `preventTravel` on an item does nothing. `preventPickup` on a dimension does nothing. A dimension with `preventTravel: false` is still an unlock key, and travel stays allowed.
 
@@ -254,13 +282,15 @@ ChaptersEvents.defineStage('mypack:enchanting', [
 ])
 ```
 
-A structure is locked by its id. Nobody is kept from walking in:
+A structure is locked by its id. Nobody is kept from walking in, unless you write `preventEnter: true`:
 
 ```js
 ChaptersEvents.defineStage('mypack:temples', [
   // Nothing inside is broken, placed or opened, and its chests give nothing.
   { id: 'structure:minecraft:desert_pyramid', preventLoot: true },
-  'structure:#minecraft:village'
+  'structure:#minecraft:village',
+  // Nobody without the stage gets in.
+  { id: 'structure:minecraft:ancient_city', preventEnter: true }
 ])
 ```
 

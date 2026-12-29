@@ -28,12 +28,12 @@ KubeJS is the way to define stages. Install it next to Chapters. A datapack work
 
 ```js
 ChaptersEvents.defineStage('mypack:iron_age', [
-  '@create',
+  'mod:@create',
   'dimension:minecraft:the_nether'
 ])
 ```
 
-`@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions, so the Nether is a separate line.
+`mod:@create` locks **everything** of that mod: items, fluids, recipes, blocks, entities, screens, and whatever else it has. A shorter `@create` locks its items, fluids, and Mekanism chemicals only. The Nether is not part of Create, so it is a separate line.
 
 ### 2. Look at the lock
 
@@ -47,6 +47,7 @@ Steve does not have the stage, so:
 
 - Create items are hidden in JEI, EMI and REI, cannot be picked up, and are dropped from the inventory (about once a second). Until then they cannot be used, worn, or placed
 - Create fluids cannot be placed or moved by the player with buckets and tanks
+- Create blocks that stand in the world cannot be used or broken, and their screens do not open
 - The Nether cannot be entered. A player already inside is sent back to the Overworld
 
 ### 3. Grant it
@@ -73,6 +74,7 @@ Every lock is full until the stage is granted: hidden in JEI, EMI and REI, no pi
 | --- | --- |
 | `'minecraft:netherite_ingot'` | That item |
 | `'#minecraft:swords'` | Every item in the tag |
+| `'mod:@create'` | Everything of that mod, whatever its kind |
 | `'@create'` | That mod's items, fluids, and Mekanism chemicals |
 | `'fluid:minecraft:lava'` | That fluid only |
 | `'recipe:minecraft:diamond_pickaxe'` | That recipe id: the crafting grid, the vanilla stations, the terminals of AE2, the machines of Mekanism and Create, and the recipe viewers |

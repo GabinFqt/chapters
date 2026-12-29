@@ -11,6 +11,7 @@ import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
 import com.gabinx.chapters.e2e.StageEventLog;
+import com.gabinx.chapters.event.LoadingProblems;
 import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
 import com.gabinx.chapters.stage.EffectiveStages;
@@ -52,6 +53,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Date;
@@ -83,6 +85,45 @@ public class TeamGameTests {
         helper.assertTrue(E2eSupport.count(party.a.player(), Items.PRISMARINE_SHARD) == 0, "removing the stage should audit A");
         helper.assertTrue(E2eSupport.count(party.b.player(), Items.PRISMARINE_SHARD) == 0, "removing the stage should audit B");
         helper.succeed();
+    }
+
+    /**
+     * As with an FTB Teams that Chapters does not support: the stages stay on the team, where nobody can read them. That
+     * is no reason to take anything from the players.
+     */
+    public static void teamsThatCannotBeRead_costNobodyAnItem(GameTestHelper helper) {
+        Party party = party(helper);
+        ServerPlayer player = party.b.player();
+        E2eSupport.grant(party.a.player(), E2eStages.FULL_PRISMARINE);
+        E2eSupport.give(player, Items.PRISMARINE_SHARD, 4);
+        E2eSupport.settle(player);
+        helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 4, "the stage of the team should count");
+        setTeamsActive(false);
+        try {
+            helper.assertFalse(ChaptersAPI.hasStage(player, E2eStages.FULL_PRISMARINE), "the stage should be out of reach");
+            E2eSupport.settle(player);
+            helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 4, "nothing should be thrown out");
+            helper.assertTrue(LoadingProblems.notConnected().getFirst().startsWith("FTB Teams"), "operators should be told");
+            ChaptersConfig.SYNC_WITH_FTB_TEAMS.set(false);
+            E2eSupport.settle(player);
+            helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 0, "a player's own stages can always be read");
+        } finally {
+            ChaptersConfig.SYNC_WITH_FTB_TEAMS.set(true);
+            setTeamsActive(true);
+        }
+        helper.assertTrue(ChaptersAPI.hasStage(player, E2eStages.FULL_PRISMARINE), "the team should still have its stage");
+        helper.succeed();
+    }
+
+    /** What a refused connection leaves behind: see {@link FtbCompat#bootstrap}. */
+    private static void setTeamsActive(boolean active) {
+        try {
+            Field field = FtbCompat.class.getDeclaredField("teamsActive");
+            field.setAccessible(true);
+            field.setBoolean(null, active);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public static void party_ejectsBothFromEnd(GameTestHelper helper) {

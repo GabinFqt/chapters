@@ -10,6 +10,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /**
  * Single source of truth for "what stages does this player effectively have?". Every lock check and every write goes
@@ -18,6 +19,7 @@ import java.util.UUID;
 public final class EffectiveStages {
     private static final StageOwnership OWN_STAGES = new PlayerStageOwnership();
     private static volatile StageOwnership ownership = OWN_STAGES;
+    private static volatile BooleanSupplier outOfReach = () -> false;
 
     private EffectiveStages() {
     }
@@ -29,6 +31,20 @@ public final class EffectiveStages {
             throw new IllegalStateException("Chapters: whose stages count is already decided by " + ownership.getClass().getName());
         }
         ownership = next;
+    }
+
+    /** For a mod that keeps the stages of the players and that Chapters may be unable to read. Asked each time. */
+    public static void outOfReachWhile(BooleanSupplier unreadable) {
+        Extensions.requireOpen();
+        outOfReach = unreadable;
+    }
+
+    /**
+     * Whether the stages are kept in a mod that Chapters cannot read, such as FTB Teams in an unsupported version. Players
+     * then seem to have lost them. Locks still refuse, but nothing may take, move or replace an item because of that.
+     */
+    public static boolean areOutOfReach() {
+        return outOfReach.getAsBoolean();
     }
 
     /** Snapshot of the player's stages. Mutating the returned set has no effect. */

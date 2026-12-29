@@ -4,6 +4,7 @@ import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.hook.InstalledMods;
+import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.PendingChanges;
 import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
@@ -34,6 +35,8 @@ import java.util.stream.Collectors;
  */
 public final class LoadingProblems {
     private static final int MAX_SHOWN = 5;
+    private static final String STAGES_OUT_OF_REACH = "FTB Teams, which keeps the stages of the players: those of a team count"
+            + " for nobody now. Nothing is lost, and no item is taken from anybody meanwhile. Use a version that Chapters supports";
     /** What each operator was last told, so that logging in again does not repeat it, {@link #openStages} aside. */
     private static final ServerState.Part<Map<UUID, List<Component>>> TOLD = ServerState.part(HashMap::new);
 
@@ -74,7 +77,11 @@ public final class LoadingProblems {
 
     /** What {@link #connect} could not do, and the mods left alone. The log says why. */
     public static List<String> notConnected() {
-        return List.copyOf(NOT_CONNECTED);
+        List<String> mods = new ArrayList<>(NOT_CONNECTED);
+        if (EffectiveStages.areOutOfReach()) {
+            mods.addFirst(STAGES_OUT_OF_REACH);
+        }
+        return mods;
     }
 
     /**
@@ -113,10 +120,13 @@ public final class LoadingProblems {
         }
         StageManager.get().unreadableAndOpenStages().forEach(stage -> open.add("could not read " + stage));
         locksOff().forEach(lock -> open.add("not enforced: " + lock));
-        NOT_CONNECTED.forEach(mod -> open.add("could not connect to " + mod));
+        notConnected().forEach(mod -> open.add("could not connect to " + mod));
         if (!open.isEmpty()) {
             Chapters.LOGGER.warn("SOME LOCKS ARE OPEN, and players can join now:\n- {}\n{}", String.join("\n- ", open),
                     "/chapters problems says why. Set strictLoading = true in chapters-common.toml to stop the server instead.");
+        }
+        if (EffectiveStages.areOutOfReach()) {
+            Chapters.LOGGER.error("PLAYERS ARE WITHOUT THE STAGES OF THEIR TEAMS. Chapters could not connect to {}", STAGES_OUT_OF_REACH);
         }
     }
 
@@ -174,7 +184,7 @@ public final class LoadingProblems {
         for (String lock : locksOff()) {
             lines.add(Component.translatable("chapters.problems.lock", lock));
         }
-        for (String mod : NOT_CONNECTED) {
+        for (String mod : notConnected()) {
             lines.add(Component.translatable("chapters.problems.integration", mod));
         }
         Map<String, UnenforcedRecipes.Open> unenforced = UnenforcedRecipes.found();

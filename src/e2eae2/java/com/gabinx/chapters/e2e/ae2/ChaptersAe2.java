@@ -30,6 +30,10 @@ public final class ChaptersAe2 {
         register(event, environment, "autocrafting_assembler", 600, Ae2AutocraftingGameTests::assembler_refusesWhatItsOwnerMayNotCraft);
         register(event, environment, "autocrafting_own_pattern", 400, Ae2AutocraftingGameTests::assembler_withItsOwnPattern_waitsForTheStage);
         register(event, environment, "autocrafting_encoding", 200, Ae2AutocraftingGameTests::encodingTerminal_writesNoLockedPattern);
+        // Alone: it measures time.
+        Holder<TestEnvironmentDefinition<?>> perf =
+                event.registerEnvironment(id("perf"), new TestEnvironmentDefinition.AllOf(List.of()));
+        register(event, perf, "many_providers", 600, Ae2PerfGameTests::manyProviders_areCheapWhenStagesChange);
     }
 
     private static void register(

@@ -83,6 +83,8 @@ public class CarriedContainerGameTests {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
         try {
+            // Tests next to this one may have left some, and they count too.
+            discardDrops(helper, player);
             // 128 stacks: as many as may lie there.
             throwStacks(player, 4);
             player.getInventory().setItem(9, box(new ItemStack(Items.PRISMARINE_SHARD, 40)));

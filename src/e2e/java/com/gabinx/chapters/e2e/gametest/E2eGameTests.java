@@ -126,6 +126,7 @@ public final class E2eGameTests {
         instance(event, normal, "player_file_stages", 40, TravelGameTests::savedPlayerFile_keepsAddedAndRemovedStages);
         instance(event, reload, "reload_stages", 400, TravelGameTests::reload_keepsStagesAndLocks);
         instance(event, teams, "party_share", 80, TeamGameTests::party_sharesUnlockAndAudit);
+        instance(event, teams, "party_teams_that_cannot_be_read_cost_nobody_an_item", 80, TeamGameTests::teamsThatCannotBeRead_costNobodyAnItem);
         instance(event, teams, "party_end", 80, TeamGameTests::party_ejectsBothFromEnd);
         instance(event, teams, "party_leave", 80, TeamGameTests::party_leaveKeepsCopyThenDiverges);
         instance(event, teams, "party_leave_own_stages", 80, TeamGameTests::party_leaveKeepsOwnStagesOnly);
@@ -212,6 +213,9 @@ public final class E2eGameTests {
         instance(event, normal, "thrown_item_waiting_stacks", 40, ThrownItemGameTests::waitingStacks_haveALimitForEachPlayer);
         instance(event, alone(event, "lostwaiting"), "thrown_item_waiting_stacks_that_are_lost_make_room_in_the_end", 40, ThrownItemGameTests::waitingStacksThatAreLost_makeRoomInTheEnd);
         instance(event, normal, "thrown_item_stack_that_fits_nowhere", 40, ThrownItemGameTests::stackThatFitsNowhere_isKeptForItsOwner);
+        instance(event, normal, "thrown_item_throw_that_another_mod_takes_over", 40, ThrownItemGameTests::throwThatAnotherModTakesOver_isNotDoubled);
+        instance(event, normal, "thrown_item_stack_that_may_not_enter_the_world", 40, ThrownItemGameTests::stackThatMayNotEnterTheWorld_isNotLost);
+        instance(event, normal, "thrown_item_stack_given_back", 40, ThrownItemGameTests::stackGivenBack_isNotLostWhenTheTossIsRefused);
         instance(event, normal, "station_locked_first_recipe_leaves_the_next_one", 40, StationGameTests::lockedFirstRecipe_leavesTheNextOne);
         instance(event, teams, "team_party_syncs_one_stage_by_its_id", 80, TeamGameTests::party_syncsOneStageByItsId);
         instance(event, teams, "team_party_audits_who_loses_a_stage", 80, TeamGameTests::party_auditsWhoLosesAStage);

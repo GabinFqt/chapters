@@ -88,6 +88,8 @@ Client and server need this same version: the lock list is sent in a new way. Th
 - **Machines that still craft**: the log, the operators at login and `/chapters problems` tell which recipe types may still make locked recipes. Once a machine that Chapters can stop has asked for a type, the report names that machine instead: another one of the same type can still be open.
 - **Damaged save**: when the world cannot read the stages it keeps for the owner of a machine, it gets them again at the next login of that player, also after a restart. Until then their machines are not locked.
 - **Players who are away**: when another mod fails on one change at their login, the other changes that wait are still made at the next one.
+- **Thrown items and other mods**: when another mod cancels the toss or keeps the item out of the world, a stack that a lock threw out is no longer doubled or lost. What cannot reach the ground is kept for its owner.
+- **FTB Teams in a version that Chapters does not support**: the stages of a team stay on it, but nobody can read them. Until it is back in a supported version, locked items stay with the players instead of being thrown out, and the log and `/chapters problems` say so.
 - **Broken files**: operators are told in chat at login when a stage file is broken, a lock is not enforced, or Chapters could not connect to FTB Quests, FTB Teams or Curios. New option `strictLoading`, off by default, refuses to start the server instead of loading without a broken file.
 - **`/chapters reload`** reports what really happened: a failed reload, each broken file, the number of stages and problems.
 

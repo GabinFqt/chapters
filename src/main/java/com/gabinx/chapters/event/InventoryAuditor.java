@@ -66,7 +66,7 @@ public final class InventoryAuditor {
 
     public static void auditNow(ServerPlayer player) {
         StageBook book = StageManager.get().book();
-        if (book.hasNoItemOrFluidLocks() || LockResolver.isFree(player)) {
+        if (book.hasNoItemOrFluidLocks() || LockResolver.isFree(player) || EffectiveStages.areOutOfReach()) {
             return;
         }
         Inventory inventory = player.getInventory();

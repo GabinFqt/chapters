@@ -1,6 +1,7 @@
 package com.gabinx.chapters.event;
 
 import com.gabinx.chapters.message.LockMessages;
+import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -134,7 +135,7 @@ public final class ItemUseHandler {
 
     private static void takeOffIfLocked(ServerPlayer player, EquipmentSlot slot) {
         ItemStack worn = player.getItemBySlot(slot);
-        if (!LockResolver.isUseLocked(player, worn)) {
+        if (!LockResolver.isUseLocked(player, worn) || EffectiveStages.areOutOfReach()) {
             return;
         }
         // The equipment event still reads the worn stack after us. This leaves that object whole.

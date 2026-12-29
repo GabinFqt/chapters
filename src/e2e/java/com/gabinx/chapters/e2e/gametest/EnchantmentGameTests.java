@@ -115,7 +115,8 @@ public class EnchantmentGameTests {
     public static void lockedAnvil_tellsThePlayer(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         E2ePlayers.Joined smith = E2ePlayers.join(helper, false);
-        // The game closes the menu of a block that is not there on the next tick.
+        // The game closes the menu of a block that is not there on the next tick, and an anvil falls.
+        helper.getLevel().setBlockAndUpdate(smith.player().blockPosition().below(), Blocks.STONE.defaultBlockState());
         helper.getLevel().setBlockAndUpdate(smith.player().blockPosition(), Blocks.ANVIL.defaultBlockState());
         AnvilMenu menu = new AnvilMenu(1, smith.player().getInventory(),
                 ContainerLevelAccess.create(helper.getLevel(), smith.player().blockPosition()));

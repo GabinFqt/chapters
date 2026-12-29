@@ -105,9 +105,9 @@ final class JeiScript {
         check("8A.2", () -> !JeiProbes.brewingVisible(Potions.STRENGTH) && JeiProbes.brewingVisible(Potions.SWIFTNESS),
                 "only the brewing recipes of the locked potion should be hidden");
         check("8A.3", () -> !JeiProbes.bookVisible(Enchantments.FROST_WALKER, 1) && !JeiProbes.bookVisible(Enchantments.FROST_WALKER, 2)
-                && JeiProbes.bookVisible(Enchantments.MENDING, 1), "only the books of the locked enchantment should be hidden");
+                && JeiProbes.bookVisible(Enchantments.UNBREAKING, 1), "only the books of the locked enchantment should be hidden");
         check("8A.4", () -> RecipeSlots.isLocked(JeiProbes.book(Enchantments.FROST_WALKER, 1))
-                && !RecipeSlots.isLocked(JeiProbes.book(Enchantments.MENDING, 1)), "and have the padlock where a slot shows them");
+                && !RecipeSlots.isLocked(JeiProbes.book(Enchantments.UNBREAKING, 1)), "and have the padlock where a slot shows them");
         // The server does not send the hand back after a refused use: a predicted success would leave a ghost bucket.
         check("7A.2-place", () -> clientRefusesBucket(Items.WATER_BUCKET, Blocks.STONE),
                 "the client should not predict that locked water is poured");

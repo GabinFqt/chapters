@@ -4,13 +4,35 @@
 #
 # ./scripts/dedicated-e2e.sh                needs a display: CI runs it under xvfb
 # ./scripts/dedicated-e2e.sh --server-only  no client and no window: both servers start, load their datapack and listen
+#
+# CHAPTERS_E2E_PORT sets the port of the servers. Without it a free one is taken, so that several runs can go on at once.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 root=$PWD
 server_dir=$root/run-e2e-dedicated-server
-port=25599 # dedicatedPort in build.gradle.kts
 mode=${1:-}
+
+listens() {
+  (exec 4<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
+}
+
+# Below the range from which the system gives ports to connections.
+free_port() {
+  local candidate
+  while true; do
+    candidate=$((20000 + RANDOM % 10000))
+    if ! listens "$candidate"; then
+      echo "$candidate"
+      return
+    fi
+  done
+}
+
+port=${CHAPTERS_E2E_PORT:-$(free_port)}
+# Read by build.gradle.kts, for the server and for the client.
+export CHAPTERS_E2E_PORT=$port
+echo "The servers use port $port."
 
 ./gradlew classes createDedicatedE2eServerLaunchScript --no-daemon
 launch=$root/build/moddev/runDedicatedE2eServer.sh
@@ -77,7 +99,7 @@ wait_for first 'For help, type "help"'
 if [ "$mode" = "--server-only" ]; then
   for pack in first second; do
     wait_for "$pack" 'For help, type "help"'
-    (exec 4<>"/dev/tcp/127.0.0.1/$port")
+    listens "$port"
     echo "datapack list enabled" >&3
     wait_for "$pack" "[file/$pack (world)]"
     echo "stop" >&3

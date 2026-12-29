@@ -1,5 +1,6 @@
 package com.gabinx.chapters;
 
+import com.gabinx.chapters.logic.UnknownOwner;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
@@ -8,8 +9,12 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class ChaptersConfig {
     public static final ModConfigSpec.BooleanValue SYNC_WITH_FTB_TEAMS;
     public static final ModConfigSpec.BooleanValue KEEP_PARTY_STAGES_ON_LEAVE;
+    public static final ModConfigSpec.BooleanValue PARTY_KEEPS_BROUGHT_STAGES;
     public static final ModConfigSpec.BooleanValue CHECK_CARRIED_CONTAINERS;
     public static final ModConfigSpec.BooleanValue LOCK_MACHINES_BY_OWNER;
+    public static final ModConfigSpec.BooleanValue FAKE_PLAYERS_FOLLOW_OWNER;
+    public static final ModConfigSpec.BooleanValue LOCK_MACHINES_OF_OTHER_MODS;
+    public static final ModConfigSpec.EnumValue<UnknownOwner> MACHINES_WITHOUT_OWNER;
     public static final ModConfigSpec.BooleanValue STRICT_LOADING;
     public static final ModConfigSpec.BooleanValue SHOW_STAGE_NAMES;
     public static final ModConfigSpec.BooleanValue LOCKED_TOOLTIP;
@@ -35,6 +40,13 @@ public final class ChaptersConfig {
                         "true, they leave with a copy of all its stages, so one visit to an advanced party unlocks",
                         "everything it has.")
                 .define("keepPartyStagesOnLeave", false);
+        PARTY_KEEPS_BROUGHT_STAGES = builder
+                .comment(
+                        "A party has the stages of all its members. When false (default), a stage that a player had before",
+                        "they joined leaves the party with them, unless another member brought it too, the party has been given",
+                        "it since, or one of its other stages requires it. When true, the party keeps it for good, so one visit",
+                        "of an advanced player unlocks everything they have. Stages brought before this option existed stay.")
+                .define("partyKeepsBroughtStages", false);
         builder.pop();
         builder.push("inventory");
         CHECK_CARRIED_CONTAINERS = builder
@@ -48,12 +60,34 @@ public final class ChaptersConfig {
         builder.push("machines");
         LOCK_MACHINES_BY_OWNER = builder
                 .comment(
-                        "When true (default), a machine refuses a craft that is locked for the player who placed it (or for that",
-                        "player's FTB team): furnaces, blast furnaces, smokers, brewing stands, Crafters, and the machines of",
-                        "Mekanism, Create and any mod that asks Chapters. A machine with no known owner, such as one placed",
-                        "before Chapters was there, always crafts. When false, these machines always craft.",
+                        "When true (default), furnaces, blast furnaces, smokers, brewing stands and Crafters refuse a craft that is locked",
+                        "for the player who placed them (or for that player's FTB team), and so do the machines of other mods",
+                        "that Chapters covers. A machine also works for the last player who used it by hand and had a stage it",
+                        "lacked. Nobody takes a result that is locked for them out of a furnace or a machine of Mekanism.",
+                        "When false, all of them always craft.",
                         "One entry can opt out with the preventStationCraft flag instead.")
                 .define("lockMachinesByOwner", true);
+        LOCK_MACHINES_OF_OTHER_MODS = builder
+                .comment(
+                        "When true (default), lockMachinesByOwner also stops machines of mods that Chapters does not know, when they",
+                        "ask the game for a recipe in their own tick, as most do. The block tag chapters:unchecked_machines lists",
+                        "machines to leave alone. When false, only the machines of the game, Mekanism, Create and the mods that",
+                        "ask Chapters themselves are stopped.")
+                .define("lockMachinesOfOtherMods", true);
+        MACHINES_WITHOUT_OWNER = builder
+                .comment(
+                        "What a machine does when nobody knows who placed it: a schematic or a command did, or it is older than",
+                        "Chapters in this world. ALLOW (default): it crafts everything. NEAREST_PLAYER: the nearest player within",
+                        "64 blocks becomes its owner for good, when it is placed or when it first tries a locked craft. While",
+                        "nobody is that near, it crafts everything.")
+                .defineEnum("machinesWithoutOwner", UnknownOwner.ALLOW);
+        FAKE_PLAYERS_FOLLOW_OWNER = builder
+                .comment(
+                        "Some machines act as a player who does not exist: a Deployer, a block breaker or placer. When true",
+                        "(default), every lock of their owner holds for them too, when the owner is known: the player whose id",
+                        "the machine uses, or whoever owns the machine it stands in, by the options above. An unknown owner means",
+                        "that no lock applies. When false, no lock ever applies to such a machine.")
+                .define("fakePlayersFollowOwner", true);
         builder.pop();
         builder.push("loading");
         STRICT_LOADING = builder
@@ -96,6 +130,10 @@ public final class ChaptersConfig {
         return KEEP_PARTY_STAGES_ON_LEAVE.get();
     }
 
+    public static boolean partyKeepsBroughtStages() {
+        return PARTY_KEEPS_BROUGHT_STAGES.get();
+    }
+
     public static boolean checkCarriedContainers() {
         return CHECK_CARRIED_CONTAINERS.get();
     }
@@ -116,7 +154,19 @@ public final class ChaptersConfig {
         return PLAYERS_CAN_ASK_WHY.get();
     }
 
+    public static boolean fakePlayersFollowOwner() {
+        return FAKE_PLAYERS_FOLLOW_OWNER.get();
+    }
+
     public static boolean lockMachinesByOwner() {
         return LOCK_MACHINES_BY_OWNER.get();
+    }
+
+    public static boolean lockMachinesOfOtherMods() {
+        return LOCK_MACHINES_OF_OTHER_MODS.get();
+    }
+
+    public static UnknownOwner machinesWithoutOwner() {
+        return MACHINES_WITHOUT_OWNER.get();
     }
 }

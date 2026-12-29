@@ -407,9 +407,10 @@ configurations.configureEach {
     exclude(group = "com.github.rtyley")
 }
 
-// Chapters with AE2, and Chapters with Curios and Sophisticated Backpacks: no other run loads them. One source set each,
-// src/e2eae2 and src/e2ecurios, with its GameTests and stages, and the players of src/e2e.
-val slotModRuns = listOf("ae2", "curios").associateWith { mod ->
+// Chapters with AE2, with Curios and Sophisticated Backpacks, and with Energized Power, which it knows nothing about: no other
+// run loads them. One source set each, src/e2eae2, src/e2ecurios and src/e2eenergized, with its GameTests and stages, and the
+// players of src/e2e.
+val slotModRuns = listOf("ae2", "curios", "energized").associateWith { mod ->
     sourceSets.create("e2e$mod") {
         compileClasspath += sourceSets.main.get().compileClasspath
         compileClasspath += sourceSets.main.get().output
@@ -426,6 +427,7 @@ dependencies {
     "e2ecuriosRuntimeOnly"("top.theillusivec4.curios:curios-neoforge:${runVersion("curios_version")}")
     "e2ecuriosImplementation"("maven.modrinth:sophisticated-core:${runVersion("sophisticated_core_version")}")
     "e2ecuriosImplementation"("maven.modrinth:sophisticated-backpacks:${runVersion("sophisticated_backpacks_version")}")
+    "e2eenergizedImplementation"("maven.modrinth:energized-power:${runVersion("energized_power_version")}")
 }
 neoForge {
     slotModRuns.forEach { (mod, set) ->
@@ -554,7 +556,7 @@ dependencies {
 
     compileOnly("dev.latvian.mods:kubejs-neoforge:${property("kubejs_version")}")
     runtimeOnly("dev.latvian.mods:kubejs-neoforge:${runVersion("kubejs_version")}")
-    runtimeOnly("dev.latvian.mods:rhino:${property("rhino_version")}")
+    runtimeOnly("dev.latvian.mods:rhino:${runVersion("rhino_version")}")
     // KubeJS 26.1.2-8.0.4 embeds better-advanced-tooltips build.8 (broken ItemStack mixin on 26.1.2).
     // JarJar build.9+ so NeoForge selects the fixed jar over KubeJS's embedded copy for published + dev runs.
     val batVersion = property("better_advanced_tooltips_version").toString()
@@ -573,6 +575,8 @@ dependencies {
     val architectury = "dev.architectury:architectury-neoforge:${property("architectury_version")}"
     compileOnly(architectury) { isTransitive = false }
     listOf("e2ereiRuntimeOnly", "e2ereijeiRuntimeOnly").forEach { config ->
+        // These classpaths do not take `implementation`: without this line they get the broken build.8 of KubeJS.
+        config("dev.latvian.mods:better-advanced-tooltips:$batVersion")
         config(architectury)
         config("me.shedaniel:RoughlyEnoughItems-neoforge:${runVersion("rei_version")}")
         config("me.shedaniel.cloth:cloth-config-neoforge:${property("cloth_config_version")}")

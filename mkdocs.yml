@@ -1,0 +1,79 @@
+# The documentation site, built from wiki/. To see it:
+#   ./gradlew apiJavadoc && python3 docs-site/prepare.py && mkdocs serve
+site_name: Chapters
+site_description: Stages for NeoForge modpacks. Items, recipes, fluids, machines and dimensions stay closed until you grant them.
+site_url: https://gabinfqt.github.io/chapters/
+repo_url: https://github.com/GabinFqt/chapters
+docs_dir: build/docs-site
+site_dir: build/site
+use_directory_urls: false
+
+theme:
+  name: material
+  logo: logo.png
+  favicon: logo.png
+  # The fonts of the computer, and none from Google.
+  font: false
+  features:
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: blue grey
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: blue grey
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - tables
+  - sane_lists
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - toc:
+      permalink: true
+
+# A link to a page or a section that does not exist stops the build, which runs with --strict.
+validation:
+  nav:
+    omitted_files: warn
+    not_found: warn
+  links:
+    not_found: warn
+    anchors: warn
+    unrecognized_links: warn
+
+nav:
+  - Start:
+      - Home: index.md
+      - Examples.md
+      - Minecraft-versions.md
+  - Write stages:
+      - KubeJS.md
+      - Stages-datapack.md
+      - Stages-in-game.md
+      - Restriction-flags.md
+      - Coming-from-other-stage-mods.md
+  - Run a pack:
+      - FTB-integration.md
+      - Limits.md
+      - Performance.md
+      - Troubleshooting.md
+  - Mod developers:
+      - For-mod-developers.md
+      - API reference: api/index.html
+      - JSON schema: schema/chapters-stage.schema.json

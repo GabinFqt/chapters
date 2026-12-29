@@ -1,36 +1,38 @@
 # Performance
 
-What Chapters costs on a large pack, and how it is measured. Both lines run the same test: Chapters **1.x** on Minecraft 1.21 and **2.x** on Minecraft 26.
+What Chapters costs on a large pack, and how it is measured. These numbers are for Minecraft **1.21**.
 
 The test pack has 40 000 items. 20 000 of them are locked, with 2 000 fluids and 2 000 recipes, by 200 stages. The player owns half of the stages.
 
-| What | When it runs | Minecraft 1.21 | Minecraft 26 | The build fails above |
-| --- | --- | --- | --- | --- |
-| One lock check | Each pickup, craft, click, or use | 0.00003 ms (30 ns) | 0.00002 ms (23 ns) | 0.001 ms |
-| The same for an item that needs five stages together (`withStages`) | Same | 0.0004 ms (360 ns) | 0.0003 ms (290 ns) | 0.002 ms |
-| The same for a potion with ten locks on its `components`, none of which matches | Same | 0.0003 ms (270 ns) | 0.0003 ms (300 ns) | 0.005 ms |
-| The same for a locked block | Each click or hit on a block, each block a player places or breaks | 0.00013 ms (130 ns) | 0.00016 ms (160 ns) | 0.001 ms |
-| The same for a block in no stage | Same | 0.00004 ms (37 ns) | 0.00004 ms (42 ns) | 0.0005 ms |
-| Memory taken by one lock check | Same | 0 bytes | 0 bytes | 100 bytes |
-| One check of an entity, with 2 000 locked types | Each hit, right click, or place where a mob would spawn | 0.00003 ms (33 ns) | 0.00003 ms (31 ns) | 0.001 ms |
-| One loot roll of 27 stacks, half of them removed by `preventLoot` | A chest is opened for the first time, a mob dies | 0.0025 ms | 0.001 ms | 0.05 ms |
-| Reading the stages of an FTB team that owns 10 000 | Before a check on content that some stage lists | 0.00003 ms (34 ns) | 0.00003 ms (29 ns) | 0.001 ms |
-| One lit furnace, output in no stage | Every tick | 0.00006 ms (61 ns) | 0.00006 ms (56 ns) | 0.001 ms |
-| One lit furnace, output locked by a stage its owner has | Every tick | 0.0001 ms (107 ns) | 0.0004 ms (391 ns) | 0.001 ms |
-| Inventory check, all 42 slots | Once per second for each player | 0.0012 ms | 0.0012 ms | 0.1 ms |
-| Rebuild of all the locks | Server start, `/reload`, new script stages | 11 ms | 11 ms | 250 ms |
-| Preparing the lock list for clients | Once after each rebuild, on a server | 13 ms | 9 ms | 150 ms |
-| Size of the lock list | See below | 317 KiB | 317 KiB | 320 KiB |
-| Reading the lock list | On the client, when it arrives | 7 ms | 7 ms | 100 ms |
-| Reading the client's own copy | On the client, at login | 7 ms | 8 ms | 100 ms |
-| Finding what JEI and EMI must hide | On the client, at each stage change | 1.4 ms | 1.3 ms | 25 ms |
-| Chapters' part of hiding the recipes of 20 000 items in JEI | On the client, at login, spread over ticks | 12 to 24 ms | 13 to 15 ms | 500 ms |
-| Chapters' part of showing them again | On the client, when all of them are unlocked, spread over ticks | 7 to 10 ms | 8 to 9 ms | 500 ms |
-| Same, one item unlocked and locked again | On the client, at a stage change | 0.001 ms | 0.006 ms | 10 ms |
+| What | When it runs | Measured | The build fails above* |
+| --- | --- | --- | --- |
+| One lock check | Each pickup, craft, click, or use | 0.00003 ms (30 ns) | 0.000075 ms (75 ns) |
+| The same for an item that needs five stages together (`withStages`) | Same | 0.0002 to 0.0004 ms | 0.00095 ms |
+| The same for a potion with ten locks on its `components`, none of which matches | Same | 0.0003 ms (270 ns) | 0.00075 ms |
+| The same for a locked block | Each click or hit on a block, each block a player places or breaks | 0.00013 ms (130 ns) | 0.00023 ms |
+| The same for a block in no stage | Same | 0.00004 ms (37 ns) | 0.00009 ms |
+| Memory taken by one lock check | Same | 0 bytes | 100 bytes |
+| One check of an entity, with 2 000 locked types | Each hit, right click, or place where a mob would spawn | 0.00003 ms (33 ns) | 0.000075 ms |
+| One loot roll of 27 stacks, half of them removed by `preventLoot` | A chest is opened for the first time, a mob dies | 0.0025 ms | 0.005 ms |
+| Reading the stages of an FTB team that owns 10 000 | Before a check on content that some stage lists | 0.00003 ms (34 ns) | 0.000085 ms |
+| One lit furnace, output in no stage | Every tick | 0.00006 ms (61 ns) | 0.00016 ms |
+| One lit furnace, output locked by a stage its owner has | Every tick | 0.00006 ms (60 ns) | 0.00016 ms |
+| Inventory check, all 42 slots | Once per second for each player | 0.0012 ms | 0.0035 ms |
+| Rebuild of all the locks | Server start, `/reload`, new script stages | 11 ms | 28 ms |
+| Preparing the lock list for clients | Once after each rebuild, on a server | 13 ms | 33 ms |
+| Size of the lock list | See below | 317 KiB | 320 KiB |
+| Reading the lock list | On the client, when it arrives | 7 ms | 17 ms |
+| Reading the client's own copy | On the client, at login | 7 ms | 18 ms |
+| Finding what JEI, EMI and REI must hide | On the client, at each stage change | 1.4 ms | 3.7 ms |
+| Chapters' part of hiding the recipes of 20 000 items in JEI | On the client, at login, spread over ticks | 12 to 24 ms | 60 ms |
+| Chapters' part of showing them again | On the client, when all of them are unlocked, spread over ticks | 7 to 10 ms | 25 ms |
+| Same, one item unlocked and locked again | On the client, at a stage change | 0.001 ms | 0.02 ms |
+
+\* On the machine of the measures. The limits of the times grow on a slower one: see [How it is measured](#how-it-is-measured).
 
 A server tick lasts 50 ms. A lock check, a team read and a furnace tick are a few lookups in tables, so they do not get slower with more locks or more stages.
 
-On every tick, Chapters runs that check for each furnace, blast furnace and smoker that looks up its recipe: the **lit** ones, and those that have fuel and an input but do not start, such as one that a lock refuses. It does nothing for the others. 1 000 lit furnaces take about 0.1 ms per tick on 1.21 and up to about 0.4 ms on 26, plus what reading the owner from the block costs. A brewing stand that has something to brew does the same check for its three bottles. When no stage locks a craft, both stop at once. Apart from that, a tick only looks at two empty variables and, for one player tick in 20, does the inventory check. That check also compares one reference for each shulker box or bundle in the inventory, and opens only one that has changed.
+On every tick, Chapters runs that check for each furnace, blast furnace and smoker that looks up its recipe: the **lit** ones, and those that have fuel and an input but do not start, such as one that a lock refuses. It does nothing for the others. 1 000 lit furnaces take about 0.1 ms per tick, plus what reading the owner from the block costs. A brewing stand that has something to brew does the same check for its three bottles. When no stage locks a craft, both stop at once. Apart from that, a tick only looks at two empty variables and, for one player tick in 20, does the inventory check. That check also compares one reference for each shulker box or bundle in the inventory, and opens only one that has changed.
 
 What a pack can add in 1.10 costs this:
 
@@ -38,15 +40,17 @@ What a pack can add in 1.10 costs this:
 - `components` and `predicates`: the check of that item compares the stack with each such entry of the item, only while the player lacks the stage. Items without such an entry cost nothing more. The comparison is the game's own item predicate: about 25 ns for each entry on a potion. Other components can take more or less.
 - `!`, `recipe:@mod` and `recipe_type:`: nothing in a check. They are resolved in the rebuild. `recipe:@mod` and `recipe_type:` read every recipe once for each mod or type named.
 - `requires`: only read when a stage is given or when another mod changes an FTB team.
-- Entities: nothing on a tick. `preventSpawn` is one lookup when the game has found a place where a mob fits, with the player it has already found: Chapters never looks for players. `preventAttack` runs each time something is about to be hurt, and stops at once when no living thing caused it. The owner of a pet is only looked for when the target is locked.
+- Entities: nothing on a tick. `preventSpawn` is one lookup when a mob would appear. For a natural spawn it uses the player that the game has already found. For a spawner it looks for the nearest player, once, and only for a type that a stage locks. `preventAttack` runs each time something is about to be hurt, and stops at once when no living thing caused it. The owner of a pet is only looked for when the target is locked.
 - `preventLoot`: one lookup for each stack when loot is rolled. In a pack that never writes it, one variable is read.
+- `structure:`: nothing on a tick, and nothing about where players walk. When a player clicks, breaks or places a block, Chapters asks the game which structures are in that chunk, and keeps the answer for a second while the clicks stay in that chunk. When no stage locks a structure, it only looks at an empty table.
+- A machine of **another mod**: one field is written before each block entity ticks, and only while something locks a craft. Otherwise one variable is read. When a machine finds a recipe in its tick, that recipe gets the check of a furnace. A search that finds nothing costs nothing more, and neither do machines that ask for no recipe.
 - `chapters:has_stage`: one lookup in the player's stages, when the loot table asks.
 - A kind of content or a machine that another mod adds: the same lookup as an item or a furnace, each time that mod asks.
 - `block:`: one or two checks when a player clicks, hits, places or breaks a block, on the server and on their client. Each is one table lookup, or two when the block shares the item of another one, such as a wall torch. Blocks that change without a player cost nothing.
 - `screen:`: one check when a screen opens. Nothing while it is open. When no stage locks a screen, it only looks at an empty table.
-- A machine of **Mekanism** (1.21): the check of a furnace for each output, when it takes up a recipe and once a second while it works on it. The ticks between compare one number. A machine without a recipe, or one that waits for energy or for room, checks nothing. A Formulaic Assemblicator checks at each craft. While a lock holds a finished one back it remembers the refusal, and checks again when its recipe, the locks or somebody's stages change.
-- A machine of **Create** (1.21): the same check, each time it has found a recipe for an item or a basin. Spouts and Item Drains search a second time, because Create does not tell which recipe it found: twice for each filled item, once for each emptied one. A machine that has nothing to do checks nothing.
-- Some machines of these two mods only know the recipe and not its id. Chapters then reads all recipes once after each load, at the first question, to build a table.
+- A machine of **Mekanism**: the check of a furnace for each output, when it takes up a recipe and once a second while it works on it. The ticks between compare one number. A machine without a recipe, or one that waits for energy or for room, checks nothing. A Formulaic Assemblicator checks at each craft. While a lock holds a finished one back it remembers the refusal, and checks again when its recipe, the locks or somebody's stages change.
+- A machine of **Create**: the same check, each time it has found a recipe for an item or a basin. Spouts and Item Drains search a second time, because Create does not tell which recipe it found: twice for each filled item, once for each emptied one. A machine that has nothing to do checks nothing.
+- Some of these machines only know the recipe and not its id. Chapters then reads all recipes once after each load, at the first question, to build a table.
 
 When no stage locks an item, a fluid, a recipe or a chemical, all of these stop after a few field reads.
 
@@ -61,11 +65,11 @@ The rebuild and the lines about the lock list grow with the number of locks. The
 
 The client keeps its last 8 lists in `chapters/lock-index-cache` in the game folder. You can delete this folder at any time. A copy that is damaged or out of date is not used, and the client asks the server again. The copy only serves what the client shows: the server checks every action with its own locks.
 
-## JEI and EMI on a large pack
+## Recipe viewers on a large pack
 
-**Items** leave JEI at once, in one call. Unlocked items come back 1 000 per tick.
+**Items and recipes** leave JEI and come back in slices of 8 ms per client tick, so the game does not freeze. A tick lasts 50 ms: 100 ms of work takes about 0.6 s to show. Items go first, 256 or more in one call: Chapters times each call and makes the next one as long as the time that is left.
 
-**Recipes** are hidden and shown in slices of 8 ms per client tick, so the game does not freeze. A tick lasts 50 ms: 100 ms of work takes about 0.6 s to show. How they are found depends on how many locks changed:
+**Recipes**: how they are found depends on how many locks changed:
 
 - **A few**, as in a normal stage change: Chapters asks JEI for the recipes of each item.
 - **Many**, as at login: Chapters reads the outputs of every recipe once. The time follows the number of recipes, not items × lookups. Crafting, smelting and stonecutting recipes tell their result at once. For any other recipe, JEI has to build its page, which is the slow part.
@@ -78,51 +82,102 @@ At the **next login**, JEI has forgotten everything too, so the recipes must be 
 
 **EMI** needs no search: Chapters filters its lists when EMI reads them, with one table lookup per output.
 
+**REI** asks Chapters about a recipe when the player opens a page: one table lookup per output, and nothing to do at a stage change. Locked items leave REI's list in one call, and unlocked ones come back in one call, with the visible items that belong after them, so that the order stays.
+
 ### Measured in the game
 
-Two client runs do this on every push, one with JEI and one with EMI. Minecraft 26 has the JEI run, with the same limits: the times below are from 1.21. Their pack locks every item and fluid of the game and of the mods in the run: 20 000 items of a test mod and all the vanilla ones. It has 20 000 recipes that make them, half crafting and half smithing, and 2 000 locked recipe ids. The run fails when one of these limits is passed.
+Three client runs do this on every push, one with each recipe viewer. Their pack locks every item and fluid of the game and of the mods in the run: 20 000 items of a test mod and all the vanilla ones. It has 20 000 recipes that make them, half crafting and half smithing, and 2 000 locked recipe ids. The run fails when one of these limits is passed.
 
-Each cell has the measured time, then the limit. *Work* is the time taken from the render thread, *in all* is until everything shows.
+Each cell has the slowest of three runs, then the limit. *Work* is the time taken from the render thread, *longest* is the most of it in one frame, *in all* is until everything shows.
 
-| Row of the report | What happens | JEI, work | JEI, in all | EMI, in one call |
+| Row of the report | What happens | JEI, work | JEI, longest | JEI, in all |
 | --- | --- | --- | --- | --- |
-| `first-login` | A new world | 1 017 ms (5 s) | 2.3 s (12 s) | 20 ms (250 ms) |
-| `first-login-checks` | The recipes that are in no category, after `first-login` | 164 ms (0.8 s) | 1.7 s (8 s) | |
-| `second-login` | The same world again | 806 ms (4 s) | 1.3 s (6.5 s) | 13 ms (250 ms) |
-| `second-login-checks` | The same after `second-login` | 48 ms (0.25 s) | 0.5 s (2.6 s) | |
-| `one-unlock` | A stage with one item | 3 ms (100 ms) | 3 ms (100 ms) | 14 ms (250 ms) |
-| `one-relock` | The same stage taken back | 14 ms (100 ms) | 14 ms (100 ms) | 13 ms (250 ms) |
-| `all-unlock` | A stage with everything | 205 ms (1 s) | 1.0 s (5 s) | 30 ms (250 ms) |
-| `all-relock` | The same stage taken back | 317 ms (1.6 s) | 0.4 s (2 s) | 14 ms (250 ms) |
+| `first-login` | A new world | 512 ms (1 300) | 43 ms (110) | 1.7 s (4.3) |
+| `first-login-checks` | The recipes that are in no category, after `first-login` | 122 ms (300) | 18 ms (45) | 1.5 s (3.8) |
+| `second-login` | The same world again | 206 ms (520) | 27 ms (67) | 0.5 s (1.2) |
+| `second-login-checks` | The same after `second-login` | 32 ms (80) | 5 ms (45) | 0.35 s (0.88) |
+| `one-unlock` | A stage with one item | 5 ms (20) | 5 ms (20) | 5 ms (20) |
+| `one-relock` | The same stage taken back | 10 ms (62) | 10 ms (62) | 10 ms (62) |
+| `all-unlock` | A stage with everything | 165 ms (410) | 16 ms (40) | 0.8 s (1.9) |
+| `all-relock` | The same stage taken back | 179 ms (450) | 19 ms (48) | 0.8 s (2.0) |
 
-In JEI, one frame is longer than the others: the one where all 21 347 items leave its list. It took 417 ms at the first login, 318 ms at the second one and 272 ms for `all-relock`.
+EMI and REI do it all in one call, so they have one limit for every row: 40 ms for EMI, whose slowest row took 16 ms, and 120 ms for REI, whose slowest took 48 ms.
 
-These are the times of one run, on December 28, 2026, with 21 347 locked items, 21 299 recipes and 2 001 locked recipe ids. The machine is the standard `ubuntu-latest` runner of GitHub: 4 virtual CPUs and no graphics card, so expect better on a player's computer. The limits are about five times higher, because the time of these machines changes from one run to the next.
+A frame is longer than 8 ms when JEI needs that long to answer one question, mostly at the first login, before Java has optimized the code. Before items left in slices, all of them went in one frame: 190 ms on this machine, 0.3 to 0.5 s on the machines of GitHub.
 
-To read the times of the last push, open a run of the **Build** workflow on GitHub: they are on its page, under `client-large`. The full names are `timing.large.jei.first-login`, `timing.large.emi.first-login` and so on.
+These are the times of an Apple M1 Max on December 28, 2026, with 21 347 locked items, 21 299 recipes and 2 001 locked recipe ids, while other builds ran on it.
+
+To read the times of the last push, open a run of the **Build** workflow on GitHub: they are on its page, under `client-large`. The full names are `timing.large.jei.first-login`, `timing.large.emi.first-login`, `timing.large.rei.first-login` and so on.
 
 Before Chapters 1.10, JEI was asked about each locked item. The same workflow then needed 2.2 s for 1 332 vanilla items, at every login.
 
 ## On a running server
 
-`PerfGameTests` runs on every push too, on a real server with 2 000 items, 60 stages, 5 000 recipes and an FTB party. It covers what the table above leaves out: a whole login, a pickup, a hit, a chest, a stage change with what it sends, an inventory check with the slots read from the player. On an Apple M1 Max: 16 ms for a login, 0.002 ms for a pickup, 0.02 ms for an inventory check, 0.02 ms for a stage change, 0.14 ms for one in a party of two. These numbers are from 1.21, and those of 26 are close. For the world: 0.0005 ms to ask whether a locked cow can be hurt by the player, of which 0.00035 ms is the game itself, 0.00007 ms for a spawn attempt, and 0.007 ms to take 27 locked stacks out of a chest. The limits are at least ten times higher. The numbers of each push are on the page of the run, under `server-performance`.
+`PerfGameTests` runs on every push too, on a real server with 2 000 items, 60 stages, 5 000 recipes and an FTB party. It covers what the table above leaves out: a whole login, a pickup, a hit, a chest, a stage change with what it sends, an inventory check with the slots read from the player. The slowest of three runs on an Apple M1 Max: 15 ms for a login, 0.0024 ms for a pickup, 0.02 ms for an inventory check, 0.03 ms for a stage change, 0.1 to 0.5 ms for one in a party of two. For the world: 0.0007 ms to ask whether a locked cow can be hurt by the player, of which half is the game itself, 0.0001 ms for a spawn attempt, and 0.01 ms to take 27 locked stacks out of a chest. For a machine of another mod: 0.7 ns more for each block entity tick while something locks a craft (2.7 ns for the call, 2.0 ns when nothing does), 48 ns for a recipe in no stage, and 264 ns for a locked one. 1 000 machines that search on every tick and find a locked recipe take 0.26 ms. For a click in a chunk with a locked structure: 87 ns.
 
-Run it yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv`.
+`ManyPlayersPerfGameTests` puts **100 players** on that server, all in one FTB party, with full inventories of items that a stage locks and that they have unlocked:
+
+| What | Measured | Limit |
+| --- | --- | --- |
+| Asking whether a player has a stage | 0.0002 ms | 0.0005 ms |
+| Everything Chapters does for the 100 players in the 20 ticks of a second, the inventory checks included | 1.2 ms | 2.9 ms |
+| Giving a stage to the party of 100: saving it, telling everybody, checking every inventory | 1.4 ms | 3.6 ms |
+| Messages sent for that | 100, one for each player | 100 |
+
+So 100 players cost about 0.06 ms per tick, 0.1 % of a tick. The players are simulated: nothing crosses a network, and they do not move.
+
+Run both yourself with `./gradlew runPerfGameTestServer`. The numbers are written to `run-perf/perf-server.tsv` and `run-perf/perf-players.tsv`, and those of each push are on the page of the run, under `server-performance`.
+
+## Compared with other stage mods
+
+**No side-by-side run was made.** Nobody has started these mods with the same pack and measured them, so this page does not say how many times faster one is. The table compares how the work is done, read in the source code of one version of each mod. The only times are those of Chapters, from the tables above.
+
+| Mod, version read | One item check | Work on a timer, for each player |
+| --- | --- | --- |
+| **Chapters** 1.10 | A hash lookup by item id: 30 ns with 20 000 locked items | The inventory, once a second: 0.0012 ms for 42 slots |
+| Stagelock 0.1.4, commit `68de41b` | A hash lookup by item, then the rules without an item id. Block, fluid, entity and dimension checks first copy all the rules (`RestrictionManager.rules`) | The inventory, when it changed and every 20 ticks |
+| History Stages 6.4.0, commit `e123e7b` | Hash lookups to find the stages, then a walk over the item entries of those stages (`ItemActionLocks.isBlockedBy`) | Zones on every tick, when the pack has some. No inventory scan |
+| ProgressiveStages 3.1.0 | A walk over every entry of the kind (`LockRegistry`, `findStages`) | Every 10 ticks, all entity types for hidden mobs. The inventory scan is off by default |
+| Decursio Stages 1.2.1 | A walk over the restriction files, with a hash lookup in each | On every tick, the active rules and a comparison of 36 slots with the last ones |
+| Another Stages, commit `7f56fc2` | A walk over the item entries, compared as text (`StageIdMatchers`) | Every 30 ticks, 41 slots against the entries of the active rules |
+| Game Stages Reborn 15.1.1, commit `2917df6` | None: it stores stages and locks nothing itself | Nothing |
+
+What happens when a player gains a stage:
+
+| Mod | Sent to the client | Recipe viewers |
+| --- | --- | --- |
+| **Chapters** | The id of that stage. With FTB Teams, the stages of the team | JEI, EMI and REI get what changed, without a reload |
+| Stagelock | All the stages of the player | JEI gets the difference, EMI reloads |
+| History Stages | All the unlocked stages. The client then draws all its chunks again | JEI gets the difference, EMI reloads when hiding is on |
+| ProgressiveStages | The stages and all the locks again | JEI gets the difference, EMI reloads |
+| Decursio Stages | All the stages, and the ids of all blocked recipes | JEI and REI get the difference, EMI reloads |
+| Another Stages | The three sets of stages | JEI gets the difference, after a walk over all items and recipes |
+
+How to read this:
+
+- A walk over the entries gets longer with the pack, and a hash lookup does not. With a few dozen entries nobody notices either of them. It matters with thousands of ids listed one by one. A rule by mod or by tag is a single entry in all of these mods.
+- Some of these mods do more: disguised ores, zones, conditions, triggers. Part of their work pays for that.
+- A later version can be different. If you measure one of these on the same pack, open an issue with the numbers.
 
 ## How it is measured
 
-`PerformanceTest` runs in every build, on every push. Each time is the median of 25 runs, after 25 runs to warm up. The numbers above come from an Apple M1 Max, on December 28, 2026: 1.21 with Java 21, measured on `main`, and 26 with Java 25, the median of several builds while the machine did other work. Do not read a small difference between the two columns as one between the two versions.
+`PerformanceTest` runs in every build, on every push. Each time is the median of 25 runs after a warm-up, and the best of three such medians. The numbers above come from an Apple M1 Max with Java 21, on December 28, 2026.
 
-The furnace line that differs most, 391 ns on 26, went from 200 to 423 ns from one build to the next. Java had not finished optimizing that code after so short a warm-up: with 200 times more ticks, the same test gives 44 ns.
+**How a limit is chosen**, for all the benchmarks of this page:
 
-The time limits are far above these numbers because the machines that build the mod are slower and busy. They catch a cost that explodes, not one that doubles. Size and memory do not depend on the machine, so their limits are close.
+1. Run the benchmark three times on that machine, and take the slowest.
+2. The limit is 2.5 times that. Size, memory and messages do not depend on the machine, so their limits are close to what was measured.
+3. A slower machine gets a higher limit. `MachineSpeed` times a fixed piece of work that Chapters cannot slow down (a table of 20 000 ids, looked up and sorted) before the limits are checked. When that takes twice as long as on the machine of the measures, the limits of the times are twice as high. They are never lower.
+4. When the machines of the workflow still need more than half of a limit, their run is the slowest one: divide its time by the factor of step 3, and take 2.5 times that.
+
+A cost that triples fails everywhere, and one that doubles fails wherever the runs are close to the slowest one. To change a limit after a change that costs more on purpose, do these steps again.
 
 Run it yourself with `./gradlew test --tests '*PerformanceTest'`. The table is written to `build/perf/performance.md`.
 
 ## What is not measured here
 
-- **JEI and EMI in a real pack of 400 mods.** The large client runs have one test mod and simple recipes. The pages of some mods are slower to build.
-- **Recipe pages while many recipes are hidden**: how fast JEI or EMI opens them.
+- **JEI, EMI and REI in a real pack of 400 mods.** The large client runs have one test mod and simple recipes. The pages of some mods are slower to build.
+- **Recipe pages while many recipes are hidden**: how fast JEI, EMI or REI opens them.
 - **The first run after the game starts.** Java is slower until it has run the code a few times. In a larger test pack, the first search for what to hide took about 10 ms, and the next ones 3 to 5 ms.
-- **What surrounds a check in the game**: finding the player's team in FTB Teams, reading the slots, finding the owner of a furnace, and the time that Minecraft and other mods take in the same action. The table at the top is about the decision alone. The server run includes part of this, with one or two players.
+- **What surrounds a check in the game**: finding the player's team in FTB Teams, reading the slots, finding the owner of a furnace, and the time that Minecraft and other mods take in the same action. The table at the top is about the decision alone. The server runs include part of this.
 - **The network itself.** The size is before Minecraft compresses it.

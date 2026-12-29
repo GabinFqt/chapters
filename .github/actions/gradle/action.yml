@@ -1,0 +1,18 @@
+name: Gradle
+description: Runs Gradle tasks with the Java of the build. Check the repository out first.
+inputs:
+  tasks:
+    description: What to give to Gradle
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: '25'
+
+    - shell: bash
+      env:
+        TASKS: ${{ inputs.tasks }}
+      run: chmod +x ./gradlew && ./gradlew $TASKS --no-daemon

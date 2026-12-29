@@ -51,6 +51,6 @@ record HiddenReiContent(ClientStageView.Hidden ids) {
         }
         // The plugin of a mod may leave the id out, or make one up. REI knows the recipe it was made from.
         return DisplayRegistry.getInstance().getDisplayOrigin(display) instanceof RecipeHolder<?> recipe
-                && ids.of(ContentKind.RECIPE).contains(recipe.id());
+                && ids.of(ContentKind.RECIPE).contains(recipe.id().identifier());
     }
 }

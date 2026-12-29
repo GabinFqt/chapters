@@ -2,13 +2,13 @@
 
 Other mods can grant stages, react to stage changes, and ask what is locked.
 
-Only `com.gabinx.chapters.api` and `com.gabinx.chapters.api.event` are stable. They keep their signatures for a whole line (**1.x**, **2.x**). Everything else is internal and can change in any release. Methods marked `@Deprecated` still work, but you do not need them.
+Only `com.gabinx.chapters.api`, `api.event` and `api.extension` are stable. They keep their signatures for the whole **1.x** line. Everything else is internal and can change in any release.
 
-The events, the lock queries, `addTeamStage`, and `ChaptersClientAPI` need Chapters **1.8** or later on Minecraft 1.21, and **2.8** or later on Minecraft 26. `getStage`, `LockKind`, `MachineGate` and the queries that take an `ItemStack` need **1.10** or **2.10**. Both lines have the same calls. Ids are `ResourceLocation` on 1.21 and `Identifier` on 26, as in Minecraft itself.
+The events, the lock queries, `addTeamStage`, and `ChaptersClientAPI` need version **1.8** or later. `getStage`, `LockKind`, `MachineGate`, `ChaptersExtensions` and the queries that take an `ItemStack` need **1.10**.
 
 ## Dependency
 
-Chapters has no Maven of its own. Use the jar from Modrinth:
+From Modrinth, without an account. This is the jar alone:
 
 ```kotlin
 repositories {
@@ -21,6 +21,28 @@ dependencies {
     compileOnly("maven.modrinth:chapters:<version>")
 }
 ```
+
+From GitHub Packages, from version 1.10. This one also has the sources and the Javadoc, which your IDE then shows. GitHub asks for an account even for public packages, so give it a [personal access token](https://github.com/settings/tokens) (classic) with the scope `read:packages`:
+
+```kotlin
+repositories {
+    maven("https://maven.pkg.github.com/GabinFqt/chapters") {
+        credentials {
+            username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
+            password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
+        }
+        content { includeGroup("com.gabinx.chapters") }
+    }
+}
+
+dependencies {
+    compileOnly("com.gabinx.chapters:chapters:<version>")
+}
+```
+
+Write `gpr.user` and `gpr.key` in the `gradle.properties` of your home folder (`~/.gradle/`), never in your repository.
+
+Neither one brings other mods with it. To have Chapters in your dev runs too, add the same line with `runtimeOnly`.
 
 Use a **1.x** version for Minecraft 1.21 and a **2.x** version for Minecraft 26. If Chapters is optional for your mod, only touch its classes after `ModList.get().isLoaded("chapters")`.
 
@@ -40,7 +62,7 @@ Use a **1.x** version for Minecraft 1.21 and a **2.x** version for Minecraft 26.
 
 They sync the clients and check inventories and dimensions themselves. With FTB Teams, they read and write the team. See [[FTB-integration]].
 
-`getStage` returns a `StageInfo`: its `id()`, what it `requires()`, and its `entries(LockKind.ITEM)`, with for each the text, the active `LockFlag`s, `withStages`, and the components. It is a read-only copy of what the pack wrote. Tags are not resolved in it: to know what is locked, use the queries below. It replaces `getDefinition`, which is deprecated because it returns an internal type.
+`getStage` returns a `StageInfo`: its `id()`, what it `requires()`, and its `entries(LockKind.ITEM)`, with for each the text, the active `LockFlag`s, `withStages`, and the components. It is a read-only copy of what the pack wrote. Tags are not resolved in it: to know what is locked, use the queries below. It replaces `getDefinition`, which showed an internal type and is gone in 1.10, with `syncAll`, `syncStages`, `syncStageIndicesToPlayer` and `broadcastStageIndices`: every change syncs by itself.
 
 `addTeamStage` returns `ADDED`, `ALREADY_PRESENT`, or `UNAVAILABLE` when nothing could be stored, so you can try again later. That is also the answer while the team lacks a stage that this one `requires`: `getStage(id)` tells which ones it names, and the log says which one is missing. A player's personal team has the player's id, also while they are in a party: pass the party's id to reach the party. Without FTB Teams, or with `syncWithFtbTeams` off, pass the id of an online player.
 
@@ -120,11 +142,15 @@ if (SPELL.isBlocked(player, spellId, LockFlag.PREVENT_USE)) {
 }
 ```
 
-It is one hash lookup, on both sides, and `false` for a player in creative or spectator. `getStagesUnlocking(player, id)` gives the stages for a message. The kinds of Chapters are there too: `LockKind.ITEM`, `FLUID`, `CHEMICAL`, `RECIPE`, `DIMENSION`, `ENTITY`, `BLOCK`, `SCREEN`. If your mod spawns mobs itself, ask `LockKind.ENTITY` with `LockFlag.PREVENT_SPAWN` for the player it spawns them for. If your machine opens its screen with `player.openMenu`, a pack can already lock it with `screen:`.
+It is one hash lookup, on both sides, and `false` for a player in creative or spectator. `getStagesUnlocking(player, id)` gives the stages for a message. The kinds of Chapters are there too: `LockKind.ITEM`, `FLUID`, `CHEMICAL`, `RECIPE`, `DIMENSION`, `ENTITY`, `BLOCK`, `SCREEN`, `STRUCTURE`. If your mod spawns mobs itself, ask `LockKind.ENTITY` with `LockFlag.PREVENT_SPAWN` for the player it spawns them for. If your machine opens its screen with `player.openMenu`, a pack can already lock it with `screen:`.
 
 ## Lock your machines
 
-A machine runs without a player, so Chapters looks at who **placed** it. Tell it which blocks are yours, in the constructor of your mod:
+A machine runs without a player, so Chapters looks at who **placed** it.
+
+**You may have nothing to do.** From 1.10, a block entity that calls `RecipeManager.getRecipeFor`, `getRecipesFor` or a `RecipeManager.createCheck` in its own server tick no longer gets a locked recipe. For that to be right, do not keep the answer in a cache that several machines share: it was made for one owner. `byKey`, `byType` and `getAllRecipesFor` are not filtered.
+
+Ask Chapters yourself when your machine finds its recipes in another way, has several outputs, fluids or chemicals, or must stop a recipe that is already running. Tell it which blocks are yours, in the constructor of your mod:
 
 ```java
 MachineGate.trackOwners(block -> block instanceof CrusherBlockEntity);
@@ -148,9 +174,9 @@ if (!MachineGate.mayCraft(this, recipe.id(), result)) {
 | `coversRecipeTypes(ids...)` | Once: every machine that uses these recipe types asks |
 | `getOwner(machine)`, `setOwner(machine, player)` | For a machine that is not placed like a block |
 
-The answer is `true` when nobody knows the owner, when the owner has the stage, also offline, and when the pack sets `lockMachinesByOwner = false`. It follows `preventStationCraft`. Ask for each output when there are several, and do not keep the answer for more than a second: the owner can gain the stage at any moment. A check is a few hash lookups, or nothing when no stage locks a craft.
+For a block, the last player who used it with a stage that the owner lacks counts too: see the [rule](Limits#whose-stages-count-for-a-machine). For that, the block must be tracked and answer a right click. The answer is `true` when nobody knows the owner (unless the pack sets `machinesWithoutOwner`), when the owner has the stage, also offline, and when the pack sets `lockMachinesByOwner = false`. It follows `preventStationCraft`. Ask for each output when there are several, and do not keep the answer for more than a second: the owner can gain the stage at any moment. A check is a few hash lookups, or nothing when no stage locks a craft.
 
-Chapters only sees recipes, so it warns the pack author about locked ones in any recipe type that it does not know, `mymod:crushing` for instance. Once **all** your machines of that type ask, say so with `coversRecipeTypes`, and the warning goes away. An id that no recipe type has is ignored.
+Chapters only sees recipes, so it warns the pack author about locked ones in any recipe type that it does not know, `mymod:crushing` for instance. Once **all** your machines of that type ask, say so with `coversRecipeTypes`, and the warning goes away. It also goes away by itself when a machine has asked the game for that type in its tick. An id that no recipe type has is ignored.
 
 ### Example: a crusher
 
@@ -192,3 +218,20 @@ if (refused) {
 ```
 
 Do not take the input of a refused recipe. Do not store the answer in a cache that several machines share: it is only true for one owner.
+
+## Plug in teams, slots or stages
+
+`ChaptersExtensions` takes what your mod adds to the game. Call it in the **constructor of your mod**, on both sides: later it throws. The types are in `api.extension`.
+
+| Call | Use |
+| --- | --- |
+| `registerSlots(player -> handlers)` | Slots your mod gives to players. Chapters throws a locked item out of them, at login and when stages or locks change |
+| `registerStages(source)` | Stages from your mod, such as from its config. `stages()` gives the JSON of each, as in a stage file. Change `revision()` when they change: Chapters asks for that number once a tick |
+| `registerEffects(effects)` | Something to do at once when a player's stages change, or when the locks change. To only hear about stages, use the events |
+| `registerOwnership(ownership)` | Whose stages count for a player, for a mod with its own teams. There can only be one: it throws when another mod, such as FTB Teams, already does it |
+
+```java
+ChaptersExtensions.registerSlots(player -> List.of(MyMod.beltOf(player)));
+```
+
+With `registerOwnership`, your mod stores the stages of its teams. After a change that you make yourself, such as a player who joins a team, call `publishChanges(players)`: clients, inventories and events follow. `view(player)` is read before every lock check, so it must not copy anything.

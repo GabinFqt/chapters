@@ -136,7 +136,7 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, IRecipeType<?>, Objec
     void hideSomeIds() {
         IRecipeType<?> type = typesToSearch.remove();
         List<Object> found = idsToHide.isEmpty() ? List.of() : recipes(type).stream()
-                .filter(recipe -> recipe instanceof RecipeHolder<?> holder && idsToHide.contains(holder.id()))
+                .filter(recipe -> recipe instanceof RecipeHolder<?> holder && idsToHide.contains(holder.id().identifier()))
                 .toList();
         if (!found.isEmpty()) {
             List<Lock> locks = found.stream().map(JeiRecipes::idLock).distinct().toList();

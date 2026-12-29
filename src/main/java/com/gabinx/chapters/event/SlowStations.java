@@ -4,6 +4,7 @@ import com.gabinx.chapters.api.MachineGate;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
+import com.gabinx.chapters.stage.MachineOwners;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,11 +15,9 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 
-import java.util.UUID;
-
 /**
  * Craft locks of the campfire and the brewing stand. Same rule as for the other stations, asked through {@link MachineGate}: the
- * player who puts the food on a campfire, the player who placed a brewing stand.
+ * player who puts the food on a campfire, whoever a brewing stand works for.
  */
 public final class SlowStations {
     private static final int BOTTLES = 3;
@@ -57,8 +56,7 @@ public final class SlowStations {
         if (StageManager.get().book().hasNoCraftLocks() || !(stand.getLevel() instanceof ServerLevel level)) {
             return false;
         }
-        UUID owner = MachineGate.getOwner(stand);
-        if (owner == null) {
+        if (MachineOwners.resolve(stand) == null) {
             return false;
         }
         ItemStack ingredient = stand.getItem(INGREDIENT_SLOT);
@@ -66,8 +64,7 @@ public final class SlowStations {
             ItemStack bottle = stand.getItem(slot);
             if (!bottle.isEmpty()
                     && level.potionBrewing().hasMix(bottle, ingredient)
-                    && !MachineGate.mayCraft(
-                            level.getServer(), owner, null, level.potionBrewing().mix(ingredient, bottle))) {
+                    && !MachineGate.mayCraft(stand, null, level.potionBrewing().mix(ingredient, bottle))) {
                 return true;
             }
         }

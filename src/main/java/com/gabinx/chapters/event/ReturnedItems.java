@@ -25,8 +25,8 @@ import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * Stacks that a lock threw out and that cannot wait on the ground: they fell into the void, or too many lay there
- * already. Kept with the world, and given back to their owner once they may hold them: when their stages or the locks
+ * Stacks that a lock threw out and that cannot wait on the ground: they fell into the void, too many lay there
+ * already, or another mod let them go nowhere else. Kept with the world, and given back to their owner once they may hold them: when their stages or the locks
  * change, at login and after a respawn.
  */
 public final class ReturnedItems extends SavedData {
@@ -75,6 +75,13 @@ public final class ReturnedItems extends SavedData {
         if (room < stack.getCount()) {
             return false;
         }
+        keep(owner, stack);
+        return true;
+    }
+
+    /** Without a limit, for a stack that would be lost otherwise. */
+    void keep(UUID owner, ItemStack stack) {
+        List<ItemStack> held = byOwner.computeIfAbsent(owner, id -> new ArrayList<>());
         ItemStack rest = stack.copy();
         for (ItemStack other : held) {
             if (ItemStack.isSameItemSameComponents(other, rest)) {
@@ -87,7 +94,6 @@ public final class ReturnedItems extends SavedData {
             held.add(rest);
         }
         setDirty();
-        return true;
     }
 
     /** Hands over what the player may hold by now. Costs one lookup when nothing is held for them. */

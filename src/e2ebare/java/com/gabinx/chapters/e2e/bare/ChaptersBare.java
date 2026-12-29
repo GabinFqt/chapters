@@ -30,6 +30,7 @@ public final class ChaptersBare {
                 event.registerEnvironment(id("bare"), new TestEnvironmentDefinition.AllOf(List.of()));
         instance(event, environment, "tags_from_first_start", BareGameTests::tags_lockFromFirstStart);
         instance(event, environment, "bad_stage_file", BareGameTests::badStageFile_isSkippedAlone);
+        instance(event, environment, "broken_file_told_once", BareGameTests::brokenFile_isToldOnceTheServerRuns);
         instance(event, environment, "problems_command", BareGameTests::problemsCommand_tellsWhatTheLoadFound);
     }
 

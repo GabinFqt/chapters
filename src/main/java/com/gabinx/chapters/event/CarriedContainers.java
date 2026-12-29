@@ -266,10 +266,12 @@ public final class CarriedContainers {
                 }
                 ItemStack left = throwOut(resource.toStack(taken));
                 if (!left.isEmpty()) {
+                    int back;
                     try (Transaction transaction = Transaction.openRoot()) {
-                        handler.insert(slot, resource, left.getCount(), transaction);
+                        back = handler.insert(slot, resource, left.getCount(), transaction);
                         transaction.commit();
                     }
+                    InventoryAuditor.returnLeftover(player, left.copyWithCount(left.getCount() - back));
                     return;
                 }
             }

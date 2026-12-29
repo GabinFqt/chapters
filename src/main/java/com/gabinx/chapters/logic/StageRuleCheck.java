@@ -44,6 +44,14 @@ public final class StageRuleCheck {
         }
     }
 
+    /** Said for each load: the file still looks right, and nothing in the game shows that nobody reads it. */
+    public static void checkReplaced(StageBook book, StageProblems problems) {
+        for (Identifier stage : book.replacedFiles()) {
+            problems.add(stage, "a script defines this stage too, and only the script counts: what the file alone locks is"
+                    + " open. Keep one of the two, or give them different ids");
+        }
+    }
+
     /** The way from a stage back to itself along {@code requires}, or an empty list. */
     private static List<Identifier> loopFrom(Identifier start, Map<Identifier, StageDefinition> all) {
         List<Identifier> path = new ArrayList<>(List.of(start));

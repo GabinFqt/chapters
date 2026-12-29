@@ -187,6 +187,26 @@ public final class E2eGameTests {
         instance(event, normal, "screen_lock_refused_screen", 40, ScreenLockGameTests::refusedScreen_leavesNothingOpen);
         instance(event, normal, "screen_lock_open_screen", 40, ScreenLockGameTests::openScreen_isClosedWhenLocked);
         instance(event, alone(event, "extensions"), "api_extensions", 80, ApiGameTests::extensions_slotsStagesAndEffectsOfAnotherMod);
+        instance(event, normal, "station_furnace_without_owner", 40, StationGameTests::furnaceWithoutOwner_goesToTheNearestPlayer);
+        instance(event, teams, "team_party", 80, TeamGameTests::party_losesWhatAVisitorBrought);
+        instance(event, teams, "team_party_requires_hold_for_a_visitor", 80, TeamGameTests::party_requiresHoldForAVisitor);
+        instance(event, teams, "team_command", 80, TeamGameTests::command_reachesThePartyOfAPlayerWhoIsAway);
+        instance(event, normal, "offline_player_changes_wait_for_the_next_login", 40, OfflinePlayerGameTests::changesWaitForTheNextLogin);
+        instance(event, normal, "entity_locked_entity_does_not_come_from_spawners_but_comes_with_the_terrain", 40, EntityGameTests::lockedEntity_doesNotComeFromSpawnersButComesWithTheTerrain);
+        instance(event, alone(event, "structures_1"), "structure_locked_structure", 60, StructureGameTests::lockedStructure_isLeftAsItIs);
+        instance(event, alone(event, "structures_2"), "structure_lock_tags", 60, StructureGameTests::structureLock_takesTagsAndExclusions);
+        instance(event, alone(event, "structures_3"), "structure_locked_structure_can_empty_its_chests", 60, StructureGameTests::lockedStructure_canEmptyItsChests);
+        instance(event, normal, "machine_user_furnace", 40, MachineUserGameTests::furnace_worksForAPlayerWhoUsesIt);
+        instance(event, normal, "machine_user_furnace_result", 40, MachineUserGameTests::furnaceResult_staysForAPlayerWithTheStage);
+        instance(event, normal, "machine_user_machine_placed_by_a_machine", 40, MachineUserGameTests::machinePlacedByAMachine_getsItsOwner);
+        instance(event, normal, "machine_user_fake_player", 40, MachineUserGameTests::fakePlayer_followsTheStagesOfItsOwner);
+        instance(event, alone(event, "authoring"), "authoring_stage", 1200, AuthoringGameTests::stage_isBuiltWithCommandsAlone);
+        instance(event, alone(event, "authoringfiles"), "authoring_stage_never_replaces_the_work_of_a_person", 1200, AuthoringGameTests::stage_neverReplacesTheWorkOfAPerson);
+        instance(event, alone(event, "authoringcompletion"), "authoring_stage_commands", 1200, AuthoringGameTests::stageCommands_completeWhatIsTyped);
+        instance(event, alone(event, "import"), "authoring_import", 1200, AuthoringGameTests::import_writesStagesThatLock);
+        instance(event, alone(event, "replaced"), "scripted_stage_script_that_replaces_a_file", 100, ScriptedStageGameTests::scriptThatReplacesAFile_isAProblem);
+        instance(event, normal, "thrown_item_waiting_stacks", 40, ThrownItemGameTests::waitingStacks_haveALimitForEachPlayer);
+        instance(event, normal, "thrown_item_stack_that_fits_nowhere", 40, ThrownItemGameTests::stackThatFitsNowhere_isKeptForItsOwner);
     }
 
     /** A test that no other one may run next to. */

@@ -5,6 +5,7 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.stage.CoveredRecipeTypes;
+import com.gabinx.chapters.stage.GenericGate;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
@@ -19,6 +20,7 @@ import net.minecraft.world.item.crafting.display.RecipeDisplay;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.List;
@@ -28,10 +30,11 @@ import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Locked recipes that a machine of another mod makes anyway, because nothing in Chapters stands in its way: what is in
- * {@link CoveredRecipeTypes} has machines that ask. Counted by
- * recipe type and told to the pack author, who can lock the machine itself, or set {@code preventStationCraft} to
- * {@code false} to say that it is meant. Looks at every recipe once per load of the stages, and never after.
+ * Locked recipes that a machine of another mod may make anyway, because nothing in Chapters is known to stand in its way:
+ * what is in {@link CoveredRecipeTypes} has machines that ask, and {@link GenericGate} remembers which types it has seen
+ * a machine look up. Counted by recipe type and told to the pack author, who can run the machine once, lock it, or set
+ * {@code preventStationCraft} to {@code false} to say that it is meant. Looks at every recipe once per load of the
+ * stages, and never after.
  */
 public final class UnenforcedRecipes {
     /** The types that a grid, a menu or a block of the game uses, each behind its own check. */
@@ -68,9 +71,26 @@ public final class UnenforcedRecipes {
         }
     }
 
-    /** By recipe type, sorted. */
+    /** By recipe type, sorted. A type leaves as soon as the generic gate has seen a machine ask for it. */
     public static Map<String, Open> found() {
-        return FOUND.get().get();
+        return split(false);
+    }
+
+    /** Same for the types that the generic gate holds. */
+    public static Map<String, Open> heldByGenericGate() {
+        return split(true);
+    }
+
+    private static Map<String, Open> split(boolean held) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        Map<String, Open> some = new TreeMap<>(FOUND.get().get());
+        some.keySet().removeIf(type -> isHeld(server, type) != held);
+        return some;
+    }
+
+    private static boolean isHeld(@Nullable MinecraftServer server, String type) {
+        Identifier id = Identifier.tryParse(type);
+        return server != null && id != null && GenericGate.covers(server, id);
     }
 
     /** For {@code /chapters problems}. */
@@ -79,9 +99,12 @@ public final class UnenforcedRecipes {
     }
 
     private static String line(String type, Open count) {
-        return type + ": " + count.listed() + " listed by a stage, " + count.outputs() + " with a locked output. Machines"
-                + " that use this recipe type make them for everybody. Lock the machine, or set preventStationCraft to"
-                + " false on these entries if that is fine";
+        return type + ": " + count.listed() + " listed by a stage, " + count.outputs() + " with a locked output. "
+                + (GenericGate.isOn()
+                        ? "No machine has asked the game for this recipe type yet. Run one: this line goes away if the"
+                                + " generic gate can stop it. If it stays, the machine makes them for everybody: lock the machine,"
+                        : "Machines that use this recipe type make them for everybody. Lock the machine,")
+                + " or set preventStationCraft to false on these entries if that is fine";
     }
 
     private static void count(MinecraftServer server) {
@@ -99,8 +122,14 @@ public final class UnenforcedRecipes {
                 }
             }
         }
-        if (!open.equals(found())) {
-            open.forEach((type, count) -> Chapters.LOGGER.warn("Locked recipes not enforced in {}", line(type, count)));
+        if (!open.equals(FOUND.get().get())) {
+            open.forEach((type, count) -> {
+                if (isHeld(server, type)) {
+                    Chapters.LOGGER.info("Locked recipes in {}: {}, covered by the generic gate", type, count.total());
+                } else {
+                    Chapters.LOGGER.warn("Locked recipes not known to be enforced in {}", line(type, count));
+                }
+            });
         }
         FOUND.get().set(Collections.unmodifiableMap(open));
     }

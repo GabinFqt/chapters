@@ -38,8 +38,11 @@ public final class InventoryAuditor {
     /** Many mods read this mark of an item on the ground: their magnets leave it there. */
     private static final String NO_MAGNET = "PreventRemoteMovement";
 
-    /** Around one place: three full inventories fit. Stacks beyond it go to {@link ReturnedItems}. */
-    private static final int MAX_WAITING_STACKS = 128;
+    /**
+     * Around one place, whoever they wait for. With {@link WaitingStacks#MAX_FOR_PLAYER} it says when stacks go to
+     * {@link ReturnedItems} instead.
+     */
+    private static final int MAX_AROUND = 128;
 
     private InventoryAuditor() {
     }
@@ -126,13 +129,13 @@ public final class InventoryAuditor {
             if (left.isEmpty()) {
                 continue;
             }
-            if (carried) {
+            if (carried && player.containerMenu.getCarried().isEmpty()) {
                 player.containerMenu.setCarried(left);
-            } else if (inventory.getItem(slot).isEmpty()) {
+            } else if (!carried && inventory.getItem(slot).isEmpty()) {
                 inventory.setItem(slot, left);
             } else {
                 // Whoever refused the throw has already put a part of the stack back into this slot.
-                inventory.add(left);
+                returnLeftover(player, left);
             }
         }
         // An item the player may keep can still be worn when its stage is removed: no equipment event tells us.
@@ -175,8 +178,10 @@ public final class InventoryAuditor {
                 }
                 if (!moved.isEmpty()) {
                     ItemStack left = dropLocked(player, moved);
-                    if (!left.isEmpty()) {
+                    if (slots.getStackInSlot(slot).isEmpty()) {
                         slots.setStackInSlot(slot, left);
+                    } else {
+                        returnLeftover(player, left);
                     }
                 }
                 LockMessages.use(player, worn);
@@ -220,11 +225,23 @@ public final class InventoryAuditor {
         return ItemStack.EMPTY;
     }
 
-    /** Whether one more stack may wait around the player. The limit is for what gives a locked item again and again. */
+    /** For what {@link #dropLocked} hands back when its place is taken by now. Nothing of it is ever lost. */
+    static void returnLeftover(ServerPlayer player, ItemStack left) {
+        // Takes what fits out of the stack.
+        player.getInventory().add(left);
+        if (!left.isEmpty()) {
+            ReturnedItems.get(player.level().getServer()).keep(player.getUUID(), left);
+        }
+    }
+
+    /**
+     * Whether one more stack may wait for the player, here and in the whole world. The limits are for what gives a
+     * locked item again and again.
+     */
     static boolean canThrowOut(ServerPlayer player) {
-        return player.level().getEntitiesOfClass(
+        return WaitingStacks.get(player.level().getServer()).hasRoom(player.getUUID()) && player.level().getEntitiesOfClass(
                 ItemEntity.class, player.getBoundingBox().inflate(16), InventoryAuditor::isKeptForOwner).size()
-                < MAX_WAITING_STACKS;
+                < MAX_AROUND;
     }
 
     /**
@@ -240,6 +257,7 @@ public final class InventoryAuditor {
         entity.setInvulnerable(true);
         entity.setNeverPickUp();
         entity.setTarget(player.getUUID());
+        WaitingStacks.get(player.level().getServer()).add(player.getUUID(), entity);
     }
 
     static int countOf(ServerPlayer player, ItemStack kind) {

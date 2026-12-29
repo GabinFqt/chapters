@@ -1,0 +1,12 @@
+{
+  "recipes": [
+    "energizedpower:crusher/cobbled_deepslate_from_crushing_deepslate",
+    "minecraft:bone_meal"
+  ],
+  "items": [
+    {
+      "id": "minecraft:gravel",
+      "dropFromInventory": false
+    }
+  ]
+}

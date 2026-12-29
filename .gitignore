@@ -25,6 +25,7 @@ run-gametest/
 run-bare/
 run-ae2/
 run-curios/
+run-energized/
 run-perf/
 run-client-perf/
 run-client-large/

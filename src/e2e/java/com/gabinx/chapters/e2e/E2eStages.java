@@ -37,6 +37,9 @@ public final class E2eStages {
     /** The screens of hoppers and shulker boxes. */
     public static final Identifier SCREENS = id("e2e_screens");
 
+    /** Desert pyramids, villages but the snowy ones, and igloos, whose chests open and are empty. */
+    public static final Identifier STRUCTURES = id("e2e_structures");
+
     private E2eStages() {
     }
 

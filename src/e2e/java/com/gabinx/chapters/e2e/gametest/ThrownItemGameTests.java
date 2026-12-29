@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -15,8 +16,11 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 
+import java.util.List;
 import java.util.function.Consumer;
 
 /** What a lock throws out must reach its owner in the end: no machine takes it and the void does not eat it. */
@@ -52,6 +56,75 @@ public class ThrownItemGameTests {
         E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
         helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 0, "and only once: this time it lies on the ground");
         helper.succeed();
+    }
+
+    /** A script that gives a locked item to a player who walks away from what the lock has thrown out before. */
+    public static void waitingStacks_haveALimitForEachPlayer(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        // Higher up, over the same loaded chunk: too far for the limit around one place.
+        for (int place = 0; place < 2; place++) {
+            for (int time = 0; time < 3; time++) {
+                fillWith(player, Items.PRISMARINE_SHARD);
+                E2eSupport.settle(player);
+            }
+            player.setPos(player.getX(), player.getY() + 60, player.getZ());
+        }
+        List<ItemEntity> waiting = waitingFor(helper, player);
+        helper.assertTrue(waiting.size() == 128, "128 stacks should wait for one player, found " + waiting.size());
+
+        // One that goes makes room for another.
+        waiting.getFirst().discard();
+        E2eSupport.give(player, Items.PRISMARINE_SHARD, 64);
+        E2eSupport.settle(player);
+        helper.assertTrue(waitingFor(helper, player).size() == 128, "a stack that is gone should make room");
+
+        E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
+        helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 36 * 64,
+                "the world should have kept what was thrown out beyond the limit");
+        waitingFor(helper, player).forEach(ItemEntity::discard);
+        helper.succeed();
+    }
+
+    /** A mod refuses the throw and the item on the ground, and fills the slot with something else. */
+    public static void stackThatFitsNowhere_isKeptForItsOwner(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        fillWith(player, Items.DIRT);
+        player.getInventory().setItem(0, new ItemStack(Items.PRISMARINE_SHARD, 5));
+        Consumer<ItemTossEvent> refuse = (ItemTossEvent event) -> {
+            event.setCanceled(true);
+            player.getInventory().setItem(0, new ItemStack(Items.DIRT, 64));
+        };
+        Consumer<EntityJoinLevelEvent> noItems = (EntityJoinLevelEvent event) -> {
+            if (event.getEntity() instanceof ItemEntity) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(refuse);
+        NeoForge.EVENT_BUS.addListener(noItems);
+        try {
+            E2eSupport.settle(player);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(noItems);
+            NeoForge.EVENT_BUS.unregister(refuse);
+        }
+        player.getInventory().setItem(1, ItemStack.EMPTY);
+        E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
+        helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 5, "the stack should not be lost");
+        helper.succeed();
+    }
+
+    private static void fillWith(ServerPlayer player, Item item) {
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            player.getInventory().setItem(slot, new ItemStack(item, 64));
+        }
+    }
+
+    private static List<ItemEntity> waitingFor(GameTestHelper helper, ServerPlayer player) {
+        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(player.blockPosition()).inflate(8, 400, 8)).stream()
+                .filter(entity -> player.getUUID().equals(entity.getTarget()))
+                .toList();
     }
 
     /** A backpack that picks items up acts in the pickup event and looks at nothing but the delay. */

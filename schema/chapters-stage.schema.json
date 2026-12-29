@@ -86,6 +86,13 @@
         "$ref": "#/definitions/entry"
       }
     },
+    "structures": {
+      "description": "Structure ids, such as minecraft:ancient_city, #tags, or @mod: nothing inside their pieces can be broken, placed, clicked or opened. A ! in front leaves something out.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/entry"
+      }
+    },
     "namespaces": {
       "description": "Mod ids. Same as @mod in items.",
       "type": "array",
@@ -313,7 +320,7 @@
           "default": true
         },
         "preventStationCraft": {
-          "description": "Items and recipes: smithing table, stonecutter, furnaces, Crafter, campfire, brewing stand and the machines of mods that ask Chapters do not produce it. On by default.",
+          "description": "Items and recipes: smithing table, stonecutter, furnaces, Crafter, campfire, brewing stand and the machines of other mods that Chapters covers do not produce it. On by default.",
           "type": "boolean",
           "default": true
         },
@@ -323,32 +330,32 @@
           "default": true
         },
         "preventInteract": {
-          "description": "Entities: no right click, so no trading, taming, riding, feeding or shearing. Blocks: no right click, so their screen does not open either. On by default.",
+          "description": "Entities: no right click, so no trading, taming, riding, feeding or shearing. Blocks: no right click, so their screen does not open either. Structures: no right click on blocks and item frames inside. On by default.",
           "type": "boolean",
           "default": true
         },
         "preventSpawn": {
-          "description": "Entities: no natural spawn while the nearest player does not have the stage. On by default.",
+          "description": "Entities: no spawn by the game or by a spawner while the nearest player does not have the stage. On by default.",
           "type": "boolean",
           "default": true
         },
         "preventLoot": {
-          "description": "Items, and filled buckets of a locked fluid: taken out of chests, mob drops, fishing and other loot of the player. The item is lost. Off by default.",
+          "description": "Items, and filled buckets of a locked fluid: taken out of chests, mob drops, fishing and other loot of the player. The item is lost. Structures: the chests inside are empty for the player who opens them first, and stay so. Off by default.",
           "type": "boolean",
           "default": false
         },
         "preventPlace": {
-          "description": "Blocks: no placing it. On by default.",
+          "description": "Blocks: no placing it. Structures: no placing anything inside. On by default.",
           "type": "boolean",
           "default": true
         },
         "preventBreak": {
-          "description": "Blocks: no breaking it by hand or with a tool. On by default.",
+          "description": "Blocks: no breaking it by hand or with a tool. Structures: no breaking anything inside. On by default.",
           "type": "boolean",
           "default": true
         },
         "preventOpen": {
-          "description": "Screens: it does not open, whatever opens it. On by default.",
+          "description": "Screens: it does not open, whatever opens it. Structures: no container inside opens. On by default.",
           "type": "boolean",
           "default": true
         }

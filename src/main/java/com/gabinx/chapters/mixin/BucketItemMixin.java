@@ -1,11 +1,12 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.event.StructureLockHandler;
+import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
-import com.gabinx.chapters.message.LockMessages;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -76,6 +77,9 @@ public abstract class BucketItemMixin {
                 return ItemStack.EMPTY;
             }
         }
+        if (user instanceof Player player && StructureLockHandler.refusesBucket(player, pos, Restriction.BREAK)) {
+            return ItemStack.EMPTY;
+        }
         return original.call(instance, user, level, pos, state);
     }
 
@@ -100,6 +104,8 @@ public abstract class BucketItemMixin {
         }
         if (LockResolver.isFluidLocked(player, content)) {
             LockMessages.fluid(player, content);
+            cir.setReturnValue(false);
+        } else if (StructureLockHandler.refusesBucket(player, pos, Restriction.PLACE)) {
             cir.setReturnValue(false);
         }
     }

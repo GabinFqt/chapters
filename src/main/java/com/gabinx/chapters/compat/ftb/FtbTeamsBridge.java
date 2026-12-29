@@ -1,5 +1,6 @@
 package com.gabinx.chapters.compat.ftb;
 
+import com.gabinx.chapters.logic.BroughtStages;
 import com.gabinx.chapters.logic.ParsedStageCache;
 import com.gabinx.chapters.stage.ServerState;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
@@ -20,6 +21,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 
 /**
  * Direct FTB Teams interactions. This class only loads when {@code ftbteams}
@@ -94,10 +96,7 @@ final class FtbTeamsBridge {
     /** Same as {@link #cachedStages(ServerPlayer)} for a player who may be offline. */
     @Nullable
     static Set<Identifier> cachedStages(UUID playerId) {
-        if (!FTBTeamsAPI.api().isManagerLoaded()) {
-            return null;
-        }
-        Team team = FTBTeamsAPI.api().getManager().getTeamForPlayerID(playerId).orElse(null);
+        Team team = teamOfAway(playerId);
         return team == null ? null : PARSED_STAGES.get().get(team.getId(), safeReadStages(team));
     }
 
@@ -133,11 +132,26 @@ final class FtbTeamsBridge {
 
     /** In a party, the stage also goes to the player's own team: see {@link #addToOwnTeam}. */
     static boolean addStage(ServerPlayer player, Identifier stage) {
-        Team team = teamOf(player);
+        return addStage(teamOf(player), player.getUUID(), stage);
+    }
+
+    static void addStageAway(UUID playerId, Identifier stage) {
+        addStage(teamOfAway(playerId), playerId, stage);
+    }
+
+    private static boolean addStage(@Nullable Team team, UUID playerId, Identifier stage) {
         if (team != null && team.isPartyTeam()) {
-            addToOwnTeam(player.getUUID(), Set.of(stage.toString()));
+            addToOwnTeam(playerId, Set.of(stage.toString()));
         }
         return addStage(team, stage);
+    }
+
+    /** The team of a player who may be offline. */
+    @Nullable
+    private static Team teamOfAway(UUID playerId) {
+        return FTBTeamsAPI.api().isManagerLoaded()
+                ? FTBTeamsAPI.api().getManager().getTeamForPlayerID(playerId).orElse(null)
+                : null;
     }
 
     /**
@@ -183,6 +197,8 @@ final class FtbTeamsBridge {
         if (team == null || team.isClientTeam()) {
             return false;
         }
+        // Also when a member brought it: from now on it is the party's own.
+        updateBrought(team, brought -> brought.earn(stage));
         Set<String> next = isolatedCopy(team);
         if (!next.add(stage.toString())) {
             return false;
@@ -191,8 +207,38 @@ final class FtbTeamsBridge {
         return true;
     }
 
+    /** Which stages of a party its members brought. Hand it to {@link #saveBrought} after a change. */
+    static BroughtStages broughtTo(Team party) {
+        BroughtStages brought = savedBrought().of(party.getId());
+        return brought == null ? new BroughtStages() : brought;
+    }
+
+    static void saveBrought(Team party, BroughtStages brought) {
+        savedBrought().put(party.getId(), brought);
+    }
+
+    /** Costs one lookup for a team to which nobody brought anything. */
+    static void updateBrought(Team team, Predicate<BroughtStages> change) {
+        BroughtStages brought = savedBrought().of(team.getId());
+        if (brought != null && change.test(brought)) {
+            saveBrought(team, brought);
+        }
+    }
+
+    /** Teams only change while a server runs. */
+    private static BroughtToParties savedBrought() {
+        return BroughtToParties.get(ServerLifecycleHooks.getCurrentServer());
+    }
+
     static boolean removeStage(ServerPlayer player, Identifier stage) {
-        Team team = teamOf(player);
+        return removeStage(teamOf(player), stage);
+    }
+
+    static void removeStageAway(UUID playerId, Identifier stage) {
+        removeStage(teamOfAway(playerId), stage);
+    }
+
+    private static boolean removeStage(@Nullable Team team, Identifier stage) {
         if (team == null || team.isClientTeam()) {
             return false;
         }

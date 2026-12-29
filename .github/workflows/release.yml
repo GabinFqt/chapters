@@ -35,7 +35,7 @@ jobs:
           fi
           echo "Tag $GITHUB_REF_NAME matches mod_version."
 
-  # Unit tests, both GameTest runs and the client harness. Nothing is published unless all of them pass.
+  # Unit tests, every GameTest run and the client harness. Nothing is published unless all of them pass.
   checks:
     needs: guard
     uses: ./.github/workflows/build.yml
@@ -45,16 +45,14 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      packages: write
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '25'
-
       - name: Build
-        run: chmod +x ./gradlew && ./gradlew build --no-daemon
+        uses: ./.github/actions/gradle
+        with:
+          tasks: build
 
       - name: Resolve jar path
         id: jar
@@ -75,3 +73,9 @@ jobs:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
         run: ./gradlew publishMods --no-daemon
+
+      # For mods that depend on Chapters. A version can be published only once, so this comes last.
+      - name: Publish to GitHub Packages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./gradlew publishModPublicationToGitHubPackagesRepository --no-daemon

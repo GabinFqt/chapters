@@ -6,6 +6,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
  * Resolves tags and namespaces into concrete registry ids so {@link StageBook} can build lock
@@ -18,6 +19,16 @@ public interface ContentCatalog {
 
     /** Whether the game has this content. */
     boolean exists(ContentKind kind, Identifier id);
+
+    /** See {@link KindLookup#ids}. */
+    default Stream<Identifier> ids(ContentKind kind) {
+        return Stream.empty();
+    }
+
+    /** See {@link KindLookup#tags}. */
+    default Stream<Identifier> tags(ContentKind kind) {
+        return Stream.empty();
+    }
 
     /** Item id of the filled bucket for this fluid kind, or empty if none. */
     Set<Identifier> bucketItemsForFluid(Identifier fluidKindId);

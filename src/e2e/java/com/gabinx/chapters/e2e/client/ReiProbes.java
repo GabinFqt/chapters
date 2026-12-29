@@ -2,8 +2,10 @@ package com.gabinx.chapters.e2e.client;
 
 import dev.architectury.fluid.FluidStack;
 import me.shedaniel.rei.api.client.REIRuntime;
+import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
 import me.shedaniel.rei.api.client.registry.entry.EntryRegistry;
 import me.shedaniel.rei.api.client.view.ViewSearchBuilder;
+import me.shedaniel.rei.api.common.category.CategoryIdentifier;
 import me.shedaniel.rei.api.common.entry.EntryStack;
 import me.shedaniel.rei.api.common.util.EntryStacks;
 import net.minecraft.core.Holder;
@@ -19,11 +21,14 @@ import java.util.function.Predicate;
 
 /** Reads what REI draws from: the entry list, the page of it on the screen, and the search behind its recipe screen. */
 final class ReiProbes {
+    private static final CategoryIdentifier<?> CRAFTING = CategoryIdentifier.of("minecraft", "plugins/crafting");
+
     private ReiProbes() {
     }
 
+    /** The server sends the recipes some seconds after REI has loaded. Before that, a locked recipe is missing by itself. */
     static boolean ready() {
-        return ModInternals.reiSettled();
+        return ModInternals.reiSettled() && !DisplayRegistry.getInstance().get(CRAFTING).isEmpty();
     }
 
     /** A different object after each REI load. The list starts with content that no test locks. */

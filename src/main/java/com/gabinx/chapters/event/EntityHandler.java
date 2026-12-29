@@ -5,8 +5,10 @@ import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.player.Player;
@@ -14,13 +16,14 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.EntityInvulnerabilityCheckEvent;
+import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Locks on entity types: no damage from the player ({@code preventAttack}), no right click ({@code preventInteract}), no
- * natural spawn next to the player ({@code preventSpawn}). An entity in no stage costs one hash lookup.
+ * spawn next to the player ({@code preventSpawn}), by the game or a spawner. An entity in no stage costs one hash lookup.
  */
 public final class EntityHandler {
     private EntityHandler() {
@@ -32,6 +35,7 @@ public final class EntityHandler {
         bus.addListener(EventPriority.HIGH, EntityHandler::onInteract);
         bus.addListener(EventPriority.HIGH, EntityHandler::onInteractAt);
         bus.addListener(EntityHandler::onDamage);
+        bus.addListener(EntityHandler::onSpawnerSpawn);
     }
 
     /** Before the hit, so that it does not push the entity away or wear the weapon. */
@@ -106,6 +110,26 @@ public final class EntityHandler {
      */
     public static boolean refusesSpawn(@Nullable Player nearest, EntityType<?> type) {
         return nearest instanceof ServerPlayer player && isBlocked(player, type, Restriction.SPAWN);
+    }
+
+    /**
+     * Spawners of the game and of mods that say so. The mob is made already and stays out of the world, and the spawner
+     * waits for its next turn. Trial spawners are asked before, in a hook: they count what they made, and would hand out
+     * their reward for mobs that nobody fought.
+     */
+    private static void onSpawnerSpawn(FinalizeSpawnEvent event) {
+        // Only what tries again later. New terrain and structures make their mobs once: one that is refused for whoever was
+        // near would be gone for everybody. They fire this too, on the threads that make the terrain.
+        if (event.getSpawnType() == EntitySpawnReason.SPAWNER
+                && refusesSpawnAt(event.getLevel().getLevel(), event.getX(), event.getY(), event.getZ(), event.getEntity().getType())) {
+            event.setSpawnCancelled(true);
+        }
+    }
+
+    /** Same rule as {@link #refusesSpawn}, where the game has no player at hand. Only a listed type makes it look for one. */
+    public static boolean refusesSpawnAt(ServerLevel level, double x, double y, double z, EntityType<?> type) {
+        return StageManager.get().book().isListed(ContentKind.ENTITY, EntityType.getKey(type))
+                && refusesSpawn(level.getNearestPlayer(x, y, z, -1, false), type);
     }
 
     private static boolean isBlocked(ServerPlayer player, EntityType<?> type, Restriction restriction) {

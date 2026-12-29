@@ -1,0 +1,152 @@
+package com.gabinx.chapters.e2e.gametest;
+
+import com.gabinx.chapters.e2e.E2ePlayers;
+import com.gabinx.chapters.e2e.E2eStages;
+import com.gabinx.chapters.e2e.E2eSupport;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.FurnaceMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+
+/** A machine and the players around it: who placed it, who uses it, and the machine that acts as a player. */
+public class MachineUserGameTests {
+    private static final BlockPos MACHINE_POS = new BlockPos(4, 2, 4);
+    private static final int RESULT = 2;
+
+    public static void furnace_worksForAPlayerWhoUsesIt(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer builder = E2ePlayers.join(helper).player();
+        ServerPlayer advanced = E2ePlayers.join(helper).player();
+        ServerPlayer visitor = E2ePlayers.join(helper).player();
+        E2eSupport.grant(advanced, E2eStages.STATIONS);
+        E2eSupport.grant(visitor, E2eStages.PLANKS);
+        BlockPos pos = E2eSupport.placeAs(helper, builder, Items.FURNACE, MACHINE_POS);
+
+        use(helper, visitor, pos);
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).isEmpty(), "nobody who used it has the stage");
+        use(helper, advanced, pos);
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).is(Items.GREEN_DYE), "it should work for a user who has the stage");
+        use(helper, builder, pos);
+        E2eSupport.logOut(advanced);
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).is(Items.GREEN_DYE),
+                "a user who brings no stage should not take the place of the last one, not even while that one is away");
+        helper.succeed();
+    }
+
+    public static void furnaceResult_staysForAPlayerWithTheStage(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer owner = E2ePlayers.join(helper).player();
+        ServerPlayer visitor = E2ePlayers.join(helper).player();
+        E2eSupport.grant(owner, E2eStages.STATIONS);
+        BlockPos pos = E2eSupport.placeAs(helper, owner, Items.FURNACE, MACHINE_POS);
+        // One lock is on the item and the other on the recipe.
+        for (Item input : new Item[] {Items.CACTUS, Items.CLAY_BALL}) {
+            AbstractFurnaceBlockEntity furnace = smelt(helper, pos, input);
+            ItemStack made = furnace.getItem(RESULT).copy();
+            helper.assertFalse(made.isEmpty(), "the owner's furnace should work for " + input);
+            for (ContainerInput click : new ContainerInput[] {ContainerInput.PICKUP, ContainerInput.QUICK_MOVE, ContainerInput.SWAP, ContainerInput.THROW}) {
+                take(visitor, furnace, RESULT, click);
+                helper.assertTrue(ItemStack.matches(furnace.getItem(RESULT), made), click + " should leave the result of " + input);
+            }
+            // A double click gathers equal stacks from every slot of the screen.
+            FurnaceMenu menu = menu(visitor, furnace);
+            menu.setCarried(made.copy());
+            menu.clicked(menu.slots.size() - 1, 0, ContainerInput.PICKUP_ALL, visitor);
+            helper.assertTrue(ItemStack.matches(furnace.getItem(RESULT), made), "a double click should leave the result of " + input);
+            menu.setCarried(ItemStack.EMPTY);
+
+            take(owner, furnace, RESULT, ContainerInput.QUICK_MOVE);
+            helper.assertTrue(E2eSupport.count(owner, made.getItem()) == 1, "the owner should take it");
+        }
+        AbstractFurnaceBlockEntity furnace = smelt(helper, pos, Items.KELP);
+        take(visitor, furnace, RESULT, ContainerInput.QUICK_MOVE);
+        helper.assertTrue(E2eSupport.count(visitor, Items.DRIED_KELP) == 1, "a result without a lock is for everybody");
+        helper.succeed();
+    }
+
+    /** A Deployer places with the id of its owner. Another placer stands where the block of its owner is. */
+    public static void machinePlacedByAMachine_getsItsOwner(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer owner = E2ePlayers.join(helper).player();
+        ServerPlayer deployer = FakePlayerFactory.get(helper.getLevel(), owner.getGameProfile());
+        BlockPos pos = E2eSupport.placeAs(helper, deployer, Items.FURNACE, MACHINE_POS);
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).isEmpty(), "a furnace placed for a player should have an owner");
+        E2eSupport.grant(owner, E2eStages.STATIONS);
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).is(Items.GREEN_DYE), "and follow their stages");
+        E2eSupport.revoke(owner, E2eStages.STATIONS);
+
+        BlockPos placerPos = E2eSupport.placeAs(helper, owner, Items.CRAFTER, new BlockPos(2, 2, 5));
+        ServerPlayer placer = FakePlayerFactory.getMinecraft(helper.getLevel());
+        placer.setPos(Vec3.atCenterOf(placerPos));
+        helper.getLevel().setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+        E2eSupport.placeAs(helper, placer, Items.FURNACE, MACHINE_POS);
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).isEmpty(), "the owner of the placer should own what it places");
+
+        placer.setPos(Vec3.atCenterOf(placerPos.above(3)));
+        helper.getLevel().setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+        E2eSupport.placeAs(helper, placer, Items.FURNACE, MACHINE_POS);
+        helper.assertTrue(E2eSupport.smeltCactus(helper, pos).is(Items.GREEN_DYE), "nobody is known behind this one");
+        helper.succeed();
+    }
+
+    public static void fakePlayer_followsTheStagesOfItsOwner(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer owner = E2ePlayers.join(helper).player();
+        ServerPlayer machine = FakePlayerFactory.get(helper.getLevel(), owner.getGameProfile());
+        helper.assertFalse(places(helper, machine, Items.SPONGE), "the machine of a player should not use what they may not");
+        E2eSupport.grant(owner, E2eStages.USE);
+        helper.assertTrue(places(helper, machine, Items.SPONGE), "the stage of the owner should open it");
+        helper.succeed();
+    }
+
+    /** A right click on the block, the way the packet does it. */
+    private static void use(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        player.gameMode.useItemOn(player, helper.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
+        player.closeContainer();
+    }
+
+    private static boolean places(GameTestHelper helper, ServerPlayer player, Item block) {
+        BlockPos below = helper.absolutePos(new BlockPos(2, 1, 4));
+        helper.getLevel().setBlock(below, Blocks.STONE.defaultBlockState(), 3);
+        helper.getLevel().setBlock(below.above(), Blocks.AIR.defaultBlockState(), 3);
+        ItemStack stack = new ItemStack(block);
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        BlockHitResult hit = new BlockHitResult(Vec3.atBottomCenterOf(below.above()), Direction.UP, below, false);
+        stack.useOn(new UseOnContext(helper.getLevel(), player, InteractionHand.MAIN_HAND, stack, hit));
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        return !helper.getLevel().getBlockState(below.above()).isAir();
+    }
+
+    private static AbstractFurnaceBlockEntity smelt(GameTestHelper helper, BlockPos pos, Item input) {
+        AbstractFurnaceBlockEntity furnace = (AbstractFurnaceBlockEntity) helper.getLevel().getBlockEntity(pos);
+        furnace.setItem(1, new ItemStack(Items.COAL));
+        furnace.setItem(0, new ItemStack(input));
+        for (int tick = 0; tick < 210; tick++) {
+            AbstractFurnaceBlockEntity.serverTick(helper.getLevel(), pos, helper.getLevel().getBlockState(pos), furnace);
+        }
+        return furnace;
+    }
+
+    private static void take(ServerPlayer player, AbstractFurnaceBlockEntity furnace, int slot, ContainerInput click) {
+        menu(player, furnace).clicked(slot, 0, click, player);
+    }
+
+    private static FurnaceMenu menu(ServerPlayer player, AbstractFurnaceBlockEntity furnace) {
+        FurnaceMenu menu = (FurnaceMenu) furnace.createMenu(46, player.getInventory(), player);
+        player.containerMenu = menu;
+        return menu;
+    }
+}

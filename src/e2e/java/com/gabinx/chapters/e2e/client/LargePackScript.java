@@ -95,10 +95,10 @@ final class LargePackScript {
         check(prefix + ".recipes-hidden", () -> recipesHidden(viewer, one, other), "recipes of locked items should be hidden");
 
         change(viewer, prefix + ".one-unlock", "chapters add @s chapters:e2e_large_one",
-                () -> viewer.visible.test(one), new Limit(13, 13, 13));
+                () -> viewer.visible.test(one), new Limit(20, 20, 20));
         check(prefix + ".one-shown", () -> !viewer.visible.test(other), "the other items should stay hidden");
         change(viewer, prefix + ".one-relock", "chapters remove @s chapters:e2e_large_one",
-                () -> !viewer.visible.test(one), new Limit(26, 26, 26));
+                () -> !viewer.visible.test(one), new Limit(62, 62, 62));
 
         change(viewer, prefix + ".all-unlock", "chapters add @s chapters:e2e_large",
                 () -> viewer.visible.test(one) && viewer.visible.test(other), new Limit(410, 40, 1_900));

@@ -45,6 +45,14 @@ public final class ChaptersRegistries {
                     .build()
     );
 
+    /** Last player who used the machine by hand with a stage that it lacked. Absent on almost every machine. */
+    public static final Supplier<AttachmentType<UUID>> MACHINE_USER = ATTACHMENTS.register(
+            "machine_user",
+            () -> AttachmentType.builder(() -> Util.NIL_UUID)
+                    .serialize(UUIDUtil.CODEC.fieldOf("player"))
+                    .build()
+    );
+
     private static final DeferredRegister<MapCodec<? extends LootItemCondition>> LOOT_CONDITIONS =
             DeferredRegister.create(Registries.LOOT_CONDITION_TYPE, Chapters.MOD_ID);
 

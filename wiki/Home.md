@@ -1,15 +1,15 @@
 # Chapters
 
-Chapters locks items, fluids, recipes, dimensions, entities, blocks, and screens behind **stages** until you grant them.
+Chapters locks items, fluids, recipes, dimensions, entities, blocks, screens, and structures behind **stages** until you grant them.
 
 A stage is an id you choose, like `mypack:iron_age`. `/chapters`, KubeJS, and the FTB Quests Stage fields all use that same id.
 
 | Minecraft | Jar | Java |
 | --- | --- | --- |
-| **1.21.1** (NeoForge 21.1.264 or later) | **1.x** | 21 |
-| **26.1.2** (NeoForge 26.1.2.94 or later) | **2.x** | 25 |
+| **1.21.1** (NeoForge 21.1.166 or later) | **1.x** | 21 |
+| **26.1.2** (NeoForge 26.1.2.84 or later) | **2.x** | 25 |
 
-Both lines get the same features under the same number: where a page says **from 1.10**, read **2.10** on Minecraft 26. There is no 2.9: what came with 1.9 is in 2.10.
+The pages describe 1.21. What is different on 26 is in one table: [[Minecraft-versions]].
 
 The jar ships **no** stages. You write them.
 
@@ -20,7 +20,7 @@ Put the same version on the server and on every client: NeoForge refuses a playe
 
 ## Ten minutes
 
-KubeJS is the way to define stages. Install it next to Chapters. A datapack works if you do not want scripts: [[Stages-datapack]].
+KubeJS is the way to define stages. Install it next to Chapters. A datapack works if you do not want scripts: [[Stages-datapack]]. You can also write that datapack with commands, from the items in your hand: [[Stages-in-game]].
 
 ### 1. Define the stage
 
@@ -33,7 +33,7 @@ ChaptersEvents.defineStage('mypack:iron_age', [
 ])
 ```
 
-`@create` locks that mod's items, fluids, and (on 1.21) Mekanism chemicals. It does not lock dimensions, so the Nether is a separate line.
+`@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions, so the Nether is a separate line.
 
 ### 2. Look at the lock
 
@@ -45,7 +45,7 @@ Run `/reload` (or `/chapters reload`, which is the same thing). It re-reads data
 
 Steve does not have the stage, so:
 
-- Create items are hidden in JEI, cannot be picked up, and are dropped from the inventory (about once a second). Until then they cannot be used, worn, or placed
+- Create items are hidden in JEI, EMI and REI, cannot be picked up, and are dropped from the inventory (about once a second). Until then they cannot be used, worn, or placed
 - Create fluids cannot be placed or moved by the player with buckets and tanks
 - The Nether cannot be entered. A player already inside is sent back to the Overworld
 
@@ -65,7 +65,7 @@ With **FTB Quests**, add a Stage Reward and type `mypack:iron_age`. No extra scr
 
 ### 4. Leave the defaults alone unless you mean to soften
 
-Every lock is full until the stage is granted: hidden in JEI, no pickup, dropped from the inventory, no use, no vanilla crafting. To keep an item visible, or let the player hold or use it, see [[Restriction-flags]].
+Every lock is full until the stage is granted: hidden in JEI, EMI and REI, no pickup, dropped from the inventory, no use, no crafting. To keep an item visible, or let the player hold or use it, see [[Restriction-flags]].
 
 ## What a line means
 
@@ -75,20 +75,20 @@ Every lock is full until the stage is granted: hidden in JEI, no pickup, dropped
 | `'#minecraft:swords'` | Every item in the tag |
 | `'@create'` | That mod's items, fluids, and Mekanism chemicals |
 | `'fluid:minecraft:lava'` | That fluid only |
-| `'recipe:minecraft:diamond_pickaxe'` | That recipe id on the vanilla grid and stations, plus JEI |
+| `'recipe:minecraft:diamond_pickaxe'` | That recipe id: the crafting grid, the vanilla stations, the terminals of AE2, the machines of Mekanism and Create, and the recipe viewers |
 | `'dimension:minecraft:the_nether'` | Travel into that dimension |
-| `'entity:minecraft:villager'` | Attacks and right clicks on that mob, and its natural spawns |
+| `'entity:minecraft:villager'` | Attacks and right clicks on that mob, and its spawns |
 | `'block:minecraft:anvil'` | Placing, breaking and using that block |
 | `'screen:mekanism:enrichment_chamber'` | Opening that machine |
-| `'chemical:mekanism:hydrogen'` | That Mekanism chemical, on **1.21** when Mekanism is installed |
+| `'structure:minecraft:desert_pyramid'` | Breaking, placing and opening anything inside it |
+| `'chemical:mekanism:hydrogen'` | That Mekanism chemical, when Mekanism is installed |
 
 Full prefix list: [[KubeJS]]. More scripts: [[Examples]].
 
 ## What stays possible
 
-- The machines of Mekanism and Create (on 1.21) refuse a locked recipe for whoever placed them. Machines from other mods can still craft it. `/chapters problems` lists the recipe types concerned. Lock the item as well when those must stay closed.
+- The machines of Mekanism and Create refuse a locked recipe for whoever placed them. So do most machines of other mods. Some can still craft it: `/chapters problems` lists the recipe types concerned. Lock the item as well when those must stay closed.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
-- Mekanism chemicals are gated on Minecraft **1.21** only. Chapters **2.x** ignores `chemical:` entries.
 
 Details: [[Limits]].
 
@@ -98,15 +98,24 @@ Ops, as usual.
 
 | Command | What it does |
 | --- | --- |
-| `/chapters add <players> <stage>` | Grants the stage. `@a` works |
-| `/chapters remove <players> <stage>` | Revokes it. `@a` works. Also works for a stage the player still has after you deleted it from the datapack or scripts |
+| `/chapters add <players> <stage>` | Grants the stage. `@a` works. So does the name or the UUID of a player who is [away](#players-who-are-away) |
+| `/chapters remove <players> <stage>` | Revokes it, for the same players. Also works for a stage the player still has after you deleted it from the datapack or scripts |
 | `/chapters why` | Why the item in your hand is locked. Also `why item <id> [player]`, and `fluid`, `chemical`, `recipe`, `dimension`, `entity`, `block`, `screen` |
 | `/chapters problems` | What is wrong with the stages: broken files, wrong ids, locks that do not work. Click to copy |
 | `/chapters list` | Every stage, and how many online players have it |
 | `/chapters list <player>` | Stages that player has |
 | `/chapters info <stage>` | Where the stage comes from, what it requires, how much it locks, and who has it online |
 | `/chapters check <player> <stage>` | `true` or `false` |
+| `/chapters stage …` | Builds a stage in the game and writes its file: [[Stages-in-game]] |
+| `/chapters import <mod>` | Writes the stages of Stagelock, History Stages or ProgressiveStages as stage files: [[Coming-from-other-stage-mods]] |
 | `/chapters reload` | Re-reads datapack JSON and server scripts (same as `/reload`). Does not take stages away from players |
+
+### Players who are away
+
+`/chapters add` and `remove` take the name or the UUID of a player who has been on this server and is not online now. A selector such as `@a` only finds players who are online.
+
+- **Without FTB Teams**, the change waits for their next login, in the order of the commands. `requires` is checked at that moment, and the log says when it refuses. Until then, their machines follow the stages they had.
+- **With FTB Teams** and shared stages, their team gets it at once, with the other members who are online.
 
 ## Pages
 
@@ -118,10 +127,12 @@ Ops, as usual.
 | [[FTB-integration]] | You use Quests or Teams |
 | [[Limits]] | You need to know what is still unguarded |
 | [[Stages-datapack]] | You do not want KubeJS |
+| [[Stages-in-game]] | You want to build a stage from what you hold or look at |
 | [[Performance]] | You want to know what Chapters costs on a large pack |
 | [[Coming-from-other-stage-mods]] | Your pack used GameStages, AStages or another stage mod |
 | [[Troubleshooting]] | A lock does not do what you expected |
 | [[For-mod-developers]] | Your mod grants stages, or reacts to them |
+| [[Minecraft-versions]] | You play on Minecraft 26, or on both |
 
 ### Samples in the repo
 

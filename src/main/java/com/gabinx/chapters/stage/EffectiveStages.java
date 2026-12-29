@@ -35,9 +35,10 @@ public final class EffectiveStages {
         return new LinkedHashSet<>(view(player));
     }
 
-    /** See {@link StageOwnership#view(ServerPlayer)}: no copy, for lock checks. */
+    /** See {@link StageOwnership#view(ServerPlayer)}: no copy, for lock checks. For a machine, see {@link FakePlayers}. */
     public static Set<Identifier> view(ServerPlayer player) {
-        return ownership.view(player);
+        Set<Identifier> behind = FakePlayers.stagesBehind(player);
+        return behind != null ? behind : ownership.view(player);
     }
 
     /** See {@link StageOwnership#view(MinecraftServer, UUID)}: for the machines of a player who may be offline. */
@@ -47,7 +48,8 @@ public final class EffectiveStages {
     }
 
     public static boolean has(ServerPlayer player, Identifier stage) {
-        return ownership.has(player, stage);
+        Set<Identifier> behind = FakePlayers.stagesBehind(player);
+        return behind != null ? behind.contains(stage) : ownership.has(player, stage);
     }
 
     /** @return {@code true} if the stage was actually added (was not present before) */
@@ -74,6 +76,16 @@ public final class EffectiveStages {
     /** See {@link StageOwnership#addToTeam}. */
     public static boolean addToTeam(UUID teamId, Identifier stage) {
         return ownership.addToTeam(teamId, stage);
+    }
+
+    /** See {@link StageOwnership#storedAway}. */
+    @Nullable
+    public static Set<Identifier> storedAway(UUID playerId) {
+        return ownership.storedAway(playerId);
+    }
+
+    static void changeAway(UUID playerId, Identifier stage, boolean add) {
+        ownership.changeAway(playerId, stage, add);
     }
 
     /** See {@link StageOwnership#publishesChanges}. */

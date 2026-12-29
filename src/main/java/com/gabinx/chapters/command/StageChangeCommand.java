@@ -3,6 +3,8 @@ package com.gabinx.chapters.command;
 import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.logic.StageCommandActions;
 import com.gabinx.chapters.message.UnknownGrants;
+import com.gabinx.chapters.stage.EffectiveStages;
+import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -13,6 +15,7 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -25,36 +28,39 @@ final class StageChangeCommand {
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> add() {
-        return Commands.literal("add").requires(ChaptersCommand.OPERATOR)
-                .then(Commands.argument("player", EntityArgument.players())
-                        .then(StageArgument.stage().executes(ctx -> {
-                            Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "player");
-                            Identifier stage = StageArgument.get(ctx);
-                            boolean accepted = StageCommandActions.canAdd(StageManager.get().stageIds(), stage);
-                            if (!accepted) {
-                                // A function or a command block tells nobody that its command failed.
-                                UnknownGrants.check("/chapters add, run by " + ctx.getSource().getTextName(), stage);
-                            }
-                            StageArgument.require(accepted, stage);
-                            return change(ctx.getSource(), players, stage, true);
-                        })));
+        return PlayerTargets.withStage(Commands.literal("add").requires(ChaptersCommand.OPERATOR), ctx -> {
+            PlayerTargets players = PlayerTargets.get(ctx);
+            Identifier stage = StageArgument.get(ctx);
+            boolean accepted = StageCommandActions.canAdd(StageManager.get().stageIds(), stage);
+            if (!accepted) {
+                // A function or a command block tells nobody that its command failed.
+                UnknownGrants.check("/chapters add, run by " + ctx.getSource().getTextName(), stage);
+            }
+            StageArgument.require(accepted, stage);
+            return change(ctx.getSource(), players, stage, true);
+        });
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> remove() {
-        return Commands.literal("remove").requires(ChaptersCommand.OPERATOR)
-                .then(Commands.argument("player", EntityArgument.players())
-                        .then(StageArgument.stage().executes(ctx -> {
-                            Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "player");
-                            Identifier stage = StageArgument.get(ctx);
-                            // Checked for all before the first change. One of them still having the stage is enough.
-                            boolean accepted = false;
-                            for (ServerPlayer player : players) {
-                                accepted |= StageCommandActions.canRemove(
-                                        StageManager.get().stageIds(), ChaptersAPI.getStages(player), stage);
-                            }
-                            StageArgument.require(accepted, stage);
-                            return change(ctx.getSource(), players, stage, false);
-                        })));
+        return PlayerTargets.withStage(Commands.literal("remove").requires(ChaptersCommand.OPERATOR), ctx -> {
+            PlayerTargets players = PlayerTargets.get(ctx);
+            Identifier stage = StageArgument.get(ctx);
+            // Checked for all before the first change. One of them still having the stage is enough.
+            boolean accepted = false;
+            for (ServerPlayer player : players.online()) {
+                accepted |= canRemove(ChaptersAPI.getStages(player), stage);
+            }
+            for (NameAndId player : players.away()) {
+                Set<Identifier> stored = EffectiveStages.storedAway(player.id());
+                accepted |= canRemove(stored == null ? Set.of() : stored, stage);
+            }
+            StageArgument.require(accepted, stage);
+            return change(ctx.getSource(), players, stage, false);
+        });
+    }
+
+    private static boolean canRemove(Set<Identifier> owned, Identifier stage) {
+        return StageCommandActions.canRemove(StageManager.get().stageIds(), owned, stage);
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> check() {
@@ -74,6 +80,36 @@ final class StageChangeCommand {
                         stage.toString()),
                 false);
         return has ? 1 : 0;
+    }
+
+    private static int change(CommandSourceStack source, PlayerTargets players, Identifier stage, boolean add) {
+        int changed = 0;
+        for (NameAndId player : players.away()) {
+            changed += changeAway(source, player, stage, add) ? 1 : 0;
+        }
+        return players.online().isEmpty() ? changed : changed + change(source, players.online(), stage, add);
+    }
+
+    private static boolean changeAway(CommandSourceStack source, NameAndId player, Identifier stage, boolean add) {
+        String name = player.name();
+        switch (StageChanges.changeAway(source.getServer(), player.id(), stage, add)) {
+            case CHANGED -> source.sendSuccess(() -> Component.translatable(
+                    add ? "commands.chapters.add.success" : "commands.chapters.remove.success", stage.toString(), name), true);
+            case AT_LOGIN -> source.sendSuccess(() -> Component.translatable(
+                    add ? "commands.chapters.add.at_login" : "commands.chapters.remove.at_login", stage.toString(), name), true);
+            case REFUSED -> {
+                Set<Identifier> stored = EffectiveStages.storedAway(player.id());
+                source.sendFailure(Component.translatable("commands.chapters.error.requires", name, stage.toString(),
+                        StageListCommand.listed(StageChanges.missingRequirements(stage, stored == null ? Set.of() : stored))));
+                return false;
+            }
+            case UNCHANGED -> {
+                source.sendFailure(Component.translatable(
+                        add ? "commands.chapters.add.already" : "commands.chapters.check.false", name, stage.toString()));
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Adds or removes the stage for every player, and fails only when that changed nothing for any of them. */

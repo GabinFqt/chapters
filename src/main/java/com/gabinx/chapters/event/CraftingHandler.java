@@ -144,7 +144,8 @@ public final class CraftingHandler {
     /**
      * Whether a click would take a locked result out of a crafting grid, a smithing table or a stonecutter. They
      * normally hide it, but a result that was already there when the player lost the stage stays until the input
-     * changes. Refused before anything moves, so the ingredients stay too.
+     * changes. Refused before anything moves, so the ingredients stay too. A machine shows what it made for its owner:
+     * see {@link MachineResults}.
      */
     public static boolean refusesTake(AbstractContainerMenu menu, int slotId, ContainerInput containerInput, Player clicker) {
         if (!(clicker instanceof ServerPlayer player)) {
@@ -152,6 +153,9 @@ public final class CraftingHandler {
         }
         // Before the click can take an ingredient out of the grid.
         CraftRefund.settle();
+        if (containerInput == ContainerInput.PICKUP_ALL) {
+            return refusesGathering(menu, player);
+        }
         if (!TAKES.contains(containerInput)
                 || slotId < 0
                 || slotId >= menu.slots.size()
@@ -163,6 +167,9 @@ public final class CraftingHandler {
         ItemStack result = slot.getItem();
         if (result.isEmpty()) {
             return false;
+        }
+        if (MachineResults.isResult(slot)) {
+            return refusesResult(player, slot);
         }
         RecipeHolder<?> used = slot.container instanceof ResultContainer container ? container.getRecipeUsed() : null;
         if (!(slot instanceof ResultSlot)) {
@@ -180,6 +187,32 @@ public final class CraftingHandler {
             return false;
         }
         tellBlocked(player, result, itemLocked, used);
+        return true;
+    }
+
+    /** A double click takes equal stacks out of every slot of the screen. */
+    private static boolean refusesGathering(AbstractContainerMenu menu, ServerPlayer player) {
+        ItemStack carried = menu.getCarried();
+        if (carried.isEmpty() || StageManager.get().book().hasNoCraftLocks() || LockResolver.isFree(player)) {
+            return false;
+        }
+        for (Slot slot : menu.slots) {
+            if (ItemStack.isSameItemSameComponents(slot.getItem(), carried)
+                    && MachineResults.isResult(slot)
+                    && refusesResult(player, slot)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean refusesResult(ServerPlayer player, Slot slot) {
+        if (!MachineResults.isLocked(player, slot)) {
+            return false;
+        }
+        ItemStack result = slot.getItem();
+        tellBlocked(player, result, LockResolver.isRestricted(player, result, Restriction.STATION),
+                MachineResults.lockedRecipe(player, slot));
         return true;
     }
 

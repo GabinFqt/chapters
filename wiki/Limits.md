@@ -4,7 +4,7 @@ What Chapters actually stops, and what it leaves alone, on Minecraft 1.21. What 
 
 ## Vanilla crafting grid
 
-Chapters blocks locked recipe ids and craft-locked items on the **vanilla crafting grid** (the 2x2 inventory grid and the 3x3 table).
+Chapters blocks locked recipe ids and craft-locked items on the **vanilla crafting grid** (the 2x2 inventory grid and the 3x3 table). The result stays empty and, from 1.10, a message above the hotbar says why once the grid has not changed for half a second.
 
 The crafting terminals of **Applied Energistics 2**, wireless ones too, still show a locked result. Clicking it gives nothing and costs nothing.
 

@@ -18,6 +18,7 @@ public final class ChaptersConfig {
     public static final ModConfigSpec.BooleanValue STRICT_LOADING;
     public static final ModConfigSpec.BooleanValue SHOW_STAGE_NAMES;
     public static final ModConfigSpec.BooleanValue LOCKED_TOOLTIP;
+    public static final ModConfigSpec.BooleanValue LOCKED_ICON;
     public static final ModConfigSpec.BooleanValue PLAYERS_CAN_ASK_WHY;
     public static final ModConfigSpec SPEC;
 
@@ -108,6 +109,11 @@ public final class ChaptersConfig {
                         "When true (default), the tooltip of a locked item, and Jade on a locked block, have a line that says so.",
                         "Read by the client.")
                 .define("lockedTooltip", true);
+        LOCKED_ICON = builder
+                .comment(
+                        "When true (default), a locked item has a small padlock on its icon, in slots, the hotbar and recipe",
+                        "viewers that show it. Read by the client.")
+                .define("lockedIcon", true);
         builder.pop();
         builder.push("commands");
         PLAYERS_CAN_ASK_WHY = builder
@@ -148,6 +154,10 @@ public final class ChaptersConfig {
 
     public static boolean lockedTooltip() {
         return LOCKED_TOOLTIP.get();
+    }
+
+    public static boolean lockedIcon() {
+        return LOCKED_ICON.get();
     }
 
     public static boolean playersCanAskWhy() {

@@ -77,9 +77,12 @@ Write `"hidden": true` in the stage to keep that one secret, or turn the option 
 [messages]
 	showStageNames = false
 	lockedTooltip = false
+	lockedIcon = false
 ```
 
-`showStageNames` is about names, in messages and tooltips. `lockedTooltip` removes the "Locked" line from tooltips, and from Jade. A client reads its own file for the tooltip.
+`showStageNames` is about names, in messages and tooltips. `lockedTooltip` removes the "Locked" line from tooltips, and from Jade. `lockedIcon` removes the padlock from the icon of a locked item. A client reads its own file for the tooltip and the padlock.
+
+A resource pack can replace the padlock: `assets/chapters/textures/gui/sprites/padlock.png`, 8 x 9 pixels.
 
 ## JEI, EMI or REI and the game disagree
 

@@ -21,6 +21,7 @@ curiosGameTestServer       run-curios             5       mods            lowest
 accessoriesGameTestServer  run-accessories        2       mods            lowest-servers  -
 farmersGameTestServer      run-farmers            6       mods            lowest-servers  -
 energizedGameTestServer    run-energized          7       mods            lowest-servers  -
+lithiumGameTestServer      run-lithium            7       mods            lowest-servers  -
 
 clientE2e                  run-e2e                report  client          lowest-clients  -
 dedicated                  run-e2e-dedicated      report  client          -               -

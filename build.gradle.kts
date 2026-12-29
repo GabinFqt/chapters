@@ -544,10 +544,11 @@ neoForge {
     }
 }
 
-// Chapters with AE2, with Curios and Sophisticated Backpacks, with Accessories, with Create, and with two mods it knows nothing
-// about, Farmer's Delight and Energized Power: no other run loads them. One source set each, src/e2eae2, src/e2ecurios,
-// src/e2eaccessories, src/e2ecreate, src/e2efarmers and src/e2eenergized, with its GameTests and stages, and the players of src/e2e.
-val slotModRuns = listOf("ae2", "curios", "accessories", "create", "farmers", "energized").associateWith { mod ->
+// Chapters with AE2, with Curios and Sophisticated Backpacks, with Accessories, with Create, with two mods it knows nothing
+// about, Farmer's Delight and Energized Power, and with Lithium, which stops the ticks of machines that wait: no other run
+// loads them. One source set each, src/e2eae2, src/e2ecurios, src/e2eaccessories, src/e2ecreate, src/e2efarmers,
+// src/e2eenergized and src/e2elithium, with its GameTests and stages, and the players of src/e2e.
+val slotModRuns = listOf("ae2", "curios", "accessories", "create", "farmers", "energized", "lithium").associateWith { mod ->
     sourceSets.create("e2e$mod") {
         compileClasspath += sourceSets.main.get().compileClasspath
         compileClasspath += sourceSets.main.get().output
@@ -567,6 +568,7 @@ dependencies {
     "e2eaccessoriesImplementation"("io.wispforest:accessories-neoforge:${runVersion("accessories_version")}")
     "e2efarmersImplementation"("maven.modrinth:farmers-delight:${runVersion("farmers_delight_version")}")
     "e2eenergizedImplementation"("maven.modrinth:energized-power:${runVersion("energized_power_version")}")
+    "e2elithiumImplementation"("maven.modrinth:lithium:${runVersion("lithium_version")}")
     // Its jar holds Ponder, Flywheel and Registrate, and its Maven file asks for a dozen mods it only knows how to talk to.
     "e2ecreateCompileOnly"("com.simibubi.create:create-1.21.1:${property("create_version")}") { isTransitive = false }
     "e2ecreateRuntimeOnly"("com.simibubi.create:create-1.21.1:${runVersion("create_version")}") { isTransitive = false }

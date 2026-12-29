@@ -92,6 +92,7 @@ Client and server need this same version: the lock list is sent in a new way.
 ## Fixes
 - **FTB Quests**: a Stage Barrier stayed closed for a player who had the stage when `syncWithFtbTeams` was off.
 - **End portal**: a player whose respawn point is in a locked dimension is no longer stuck in the End.
+- **Stations with Lithium**: a furnace or a brewing stand that was refused now starts by itself with the stage of its owner. Lithium had stopped its ticks, and it waited until something in it changed.
 
 ## Commands
 - `/chapters add` and `remove` take the name or the UUID of a player who is away. The change waits for their next login. With FTB Teams it reaches their team at once.

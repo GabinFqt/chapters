@@ -43,6 +43,7 @@ import com.gabinx.chapters.stage.Extensions;
 import com.gabinx.chapters.stage.GenericGate;
 import com.gabinx.chapters.stage.OwnerRevision;
 import com.gabinx.chapters.stage.PendingChanges;
+import com.gabinx.chapters.stage.RefusedMachines;
 import com.gabinx.chapters.stage.ServerStages;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.logging.LogUtils;
@@ -79,7 +80,10 @@ public final class Chapters {
 
         modBus.addListener(this::onCommonSetup);
         // Options decide whose stages count for a machine.
-        modBus.addListener((ModConfigEvent.Reloading event) -> OwnerRevision.next());
+        modBus.addListener((ModConfigEvent.Reloading event) -> {
+            OwnerRevision.next();
+            RefusedMachines.rulesHaveChanged();
+        });
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListener);
         NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> StageManager.get().onTagsUpdated(event));

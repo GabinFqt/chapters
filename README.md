@@ -26,7 +26,7 @@ This page is the **Minecraft 26** line (Chapters **2.x**, Java 25). Minecraft 1.
 - **Structures.** Nothing inside is broken, placed, or opened. Players can still walk in, unless `preventEnter` keeps them out.
 - **Enchantments.** Not in the enchanting table, not added on an anvil, and a book or an item that carries one is locked.
 - **Trades.** Villagers, wandering traders and piglins do not offer a locked item, or ask for one.
-- **Machines.** A furnace and most machines of other mods refuse a locked recipe for the player who placed them.
+- **Machines.** A furnace, the autocrafting of AE2, and the machines of other mods that ask the game for their recipe refuse a locked one for the player who placed them.
 - **Loot.** `preventLoot` takes a locked item out of chests, mob drops, and fishing, and `lootReplacement` gives something else. Off by default. Loot tables can also ask for a stage.
 - **A whole mod.** `@create` locks that mod's items and fluids. It does not lock dimensions, entities, blocks, screens, structures, or enchantments. `mod:@create` locks everything the mod has.
 
@@ -64,7 +64,7 @@ Copy-paste recipes: [Examples](https://github.com/GabinFqt/chapters/wiki/Example
 
 ## What stays possible
 
-- Most machines of other mods refuse a locked recipe for whoever placed them. Some can still craft it: `/chapters problems` lists the recipe types concerned. Lock the item, or the screen of the machine, when those must stay closed.
+- The autocrafting of AE2 refuses a locked recipe for whoever placed its machines. So do the machines of other mods that ask the game for their recipe. Those with a list of their own can still craft it: `/chapters problems` lists the recipe types concerned. Lock the item, or the screen of the machine, when those must stay closed.
 - Pipes and other automation can still move locked fluids. A player clicking a tank is blocked.
 - EMI, Mekanism, Create and Accessories have no build for Minecraft 26.1.2, so Chapters does nothing for them here. A `chemical:` entry is accepted and locks nothing. The whole list is in [Minecraft 1.21 and 26](https://github.com/GabinFqt/chapters/wiki/Minecraft-versions).
 

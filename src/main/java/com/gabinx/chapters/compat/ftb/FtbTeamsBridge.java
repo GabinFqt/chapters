@@ -17,7 +17,9 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -41,6 +43,12 @@ final class FtbTeamsBridge {
     /** The team whose stages this class is writing, until {@link #isOwnWrite} has been asked. */
     private static final ServerState.Part<AtomicReference<Team>> WRITING = ServerState.part(AtomicReference::new);
 
+    /**
+     * What each team had when it was last looked at: at the start of the server, then after each change. When another mod
+     * writes into a team, only this tells which stages are new.
+     */
+    private static final ServerState.Part<Map<UUID, Set<Identifier>>> LAST_KNOWN = ServerState.part(HashMap::new);
+
     private FtbTeamsBridge() {
     }
 
@@ -50,6 +58,26 @@ final class FtbTeamsBridge {
      */
     static boolean isOwnWrite(Team team) {
         return WRITING.get().compareAndSet(team, null);
+    }
+
+    static void rememberAll() {
+        if (FTBTeamsAPI.api().isManagerLoaded()) {
+            FTBTeamsAPI.api().getManager().getTeams().forEach(FtbTeamsBridge::remember);
+        }
+    }
+
+    static void remember(Team team) {
+        LAST_KNOWN.get().put(team.getId(), PARSED_STAGES.get().get(team.getId(), safeReadStages(team)));
+    }
+
+    static void forget(Team team) {
+        LAST_KNOWN.get().remove(team.getId());
+        forgetParsed(team);
+    }
+
+    /** Empty for a team that is new. */
+    static Set<Identifier> lastKnown(Team team) {
+        return LAST_KNOWN.get().getOrDefault(team.getId(), Set.of());
     }
 
     /** The stages of this team may have changed in a way that its set does not show. */
@@ -167,6 +195,7 @@ final class FtbTeamsBridge {
         Set<String> next = isolatedCopy(own);
         next.addAll(stages);
         own.setProperty(TeamProperties.TEAM_STAGES, next);
+        remember(own);
     }
 
     static boolean addStage(UUID teamId, Identifier stage) {

@@ -2,7 +2,9 @@ package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.Chapters;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.Dynamic;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -10,6 +12,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -19,20 +22,36 @@ import java.util.UUID;
  * their furnaces keep running after they leave. Not used while stages live on FTB teams, which stay loaded.
  */
 public final class OwnerStages extends SavedData {
-    /** One damaged entry costs that owner alone: the game logs the error and keeps the others. */
-    public static final Codec<OwnerStages> CODEC = Codec.unboundedMap(UUIDUtil.STRING_CODEC, PlayerStages.CODEC)
-            .xmap(OwnerStages::new, saved -> saved.byOwner);
+    /** One damaged entry costs that owner alone. The game logs a key that is not a player id, and keeps the others. */
+    public static final Codec<OwnerStages> CODEC = Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.PASSTHROUGH)
+            .xmap(OwnerStages::read, OwnerStages::saved);
     private static final SavedDataType<OwnerStages> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath(Chapters.MOD_ID, "owner_stages"), OwnerStages::new, CODEC);
 
-    private final Map<UUID, PlayerStages> byOwner;
+    private final Map<UUID, PlayerStages> byOwner = new HashMap<>();
+    /** Owners whose entry could not be read. They get another one at their next login. */
+    private final Set<UUID> damaged = new HashSet<>();
 
     public OwnerStages() {
-        this(Map.of());
     }
 
-    private OwnerStages(Map<UUID, PlayerStages> saved) {
-        byOwner = new HashMap<>(saved);
+    private static OwnerStages read(Map<UUID, Dynamic<?>> saved) {
+        OwnerStages loaded = new OwnerStages();
+        saved.forEach((owner, entry) -> PlayerStages.CODEC.parse(entry)
+                .ifSuccess(stages -> loaded.byOwner.put(owner, stages))
+                .ifError(error -> {
+                    loaded.damaged.add(owner);
+                    Chapters.LOGGER.warn("Could not read the stages of {} in {}. Their machines may craft everything"
+                            + " until they log in: {}", owner, TYPE.id(), error.message());
+                }));
+        return loaded;
+    }
+
+    private Map<UUID, Dynamic<?>> saved() {
+        Map<UUID, Dynamic<?>> saved = new HashMap<>();
+        byOwner.forEach((owner, stages) -> saved.put(owner,
+                new Dynamic<>(NbtOps.INSTANCE, PlayerStages.CODEC.encodeStart(NbtOps.INSTANCE, stages).getOrThrow())));
+        return saved;
     }
 
     public static OwnerStages get(MinecraftServer server) {
@@ -57,7 +76,7 @@ public final class OwnerStages extends SavedData {
 
     /** Refreshes a player who already placed a machine; others are not worth storing. */
     public void refresh(UUID owner, Set<Identifier> stages) {
-        if (byOwner.containsKey(owner)) {
+        if (byOwner.containsKey(owner) || damaged.remove(owner)) {
             remember(owner, stages);
         }
     }

@@ -21,6 +21,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.RecipeMap;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
@@ -28,6 +30,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+import java.lang.reflect.Field;
 
 /** Shared setup and interactions for the flag GameTests. */
 public final class E2eSupport {
@@ -39,6 +43,17 @@ public final class E2eSupport {
         helper.assertTrue(
                 StageManager.get().get(E2eStages.SOFT_AMETHYST).isPresent(),
                 "e2e stage datapack was not loaded (chapters:e2e_soft_amethyst)");
+    }
+
+    /** Only a reload of the datapacks sets them. */
+    public static void setRecipes(RecipeManager manager, RecipeMap recipes) {
+        try {
+            Field field = RecipeManager.class.getDeclaredField("recipes");
+            field.setAccessible(true);
+            field.set(manager, recipes);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not replace the recipes", e);
+        }
     }
 
     public static void grant(ServerPlayer player, Identifier stage) {

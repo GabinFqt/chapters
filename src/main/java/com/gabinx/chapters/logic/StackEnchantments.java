@@ -1,6 +1,7 @@
 package com.gabinx.chapters.logic;
 
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
@@ -22,14 +23,20 @@ public final class StackEnchantments {
     /** The first one that passes the test, or {@code null}. Two map lookups for a stack without any. */
     @Nullable
     public static Identifier first(ItemStack stack, Predicate<Identifier> test) {
-        Identifier onItem = first(stack, DataComponents.ENCHANTMENTS, test);
-        return onItem != null ? onItem : first(stack, DataComponents.STORED_ENCHANTMENTS, test);
+        return first(stack.getComponents(), test);
+    }
+
+    /** Same for components that are on no stack, such as those that every stack of an item starts with. */
+    @Nullable
+    static Identifier first(DataComponentMap components, Predicate<Identifier> test) {
+        Identifier onItem = first(components, DataComponents.ENCHANTMENTS, test);
+        return onItem != null ? onItem : first(components, DataComponents.STORED_ENCHANTMENTS, test);
     }
 
     @Nullable
     private static Identifier first(
-            ItemStack stack, DataComponentType<ItemEnchantments> component, Predicate<Identifier> test) {
-        ItemEnchantments enchantments = stack.get(component);
+            DataComponentMap components, DataComponentType<ItemEnchantments> component, Predicate<Identifier> test) {
+        ItemEnchantments enchantments = components.get(component);
         if (enchantments == null || enchantments.isEmpty()) {
             return null;
         }

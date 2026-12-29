@@ -49,22 +49,6 @@ public final class CraftGate {
             @Nullable ItemStack output,
             Supplier<Set<Identifier>> crafterStages
     ) {
-        if (book.hasNoCraftLocks() || !isStationLocked(book, recipeId, itemId, bucketFluidId, output, Set.of())) {
-            return false;
-        }
-        Set<Identifier> owned = crafterStages.get();
-        return owned != null && isStationLocked(book, recipeId, itemId, bucketFluidId, output, owned);
-    }
-
-    private static boolean isStationLocked(
-            StageBook book,
-            @Nullable Identifier recipeId,
-            @Nullable Identifier itemId,
-            @Nullable Identifier bucketFluidId,
-            @Nullable ItemStack output,
-            Set<Identifier> owned
-    ) {
-        return itemId != null && book.isStackRestricted(itemId, bucketFluidId, output, owned, Restriction.STATION)
-                || book.isRestricted(ContentKind.RECIPE, recipeId, owned, Restriction.STATION);
+        return book.blocksStation(recipeId, itemId, bucketFluidId, output, crafterStages);
     }
 }

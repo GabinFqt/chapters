@@ -32,4 +32,17 @@ class OwnerStagesTest {
         // Unknown is not "no stage": it must never lock a machine.
         assertNull(loaded.stagesOf(VISITOR));
     }
+
+    /** Only those who placed a machine are kept up to date, so an owner must not leave that list with a damaged entry. */
+    @Test
+    void damagedEntryIsMendedAtTheNextLogin() {
+        CompoundTag saved = new CompoundTag();
+        saved.putInt(OWNER.toString(), 7);
+        OwnerStages loaded = OwnerStages.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        assertNull(loaded.stagesOf(OWNER));
+        loaded.refresh(VISITOR, Set.of(TIER_EARLY));
+        loaded.refresh(OWNER, Set.of(TIER_EARLY));
+        assertNull(loaded.stagesOf(VISITOR));
+        assertEquals(Set.of(TIER_EARLY), loaded.stagesOf(OWNER));
+    }
 }

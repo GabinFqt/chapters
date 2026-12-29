@@ -1,5 +1,6 @@
 package com.gabinx.chapters.logic;
 
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Datapack + runtime stage definitions and the lock index built from them. Independent of the
@@ -28,6 +30,7 @@ public final class StageBook {
 
     /**
      * @param locks       by kind ordinal: content id → lock. A flat array, so a lookup costs one array read
+     * @param locksItems  whether an item, a filled bucket or an enchantment has a lock. Kept, because every lit furnace asks
      * @param removesLoot whether some item, filled bucket, enchantment or structure has {@link Restriction#LOOT} on
      * @param hidesTrades whether some item, filled bucket or enchantment has {@link Restriction#TRADE} on
      * @param keepsOut    whether some structure has {@link Restriction#ENTER} on
@@ -37,6 +40,7 @@ public final class StageBook {
     private record Built(
             Map<Identifier, ContentLock>[] locks,
             LockIndex index,
+            boolean locksItems,
             boolean removesLoot,
             boolean hidesTrades,
             boolean keepsOut,
@@ -124,7 +128,10 @@ public final class StageBook {
                 || canRestrict(locksByKind[ContentKind.FLUID.ordinal()], Restriction.TRADE)
                 || canRestrict(locksByKind[ContentKind.ENCHANTMENT.ordinal()], Restriction.TRADE);
         boolean keepsOut = canRestrict(locksByKind[ContentKind.STRUCTURE.ordinal()], Restriction.ENTER);
-        built = new Built(locksByKind, index.build(), removesLoot, hidesTrades, keepsOut,
+        boolean locksItems = !locksByKind[ContentKind.ITEM.ordinal()].isEmpty()
+                || !locksByKind[ContentKind.FLUID.ordinal()].isEmpty()
+                || !locksByKind[ContentKind.ENCHANTMENT.ordinal()].isEmpty();
+        built = new Built(locksByKind, index.build(), locksItems, removesLoot, hidesTrades, keepsOut,
                 new GrantIndex(merged.values(), catalog), List.copyOf(conflicts));
     }
 
@@ -255,9 +262,11 @@ public final class StageBook {
         return id == null ? null : locks.get(id);
     }
 
-    /** Whether an enchantment on the stack is locked, whatever the item is. */
-    boolean carriesRestricted(@Nullable ItemStack stack, Set<Identifier> ownedStages, Restriction restriction) {
-        return stack != null && restrictedEnchantment(built, stack, ownedStages, restriction) != null;
+    /** Whether an enchantment among these components is locked, whatever the item is. */
+    boolean carriesRestricted(DataComponentMap components, Set<Identifier> ownedStages, Restriction restriction) {
+        Map<Identifier, ContentLock> locks = built.locks(ContentKind.ENCHANTMENT);
+        return StackEnchantments.first(
+                components, enchantment -> isRestricted(locks.get(enchantment), ownedStages, restriction)) != null;
     }
 
     /** Whether some stage lists an enchantment of the stack. Like {@link #isListed}, before reading a player's stages. */
@@ -290,15 +299,54 @@ public final class StageBook {
 
     /** True when no item, no fluid and no enchantment is gated, so inventory checks can stop early. */
     public boolean hasNoItemOrFluidLocks() {
-        Built current = built;
-        return current.locks(ContentKind.ITEM).isEmpty()
-                && current.locks(ContentKind.FLUID).isEmpty()
-                && current.locks(ContentKind.ENCHANTMENT).isEmpty();
+        return !built.locksItems;
     }
 
     /** True when no lock can stop a craft, so the station checks can stop early. Fluids count for filled buckets. */
     public boolean hasNoCraftLocks() {
-        return hasNoLocks(ContentKind.RECIPE) && hasNoItemOrFluidLocks();
+        return hasNoCraftLocks(built);
+    }
+
+    private static boolean hasNoCraftLocks(Built current) {
+        return !current.locksItems && current.locks(ContentKind.RECIPE).isEmpty();
+    }
+
+    /** See {@link CraftGate#blocksStation}. Each lock is looked up once, for the question and for the crafter. */
+    boolean blocksStation(
+            @Nullable Identifier recipeId,
+            @Nullable Identifier itemId,
+            @Nullable Identifier bucketFluidId,
+            @Nullable ItemStack output,
+            Supplier<Set<Identifier>> crafterStages) {
+        Built current = built;
+        if (hasNoCraftLocks(current)) {
+            return false;
+        }
+        ContentLock recipe = recipeId == null ? null : current.locks(ContentKind.RECIPE).get(recipeId);
+        ContentLock item = itemId == null ? null : current.locks(ContentKind.ITEM).get(itemId);
+        ContentLock fluid = itemId == null || bucketFluidId == null ? null : current.locks(ContentKind.FLUID).get(bucketFluidId);
+        ItemStack enchanted = itemId == null || current.locks(ContentKind.ENCHANTMENT).isEmpty() ? null : output;
+        if (recipe == null && item == null && fluid == null && enchanted == null
+                || !refusesCraft(current, recipe, item, fluid, output, enchanted, Set.of())) {
+            return false;
+        }
+        Set<Identifier> owned = crafterStages.get();
+        return owned != null && refusesCraft(current, recipe, item, fluid, output, enchanted, owned);
+    }
+
+    private static boolean refusesCraft(
+            Built current,
+            @Nullable ContentLock recipe,
+            @Nullable ContentLock item,
+            @Nullable ContentLock fluid,
+            @Nullable ItemStack output,
+            @Nullable ItemStack enchanted,
+            Set<Identifier> owned) {
+        return isRestricted(item, owned, Restriction.STATION)
+                || item != null && output != null && item.isVariantRestricted(output, owned, Restriction.STATION)
+                || isRestricted(fluid, owned, Restriction.STATION)
+                || isRestricted(recipe, owned, Restriction.STATION)
+                || enchanted != null && restrictedEnchantment(current, enchanted, owned, Restriction.STATION) != null;
     }
 
     /** True when no lock takes anything out of loot, as in every pack that does not ask for it. */

@@ -50,20 +50,25 @@ public final class InventoryPlan {
         Map<Identifier, Verdict> verdicts = new HashMap<>();
         boolean anyVariants = book.hasAnyVariants();
         boolean anyEnchantments = book.hasEnchantmentLocks();
+        Identifier lastId = null;
+        Verdict lastVerdict = null;
         for (int i = 0; i < slotItemIds.size(); i++) {
             Identifier itemId = slotItemIds.get(i);
             if (itemId == null) {
                 continue;
             }
-            Verdict verdict = verdicts.get(itemId);
+            // Stacks of one item are often side by side, and the registry gives them the same object.
+            Verdict verdict = itemId == lastId ? lastVerdict : verdicts.get(itemId);
             if (verdict == null) {
                 boolean drop = book.isItemOrFluidBucketRestricted(
                         itemId, bucketFluidOf.apply(itemId), ownedStages, Restriction.INVENTORY);
                 ItemStack stack = anyEnchantments && !drop ? stackIn.apply(i) : null;
                 verdict = new Verdict(drop, stack != null && book.carriesRestricted(
-                        stack.getItem().getDefaultInstance(), ownedStages, Restriction.INVENTORY));
+                        stack.getItem().components(), ownedStages, Restriction.INVENTORY));
                 verdicts.put(itemId, verdict);
             }
+            lastId = itemId;
+            lastVerdict = verdict;
             // The verdict on an id does not cover stacks that are locked by their components or an enchantment.
             if (verdict.drop
                     || anyVariants && book.hasVariants(itemId) && book.isStackRestricted(
@@ -87,7 +92,7 @@ public final class InventoryPlan {
         }
         return stack.isComponentsPatchEmpty()
                 ? verdict.plainIsEnchanted
-                : book.carriesRestricted(stack, ownedStages, Restriction.INVENTORY);
+                : book.carriesRestricted(stack.getComponents(), ownedStages, Restriction.INVENTORY);
     }
 
     /**

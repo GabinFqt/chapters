@@ -27,6 +27,7 @@ final class ProblemsCommand {
         ProblemReport report = ProblemReport.read(source.getServer());
         if (report.count() == 0) {
             source.sendSuccess(() -> Component.translatable("commands.chapters.problems.none"), false);
+            showOpenChoices(source);
             return 0;
         }
         source.sendSuccess(() -> copying(
@@ -46,7 +47,20 @@ final class ProblemsCommand {
                         () -> Component.translatable("commands.chapters.problems.more", lines.size() - MAX_LINES), false);
             }
         }
+        showOpenChoices(source);
         return report.count();
+    }
+
+    /** Last and in gray: nothing is wrong with them. */
+    private static void showOpenChoices(CommandSourceStack source) {
+        List<String> open = OpenChoices.lines();
+        if (open.isEmpty()) {
+            return;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.chapters.problems.open").withStyle(ChatFormatting.GRAY), false);
+        for (String line : open) {
+            source.sendSuccess(() -> copying(Component.literal("- " + line).withStyle(ChatFormatting.GRAY), line), false);
+        }
     }
 
     private static Component copying(MutableComponent line, String text) {

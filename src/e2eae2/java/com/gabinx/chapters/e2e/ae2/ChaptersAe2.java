@@ -26,6 +26,10 @@ public final class ChaptersAe2 {
         register(event, environment, "terminal", 200, Ae2GameTests::terminal_refusesALockedRecipeAndKeepsTheIngredients);
         register(event, environment, "inscriber", 400, Ae2GameTests::inscriber_followsTheStagesOfItsOwner);
         register(event, environment, "transform_report", 40, Ae2GameTests::lockedTransformRecipes_areReported);
+        register(event, environment, "autocrafting_plan", 600, Ae2AutocraftingGameTests::network_doesNotPlanALockedRecipe);
+        register(event, environment, "autocrafting_assembler", 600, Ae2AutocraftingGameTests::assembler_refusesWhatItsOwnerMayNotCraft);
+        register(event, environment, "autocrafting_own_pattern", 400, Ae2AutocraftingGameTests::assembler_withItsOwnPattern_waitsForTheStage);
+        register(event, environment, "autocrafting_encoding", 200, Ae2AutocraftingGameTests::encodingTerminal_writesNoLockedPattern);
     }
 
     private static void register(

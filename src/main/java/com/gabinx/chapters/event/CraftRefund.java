@@ -1,28 +1,37 @@
 package com.gabinx.chapters.event;
 
+import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.stage.ServerState;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Set;
 
 /**
- * Gives back the ingredients of a craft whose output {@link CraftingHandler#onCrafted} took away. The game announces a
- * craft before it takes the ingredients, so this looks at the grid again once that is done: at the next craft, before
- * the next click, or at the end of the tick.
+ * Gives back the ingredients of a craft whose output {@link CraftingHandler#onCrafted} took away, all of it. The game
+ * announces a craft before it takes the ingredients, so this looks at the grid again once that is done: before the next
+ * click, or at the end of the tick.
+ * <p>
+ * One click can craft many times. The crafts are undone together, the last one first, and never while the click goes on:
+ * a grid that is full again after each craft would let the click go on for ever.
  * <p>
  * Only a slot that lost exactly one item gets it back, so a grid that takes nothing, or another amount, never gains
  * anything. Nothing comes back either when the player has the output after all: the grid then announced a copy of it.
  * An ingredient that leaves something, like the bucket of milk, comes back in exchange for that: when it is neither in
  * the slot nor in the inventory, the ingredient is lost.
- * One craft at a time, on the server thread. Without one it costs a null check per tick.
+ * On the server thread. Without a craft to undo it costs one look at an empty list per tick.
  */
 final class CraftRefund {
-    private static final ServerState.Part<AtomicReference<CraftRefund>> PENDING = ServerState.part(AtomicReference::new);
+    private static final ServerState.Part<Deque<CraftRefund>> PENDING = ServerState.part(ArrayDeque::new);
+    /** The menus that a line in the log was about: one says enough, and a click can craft 64 times. */
+    private static final ServerState.Part<Set<Class<?>>> LOGGED = ServerState.part(HashSet::new);
 
     private final ServerPlayer player;
     private final ItemStack output;
@@ -55,15 +64,26 @@ final class CraftRefund {
      * @param remainders what it leaves in each slot of the grid, mostly nothing
      */
     static void expect(ServerPlayer player, ItemStack output, Container grid, List<ItemStack> remainders) {
-        settle();
-        PENDING.get().set(new CraftRefund(player, output, grid, remainders));
+        PENDING.get().addLast(new CraftRefund(player, output, grid, remainders));
+    }
+
+    /**
+     * The craft is not undone: the ingredients would come on top of an output that the player may have, or get later.
+     *
+     * @param output a copy of what the craft made
+     */
+    static void notFound(ServerPlayer player, ItemStack output) {
+        if (LOGGED.get().add(player.containerMenu.getClass())) {
+            Chapters.LOGGER.warn("{} crafted {}, which is locked for them, in {}. Chapters did not find all of it to take it"
+                    + " back, so the ingredients are not given back either. This is said once for each kind of menu",
+                    player.getGameProfile().name(), output, player.containerMenu.getClass().getName());
+        }
     }
 
     static void settle() {
-        AtomicReference<CraftRefund> pending = PENDING.get();
-        CraftRefund refund = pending.get();
-        if (refund != null) {
-            pending.set(null);
+        Deque<CraftRefund> pending = PENDING.get();
+        CraftRefund refund;
+        while ((refund = pending.pollLast()) != null) {
             refund.giveBack();
         }
     }
@@ -76,6 +96,7 @@ final class CraftRefund {
 
     private void giveBack() {
         if (outputOwned() > outputBefore) {
+            notFound(player, output);
             return;
         }
         for (int slot = 0; slot < before.size() && slot < grid.getContainerSize(); slot++) {

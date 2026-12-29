@@ -41,8 +41,13 @@ final class StageChangeCommand {
             case ADDED -> source.sendSuccess(
                     () -> Component.translatable("commands.chapters.add.server", stage.toString()), true);
             case ALREADY_PRESENT -> throw StageEditCommand.error("commands.chapters.add.server_already", stage.toString());
-            case UNAVAILABLE -> throw StageEditCommand.error("commands.chapters.error.server_requires", stage.toString(),
-                    StageListCommand.listed(StageChanges.missingRequirements(stage, ServerStages.view())));
+            case UNAVAILABLE -> {
+                Set<Identifier> missing = StageChanges.missingRequirements(stage, ServerStages.view());
+                throw missing.isEmpty()
+                        ? StageEditCommand.error("commands.chapters.error.server_refused", stage.toString())
+                        : StageEditCommand.error(
+                                "commands.chapters.error.server_requires", stage.toString(), StageListCommand.listed(missing));
+            }
         }
         return 1;
     }
@@ -132,8 +137,12 @@ final class StageChangeCommand {
                     add ? "commands.chapters.add.at_login" : "commands.chapters.remove.at_login", stage.toString(), name), true);
             case REFUSED -> {
                 Set<Identifier> stored = EffectiveStages.storedAway(player.id());
-                source.sendFailure(Component.translatable("commands.chapters.error.requires", name, stage.toString(),
-                        StageListCommand.listed(StageChanges.missingRequirements(stage, stored == null ? Set.of() : stored))));
+                Set<Identifier> missing =
+                        StageChanges.missingRequirements(stage, stored == null ? ServerStages.view() : stored);
+                source.sendFailure(missing.isEmpty()
+                        ? Component.translatable("commands.chapters.error.refused", name, stage.toString())
+                        : Component.translatable("commands.chapters.error.requires", name, stage.toString(),
+                                StageListCommand.listed(missing)));
                 return false;
             }
             case UNCHANGED -> {

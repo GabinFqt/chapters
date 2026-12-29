@@ -2,13 +2,35 @@
 
 What Chapters actually stops, and what it leaves alone, on Minecraft 1.21. What is different on 26: [[Minecraft-versions]]. Flag names are documented in [[Restriction-flags]].
 
+## What is open unless you close it
+
+Chapters leaves these open by default, because closing them can stop a machine or a server that the pack meant to run. Each has an option. `/chapters problems` ends with those that are open on your server.
+
+| Open by default | What closes it |
+| --- | --- |
+| A machine that nobody is known to have placed crafts everything: from a schematic, a command, or older than Chapters in the world. See [below](#machines-without-a-known-owner) | `machinesWithoutOwner = "NEAREST_PLAYER"` |
+| The server starts when a stage file or a script is broken, or when another mod keeps a lock from working. What they lock can then be open. Operators are told at login | `strictLoading = true` |
+| A machine also makes what the last player who used it with another stage may make. See [the rule](#whose-stages-count-for-a-machine) | `machinesWorkForLastUser = false` |
+| A locked item stays in loot. The player still cannot take it | `preventLoot: true` or a `lootReplacement`, in the entry or the stage. See [[Restriction-flags]] |
+| A player can walk into a locked structure. They still cannot touch what is inside | `preventEnter: true`, in the entry or the stage |
+| A mod in a version that Chapters does not support is left alone, and its locks are off. See [Versions of other mods](#versions-of-other-mods) | A version of the table |
+
+These are closed by default, and an option opens them: `lockMachinesByOwner`, `lockMachinesOfOtherMods`, `fakePlayersFollowOwner` and `checkCarriedContainers` when `false`, `keepPartyStagesOnLeave` and `partyKeepsBroughtStages` when `true`. `/chapters problems` names them too when they are open.
+
+The options are in `config/chapters-common.toml`. No option closes the [machines that keep their own list of recipes](#machines-that-still-craft) or [pipes](#pipes-and-automation): lock the item, the block or the screen.
+
 ## Vanilla crafting grid
 
 Chapters blocks locked recipe ids and craft-locked items on the **vanilla crafting grid** (the 2x2 inventory grid and the 3x3 table). The result stays empty and, from 1.10, a message above the hotbar says why once the grid has not changed for half a second.
 
 The crafting terminals of **Applied Energistics 2**, wireless ones too, still show a locked result. Clicking it gives nothing and costs nothing.
 
-The crafting grid of another mod can show a locked result and let the player take it. Chapters then removes the output and puts the ingredients back into the grid. What the recipe leaves, like the buckets of a cake, is taken back in exchange. The ingredients are lost when that mod fills its grid from a network, or puts what the recipe leaves somewhere else than in the grid or the inventory.
+The crafting grid of another mod can show a locked result. When Chapters can read that grid, it refuses the click before anything is crafted. Otherwise the player takes the result, and Chapters takes it out of their hands again and puts the ingredients back into the grid. What the recipe leaves, like the buckets of a cake, is taken back in exchange.
+
+The ingredients only come back when Chapters has found the whole result and taken it. They are lost when:
+
+- that mod hands the result over in a way that Chapters does not see, or throws it on the ground. The log names the screen, once
+- that mod fills its grid from a network, or puts what the recipe leaves somewhere else than in the grid or the inventory
 
 ## Vanilla stations
 
@@ -38,7 +60,7 @@ To leave the stations open:
 
 ## Whose stages count for a machine
 
-One rule, from 1.10, for the furnaces, the Crafter, the brewing stand, the machines of Mekanism and Create, the Inscriber of AE2, and the [machines of other mods](#machines-of-other-mods) that Chapters can stop:
+One rule, from 1.10, for the furnaces, the Crafter, the brewing stand, the machines of Mekanism and Create, the Inscriber and the Molecular Assembler of AE2, and the [machines of other mods](#machines-of-other-mods) that Chapters can stop:
 
 1. A machine makes what the player who **placed** it may make, also while they are offline.
 2. It also makes what the last player who **used it** with a stage that it lacked may make. Used means that its screen opened for them, or that something went from their hand into it: a click with a wrench, or a block put against it, does not count. A machine without a screen that takes nothing by hand, such as a Millstone or a Mechanical Mixer, therefore only works for who placed it. So in a base that two players share, the one with the stage opens the machine of the other one once, and it works from then on, for both. It forgets that player when it is broken, or when somebody else brings another stage.
@@ -116,16 +138,33 @@ If an update of one of these mods moves what Chapters hooks, the log and `/chapt
 From 1.10, the Inscriber refuses a recipe whose id or result is locked for whoever placed it, by the [rule above](#whose-stages-count-for-a-machine). It keeps its items and uses no energy, and starts by itself when the stage comes.
 
 - It asks when it looks for a recipe, so an operation that is already running finishes after the stage is taken away.
-- When the stage comes while its owner is offline, it starts at the next change of its content.
 - An Inscriber that stood before the update has no owner: see [below](#machines-without-a-known-owner).
 - What it makes stays in its result slot for everybody. Lock the item to guard the slot.
 - The other recipes of AE2, such as crystals in water and the Charger, are not covered.
+
+## Autocrafting of AE2
+
+A pattern for crafting, smithing or stonecutting holds a recipe. From 1.10, its id and its result are asked in three places:
+
+| Where | Whose stages count | When it is locked |
+| --- | --- | --- |
+| Pattern encoding terminal | The player using it | No pattern is written, and a message says why |
+| Pattern Provider, as a block or on a cable | Whoever placed it | The network does not know the pattern. A plan that needs it lists the item as missing, and takes nothing |
+| Molecular Assembler | Whoever placed it, by the [rule above](#whose-stages-count-for-a-machine) | It takes no ingredients from the network, and does not start on a pattern of its own |
+
+All three open by themselves when the stage comes.
+
+- When the provider and the assembler belong to different players, a job can start and then wait at the assembler. The network keeps the ingredients in its crafting processor until the stage comes, or until somebody cancels the job.
+- A Pattern Provider only works for whoever placed it, not for the last player who used it. One that AE2 knows no owner of offers everything.
+- An assembler that is already crafting finishes after the stage is taken away.
+- A **processing pattern** names no recipe. The machine that gets its ingredients is asked instead, when Chapters covers that machine.
+- An add-on with an assembler of its own is not covered, unless it uses the provider or the assembler of AE2. A mod that adds a provider to a whole network without a block is not either.
 
 ## Machines of other mods
 
 From 1.10, Chapters also stops machines of mods that it does not know. Most machines ask the game for a recipe while they tick. Chapters knows which block is ticking, and takes a locked recipe out of the answer when the block may not make it: for whom it works is the [rule above](#whose-stages-count-for-a-machine). The machine then sees nothing to do and keeps its input. It starts when it asks again after the stage.
 
-When the first recipe that fits is locked, the machine gets the next one that fits and that it may make, as furnaces and the Crafter do.
+When the first recipe that fits is locked, the machine gets the next one that fits and that it may make, as furnaces and the Crafter do. It looks for one when its items or the recipes change, not when only a fluid or the energy does.
 
 This was tried with the Cooking Pot of **Farmer's Delight** and the machines of **Energized Power**. Other mods that work the same way need nothing more.
 
@@ -476,7 +515,7 @@ NeoForge refuses the connection when one side has Chapters and the other does no
 
 ## Versions of other mods
 
-On Minecraft **1.21**. Every mod but NeoForge is optional. The whole test suite of Chapters runs on the oldest and on the newest version of this table at each change.
+On Minecraft **1.21**. Every mod but NeoForge is optional. The server tests of Chapters, and the client tests with one of JEI, EMI and REI, run on the oldest and on the newest version of this table before a change goes into the main branch. The client tests with Mekanism or with two recipe viewers only run on the newest.
 
 | Mod | Oldest that works | Newest tested | Not from |
 | --- | --- | --- | --- |

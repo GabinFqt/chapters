@@ -218,6 +218,9 @@ public final class E2eGameTests {
         instance(event, teams, "team_party_several_stages_at_once_refresh_the_trades", 80, TeamGameTests::party_severalStagesAtOnce_refreshTheTrades);
         instance(event, teams, "team_quest_reward_gives_the_stage", 80, TeamGameTests::questReward_givesTheStage);
         instance(event, teams, "team_party_earns_together", 80, TeamGameTests::party_earnsTogether);
+        instance(event, teams, "team_grant_can_be_refused", 80, TeamGameTests::team_grantCanBeRefused);
+        instance(event, teams, "team_grant_without_a_player_can_be_refused", 80, TeamGameTests::grantWithoutAPlayer_canBeRefused);
+        instance(event, teams, "team_write_follows_requires_while_everybody_is_away", 80, TeamGameTests::team_writeFollowsRequires_whileEverybodyIsAway);
         instance(event, normal, "offline_player_refused_at_login_is_kept_and_reported", 40, OfflinePlayerGameTests::refusedAtLogin_isKeptAndReported);
         instance(event, normal, "offline_player_refused_at_login_ends_with_the_next_change", 40, OfflinePlayerGameTests::refusedAtLogin_endsWithTheNextChange);
         instance(event, earn, "earn_granted_by_follows_the_game", 80, EarnGameTests::grantedBy_followsTheGame);
@@ -245,6 +248,15 @@ public final class E2eGameTests {
         instance(event, alone(event, "enchanting"), "enchantment_enchanting_table_draws_from_what_is_open", 80, EnchantmentGameTests::enchantingTable_drawsFromWhatIsOpen);
         instance(event, alone(event, "scriptrules"), "scripted_stage_scripted_stage_is_earned_by_everybody", 100, ScriptedStageGameTests::scriptedStage_isEarnedByEverybody);
         instance(event, alone(event, "brokenscript"), "scripted_stage_script_value_that_throws_leaves_the_last_good_stage", 100, ScriptedStageGameTests::scriptValueThatThrows_leavesTheLastGoodStage);
+        instance(event, alone(event, "newrecipes"), "station_new_recipes", 40, StationGameTests::refusedFurnace_findsARecipeThatComesLater);
+        instance(event, alone(event, "openchoices"), "problems_open_choices", 40, MessageGameTests::problems_nameWhatTheOptionsLeaveOpen);
+        instance(event, normal, "foreign_grid_shift_click_merged_before_the_event_is_undone", 40, ForeignGridGameTests::shiftClick_mergedBeforeTheEvent_isUndone);
+        instance(event, normal, "foreign_grid_slot_of_the_game_is_refused_before_the_craft", 40, ForeignGridGameTests::slotOfTheGame_isRefusedBeforeTheCraft);
+        instance(event, normal, "foreign_grid_shift_click_merged_after_the_event_gives_nothing", 40, ForeignGridGameTests::shiftClick_mergedAfterTheEvent_givesNothing);
+        instance(event, normal, "foreign_grid_shift_click_of_a_copy_never_gives_both", 40, ForeignGridGameTests::shiftClick_ofACopy_neverGivesBoth);
+        instance(event, normal, "foreign_grid_shift_click_with_room_for_a_part_is_undone", 40, ForeignGridGameTests::shiftClick_withRoomForAPart_isUndone);
+        instance(event, normal, "foreign_grid_normal_click_is_undone", 40, ForeignGridGameTests::normalClick_isUndone);
+        instance(event, normal, "foreign_grid_unlocked_crafts_all", 40, ForeignGridGameTests::unlocked_craftsAll);
     }
 
     /** A test that no other one may run next to. */

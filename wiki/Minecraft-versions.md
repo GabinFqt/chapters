@@ -30,7 +30,7 @@ One wiki serves both lines of Chapters. This page is the list of what differs. T
 | `/chapters add` and `remove` for [players who are away](Home#players-who-are-away) | Yes | Yes |
 | `partyKeepsBroughtStages` | Yes | Yes |
 | [Structures](Limits#structures) (`structure:`, `structures`) | Yes | Yes |
-| `mod:@create`, `mods`, `lootReplacement`, `preventTrade`, `preventEnter`, the [Inscriber of AE2](Limits#the-inscriber-of-ae2) | Yes | Yes |
+| `mod:@create`, `mods`, `lootReplacement`, `preventTrade`, `preventEnter`, the [Inscriber](Limits#the-inscriber-of-ae2) and the [autocrafting](Limits#autocrafting-of-ae2) of AE2 | Yes | Yes |
 | `grantedBy`, `global` and `@server`, [enchantments](Limits#enchantments) (`enchantment:`, `enchantments`) | Yes | Yes |
 | Stages of a [script that fails](KubeJS#define) kept with the world, `machinesWorkForLastUser` | Yes | Yes |
 | [Recipe slots](Limits#jei) that show the unlocked items, `recipeSlotsShowUnlocked` | Yes | Yes, in JEI and REI |
@@ -42,7 +42,7 @@ One wiki serves both lines of Chapters. This page is the list of what differs. T
 
 ## Versions of other mods
 
-The same table as [the one for Minecraft 1.21](Limits#versions-of-other-mods), for Minecraft **26.1.2**. The whole test suite of Chapters runs on the oldest and on the newest version at each change.
+The same table as [the one for Minecraft 1.21](Limits#versions-of-other-mods), for Minecraft **26.1.2**. The server tests of Chapters, and the client tests with JEI or REI, run on the oldest and on the newest version before a change goes into the branch of this line. The client tests with both recipe viewers only run on the newest.
 
 | Mod | Oldest that works | Newest tested | Not from |
 | --- | --- | --- | --- |

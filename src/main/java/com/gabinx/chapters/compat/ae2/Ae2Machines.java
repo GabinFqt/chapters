@@ -1,5 +1,6 @@
 package com.gabinx.chapters.compat.ae2;
 
+import appeng.blockentity.crafting.MolecularAssemblerBlockEntity;
 import appeng.blockentity.misc.InscriberBlockEntity;
 import appeng.recipes.handlers.InscriberRecipe;
 import com.gabinx.chapters.compat.RecipeIds;
@@ -27,8 +28,8 @@ public final class Ae2Machines {
     private Ae2Machines() {
     }
 
-    static boolean isInscriber(BlockEntity block) {
-        return block instanceof InscriberBlockEntity;
+    static boolean isMachine(BlockEntity block) {
+        return block instanceof InscriberBlockEntity || block instanceof MolecularAssemblerBlockEntity;
     }
 
     /** What the machine found, or {@code null} when its owner may not make that. */

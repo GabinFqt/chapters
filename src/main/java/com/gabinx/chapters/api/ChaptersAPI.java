@@ -61,11 +61,11 @@ public final class ChaptersAPI {
      * while they are in a party: to reach the party, pass the id of the party. Without FTB Teams, or with
      * {@code syncWithFtbTeams} off, {@code teamId} is the id of a player, who must be online.
      * <p>
-     * Every online member whose stages change gets a {@code StageEvent.Added}. {@code StageEvent.Adding} is not posted
-     * for a team, because the request names no player.
+     * Every online member whose stages change gets a {@code StageEvent.Added}. {@code StageEvent.Adding} is posted for
+     * each online member first, and {@code OfflineStageAddingEvent} when there is none.
      *
      * @return {@link TeamStageResult#UNAVAILABLE} when nothing could be stored, so the caller can try again later. Also
-     *         when the stage {@code requires} one that the team lacks
+     *         when the stage {@code requires} one that the team lacks, or a listener refused it
      */
     public static TeamStageResult addTeamStage(MinecraftServer server, UUID teamId, Identifier stageId) {
         return StageChanges.addToTeam(server, teamId, stageId);
@@ -74,11 +74,11 @@ public final class ChaptersAPI {
     /**
      * Gives a stage marked {@code global} to the server, so that every player has it, and those who come later.
      * {@link #addStage} does the same for such a stage, with the stages of that player for what it {@code requires}. Here
-     * only stages of the server count for that. No {@code StageEvent.Adding} is posted, because the request names no
-     * player.
+     * only stages of the server count for that. {@code OfflineStageAddingEvent} is posted first, without an owner, because
+     * the request names no player.
      *
-     * @return {@link TeamStageResult#UNAVAILABLE} when the stage is not {@code global}, or {@code requires} one that the
-     *         server lacks
+     * @return {@link TeamStageResult#UNAVAILABLE} when the stage is not {@code global}, {@code requires} one that the
+     *         server lacks, or a listener refused it
      */
     public static TeamStageResult addServerStage(MinecraftServer server, Identifier stageId) {
         return StageChanges.addToServer(server, stageId);

@@ -72,17 +72,18 @@ public final class InventoryAuditor {
         Inventory inventory = player.getInventory();
         // The stack on the cursor is in no inventory slot: it goes last, at index carriedIndex.
         int carriedIndex = inventory.getContainerSize();
-        List<Identifier> slotIds = new ArrayList<>(carriedIndex + 1);
-        for (int slot = 0; slot < carriedIndex; slot++) {
-            slotIds.add(itemId(inventory.getItem(slot)));
+        ItemStack[] stacks = new ItemStack[carriedIndex + 1];
+        List<Identifier> slotIds = new ArrayList<>(stacks.length);
+        for (int slot = 0; slot < stacks.length; slot++) {
+            stacks[slot] = slot == carriedIndex ? player.containerMenu.getCarried() : inventory.getItem(slot);
+            slotIds.add(itemId(stacks[slot]));
         }
-        slotIds.add(itemId(player.containerMenu.getCarried()));
         List<Integer> toDrop = InventoryPlan.slotsToDrop(
                 slotIds,
                 book,
                 EffectiveStages.view(player),
                 itemId -> LockResolver.bucketFluidId(BuiltInRegistries.ITEM.getValue(itemId)),
-                slot -> slot == carriedIndex ? player.containerMenu.getCarried() : inventory.getItem(slot));
+                slot -> stacks[slot]);
         // Named once, however many stacks leave: the last message would hide the others.
         ItemStack thrownOut = ItemStack.EMPTY;
         for (int slot : toDrop) {

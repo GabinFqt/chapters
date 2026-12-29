@@ -116,6 +116,7 @@
   "commands.chapters.problems.unenforced": "Recipe types whose machines still make locked recipes: %s",
   "commands.chapters.problems.refused": "Stages that a command gave to players who were away, refused at their login: %s",
   "commands.chapters.problems.grants": "Stages that are given or asked for, and that nobody defined: %s",
+  "commands.chapters.problems.open": "Not a problem, but open with the options of chapters-common.toml:",
   "commands.chapters.problems.more": "Lines not shown here: %s. The copied report has them.",
   "commands.chapters.edit.created": "Writing the stage %s. /chapters stage add puts something in it, and /chapters stage save locks it.",
   "commands.chapters.edit.copied": "Writing a copy of the stage %s. Once saved, it wins over the file it comes from.",
@@ -167,6 +168,7 @@
   "commands.chapters.error.requires": "%s cannot have stage '%s' yet. It requires: %s",
   "commands.chapters.error.server_requires": "The server cannot have stage '%s' yet. It requires: %s",
   "commands.chapters.error.not_global": "Stage '%s' belongs to each player or party. Write \"global\": true in it for a stage of the server.",
+  "commands.chapters.error.server_refused": "Another mod or script refused to give the server stage '%s'.",
   "commands.chapters.error.refused": "Another mod or script refused the change for %s: stage '%s'.",
   "commands.chapters.error.unknown_stage": "Unknown stage: %s",
   "commands.chapters.error.unknown_stage_meant": "Unknown stage: %s. Did you mean %s?"

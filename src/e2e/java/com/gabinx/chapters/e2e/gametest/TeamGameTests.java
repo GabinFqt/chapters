@@ -4,6 +4,7 @@ import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.ChaptersRegistries;
 import com.gabinx.chapters.api.ChaptersAPI;
 import com.gabinx.chapters.api.TeamStageResult;
+import com.gabinx.chapters.api.event.OfflineStageAddingEvent;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
 import com.gabinx.chapters.e2e.E2eExtension;
 import com.gabinx.chapters.e2e.E2ePlayers;
@@ -15,6 +16,7 @@ import com.gabinx.chapters.network.ClientboundStagesPayload;
 import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.OwnerRevision;
 import com.gabinx.chapters.stage.PlayerStages;
+import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.ftb.mods.ftbquests.quest.Chapter;
@@ -51,10 +53,12 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import static com.gabinx.chapters.e2e.StageEventLog.line;
 
@@ -473,6 +477,8 @@ public class TeamGameTests {
             expect(helper, log,
                     line("added", player, E2eStages.PLANKS, false),
                     line("added", player, E2eStages.TEASE_QUARTZ, false),
+                    line("adding", player, E2eStages.PLANKS, false),
+                    line("adding", player, E2eStages.TEASE_QUARTZ, false),
                     line("removed", player, E2eStages.PLANKS, false));
         }
         helper.succeed();
@@ -499,6 +505,70 @@ public class TeamGameTests {
         TeamStagesHelper.removeTeamStage(solo.team(), E2eStages.RULES_FIRST.toString());
         TeamStagesHelper.addTeamStage(solo.team(), E2eStages.PLANKS.toString());
         helper.assertTrue(ChaptersAPI.hasStage(player, E2eStages.RULES), "a later write should leave what was there");
+        helper.succeed();
+    }
+
+    /** A listener that refuses a stage is asked whatever gives it: the API with the id of a team, or another mod. */
+    public static void team_grantCanBeRefused(GameTestHelper helper) {
+        Party party = party(helper);
+        ServerPlayer a = party.a.player();
+        MinecraftServer server = helper.getLevel().getServer();
+        try (StageEventLog log = new StageEventLog(a)) {
+            log.refuse = true;
+            helper.assertTrue(ChaptersAPI.addTeamStage(server, party.team.getId(), E2eStages.PLANKS) == TeamStageResult.UNAVAILABLE,
+                    "the API should not give a stage that a listener refuses");
+            TeamStagesHelper.addTeamStage(party.team, E2eStages.PLANKS.toString());
+            helper.assertFalse(TeamStagesHelper.hasTeamStage(party.team, E2eStages.PLANKS.toString()),
+                    "what another mod writes should be taken out");
+            helper.assertFalse(ChaptersAPI.hasStage(party.b.player(), E2eStages.PLANKS), "so nobody has it");
+            expect(helper, log, line("adding", a, E2eStages.PLANKS, true), line("adding", a, E2eStages.PLANKS, true));
+        }
+        helper.succeed();
+    }
+
+    /** A team with nobody online, a player who is away and the server: no player to ask for, and a listener can still refuse. */
+    public static void grantWithoutAPlayer_canBeRefused(GameTestHelper helper) {
+        Solo solo = solo(helper);
+        E2eSupport.logOut(solo.player());
+        MinecraftServer server = helper.getLevel().getServer();
+        UUID away = solo.team().getId();
+        List<String> asked = new ArrayList<>();
+        Consumer<OfflineStageAddingEvent> refuse = event -> {
+            asked.add(event.getStage().getPath() + " " + (event.getOwner() == null ? "server" : event.getOwner().equals(away)));
+            event.setCanceled(true);
+        };
+        NeoForge.EVENT_BUS.addListener(refuse);
+        try {
+            helper.assertTrue(ChaptersAPI.addTeamStage(server, away, E2eStages.PLANKS) == TeamStageResult.UNAVAILABLE,
+                    "the API should not give it to the team");
+            TeamStagesHelper.addTeamStage(solo.team(), E2eStages.PLANKS.toString());
+            helper.assertTrue(StageChanges.changeAway(server, away, E2eStages.PLANKS, true) == StageChanges.Away.REFUSED,
+                    "a command should not give it to the player");
+            helper.assertFalse(TeamStagesHelper.hasTeamStage(solo.team(), E2eStages.PLANKS.toString()), "the team should not have it");
+            helper.assertTrue(ChaptersAPI.addServerStage(server, E2eStages.SERVER) == TeamStageResult.UNAVAILABLE,
+                    "nor should the server get its stage");
+            helper.assertValueEqual(asked, List.of("e2e_planks true", "e2e_planks true", "e2e_planks true",
+                    E2eStages.SERVER.getPath() + " server"), "what the listener was asked");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(refuse);
+        }
+        helper.assertTrue(StageChanges.changeAway(server, away, E2eStages.PLANKS, true) == StageChanges.Away.CHANGED,
+                "without the listener it should work");
+        helper.succeed();
+    }
+
+    /** With nobody online there is still a team to compare with. */
+    public static void team_writeFollowsRequires_whileEverybodyIsAway(GameTestHelper helper) {
+        Solo solo = solo(helper);
+        E2eSupport.logOut(solo.player());
+        TeamStagesHelper.addTeamStage(solo.team(), E2eStages.RULES.toString());
+        helper.assertFalse(
+                TeamStagesHelper.hasTeamStage(solo.team(), E2eStages.RULES.toString()), "the early stage should be taken out");
+        TeamStagesHelper.addTeamStages(solo.team(), List.of(E2eStages.RULES.toString(), E2eStages.RULES_FIRST.toString()));
+        TeamStagesHelper.removeTeamStage(solo.team(), E2eStages.RULES_FIRST.toString());
+        TeamStagesHelper.addTeamStage(solo.team(), E2eStages.PLANKS.toString());
+        helper.assertTrue(TeamStagesHelper.hasTeamStage(solo.team(), E2eStages.RULES.toString()),
+                "a later write should leave what was there");
         helper.succeed();
     }
 
@@ -538,7 +608,8 @@ public class TeamGameTests {
             helper.assertTrue(
                     ChaptersAPI.hasStage(a, E2eStages.PLANKS) && ChaptersAPI.hasStage(b, E2eStages.PLANKS),
                     "both members should have it");
-            expect(helper, log, line("added", a, E2eStages.PLANKS, true), line("added", b, E2eStages.PLANKS, true));
+            expect(helper, log, line("added", a, E2eStages.PLANKS, true), line("added", b, E2eStages.PLANKS, true),
+                    line("adding", a, E2eStages.PLANKS, true), line("adding", b, E2eStages.PLANKS, true));
             helper.assertTrue(
                     ChaptersAPI.addTeamStage(server, partyId, E2eStages.PLANKS) == TeamStageResult.ALREADY_PRESENT,
                     "a second grant should change nothing");

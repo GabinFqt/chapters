@@ -2,6 +2,7 @@ package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.api.TeamStageResult;
+import com.gabinx.chapters.api.event.OfflineStageAddingEvent;
 import com.gabinx.chapters.api.event.StageEvent;
 import com.gabinx.chapters.logic.StageAccounts;
 import com.gabinx.chapters.logic.StageDefinition;
@@ -14,13 +15,14 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /**
  * The one place where a stage change reaches a player: client sync, lock audits, then {@link StageEvent}.
@@ -46,7 +48,8 @@ public final class StageChanges {
      */
     public static boolean add(ServerPlayer player, Identifier stage) {
         if (ServerStages.isGlobal(stage)) {
-            return addToServer(player.level().getServer(), player, EffectiveStages.view(player), stage) == TeamStageResult.ADDED;
+            return addToServer(player.level().getServer(), EffectiveStages.view(player), stage,
+                    () -> isRefused(player, stage, false)) == TeamStageResult.ADDED;
         }
         if (EffectiveStages.has(player, stage)) {
             // Changes nothing now, but in a party it records that this member earned the stage too.
@@ -58,7 +61,7 @@ public final class StageChanges {
             return false;
         }
         boolean fromTeam = EffectiveStages.isSharedWithParty(player);
-        if (NeoForge.EVENT_BUS.post(new StageEvent.Adding(player, stage, fromTeam)).isCanceled()) {
+        if (isRefused(player, stage, fromTeam)) {
             return false;
         }
         rememberIfUnknown(player);
@@ -77,12 +80,11 @@ public final class StageChanges {
     /**
      * Gives a stage marked {@code global} to the server, which is to everybody.
      *
-     * @param player for whom it is asked, whom a listener can refuse it to. {@code null} for nobody, and then no
-     *               {@link StageEvent.Adding} is posted
-     * @param owned  the stages that count for what it requires
+     * @param owned   the stages that count for what it requires
+     * @param refused asks the listeners, for whoever it is given
      */
     private static TeamStageResult addToServer(
-            MinecraftServer server, @Nullable ServerPlayer player, Set<Identifier> owned, Identifier stage) {
+            MinecraftServer server, Set<Identifier> owned, Identifier stage, BooleanSupplier refused) {
         if (ServerStages.view().contains(stage)) {
             return TeamStageResult.ALREADY_PRESENT;
         }
@@ -91,7 +93,7 @@ public final class StageChanges {
             refuse(stage, "the server", missing);
             return TeamStageResult.UNAVAILABLE;
         }
-        if (player != null && NeoForge.EVENT_BUS.post(new StageEvent.Adding(player, stage, false)).isCanceled()) {
+        if (refused.getAsBoolean()) {
             return TeamStageResult.UNAVAILABLE;
         }
         List<ServerPlayer> online = List.copyOf(server.getPlayerList().getPlayers());
@@ -104,7 +106,31 @@ public final class StageChanges {
     /** {@link #addToServer} without a player: only the stages of the server count for what the stage requires. */
     public static TeamStageResult addToServer(MinecraftServer server, Identifier stage) {
         return ServerStages.isGlobal(stage)
-                ? addToServer(server, null, ServerStages.view(), stage) : TeamStageResult.UNAVAILABLE;
+                ? addToServer(server, ServerStages.view(), stage, () -> isRefusedAway(server, null, stage))
+                : TeamStageResult.UNAVAILABLE;
+    }
+
+    private static boolean isRefused(ServerPlayer player, Identifier stage, boolean fromTeam) {
+        return NeoForge.EVENT_BUS.post(new StageEvent.Adding(player, stage, fromTeam)).isCanceled();
+    }
+
+    /** @param owner the player or the team, {@code null} for the server */
+    private static boolean isRefusedAway(MinecraftServer server, @Nullable UUID owner, Identifier stage) {
+        return NeoForge.EVENT_BUS.post(new OfflineStageAddingEvent(server, owner, stage)).isCanceled();
+    }
+
+    /** Asks for each member who is online. One listener that refuses is enough: the team shares its stages. */
+    private static boolean isRefusedByTeam(MinecraftServer server, UUID teamId, Set<UUID> members, Identifier stage) {
+        List<ServerPlayer> online = members.stream().map(server.getPlayerList()::getPlayer).filter(Objects::nonNull).toList();
+        if (online.isEmpty()) {
+            return isRefusedAway(server, teamId, stage);
+        }
+        for (ServerPlayer member : online) {
+            if (isRefused(member, stage, EffectiveStages.isSharedWithParty(member))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -126,14 +152,13 @@ public final class StageChanges {
      * For a mod that writes straight into a team, as in {@link #refusedOnTeam}: a stage that is {@code global} belongs to
      * the server.
      *
+     * @param before what the team had. One that it had before the pack made it global stays where it is
      * @return the stages to take out of the team, which {@link #addToServer} then gets
      */
-    public static Set<Identifier> globalOnTeam(Collection<ServerPlayer> online, Set<Identifier> now) {
+    public static Set<Identifier> globalOnTeam(Set<Identifier> before, Set<Identifier> now) {
         Set<Identifier> written = new LinkedHashSet<>();
         for (Identifier stage : now) {
-            // One that the team had before the pack made it global stays where it is.
-            boolean isNew = online.stream().noneMatch(player -> KNOWN.get().getOrDefault(player.getUUID(), Set.of()).contains(stage));
-            if (isNew && ServerStages.isGlobal(stage)) {
+            if (!before.contains(stage) && ServerStages.isGlobal(stage)) {
                 written.add(stage);
             }
         }
@@ -149,11 +174,14 @@ public final class StageChanges {
         if (members != null) {
             Set<Identifier> owned = EffectiveStages.ofTeam(teamId);
             if (ServerStages.isGlobal(stage)) {
-                return addToServer(server, null, owned, stage);
+                return addToServer(server, owned, stage, () -> isRefusedByTeam(server, teamId, members, stage));
             }
             Set<Identifier> missing = missingRequirements(stage, owned);
             if (!owned.contains(stage) && !missing.isEmpty()) {
                 refuse(stage, "team " + teamId, missing);
+                return TeamStageResult.UNAVAILABLE;
+            }
+            if (!owned.contains(stage) && isRefusedByTeam(server, teamId, members, stage)) {
                 return TeamStageResult.UNAVAILABLE;
             }
             for (UUID memberId : members) {
@@ -180,20 +208,22 @@ public final class StageChanges {
         CHANGED,
         /** The stage was already there, or already gone. */
         UNCHANGED,
-        /** A required stage is missing. */
+        /** A required stage is missing, or a listener refused it. */
         REFUSED,
         /** Their file is the only place that has their stages: {@link PendingChanges} waits for their login. */
         AT_LOGIN
     }
 
     /**
-     * For a player who is not online. There is nobody to ask, so {@link StageEvent.Adding} and {@link StageEvent.Removing}
-     * do not fire. Online members of their party get the change like any other.
+     * For a player who is not online. {@link OfflineStageAddingEvent} takes the place of {@link StageEvent.Adding}, and
+     * {@link StageEvent.Removing} does not fire. Online members of their party get the change like any other. A change that
+     * waits for the login asks then, for the player.
      */
     public static Away changeAway(MinecraftServer server, UUID playerId, Identifier stage, boolean add) {
         Set<Identifier> owned = EffectiveStages.storedAway(playerId);
         if (add && ServerStages.isGlobal(stage)) {
-            return switch (addToServer(server, null, owned == null ? ServerStages.view() : owned, stage)) {
+            return switch (addToServer(server, owned == null ? ServerStages.view() : owned, stage,
+                    () -> isRefusedAway(server, playerId, stage))) {
                 case ADDED -> Away.CHANGED;
                 case ALREADY_PRESENT -> Away.UNCHANGED;
                 case UNAVAILABLE -> Away.REFUSED;
@@ -212,33 +242,43 @@ public final class StageChanges {
             refuse(stage, playerId.toString(), missing);
             return Away.REFUSED;
         }
+        if (changes && add && isRefusedAway(server, playerId, stage)) {
+            return Away.REFUSED;
+        }
         // Also when the party has it already: the player has earned it too.
         EffectiveStages.changeAway(playerId, stage, add);
         return changes ? Away.CHANGED : Away.UNCHANGED;
     }
 
     /**
-     * The same rule for a mod that writes straight into a team, such as an FTB Quests Stage Reward set as a team reward:
-     * the stage is there already, so the caller takes it out again. What the team had before is known from its online
-     * members. Nobody online means nothing to compare with, and then nothing is refused.
+     * The same rules for a mod that writes straight into a team, such as an FTB Quests Stage Reward set as a team reward:
+     * the stages are there already, so the caller takes these out again.
      *
-     * @param online players whose stages are those of this team
+     * @param before what the team had
      * @param now    the stages of the team
-     * @return the stages to take out
      */
     public static Set<Identifier> refusedOnTeam(
-            Collection<ServerPlayer> online, UUID teamId, Set<Identifier> now) {
-        Set<Identifier> before = null;
-        for (ServerPlayer player : online) {
-            Set<Identifier> known = KNOWN.get().get(player.getUUID());
-            if (known != null) {
-                before = before == null ? new HashSet<>() : before;
-                before.addAll(known);
+            MinecraftServer server, UUID teamId, Set<UUID> members, Set<Identifier> before, Set<Identifier> now) {
+        Set<Identifier> kept = new LinkedHashSet<>(now);
+        kept.removeAll(lackingRequirements(teamId, before, now));
+        boolean vetoed = false;
+        for (Identifier stage : now) {
+            if (!before.contains(stage) && kept.contains(stage) && isRefusedByTeam(server, teamId, members, stage)) {
+                kept.remove(stage);
+                vetoed = true;
             }
         }
-        if (before == null) {
-            return Set.of();
+        if (vetoed) {
+            // One of those that are left may require the stage that a listener has just refused.
+            kept.removeAll(lackingRequirements(teamId, before, Set.copyOf(kept)));
         }
+        Set<Identifier> refused = new LinkedHashSet<>(now);
+        refused.removeAll(kept);
+        return refused;
+    }
+
+    private static Set<Identifier> lackingRequirements(
+            UUID teamId, Set<Identifier> before, Set<Identifier> now) {
         Map<Identifier, Set<Identifier>> refused =
                 StageAccounts.refusedOnTeam(before, now, StageChanges::requirementsOfTeam);
         refused.forEach((stage, missing) -> refuse(stage, "team " + teamId, missing));

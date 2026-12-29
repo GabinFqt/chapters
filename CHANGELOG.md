@@ -33,6 +33,7 @@ Client and server need this same version: the lock list is sent in a new way. Th
 - **`name` and `hidden`** in a stage file or a script set that name, or keep the stage secret. Options `showStageNames` and `lockedTooltip` turn it off.
 - **`/chapters why`** explains a lock: its stages, which of them the player has, alone or through the party, and the flags that apply. For the item in the hand, or any item, fluid, recipe, dimension, entity, block or screen. `playersCanAskWhy` opens the first form to players.
 - **`/chapters problems`** shows in chat what is wrong with the stages: broken files, wrong ids, locks that another mod breaks. Click to copy.
+- **What is open**: `/chapters problems` ends with what the options of the server leave open. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits#what-is-open-unless-you-close-it).
 - **`/chapters list`** and **`/chapters info <stage>`** show every stage, what it locks and who has it.
 
 ## Easier to write
@@ -63,7 +64,7 @@ Client and server need this same version: the lock list is sent in a new way. Th
 - **Whose stages count for a machine**: one rule for furnaces, the Crafter, the brewing stand and the machines of other mods. A machine works for whoever placed it, and for the last player who really used it (opened its screen or put something in) with a stage that it lacked. Option `machinesWorkForLastUser`, on by default, turns that second part off. Nobody takes a result out of a furnace that is locked for them. See [Limits](https://github.com/GabinFqt/chapters/wiki/Limits#whose-stages-count-for-a-machine).
 - **Machines that act as a player** follow the locks of their owner when the owner is known, and what they place belongs to that owner. New option `fakePlayersFollowOwner`, on by default.
 - **Containers**: a locked item inside a shulker box, a bundle or a backpack that a player carries is thrown out too. New option `checkCarriedContainers`, on by default, and item tag `chapters:unchecked_containers` for containers to leave alone.
-- **AE2**: the crafting terminals no longer craft a locked item or recipe, and a refused craft costs nothing. The Inscriber refuses a locked recipe for the player who placed it. Inscribers placed before this version are not locked.
+- **AE2**: the crafting terminals no longer craft a locked item or recipe, and a refused craft costs nothing. The Inscriber refuses a locked recipe for the player who placed it. Inscribers placed before this version are not locked. The autocrafting follows too: no pattern is written for a locked recipe, a network does not plan with one, and a Molecular Assembler waits for the stage.
 - **Curios**: a locked item no longer goes into a Curios slot, and one that is there is taken off.
 - **Sophisticated Backpacks**: the pickup upgrade leaves a locked item on the ground.
 - **Tanks of other mods**: a tank that uses NeoForge's newer fluid helper now follows fluid locks, like the ones that use the older helper.
@@ -82,7 +83,7 @@ Client and server need this same version: the lock list is sent in a new way. Th
 - **A limit for thrown items**: 128 stacks at most wait on the ground for each player, and 128 more are kept with the world. What another mod refuses to let out is kept too, and no longer lost.
 - **Open locks at the start**: once the server runs, one warning in the log names the broken stage files and the locks that are off, before anybody joins.
 - **Same stage in a file and a script**: only the script counts, and the log and `/chapters problems` now say so.
-- **Crafting grids of other mods**: when Chapters takes a locked output back, the ingredients return to the grid.
+- **Crafting grids of other mods**: a locked result is refused before the craft when Chapters can read the grid. Otherwise it takes the output back, and the ingredients return to the grid only when all of that output was found.
 - **Machines that still craft**: the log, the operators at login and `/chapters problems` tell which recipe types may still make locked recipes. A type leaves the list when a machine that Chapters can stop has asked for it.
 - **Broken files**: operators are told in chat at login when a stage file is broken, a lock is not enforced, or Chapters could not connect to FTB Quests, FTB Teams or Curios. New option `strictLoading`, off by default, refuses to start the server instead of loading without a broken file.
 - **`/chapters reload`** reports what really happened: a failed reload, each broken file, the number of stages and problems.
@@ -105,7 +106,8 @@ Client and server need this same version: the lock list is sent in a new way. Th
 - **Big unlocks**: items and recipes that come back are spread over client ticks, like hiding. Before, a stage with thousands of items was shown in one frame.
 - **FTB Teams**: reading the stages of a team takes the same time whatever their number.
 - **Many players**: the server prepares the lock list once after a reload, instead of once for each player.
-- **Measured on every push**: the build, a real server, and JEI and REI with 20 000 locked items are timed, and fail when a limit is passed. The numbers are on the wiki page [Performance](https://github.com/GabinFqt/chapters/wiki/Performance).
+- **Refused machines**: a machine that asks for a locked recipe on every tick no longer searches all recipes again after a login, a new stage or a few seconds, only when its items or the recipes change.
+- **Measured before each merge**: the build, a real server, and JEI and REI with 20 000 locked items are timed, and fail when a time is above twice its limit, twice in a row. The numbers are on the wiki page [Performance](https://github.com/GabinFqt/chapters/wiki/Performance).
 
 ## For translators
 - New key `chapters.refused.interact_block` for blocks. `chapters.refused.interact` is for entities.
@@ -116,6 +118,7 @@ Client and server need this same version: the lock list is sent in a new way. Th
 - **Machines**: `MachineGate` tells a mod whether the player who placed a machine may craft a recipe or an output. `coversRecipeTypes` takes its recipe types out of the report of open recipes.
 - `LockKind.ENTITY`, `BLOCK`, `SCREEN` and `STRUCTURE`, and new `LockFlag`s: `PREVENT_ATTACK`, `PREVENT_INTERACT`, `PREVENT_SPAWN`, `PREVENT_LOOT`, `PREVENT_PLACE`, `PREVENT_BREAK`, `PREVENT_OPEN`.
 - **Extensions**: with `ChaptersExtensions`, a mod adds player slots, stages, its own teams, or something to do after a change.
+- `StageEvent.Adding` is also asked for a stage given to a team, once for each member online, and the new `OfflineStageAddingEvent` for a grant without a player online. Cancel both to refuse a stage whatever gives it.
 - `ChaptersAPI.getStage` describes a stage with a type of the API.
 - **GitHub Packages** has the jar with its sources and Javadoc: `com.gabinx.chapters:chapters:2.10`. Modrinth Maven stays.
 - Lock queries take an `ItemStack`, and see locks on components.

@@ -151,6 +151,11 @@ public final class StationGate {
                 && !mayCraft(level.getServer(), machine, MachineOwners.resolve(machine), recipeId, result);
     }
 
+    /** Whether a player without any stage could not craft this. For a mod that wants to know it before it looks for an owner. */
+    public static boolean isLockedForSomebody(@Nullable Identifier recipeId, ItemStack result) {
+        return blocks(recipeId, result, Set::of);
+    }
+
     private static boolean blocks(
             @Nullable Identifier recipeId, ItemStack result, Supplier<Set<Identifier>> crafterStages) {
         boolean noResult = result.isEmpty();

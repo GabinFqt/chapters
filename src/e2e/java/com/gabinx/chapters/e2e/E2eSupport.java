@@ -2,6 +2,7 @@ package com.gabinx.chapters.e2e;
 
 import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.api.ChaptersAPI;
+import com.gabinx.chapters.stage.GenericGate;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,6 +24,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
@@ -84,6 +88,18 @@ public final class E2eSupport {
     public static void settle(ServerPlayer player) {
         player.tickCount = 20;
         NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+    }
+
+    /** Does this in the tick of a machine, as if its own code did. */
+    public static void inTickOf(BlockEntity machine, Runnable work) {
+        inTickOf(machine, machine.getType(), work);
+    }
+
+    private static <T extends BlockEntity> void inTickOf(BlockEntity machine, BlockEntityType<T> type, Runnable work) {
+        BlockEntityTicker<T> ticker = GenericGate.watched((level, pos, state, ticking) -> work.run(), machine.getLevel(), type);
+        @SuppressWarnings("unchecked")
+        T itself = (T) machine;
+        ticker.tick(machine.getLevel(), machine.getBlockPos(), machine.getBlockState(), itself);
     }
 
     /**

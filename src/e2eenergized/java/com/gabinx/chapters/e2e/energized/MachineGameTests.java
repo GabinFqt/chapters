@@ -22,6 +22,8 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
@@ -29,9 +31,11 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.lang.reflect.Field;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -115,26 +119,73 @@ public class MachineGameTests {
         CraftingInput bone = CraftingInput.of(1, 1, List.of(new ItemStack(Items.BONE)));
         RecipeCache shared = new RecipeCache(10);
         GenericGate.refresh();
-        try {
-            GenericGate.beforeTick(locked);
+        E2eSupport.inTickOf(locked, () -> {
             helper.assertTrue(shared.get(level, bone).isEmpty(), "the first machine is refused, and fills the cache");
             //? if <26 {
             helper.assertTrue(level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, bone, level).isEmpty(), "all matches");
             //?} else {
             /*helper.assertTrue(level.getRecipeManager().recipeMap().getRecipesFor(RecipeType.CRAFTING, bone, level).findAny().isEmpty(), "all matches");
             *///?}
-            GenericGate.beforeTick(open);
-            helper.assertTrue(shared.get(level, bone).isPresent(), "the second finds the recipe in the same cache");
-            GenericGate.beforeTick(locked);
-            helper.assertTrue(shared.get(level, bone).isEmpty(), "and the first is still refused");
-            GenericGate.beforeTick(unchecked);
-            helper.assertTrue(shared.get(level, bone).isPresent(), "a block of chapters:unchecked_machines is left alone");
-        } finally {
-            GenericGate.endOfTick();
-        }
+        });
+        E2eSupport.inTickOf(open, () ->
+                helper.assertTrue(shared.get(level, bone).isPresent(), "the second finds the recipe in the same cache"));
+        E2eSupport.inTickOf(locked, () ->
+                helper.assertTrue(shared.get(level, bone).isEmpty(), "and the first is still refused"));
+        E2eSupport.inTickOf(unchecked, () ->
+                helper.assertTrue(shared.get(level, bone).isPresent(), "a block of chapters:unchecked_machines is left alone"));
         helper.assertTrue(shared.get(level, bone).isPresent(), "a lookup outside a tick has no owner");
         helper.assertTrue(MachineGate.getOwner(unchecked) == null, "nobody needs the owner of a machine that is left alone");
         helper.succeed();
+    }
+
+    /** Attempt: more ticks from an item such as the Watch of Flowing Time of ProjectE, on two machines side by side. */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void ticksFromAnItem_followTheOwnerToo(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerLevel level = helper.getLevel();
+        ServerPlayer with = E2ePlayers.join(helper).player();
+        E2eSupport.grant(with, MACHINES);
+        BlockPos locked = E2eSupport.placeAs(helper, E2ePlayers.join(helper).player(), machine("crusher"), FIRST);
+        BlockPos open = E2eSupport.placeAs(helper, with, machine("crusher"), SECOND);
+        for (BlockPos pos : List.of(locked, open)) {
+            //? if <26 {
+            items(helper, pos).setStackInSlot(0, new ItemStack(Items.DEEPSLATE));
+            //?} else {
+            /*fill(helper, pos, Items.DEEPSLATE);
+            *///?}
+        }
+        helper.runAfterDelay(2, () -> {
+            for (int tick = 0; tick < CRUSHED; tick++) {
+                for (BlockPos pos : List.of(locked, open)) {
+                    charge(helper, pos);
+                    tickLikeAnItem(level, pos);
+                    helper.assertFalse(isRefused(level), "a lookup after such a tick has no owner");
+                }
+            }
+            helper.assertTrue(output(helper, open).is(Items.COBBLED_DEEPSLATE), "the ticks should be enough for the recipe");
+            helper.assertTrue(output(helper, locked).isEmpty(), "a locked recipe should not run on these ticks either");
+            helper.succeed();
+        });
+    }
+
+    /** ProjectE takes the ticker of the block out of the chunk, and calls it itself. */
+    @SuppressWarnings("unchecked")
+    private static void tickLikeAnItem(ServerLevel level, BlockPos pos) {
+        BlockEntity machine = level.getBlockEntity(pos);
+        Object inChunk = ((Map<BlockPos, Object>) read(LevelChunk.class, level.getChunkAt(pos), "tickersInLevel")).get(pos);
+        Object bound = read(inChunk.getClass(), inChunk, "ticker");
+        ((BlockEntityTicker<BlockEntity>) read(bound.getClass(), bound, "ticker"))
+                .tick(level, pos, machine.getBlockState(), machine);
+    }
+
+    private static Object read(Class<?> type, Object owner, String name) {
+        try {
+            Field field = type.getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(owner);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** What another mod does at the end of the tick of a level is no lookup of the machine that ticked last. */
@@ -184,21 +235,19 @@ public class MachineGameTests {
                 () -> check.getRecipeFor(shard, level),
                 () -> cache.get(level, shard));
         GenericGate.refresh();
-        try {
-            for (int way = 0; way < ways.size(); way++) {
-                for (int again = 0; again < 2; again++) {
-                    GenericGate.beforeTick(ofAnother);
-                    helper.assertTrue(ways.get(way).get().isEmpty(), "both recipes are locked for the other machine, way " + way);
-                    GenericGate.beforeTick(machine);
-                    //? if <26 {
-                    helper.assertValueEqual(ways.get(way).get().map(RecipeHolder::id), Optional.of(next), "the recipe of way " + way);
-                    //?} else {
-                    /*helper.assertValueEqual(ways.get(way).get().map(recipe -> recipe.id()), Optional.of(next), "the recipe of way " + way);
-                    *///?}
-                }
+        for (int way = 0; way < ways.size(); way++) {
+            Supplier<Optional<RecipeHolder<CraftingRecipe>>> lookup = ways.get(way);
+            String name = " way " + way;
+            for (int again = 0; again < 2; again++) {
+                E2eSupport.inTickOf(ofAnother, () ->
+                        helper.assertTrue(lookup.get().isEmpty(), "both recipes are locked for the other machine," + name));
+                E2eSupport.inTickOf(machine, () ->
+                        //? if <26 {
+                        helper.assertValueEqual(lookup.get().map(RecipeHolder::id), Optional.of(next), "the recipe," + name));
+                        //?} else {
+                        /*helper.assertValueEqual(lookup.get().map(recipe -> recipe.id()), Optional.of(next), "the recipe," + name));
+                        *///?}
             }
-        } finally {
-            GenericGate.endOfTick();
         }
         helper.succeed();
     }
@@ -217,8 +266,7 @@ public class MachineGameTests {
         });
         var check = RecipeManager.createCheck(RecipeType.CRAFTING);
         GenericGate.refresh();
-        try {
-            GenericGate.beforeTick(locked);
+        E2eSupport.inTickOf(locked, () -> {
             for (Runnable lookup : List.<Runnable>of(
                     () -> new RecipeCache(10).get(level, broken), () -> check.getRecipeFor(broken, level))) {
                 try {
@@ -229,15 +277,14 @@ public class MachineGameTests {
                 }
             }
             helper.assertTrue(check.getRecipeFor(bone(), level).isEmpty(), "and by the lookup itself");
-        } finally {
-            GenericGate.endOfTick();
-        }
+        });
+        helper.assertFalse(isRefused(level), "after the tick, a lookup has no owner");
         helper.succeed();
     }
 
     /** In singleplayer the client looks recipes up while the server ticks, through the same classes. */
     @GameTest(template = "empty", timeoutTicks = 100)
-    public static void lookupOfAnotherThread_doesNotTouchTheTick(GameTestHelper helper) throws InterruptedException {
+    public static void lookupOfAnotherThread_doesNotTouchTheTick(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         ServerLevel level = helper.getLevel();
         ServerPlayer with = E2ePlayers.join(helper).player();
@@ -256,17 +303,18 @@ public class MachineGameTests {
         Thread other = new Thread(() -> new RecipeCache(10).get(level, slow), "chapters-e2e-lookup");
         GenericGate.refresh();
         try {
-            GenericGate.beforeTick(locked);
-            other.start();
-            await(inside);
-            helper.assertTrue(isRefused(level), "a lookup on another thread should not open the gate");
-            GenericGate.beforeTick(open);
-            goOn.countDown();
-            other.join(5_000);
-            helper.assertFalse(isRefused(level), "nor bring its machine back");
+            E2eSupport.inTickOf(locked, () -> {
+                other.start();
+                await(inside);
+                helper.assertTrue(isRefused(level), "a lookup on another thread should not open the gate");
+            });
+            E2eSupport.inTickOf(open, () -> {
+                goOn.countDown();
+                join(other);
+                helper.assertFalse(isRefused(level), "nor bring its machine back");
+            });
         } finally {
             goOn.countDown();
-            GenericGate.endOfTick();
         }
         helper.succeed();
     }
@@ -296,6 +344,14 @@ public class MachineGameTests {
             if (!latch.await(5, TimeUnit.SECONDS)) {
                 throw new IllegalStateException("the other thread is stuck");
             }
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void join(Thread thread) {
+        try {
+            thread.join(5_000);
         } catch (InterruptedException e) {
             throw new IllegalStateException(e);
         }

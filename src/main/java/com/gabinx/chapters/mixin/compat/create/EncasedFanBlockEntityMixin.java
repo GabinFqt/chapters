@@ -10,8 +10,7 @@ import org.spongepowered.asm.mixin.Mixin;
 
 /**
  * Tells the washing, haunting, smoking and blasting of an Encased Fan which fan it is for. All of it happens in the tick of
- * the fan: on items that lie in the world, on belts and in depots. On its own tick and not through {@code GenericGate},
- * which does not see the ticks that an item such as the Watch of Flowing Time of ProjectE adds.
+ * the fan: on items that lie in the world, on belts and in depots.
  */
 @Mixin(value = EncasedFanBlockEntity.class, remap = false)
 public abstract class EncasedFanBlockEntityMixin {

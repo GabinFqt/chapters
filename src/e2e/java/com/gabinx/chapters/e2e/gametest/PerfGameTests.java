@@ -53,6 +53,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -495,29 +497,41 @@ public class PerfGameTests {
         BlockEntity machine = level.getBlockEntity(helper.absolutePos(at));
         MachineOwners.setOwner(machine, player);
 
-        int ticks = 1_000_000;
         ChaptersConfig.LOCK_MACHINES_OF_OTHER_MODS.set(false);
         GenericGate.refresh();
-        report.add("machine_tick_off_ns", median(5, () -> repeat(ticks, () -> GenericGate.beforeTick(machine)))
-                * 1_000_000.0 / ticks);
+        report.add("machine_tick_off_ns", nanosOfEmptyTick(machine));
         ChaptersConfig.LOCK_MACHINES_OF_OTHER_MODS.set(true);
         GenericGate.refresh();
-        report.add("machine_tick_ns", median(5, () -> repeat(ticks, () -> GenericGate.beforeTick(machine)))
-                * 1_000_000.0 / ticks);
+        report.add("machine_tick_ns", nanosOfEmptyTick(machine));
 
         Optional<RecipeHolder<SmeltingRecipe>> free = recipeFor(Items.STONE);
         Optional<RecipeHolder<SmeltingRecipe>> locked = recipeFor(BuiltInRegistries.ITEM.get(PROBE));
-        helper.assertTrue(GenericGate.filter(free, inputOf(free), level).isPresent(), "a free recipe should pass");
-        helper.assertTrue(GenericGate.filter(locked, inputOf(locked), level).isEmpty(), "a locked recipe should not");
-        int lookups = 200_000;
-        SingleRecipeInput freeInput = inputOf(free);
-        SingleRecipeInput lockedInput = inputOf(locked);
-        report.add("machine_lookup_free_ns", median(5, () -> repeat(lookups,
-                () -> sink = GenericGate.filter(free, freeInput, level))) * 1_000_000.0 / lookups);
-        report.add("machine_lookup_locked_ns", median(5, () -> repeat(lookups,
-                () -> sink = GenericGate.filter(locked, lockedInput, level))) * 1_000_000.0 / lookups);
-        GenericGate.endOfTick();
+        E2eSupport.inTickOf(machine, () -> {
+            helper.assertTrue(GenericGate.filter(free, inputOf(free), level).isPresent(), "a free recipe should pass");
+            helper.assertTrue(GenericGate.filter(locked, inputOf(locked), level).isEmpty(), "a locked recipe should not");
+            int lookups = 200_000;
+            SingleRecipeInput freeInput = inputOf(free);
+            SingleRecipeInput lockedInput = inputOf(locked);
+            report.add("machine_lookup_free_ns", median(5, () -> repeat(lookups,
+                    () -> sink = GenericGate.filter(free, freeInput, level))) * 1_000_000.0 / lookups);
+            report.add("machine_lookup_locked_ns", median(5, () -> repeat(lookups,
+                    () -> sink = GenericGate.filter(locked, lockedInput, level))) * 1_000_000.0 / lookups);
+        });
         helper.setBlock(at, Blocks.AIR);
+    }
+
+    /** All that is left is what Chapters does around it. */
+    private static double nanosOfEmptyTick(BlockEntity machine) {
+        int ticks = 1_000_000;
+        return median(5, () -> repeatEmptyTick(machine, machine.getType(), ticks)) * 1_000_000.0 / ticks;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends BlockEntity> void repeatEmptyTick(BlockEntity machine, BlockEntityType<T> type, int ticks) {
+        BlockEntityTicker<T> ticker = GenericGate.watched((level, pos, state, ticking) -> { }, machine.getLevel(), type);
+        for (int i = 0; i < ticks; i++) {
+            ticker.tick(machine.getLevel(), machine.getBlockPos(), machine.getBlockState(), (T) machine);
+        }
     }
 
     /**
@@ -560,11 +574,13 @@ public class PerfGameTests {
         int[] amount = {1};
         Runnable tick = () -> {
             for (int i = 0; i < machines.size(); i++) {
-                GenericGate.beforeTick(machines.get(i));
+                RecipeHolder<SmeltingRecipe> recipe = recipes.get(i % 20);
                 SingleRecipeInput input = new SingleRecipeInput(new ItemStack(perfItem(i % 20), amount[0]));
-                if (GenericGate.filter(Optional.of(recipes.get(i % 20)), input, level).isPresent()) {
-                    throw new IllegalStateException("the recipe is locked and there is no other one");
-                }
+                E2eSupport.inTickOf(machines.get(i), () -> {
+                    if (GenericGate.filter(Optional.of(recipe), input, level).isPresent()) {
+                        throw new IllegalStateException("the recipe is locked and there is no other one");
+                    }
+                });
             }
         };
         try {
@@ -597,7 +613,6 @@ public class PerfGameTests {
             }, RefusedMachines::wake));
             ChaptersAPI.removeStage(owner, perfStage(0));
         } finally {
-            GenericGate.endOfTick();
             //? if <26 {
             manager.replaceRecipes(ofThePack);
             //?} else {

@@ -35,7 +35,7 @@ class MixinRulesTest {
             Pattern.DOTALL);
     private static final Pattern ANY_INJECTOR = Pattern.compile("(?m)^    @(?!Guards|Shadow|Unique|Final|Mutable|Nullable|Override|SuppressWarnings)(\\w+)");
     /** One class, as a class or by its name. */
-    private static final Pattern TARGET = Pattern.compile("@Mixin\\((?:value = )?(?:(\\w+)\\.class|targets = \"([^\"]+)\")");
+    private static final Pattern TARGET = Pattern.compile("@Mixin\\((?:value = )?(?:([\\w.]+)\\.class|targets = \"([^\"]+)\")");
     private static final Pattern LOCAL = Pattern.compile("@Local(\\([^)]*\\))?");
 
     /** They replace the code of the game, so two mods that do it to the same place cannot both work. */
@@ -104,7 +104,8 @@ class MixinRulesTest {
             Path folder = file.getParent();
             Matcher target = TARGET.matcher(source);
             assertTrue(target.find(), file.toString());
-            String name = target.group(1) != null ? target.group(1) : target.group(2);
+            // A class inside another one is A.B in the code, and A$B for the game.
+            String name = target.group(1) != null ? target.group(1).replace('.', '$') : target.group(2);
             inSources.put(nameOf(file), (folder.getParent().endsWith("compat") ? folder.getFileName() + " " : "")
                     + name.substring(name.lastIndexOf('.') + 1));
         });

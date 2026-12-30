@@ -164,7 +164,7 @@ All three open by themselves when the stage comes.
 
 ## Machines of other mods
 
-From 1.10, Chapters also stops machines of mods that it does not know. Most machines ask the game for a recipe while they tick. Chapters knows which block is ticking, and takes a locked recipe out of the answer when the block may not make it: for whom it works is the [rule above](#whose-stages-count-for-a-machine). The machine then sees nothing to do and keeps its input. It starts when it asks again after the stage.
+From 1.10, Chapters also stops machines of mods that it does not know. Most machines ask the game for a recipe while they tick. Chapters knows which block is ticking, and takes a locked recipe out of the answer when the block may not make it: for whom it works is the [rule above](#whose-stages-count-for-a-machine). The machine then sees nothing to do and keeps its input. It starts when it asks again after the stage. Ticks that an item or a block adds, such as the Watch of Flowing Time of ProjectE, count like its own.
 
 When the first recipe that fits is locked, the machine gets the next one that fits and that it may make, as furnaces and the Crafter do. It looks for one when its items or the recipes change, not when only a fluid or the energy does.
 

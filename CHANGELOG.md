@@ -4,6 +4,7 @@
 
 - 3.0 does what 1.10 did on Minecraft 1.21.1, and what 2.10 did on Minecraft 26.1.2, except for what follows. Stages, options and worlds stay as they are.
 - **Locked items leave at once**: one that comes from `/give`, a quest or another mod is thrown out in the same tick, and no longer within a second. This also covers the "+" button of every recipe viewer, and no longer of JEI, EMI and REI alone.
+- **Machines made faster**: a machine of another mod no longer makes a locked recipe while an item such as the Watch of Flowing Time of ProjectE gives it more ticks.
 - **Fewer hooks**: seven places where Chapters changed the code of the game, JEI, EMI or REI are gone. Natural spawns, patrols and trial spawners go through the events of NeoForge.
 - Client and server need this same version.
 - **For mod developers**: the version of the dependency now names the Minecraft, such as `3.0+mc1.21.1`. In `neoforge.mods.toml` it is `3.0` for both. The API is the one of 1.10 and 2.10.

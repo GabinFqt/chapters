@@ -22,6 +22,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
@@ -46,8 +47,8 @@ import java.util.stream.Stream;
  * Stops locked recipes in the machines of mods that Chapters knows nothing about. Such a machine asks the game's recipe
  * manager for a recipe from its own tick, so the answer can be filtered for whoever placed the block that ticks.
  * <p>
- * A block entity that ticks costs one field write, and only while something can lock a craft. The rest is paid by the
- * lookups that found a recipe. Nothing is asked for a lookup made outside a tick, on another thread or for another level:
+ * A machine of another mod that ticks costs a few field reads and writes, and only while something can lock a craft. The
+ * rest is paid by the lookups that found a recipe. Nothing is asked for a lookup made outside a tick, on another thread or for another level:
  * those answers can be shared, and an answer meant for one owner must not reach the others.
  */
 public final class GenericGate {
@@ -86,17 +87,36 @@ public final class GenericGate {
         state.tickingMachine().beginTick(isOn() && !state.stages().book().hasNoCraftLocks());
     }
 
-    /** At the end of the tick of a level: a lookup after it belongs to no machine. */
-    public static void endOfTick() {
-        setTicking(null);
+    /**
+     * The ticker of a machine, which now says for whom it works, whoever calls it. After it, lookups belong again to whom
+     * they did before: mostly nobody, or the machine that makes this one faster.
+     */
+    public static <T extends BlockEntity> BlockEntityTicker<T> watched(
+            BlockEntityTicker<T> ticker, Level level, BlockEntityType<T> type) {
+        if (!(level instanceof ServerLevel) || hasOwnGate(type)) {
+            return ticker;
+        }
+        return (in, pos, state, machine) -> {
+            TickingMachine ticking = watching();
+            if (ticking == null) {
+                ticker.tick(in, pos, state, machine);
+                return;
+            }
+            BlockEntity before = ticking.get();
+            ticking.set(machine);
+            try {
+                ticker.tick(in, pos, state, machine);
+            } finally {
+                ticking.set(before);
+            }
+        };
     }
 
-    /** Before a block entity ticks, on both sides. */
-    public static void beforeTick(BlockEntity machine) {
+    /** {@code null} on another thread than the one of the server, and while nothing can lock a craft. */
+    @Nullable
+    private static TickingMachine watching() {
         ServerState state = ServerState.currentOrNull();
-        if (state != null && state.tickingMachine().isWatching() && machine.getLevel() instanceof ServerLevel) {
-            state.tickingMachine().set(machine);
-        }
+        return state != null && state.tickingMachine().isWatching() ? state.tickingMachine() : null;
     }
 
     /**
@@ -217,9 +237,12 @@ public final class GenericGate {
     }
 
     private static boolean hasOwnGate(BlockEntity machine) {
-        ResourceLocation id = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(machine.getType());
-        return id != null && (id.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE) || OWN_GATES.contains(id.getNamespace()))
-                || MachineOwners.asksItself(machine);
+        return hasOwnGate(machine.getType()) || MachineOwners.asksItself(machine);
+    }
+
+    private static boolean hasOwnGate(BlockEntityType<?> type) {
+        ResourceLocation id = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type);
+        return id != null && (id.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE) || OWN_GATES.contains(id.getNamespace()));
     }
 
     /**

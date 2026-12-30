@@ -170,7 +170,8 @@ Publishing uses the [`mod-publish-plugin`](https://modmuss50.github.io/mod-publi
 1. Create the projects on [Modrinth](https://modrinth.com/dashboard/projects) and [CurseForge](https://authors.curseforge.com). CurseForge requires manual approval before the first publish.
 2. Fill `modrinth_project_id` and `curseforge_project_id` in [`gradle.properties`](gradle.properties).
 3. Create tokens. Modrinth: [personal access tokens](https://modrinth.com/settings/pats), scope `Create versions`. CurseForge: [API tokens](https://legacy.curseforge.com/account/api-tokens).
-4. Update [`CHANGELOG.md`](CHANGELOG.md). Its full content becomes the release notes, the same for every Minecraft: a line that is true for one of them only begins with its number. When the storefront text changes, edit [`DESCRIPTION.md`](DESCRIPTION.md): the workflow **Store pages** (started by hand, from `main`) sends its summary and its Modrinth section to Modrinth, and its CurseForge section is pasted by hand into the CurseForge page.
+4. For 3.0, the first release with one number for every Minecraft: `README.md`, `DESCRIPTION.md` and `wiki/` still say **1.x** and **2.x**, because a push to `main` publishes them. Write the names of the new files there, `chapters-3.0+mc1.21.1.jar` and `chapters-3.0+mc26.1.2.jar`, and remove this sentence.
+   Update [`CHANGELOG.md`](CHANGELOG.md). Its full content becomes the release notes, the same for every Minecraft: a line that is true for one of them only begins with its number. When the storefront text changes, edit [`DESCRIPTION.md`](DESCRIPTION.md): the workflow **Store pages** (started by hand, from `main`) sends its summary and its Modrinth section to Modrinth, and its CurseForge section is pasted by hand into the CurseForge page.
 5. Load tokens from a gitignored [`.env`](.env.example), bump `mod_version`, then publish:
 
 ```bash

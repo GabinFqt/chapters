@@ -20,7 +20,7 @@ import java.util.UUID;
 
 /**
  * Entry point for other mods. This package and those in it, {@code api.event} and {@code api.extension}, are stable:
- * they keep their signatures and meaning for the whole 3.x line. Any other package is internal and can change in every
+ * they keep their signatures and meaning until the next major version. Any other package is internal and can change in every
  * release.
  * <p>
  * <b>Stages.</b> With FTB Teams and {@code syncWithFtbTeams}, a player's stages are those of their team, so adding one

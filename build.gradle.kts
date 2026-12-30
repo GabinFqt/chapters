@@ -981,7 +981,7 @@ val apiJavadoc = tasks.register<Javadoc>("apiJavadoc") {
     source = main.java.matching { include("com/gabinx/chapters/api/**") }
     classpath = main.compileClasspath + main.output
     setDestinationDir(layout.buildDirectory.dir("docs/api").get().asFile)
-    title = "Chapters ${project.property("mod_version")} API"
+    title = "Chapters API"
     (options as StandardJavadocDocletOptions).apply {
         encoding = "UTF-8"
         addStringOption("Xdoclint:all,-missing", "-quiet")

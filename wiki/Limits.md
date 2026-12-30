@@ -509,7 +509,7 @@ These still work:
 
 ## Who needs the mod installed
 
-Everybody: the **server** and **every client**, in the same version.
+Everybody: the **server** and **every client**, in the same version. **1.x** on Minecraft 1.21, **2.x** on Minecraft 26.
 
 The server decides every lock (pickup, drop, use, craft, travel, player fluid transfer). The client jar hides the content in JEI, EMI and REI, and refuses a locked use at once instead of a moment later.
 

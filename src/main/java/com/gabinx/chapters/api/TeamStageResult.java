@@ -3,7 +3,7 @@ package com.gabinx.chapters.api;
 
 /**
  * Answer of {@link ChaptersAPI#addTeamStage}. The three names are part of the stable API: other mods read them by name,
- * so none is added or renamed in 3.x.
+ * so none is added or renamed before the next major version.
  */
 public enum TeamStageResult {
     /** The stage was not there and now is. */

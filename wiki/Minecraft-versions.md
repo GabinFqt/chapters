@@ -1,11 +1,10 @@
 # Minecraft 1.21 and 26
 
-Chapters has one version number, and one file for each Minecraft. This page is the list of what differs. The other pages describe Minecraft **1.21.1** and do not repeat it.
+One wiki serves every Minecraft. This page is the list of what differs. The other pages describe Minecraft **1.21.1** and do not repeat it.
 
 | | Minecraft 1.21.1 | Minecraft 26.1.2 |
 | --- | --- | --- |
-| File, from 3.0 | `chapters-3.0+mc1.21.1.jar` | `chapters-3.0+mc26.1.2.jar` |
-| Before 3.0 | **1.x** | **2.x** |
+| Chapters | **1.x** | **2.x** |
 | NeoForge | 21.1.166 or later | 26.1.2.84 or later |
 | Java | 21 | 25 |
 | Where a page says "from 1.10" | 1.10 | 2.10. There is no 2.9: what came with 1.9 is in 2.10 |
@@ -21,11 +20,11 @@ Chapters has one version number, and one file for each Minecraft. This page is t
 | [`/chapters stage`](Stages-in-game) and [`/chapters import`](Coming-from-other-stage-mods#import-your-stages) | Yes | Yes |
 | FTB Teams and FTB Quests | Yes | Yes |
 | JEI | Yes | Yes |
-| EMI | Yes, from EMI 1.1.13 | No. EMI had no build for 26.1 when 3.0 was made |
+| EMI | Yes, from EMI 1.1.13 | No. EMI had no build for 26.1 when 2.10 was made |
 | REI | Yes, from REI 16.0.754 | Yes, from REI 26.1.818 |
 | `chemical:` entries | Yes, with Mekanism | Accepted, and lock nothing |
-| [Machines of Mekanism and Create](Limits#machines-of-mekanism-and-create) refuse locked recipes | Yes | No. Neither mod had a build for 26.1.2 when 3.0 was made |
-| [Machines of other mods](Limits#machines-of-other-mods) refuse locked recipes, `lockMachinesOfOtherMods`, `chapters:unchecked_machines` | Yes. Tried with Farmer's Delight and Energized Power | Yes. Tried with Energized Power. Farmer's Delight had no build for 26.1.2 when 3.0 was made |
+| [Machines of Mekanism and Create](Limits#machines-of-mekanism-and-create) refuse locked recipes | Yes | No. Neither mod had a build for 26.1.2 when 2.10 was made |
+| [Machines of other mods](Limits#machines-of-other-mods) refuse locked recipes, `lockMachinesOfOtherMods`, `chapters:unchecked_machines` | Yes. Tried with Farmer's Delight and Energized Power | Yes. Tried with Energized Power. Farmer's Delight had no build for 26.1.2 when 2.10 was made |
 | `machinesWithoutOwner` | Yes | Yes |
 | A machine also works for the [player who used it](Limits#whose-stages-count-for-a-machine), `fakePlayersFollowOwner` | Yes | Yes |
 | `/chapters add` and `remove` for [players who are away](Home#players-who-are-away) | Yes | Yes |
@@ -38,7 +37,7 @@ Chapters has one version number, and one file for each Minecraft. This page is t
 | `preventSpawn` on spawners, trial spawners, patrols and raids | Yes | Yes |
 | Crafting terminals of Applied Energistics 2 | Yes | Yes |
 | Curios slots, pickup upgrade of Sophisticated Backpacks | Yes | Yes |
-| Accessories slots | Yes | No. Accessories had no build for 26.1.2 when 3.0 was made |
+| Accessories slots | Yes | No. Accessories had no build for 26.1.2 when 2.10 was made |
 | API for other mods | Yes | Yes, with `Identifier` in place of `ResourceLocation`, as in Minecraft itself |
 
 ## Versions of other mods

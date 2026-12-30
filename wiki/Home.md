@@ -6,8 +6,8 @@ A stage is an id you choose, like `mypack:iron_age`. `/chapters`, KubeJS, and th
 
 | Minecraft | Jar | Java |
 | --- | --- | --- |
-| **1.21.1** (NeoForge 21.1.166 or later) | `3.0+mc1.21.1` | 21 |
-| **26.1.2** (NeoForge 26.1.2.84 or later) | `3.0+mc26.1.2` | 25 |
+| **1.21.1** (NeoForge 21.1.166 or later) | **1.x** | 21 |
+| **26.1.2** (NeoForge 26.1.2.84 or later) | **2.x** | 25 |
 
 The pages describe 1.21. What is different on 26 is in one table: [[Minecraft-versions]].
 

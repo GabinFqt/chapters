@@ -97,8 +97,8 @@ Chapters says what it does not stop. The full list is on the [Limits](https://ga
 
 | Minecraft | Jar | Differences |
 | --- | --- | --- |
-| **1.21.1** (NeoForge 21.1, Java 21) | `chapters-3.0+mc1.21.1` | Everything above |
-| **26.1** (NeoForge 26.1, Java 25) | `chapters-3.0+mc26.1.2` | Listed on the wiki page [Minecraft versions](https://gabinfqt.github.io/chapters/Minecraft-versions) |
+| **1.21.1** (NeoForge 21.1, Java 21) | Chapters **1.x** | Everything above |
+| **26.1** (NeoForge 26.1, Java 25) | Chapters **2.x** | Listed on the wiki page [Minecraft versions](https://gabinfqt.github.io/chapters/Minecraft-versions) |
 
 The client and the server need the same version of Chapters.
 
@@ -184,8 +184,8 @@ Chapters says what it does not stop. The full list is on the wiki page Limits.
 
 ## Versions
 
-- **Minecraft 1.21.1** (NeoForge 21.1, Java 21): the file that ends with `+mc1.21.1`, everything above
-- **Minecraft 26.1** (NeoForge 26.1, Java 25): the file that ends with `+mc26.1.2`. The wiki page Minecraft versions lists what differs
+- **Minecraft 1.21.1** (NeoForge 21.1, Java 21): Chapters **1.x**, everything above
+- **Minecraft 26.1** (NeoForge 26.1, Java 25): Chapters **2.x**. The wiki page Minecraft versions lists what differs
 
 The client and the server need the same version of Chapters.
 

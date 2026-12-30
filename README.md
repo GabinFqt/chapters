@@ -12,12 +12,12 @@ The jar ships **no** stages. You write them.
 
 **Guide, recipes, and troubleshooting: [documentation](https://gabinfqt.github.io/chapters/)**
 
-| Minecraft | NeoForge | Java | File |
+| Minecraft | NeoForge | Java | Chapters |
 | --- | --- | --- | --- |
-| **1.21.1** | 21.1.166 or later | 21 | `chapters-3.0+mc1.21.1.jar` |
-| **26.1.2** | 26.1.2.84 or later | 25 | `chapters-3.0+mc26.1.2.jar` |
+| **1.21.1** | 21.1.166 or later | 21 | **1.x** |
+| **26.1.2** | 26.1.2.84 or later | 25 | **2.x** |
 
-Both have the same version number and the same features, except [what needs a mod that Minecraft 26 does not have](https://gabinfqt.github.io/chapters/Minecraft-versions). Up to 3.0, Chapters was **1.x** on Minecraft 1.21 and **2.x** on Minecraft 26.
+Both have the same features, except [what needs a mod that Minecraft 26 does not have](https://gabinfqt.github.io/chapters/Minecraft-versions).
 
 ## What you can lock
 
@@ -112,7 +112,7 @@ Full list: [Limits](https://gabinfqt.github.io/chapters/Limits).
 
 ## For mod developers
 
-Depend on the jar from Modrinth Maven (`https://api.modrinth.com/maven`): `maven.modrinth:chapters:<version>`, where the version names the Minecraft too: `3.0+mc1.21.1`. From 1.10, GitHub Packages has it with its sources and Javadoc: `com.gabinx.chapters:chapters:<version>`.
+Depend on the jar from Modrinth Maven (`https://api.modrinth.com/maven`): `maven.modrinth:chapters:<version>`. From 1.10, GitHub Packages has it with its sources and Javadoc: `com.gabinx.chapters:chapters:<version>`.
 
 `ChaptersAPI` grants stages and tells what is locked for a player. `StageEvent` on the NeoForge event bus tells when a player gains or loses a stage. Only the `com.gabinx.chapters.api` packages are stable. Details: [For mod developers](https://gabinfqt.github.io/chapters/For-mod-developers).
 

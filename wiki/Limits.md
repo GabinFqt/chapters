@@ -209,9 +209,9 @@ A `recipe:` lock is that one recipe id. It does not rewrite every machine recipe
 
 ## Holding and using an item
 
-A locked item cannot be used, worn, or used to hit or break, from the first click. The inventory drop runs about once a second and covers the inventory, the armour, the offhand, and the stack on the cursor. A player cannot take a locked stack out of a chest or a machine. They can throw it out with the drop key, so it does not block a machine.
+A locked item cannot be used, worn, or used to hit or break, from the first click. The inventory drop runs when a locked item comes in and about once a second, and covers the inventory, the armour, the offhand, and the stack on the cursor. A player cannot take a locked stack out of a chest or a machine. They can throw it out with the drop key, so it does not block a machine.
 
-An item that reaches the inventory without a pickup or a click (`/give`, a quest reward, an armor stand, a respawn with `keepInventory`, a login) can stay there for up to a second. The player cannot use it, pay a villager with it, or fill a crafting grid with it in the meantime, whether from the recipe book or with the "+" button of JEI, EMI or REI. The recipe transfer of another recipe viewer is not covered.
+An item that reaches the inventory without a pickup or a click (`/give`, a quest reward, an armor stand, a respawn with `keepInventory`, a login) is thrown out at the end of that tick, before the player can answer: they cannot use it, pay a villager with it, or fill a crafting grid with it, from the recipe book or from any recipe viewer. It can stay for up to a second in the first second after a login, and while a screen of another mod is open that does not show the inventory as slots of the player.
 
 These are not checked:
 

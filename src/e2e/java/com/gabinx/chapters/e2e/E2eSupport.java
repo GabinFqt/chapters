@@ -87,6 +87,23 @@ public final class E2eSupport {
     }
 
     /**
+     * One tick between two checks of {@link #settle}: the game reads the slots of the open menu, then the tick of the
+     * player ends.
+     */
+    public static void tick(ServerPlayer player) {
+        player.tickCount = 1;
+        player.containerMenu.broadcastChanges();
+        NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+    }
+
+    /** What a command or a quest does, up to the first moment when the client can answer. */
+    public static void giveAndTick(ServerPlayer player, Item item, int amount) {
+        settle(player);
+        give(player, item, amount);
+        tick(player);
+    }
+
+    /**
      * Spawns a stack at the player's feet and runs the pickup event. Pickup delay is cleared so an
      * allowed pickup is not rejected by the vanilla delay.
      */

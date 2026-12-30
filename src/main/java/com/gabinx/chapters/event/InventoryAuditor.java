@@ -6,6 +6,7 @@ import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
+import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -17,12 +18,29 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /** Looks for locked items in the slots that every player has, each second and when stages or locks change. */
 public final class InventoryAuditor {
+    /** Players who were given a locked item since their last tick. */
+    private static final ServerState.Part<Set<UUID>> GIVEN = ServerState.part(HashSet::new);
+
     private InventoryAuditor() {
+    }
+
+    /**
+     * From the hook: a slot of the inventory holds this now. The game says so when it tells the client, in the middle of
+     * reading the slots, so the check waits for the end of this tick. It comes before anything that the player can answer:
+     * the recipe book, the trade list and the "+" button of recipe viewers move stacks without a slot click.
+     */
+    public static void onSlotChanged(ServerPlayer player, ItemStack stack) {
+        // Before the first check after a login, their stages may not be there yet.
+        if (CarriedContainers.knows(player) && LockResolver.isRestricted(player, stack, Restriction.INVENTORY)) {
+            GIVEN.get().add(player.getUUID());
+        }
     }
 
     /**
@@ -33,7 +51,11 @@ public final class InventoryAuditor {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
+        boolean given = GIVEN.get().remove(player.getUUID());
         if (player.tickCount % 20 != 0) {
+            if (given) {
+                auditNow(player);
+            }
             return;
         }
         // The first check after a login is a full one. Not at the login itself: a team may still be loading.

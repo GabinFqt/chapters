@@ -16,6 +16,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -183,11 +184,11 @@ public class BypassItemGameTests {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
         MerchantMenu menu = openTrade(player, LOCKED, Items.EMERALD);
-        E2eSupport.give(player, LOCKED, 1);
+        E2eSupport.giveAndTick(player, LOCKED, 1);
         player.connection.handleSelectTrade(new ServerboundSelectTradePacket(0));
         helper.assertTrue(menu.getSlot(0).getItem().isEmpty(), "a locked item should not become a payment");
         E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
-        E2eSupport.give(player, LOCKED, 1);
+        E2eSupport.giveAndTick(player, LOCKED, 1);
         player.connection.handleSelectTrade(new ServerboundSelectTradePacket(0));
         helper.assertTrue(menu.getSlot(0).getItem().is(LOCKED), "an unlocked item should pay");
         helper.succeed();
@@ -397,9 +398,8 @@ public class BypassItemGameTests {
         MerchantOffers offers = new MerchantOffers();
         offers.add(new MerchantOffer(new ItemCost(price), new ItemStack(sold), 9, 1, 0.0F));
         merchant.overrideOffers(offers);
-        MerchantMenu menu = new MerchantMenu(9, player.getInventory(), merchant);
-        player.containerMenu = menu;
-        return menu;
+        player.openMenu(new SimpleMenuProvider((id, inventory, buyer) -> new MerchantMenu(id, inventory, merchant), Component.empty()));
+        return (MerchantMenu) player.containerMenu;
     }
 
     //? if <26 {

@@ -1,5 +1,6 @@
 package com.gabinx.chapters.mixin;
 
+import com.gabinx.chapters.event.InventoryAuditor;
 import com.gabinx.chapters.event.StageTriggers;
 import com.gabinx.chapters.hook.Guards;
 import net.minecraft.advancements.critereon.InventoryChangeTrigger;
@@ -17,12 +18,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(InventoryChangeTrigger.class)
 public abstract class InventoryChangeTriggerMixin {
-    @Guards("stages that an item gives")
+    @Guards("stages that an item gives, and throwing a locked item out at once (the inventory check still runs every second)")
     @Inject(
             method = "trigger(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/ItemStack;)V",
             at = @At("HEAD")
     )
     private void chapters$onItem(ServerPlayer player, Inventory inventory, ItemStack stack, CallbackInfo ci) {
+        // First, because the item may bring the stage that it needs.
         StageTriggers.onItem(player, stack);
+        InventoryAuditor.onSlotChanged(player, stack);
     }
 }

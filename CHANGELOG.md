@@ -2,7 +2,9 @@
 
 **One version number for every Minecraft.** Chapters 3.0 is for Minecraft 1.21.1 and for Minecraft 26.1.2, with one file for each: `chapters-3.0+mc1.21.1.jar` and `chapters-3.0+mc26.1.2.jar`. Before it, Chapters was 1.x on Minecraft 1.21 and 2.x on Minecraft 26.
 
-- Nothing changes in the game: 3.0 does what 1.10 did on Minecraft 1.21.1, and what 2.10 did on Minecraft 26.1.2. Stages, options and worlds stay as they are.
+- 3.0 does what 1.10 did on Minecraft 1.21.1, and what 2.10 did on Minecraft 26.1.2, except for what follows. Stages, options and worlds stay as they are.
+- **Locked items leave at once**: one that comes from `/give`, a quest or another mod is thrown out in the same tick, and no longer within a second. This also covers the "+" button of every recipe viewer, and no longer of JEI, EMI and REI alone.
+- **Fewer hooks**: seven places where Chapters changed the code of the game, JEI, EMI or REI are gone. Natural spawns, patrols and trial spawners go through the events of NeoForge.
 - Client and server need this same version.
 - **For mod developers**: the version of the dependency now names the Minecraft, such as `3.0+mc1.21.1`. In `neoforge.mods.toml` it is `3.0` for both. The API is the one of 1.10 and 2.10.
 

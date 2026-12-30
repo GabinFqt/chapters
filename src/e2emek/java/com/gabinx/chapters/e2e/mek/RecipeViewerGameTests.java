@@ -57,12 +57,12 @@ public class RecipeViewerGameTests {
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void emi_fillDoesNotTakeLockedIngredients(GameTestHelper helper) {
         ServerPlayer player = MekFixtures.join(helper);
-        E2eSupport.give(player, Items.PRISMARINE_SHARD, 4);
+        E2eSupport.giveAndTick(player, Items.PRISMARINE_SHARD, 4);
         fillFromFirstHotbarSlot(player);
         helper.assertTrue(player.inventoryMenu.getSlot(1).getItem().isEmpty(), "locked shards should not enter the grid");
         helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 0, "they should be thrown out first");
         E2eSupport.grant(player, MekFixtures.id("prismarine"));
-        E2eSupport.give(player, Items.PRISMARINE_SHARD, 4);
+        E2eSupport.giveAndTick(player, Items.PRISMARINE_SHARD, 4);
         fillFromFirstHotbarSlot(player);
         helper.assertTrue(player.inventoryMenu.getSlot(0).getItem().is(Items.PRISMARINE), "unlocked shards should craft");
         helper.succeed();

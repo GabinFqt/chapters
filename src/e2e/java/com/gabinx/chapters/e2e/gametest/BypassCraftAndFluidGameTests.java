@@ -73,11 +73,11 @@ public class BypassCraftAndFluidGameTests {
     public static void recipeBook_doesNotTakeLockedIngredients(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
-        E2eSupport.give(player, Items.PRISMARINE_SHARD, 4);
+        E2eSupport.giveAndTick(player, Items.PRISMARINE_SHARD, 4);
         clickRecipe(player, "prismarine");
         helper.assertTrue(player.inventoryMenu.getSlot(1).getItem().isEmpty(), "locked shards should not enter the grid");
         E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
-        E2eSupport.give(player, Items.PRISMARINE_SHARD, 4);
+        E2eSupport.giveAndTick(player, Items.PRISMARINE_SHARD, 4);
         clickRecipe(player, "prismarine");
         helper.assertTrue(player.inventoryMenu.getSlot(0).getItem().is(Items.PRISMARINE), "unlocked shards should craft");
         helper.succeed();
@@ -93,12 +93,12 @@ public class BypassCraftAndFluidGameTests {
         }
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
-        E2eSupport.give(player, Items.PRISMARINE_SHARD, 4);
+        E2eSupport.giveAndTick(player, Items.PRISMARINE_SHARD, 4);
         JeiTransferPackets.transferFirstHotbarSlot(player);
         helper.assertTrue(player.inventoryMenu.getSlot(1).getItem().isEmpty(), "locked shards should not enter the grid");
         helper.assertTrue(E2eSupport.count(player, Items.PRISMARINE_SHARD) == 0, "they should be thrown out first");
         E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
-        E2eSupport.give(player, Items.PRISMARINE_SHARD, 4);
+        E2eSupport.giveAndTick(player, Items.PRISMARINE_SHARD, 4);
         JeiTransferPackets.transferFirstHotbarSlot(player);
         helper.assertTrue(player.inventoryMenu.getSlot(0).getItem().is(Items.PRISMARINE), "unlocked shards should craft");
         helper.succeed();

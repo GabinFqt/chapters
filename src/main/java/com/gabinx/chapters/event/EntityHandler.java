@@ -17,6 +17,7 @@ import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.EntityInvulnerabilityCheckEvent;
 import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
+import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jetbrains.annotations.Nullable;
@@ -36,7 +37,9 @@ public final class EntityHandler {
         bus.addListener(EventPriority.HIGH, EntityHandler::onInteract);
         bus.addListener(EventPriority.HIGH, EntityHandler::onInteractAt);
         bus.addListener(EntityHandler::onDamage);
-        bus.addListener(EntityHandler::onSpawnerSpawn);
+        // Last, because another mod can still allow a place that the game refuses.
+        bus.addListener(EventPriority.LOWEST, EntityHandler::onSpawnPlace);
+        bus.addListener(EntityHandler::onFinalizeSpawn);
     }
 
     /** Before the hit, so that it does not push the entity away or wear the weapon. */
@@ -104,30 +107,42 @@ public final class EntityHandler {
     }
 
     /**
-     * Asked by the natural spawner for a place where this type fits, before the mob is made.
-     *
-     * @param nearest the player whose distance the game has just measured. Their stages decide alone, those of their
-     *                team when stages are shared, so that nobody has to look for other players nearby
+     * @param nearest the player who is nearest to the place. Their stages decide alone, those of their team when stages are
+     *                shared, so that nobody has to look for other players nearby
      */
     public static boolean refusesSpawn(@Nullable Player nearest, EntityType<?> type) {
         return nearest instanceof ServerPlayer player && isBlocked(player, type, Restriction.SPAWN);
     }
 
     /**
-     * Spawners of the game and of mods that say so. The mob is made already and stays out of the world, and the spawner
-     * waits for its next turn. Trial spawners are asked before, in a hook: they count what they made, and would hand out
-     * their reward for mobs that nobody fought.
+     * Natural spawns and trial spawners, before the mob is made. A trial spawner counts what it made, even when it is kept
+     * out of the world later, and would hand out its reward for mobs that nobody fought. New terrain asks here too, on the
+     * threads that make it, and is left alone like in {@link #onFinalizeSpawn}.
      */
-    private static void onSpawnerSpawn(FinalizeSpawnEvent event) {
+    private static void onSpawnPlace(MobSpawnEvent.SpawnPlacementCheck event) {
+        // Most places are refused by the game already.
+        if ((event.getSpawnType() == MobSpawnType.NATURAL || event.getSpawnType() == MobSpawnType.TRIAL_SPAWNER)
+                && event.getPlacementCheckResult()
+                && event.getLevel() instanceof ServerLevel level
+                && refusesSpawnAt(level, event.getPos().getX() + 0.5, event.getPos().getY(), event.getPos().getZ() + 0.5, event.getEntityType())) {
+            event.setResult(MobSpawnEvent.SpawnPlacementCheck.Result.FAIL);
+        }
+    }
+
+    /**
+     * Spawners of the game and of mods that say so, and patrols, which ask about no place. The mob is made already and
+     * stays out of the world, and the spawner waits for its next turn.
+     */
+    private static void onFinalizeSpawn(FinalizeSpawnEvent event) {
         // Only what tries again later. New terrain and structures make their mobs once: one that is refused for whoever was
         // near would be gone for everybody. They fire this too, on the threads that make the terrain.
-        if (event.getSpawnType() == MobSpawnType.SPAWNER
+        if ((event.getSpawnType() == MobSpawnType.SPAWNER || event.getSpawnType() == MobSpawnType.PATROL)
                 && refusesSpawnAt(event.getLevel().getLevel(), event.getX(), event.getY(), event.getZ(), event.getEntity().getType())) {
             event.setSpawnCancelled(true);
         }
     }
 
-    /** Same rule as {@link #refusesSpawn}, where the game has no player at hand. Only a listed type makes it look for one. */
+    /** Same rule as {@link #refusesSpawn}. Only a listed type makes it look for the player. */
     public static boolean refusesSpawnAt(ServerLevel level, double x, double y, double z, EntityType<?> type) {
         return StageManager.get().book().isListed(ContentKind.ENTITY, EntityType.getKey(type))
                 && refusesSpawn(level.getNearestPlayer(x, y, z, -1, false), type);

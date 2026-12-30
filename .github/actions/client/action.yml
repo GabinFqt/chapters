@@ -22,7 +22,10 @@ runs:
     - uses: actions/setup-java@v5
       with:
         distribution: temurin
-        java-version: '21'
+        # The last one runs Gradle, the others compile and run their Minecraft.
+        java-version: |
+          21
+          25
 
     - name: Client harness
       shell: bash

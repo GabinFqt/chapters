@@ -32,7 +32,7 @@ To let every player run the first form about themselves, set `playersCanAskWhy =
 ## Nothing is locked
 
 - Run `/chapters problems`, or search `logs/latest.log` for `Stage definitions:` and `Skipped stage file`. A wrong id, an empty tag or a bad flag is listed there with its stage. See [[Stages-datapack]].
-- The Chapters jar is in `mods` on the server and on every client. **1.x** for Minecraft 1.21, **2.x** for Minecraft 26.
+- The Chapters jar is in `mods` on the server and on every client. Its name ends with your Minecraft: `+mc1.21.1` or `+mc26.1.2`.
 - KubeJS: the script is in `kubejs/server_scripts/`, and the log shows no script error. See [[KubeJS]].
 - A `defineStage` inside `ServerEvents.loaded` only runs when the server starts. Restart, or take it out of the event and run `/reload`. Then `/chapters check <player> <stage>`.
 - Datapack: the pack is enabled, `/reload` succeeded, and the file is `data/<namespace>/chapters/stages/<name>.json`. The stage id is `<namespace>:<name>`.

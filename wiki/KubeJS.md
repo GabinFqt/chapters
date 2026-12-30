@@ -199,7 +199,6 @@ Listing an item with every flag set to `false` still counts. Granting that stage
 
 ## Samples
 
-- [on `main` (1.21)](https://github.com/GabinFqt/chapters/tree/main/examples/kubejs)
-- [on `26`](https://github.com/GabinFqt/chapters/tree/26/examples/kubejs)
+- [KubeJS scripts](https://github.com/GabinFqt/chapters/tree/main/examples/kubejs)
 
 Recipes written out: [[Examples]].

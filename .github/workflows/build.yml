@@ -16,21 +16,23 @@ on:
   pull_request:
     paths: *code
 
-# A new push stops the run of the one before on the same branch. Every commit of the two main lines keeps its own run.
+# A new push stops the run of the one before on the same branch. Every commit of main keeps its own run.
 concurrency:
-  group: build-${{ contains(fromJSON('["refs/heads/main", "refs/heads/26"]'), github.ref) && github.run_id || github.ref }}
+  group: build-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   # A job prepares the game once and then starts the runs of its group, which scripts/test-runs.txt lists. A run that fails
-  # does not stop the others: the page of the workflow run has a line for each of them.
+  # does not stop the others: the page of the workflow run has a line for each of them. Each Minecraft has its own jobs.
   tests:
-    name: ${{ matrix.group }}
+    name: ${{ matrix.group }} ${{ matrix.minecraft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
+        # The folders of versions/.
+        minecraft: ['1.21.1', '26.1']
         group: [fast, mods, client]
     steps:
       - uses: actions/checkout@v5
@@ -38,3 +40,4 @@ jobs:
       - uses: ./.github/actions/tests
         with:
           group: ${{ matrix.group }}
+          minecraft: ${{ matrix.minecraft }}

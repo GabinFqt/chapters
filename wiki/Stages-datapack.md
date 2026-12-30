@@ -315,8 +315,7 @@ Add `"chemicals": ["mekanism:hydrogen"]` when you want it. It is safe in a pack 
 
 A `pack.mcmeta` plus several stages, including a flags example:
 
-- [on `main` (1.21)](https://github.com/GabinFqt/chapters/tree/main/examples/datapack/tutorial)
-- [on `26`](https://github.com/GabinFqt/chapters/tree/26/examples/datapack/tutorial)
+- [on `main`](https://github.com/GabinFqt/chapters/tree/main/examples/datapack/tutorial)
 
 Copy the `tutorial` folder into `saves/<world>/datapacks/`, enable it, `/reload`.
 

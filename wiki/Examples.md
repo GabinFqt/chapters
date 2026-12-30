@@ -6,7 +6,7 @@ Grant a stage with `/chapters add <player> <stage>`, with `PlayerStages.of(playe
 
 Scripts go in `kubejs/server_scripts/`. Write `defineStage` at the top of the script, as in these samples, so that `/reload` applies your edits. Do not wrap it in `ServerEvents.loaded`: KubeJS fires that only when the server starts. See [[KubeJS]].
 
-Repo copies: [KubeJS on `main`](https://github.com/GabinFqt/chapters/tree/main/examples/kubejs) · [on `26`](https://github.com/GabinFqt/chapters/tree/26/examples/kubejs).
+Repo copies: [KubeJS on `main`](https://github.com/GabinFqt/chapters/tree/main/examples/kubejs).
 
 ---
 

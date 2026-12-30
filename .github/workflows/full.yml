@@ -23,27 +23,33 @@ permissions:
   contents: read
 
 concurrency:
-  group: full-${{ contains(fromJSON('["refs/heads/main", "refs/heads/26"]'), github.ref) && github.run_id || github.ref }}
+  group: full-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   # A job prepares the game once and then starts the runs of its group, which scripts/test-runs.txt lists. A run that fails
-  # does not stop the others: the page of the workflow run has a line for each of them.
+  # does not stop the others: the page of the workflow run has a line for each of them. Each Minecraft has its own jobs.
   tests:
-    name: ${{ matrix.group }}
+    name: ${{ matrix.group }} ${{ matrix.minecraft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        # All the groups of scripts/test-runs.txt: OptionalModsTest compares them.
+        # All the folders of versions/, and all the groups of scripts/test-runs.txt: OptionalModsTest compares them.
+        minecraft: ['1.21.1', '26.1']
         group: [fast, mods, client, client-viewers, perf, lowest-servers, lowest-newer, lowest-clients]
+        # No mod of this version asks for a newer NeoForge than Chapters does.
+        exclude:
+          - minecraft: '26.1'
+            group: lowest-newer
     steps:
       - uses: actions/checkout@v5
 
       - uses: ./.github/actions/tests
         with:
           group: ${{ matrix.group }}
+          minecraft: ${{ matrix.minecraft }}
 
   # One name for all of them. always(): a job that is skipped counts as a success for GitHub.
   all-green:

@@ -12,17 +12,6 @@ jobs:
   guard:
     runs-on: ubuntu-latest
     steps:
-      - name: Guard tag for this line
-        run: |
-          TAG="${GITHUB_REF_NAME}"
-          case "$TAG" in
-            v1.*) echo "Tag $TAG matches main (1.x)." ;;
-            *)
-              echo "Refusing tag $TAG on the 1.21 line. Use v1.* on main, v2.* on branch 26."
-              exit 1
-              ;;
-          esac
-
       - uses: actions/checkout@v5
 
       # The jar and the store pages take their version from gradle.properties, not from the tag.
@@ -56,27 +45,32 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          # The last one runs Gradle, the others compile and run their Minecraft.
+          java-version: |
+            21
+            25
 
-      # The jars that the group "fast" of the checks built and tested. Nothing below compiles.
+      # The jars that the jobs "fast" of the checks built and tested, one set for each Minecraft. Nothing below compiles.
       - uses: actions/download-artifact@v7
         with:
-          name: jars
+          pattern: jars-*
           path: tested
+          merge-multiple: true
 
-      - name: Find the jar of this version
-        id: jar
+      - name: Every version has its jar
         run: |
-          JAR="tested/chapters-${GITHUB_REF_NAME#v}.jar"
           sha256sum tested/*.jar | tee -a "$GITHUB_STEP_SUMMARY"
-          [ -f "$JAR" ]
-          echo "path=$JAR" >> "$GITHUB_OUTPUT"
+          for properties in versions/*/gradle.properties; do
+            MINECRAFT=$(sed -n 's/^minecraft_version=//p' "$properties" | tr -d '[:space:]')
+            mkdir -p release
+            cp "tested/chapters-${GITHUB_REF_NAME#v}+mc$MINECRAFT.jar" release/
+          done
           chmod +x ./gradlew
 
       - name: GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          files: ${{ steps.jar.outputs.path }}
+          files: release/*.jar
           generate_release_notes: true
           body_path: CHANGELOG.md
 

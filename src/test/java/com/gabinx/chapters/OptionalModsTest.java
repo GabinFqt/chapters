@@ -22,6 +22,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -118,8 +119,25 @@ class OptionalModsTest {
         assertTrue(groups.containsAll(groupsOf("build.yml")));
     }
 
+    /** A folder of {@code versions/} that no job names would never be tested on GitHub. */
+    @Test
+    void theWorkflowsRunEveryMinecraft() throws IOException {
+        Set<String> versions;
+        try (Stream<Path> folders = Files.list(ProjectFiles.shared("versions"))) {
+            versions = folders.filter(folder -> Files.exists(folder.resolve("gradle.properties")))
+                    .map(folder -> "'" + folder.getFileName() + "'")
+                    .collect(Collectors.toCollection(TreeSet::new));
+        }
+        assertEquals(versions, matrixOf("minecraft", "full.yml"));
+        assertEquals(versions, matrixOf("minecraft", "build.yml"));
+    }
+
     private static Set<String> groupsOf(String workflow) throws IOException {
-        Matcher matrix = Pattern.compile("group: \\[(.+)]").matcher(Files.readString(ProjectFiles.find(".github/workflows/" + workflow)));
+        return matrixOf("group", workflow);
+    }
+
+    private static Set<String> matrixOf(String name, String workflow) throws IOException {
+        Matcher matrix = Pattern.compile(name + ": \\[(.+)]").matcher(Files.readString(ProjectFiles.find(".github/workflows/" + workflow)));
         assertTrue(matrix.find(), workflow);
         return new TreeSet<>(List.of(matrix.group(1).split(", ")));
     }

@@ -16,11 +16,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - task: runClientGallery
-            dir: run-gallery
+          - task: :1.21.1:runClientGallery
+            dir: versions/1.21.1/run-gallery
             name: gallery-jei
-          - task: runClientGalleryEmi
-            dir: run-gallery-emi
+          - task: :1.21.1:runClientGalleryEmi
+            dir: versions/1.21.1/run-gallery-emi
             name: gallery-emi
     steps:
       - uses: actions/checkout@v5

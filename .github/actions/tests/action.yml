@@ -4,15 +4,22 @@ inputs:
   group:
     description: A group of scripts/test-runs.txt
     required: true
+  minecraft:
+    description: A folder of versions/
+    required: true
 runs:
   using: composite
   steps:
     - uses: actions/setup-java@v5
       with:
         distribution: temurin
-        java-version: '21'
+        # The last one runs Gradle, the others compile and run their Minecraft.
+        java-version: |
+          21
+          25
 
-    # GitHub keeps 10 GB for the repository and one of these takes 0.7, so the groups with the same NeoForge share one. The
+    # GitHub keeps 10 GB for the repository and one of these takes 0.7, so the groups with the same NeoForge share one, and
+    # each Minecraft has its own. The
     # few mods that only one of them has are downloaded.
     - id: game
       shell: bash
@@ -37,15 +44,25 @@ runs:
           ~/.gradle/caches/*/transforms
           ~/.gradle/caches/neoformruntime/artifacts
           ~/.gradle/caches/neoformruntime/intermediate_results
-        key: game-${{ steps.game.outputs.versions }}-${{ hashFiles('gradle.properties', 'lowest-versions.properties', 'build.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
-        restore-keys: game-${{ steps.game.outputs.versions }}-
+        key: game-${{ inputs.minecraft }}-${{ steps.game.outputs.versions }}-${{ hashFiles(format('versions/{0}/*.properties', inputs.minecraft), 'gradle.properties', '*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
+        restore-keys: game-${{ inputs.minecraft }}-${{ steps.game.outputs.versions }}-
+
+    # src/ is written for one version, and the code of the others is in comments. A switch that was committed, or a block that
+    # is not in the form Stonecutter gives it, shows as a change here.
+    - name: The sources are those of the usual version
+      if: inputs.group == 'fast'
+      shell: bash
+      run: |
+        chmod +x ./gradlew
+        ./gradlew "Reset active project" --no-daemon
+        git diff --exit-code -- src stonecutter.gradle.kts
 
     - name: Virtual screen for the clients
       shell: bash
       run: |
         # The machines of GitHub have all of it today. Asking their package servers takes ten seconds, or six minutes.
         packages="xvfb libxcursor1 libxi6 libgl1 libgl1-mesa-dri"
-        if python3 scripts/run-tests.py --list ${{ inputs.group }} | grep -q report && ! dpkg -s $packages > /dev/null; then
+        if python3 scripts/run-tests.py --list --minecraft ${{ inputs.minecraft }} ${{ inputs.group }} | grep -q report && ! dpkg -s $packages > /dev/null; then
           sudo apt-get update
           sudo apt-get install -y $packages
         fi
@@ -54,7 +71,7 @@ runs:
       shell: bash
       run: |
         chmod +x ./gradlew
-        python3 scripts/run-tests.py ${{ inputs.group }}
+        python3 scripts/run-tests.py --minecraft ${{ inputs.minecraft }} ${{ inputs.group }}
 
     # Only after a success: a key is written once, so half a game would stay.
     - if: steps.cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
@@ -76,7 +93,7 @@ runs:
     - uses: actions/upload-artifact@v6
       if: always()
       with:
-        name: logs-${{ inputs.group }}
+        name: logs-${{ inputs.minecraft }}-${{ inputs.group }}
         path: build/test-runs/
         if-no-files-found: ignore
         retention-days: 14
@@ -84,7 +101,7 @@ runs:
     - uses: actions/upload-artifact@v6
       if: always()
       with:
-        name: measures-${{ inputs.group }}
+        name: measures-${{ inputs.minecraft }}-${{ inputs.group }}
         path: build/measures/
         if-no-files-found: ignore
 
@@ -92,6 +109,6 @@ runs:
     - uses: actions/upload-artifact@v6
       if: inputs.group == 'fast'
       with:
-        name: jars
-        path: build/libs/
+        name: jars-${{ inputs.minecraft }}
+        path: versions/${{ inputs.minecraft }}/build/libs/
         if-no-files-found: error

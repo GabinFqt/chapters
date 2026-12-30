@@ -6,8 +6,8 @@ A stage is an id you choose, like `mypack:iron_age`. `/chapters`, KubeJS, and th
 
 | Minecraft | Jar | Java |
 | --- | --- | --- |
-| **1.21.1** (NeoForge 21.1.166 or later) | **1.x** | 21 |
-| **26.1.2** (NeoForge 26.1.2.84 or later) | **2.x** | 25 |
+| **1.21.1** (NeoForge 21.1.166 or later) | `3.0+mc1.21.1` | 21 |
+| **26.1.2** (NeoForge 26.1.2.84 or later) | `3.0+mc26.1.2` | 25 |
 
 The pages describe 1.21. What is different on 26 is in one table: [[Minecraft-versions]].
 
@@ -149,5 +149,5 @@ Ops, as usual.
 
 ### Samples in the repo
 
-- KubeJS: [on `main` (1.21)](https://github.com/GabinFqt/chapters/tree/main/examples/kubejs) · [on `26`](https://github.com/GabinFqt/chapters/tree/26/examples/kubejs)
-- Datapack: [on `main`](https://github.com/GabinFqt/chapters/tree/main/examples/datapack) · [on `26`](https://github.com/GabinFqt/chapters/tree/26/examples/datapack)
+- KubeJS: [on `main`](https://github.com/GabinFqt/chapters/tree/main/examples/kubejs)
+- Datapack: [on `main`](https://github.com/GabinFqt/chapters/tree/main/examples/datapack)

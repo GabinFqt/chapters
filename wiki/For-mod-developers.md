@@ -2,7 +2,7 @@
 
 Other mods can grant stages, react to stage changes, and ask what is locked.
 
-Only `com.gabinx.chapters.api`, `api.event` and `api.extension` are stable. They keep their signatures for the whole **1.x** line. Everything else is internal and can change in any release.
+Only `com.gabinx.chapters.api`, `api.event` and `api.extension` are stable. They keep their signatures for the whole **3.x** line, on every Minecraft, with the names that Minecraft itself uses there: `Identifier` in 26 is `ResourceLocation` in 1.21. Everything else is internal and can change in any release.
 
 The events, the lock queries, `addTeamStage`, and `ChaptersClientAPI` need version **1.8** or later. `getStage`, `LockKind`, `MachineGate`, `ChaptersExtensions` and the queries that take an `ItemStack` need **1.10**.
 
@@ -44,7 +44,7 @@ Write `gpr.user` and `gpr.key` in the `gradle.properties` of your home folder (`
 
 Neither one brings other mods with it. To have Chapters in your dev runs too, add the same line with `runtimeOnly`.
 
-Use a **1.x** version for Minecraft 1.21 and a **2.x** version for Minecraft 26. If Chapters is optional for your mod, only touch its classes after `ModList.get().isLoaded("chapters")`.
+From 3.0 the version names the Minecraft: `3.0+mc1.21.1` or `3.0+mc26.1.2`. Before it, **1.x** was for Minecraft 1.21 and **2.x** for Minecraft 26. If Chapters is optional for your mod, only touch its classes after `ModList.get().isLoaded("chapters")`.
 
 ## Coming from 1.8
 

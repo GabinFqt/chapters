@@ -1,4 +1,4 @@
-# Chapters (NeoForge 1.21.1)
+# Chapters (NeoForge 1.21.1 and 26.1)
 
 <p align="center">
   <img src="src/main/resources/chapters_logo.png" alt="Chapters logo" width="384">
@@ -12,7 +12,12 @@ The jar ships **no** stages. You write them.
 
 **Guide, recipes, and troubleshooting: [documentation](https://gabinfqt.github.io/chapters/)**
 
-This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 26 uses Chapters **2.x**.
+| Minecraft | NeoForge | Java | File |
+| --- | --- | --- | --- |
+| **1.21.1** | 21.1.166 or later | 21 | `chapters-3.0+mc1.21.1.jar` |
+| **26.1.2** | 26.1.2.84 or later | 25 | `chapters-3.0+mc26.1.2.jar` |
+
+Both have the same version number and the same features, except [what needs a mod that Minecraft 26 does not have](https://gabinfqt.github.io/chapters/Minecraft-versions). Up to 3.0, Chapters was **1.x** on Minecraft 1.21 and **2.x** on Minecraft 26.
 
 ## What you can lock
 
@@ -29,13 +34,13 @@ This page is the **Minecraft 1.21** line (Chapters **1.x**, Java 21). Minecraft 
 - **Machines.** A furnace, a machine of Mekanism or Create, the autocrafting of AE2, and the machines of other mods that ask the game for their recipe refuse a locked one for the player who placed them.
 - **Loot.** `preventLoot` takes a locked item out of chests, mob drops, and fishing, and `lootReplacement` gives something else. Off by default. Loot tables can also ask for a stage.
 - **A whole mod.** `@create` locks that mod's items, fluids, and Mekanism chemicals. It does not lock dimensions, entities, blocks, screens, structures, or enchantments. `mod:@create` locks everything the mod has.
-- **Mekanism chemicals**, when Mekanism is installed. The player cannot move them by hand. JEI and EMI hide them. This exists on the 1.21 line only.
+- **Mekanism chemicals**, when Mekanism is installed. The player cannot move them by hand. JEI and EMI hide them. This exists on Minecraft 1.21.1 only.
 
 A quest, a script or a command grants a stage. Without any of them, `grantedBy` gives it for an advancement, a kill, a dimension or an item, and `global` gives it to the whole server.
 
 You can soften a lock (keep it visible in JEI, EMI and REI, or let the player hold the item). See [Restriction flags](https://gabinfqt.github.io/chapters/Restriction-flags). Most packs should leave the defaults: fully locked until the stage is granted.
 
-The server and every client need the same version of Chapters, on NeoForge 21.1.166 or later.
+The server and every client need the same version of Chapters.
 
 Chapters runs on its own. KubeJS is how the example below is written. A [datapack](https://gabinfqt.github.io/chapters/Stages-datapack) works if you do not want scripts, and you can [build it with commands](https://gabinfqt.github.io/chapters/Stages-in-game) from the items in your hand. JEI, EMI, REI, FTB Quests, FTB Teams, Mekanism, Create, AE2, Curios, and Accessories are optional: see the [versions that work](https://gabinfqt.github.io/chapters/Limits#versions-of-other-mods).
 
@@ -67,7 +72,7 @@ Copy-paste recipes: [Examples](https://gabinfqt.github.io/chapters/Examples). Sa
 
 - The machines of Mekanism and Create and the autocrafting of AE2 refuse a locked recipe for whoever placed them. So do the machines of other mods that ask the game for their recipe. Those with a list of their own can still craft it: `/chapters problems` lists the recipe types concerned. Lock the item as well when those must stay closed.
 - Pipes and other automation can still move locked fluids and chemicals. A player clicking a tank is blocked.
-- Mekanism chemicals need Mekanism, and they exist on this 1.21 line only. Chapters **2.x** (Minecraft 26) ignores them.
+- Mekanism chemicals need Mekanism, and they exist on Minecraft 1.21.1 only. On Minecraft 26 Chapters ignores them.
 
 Full list: [Limits](https://gabinfqt.github.io/chapters/Limits).
 
@@ -107,13 +112,13 @@ Full list: [Limits](https://gabinfqt.github.io/chapters/Limits).
 
 ## For mod developers
 
-Depend on the jar from Modrinth Maven (`https://api.modrinth.com/maven`): `maven.modrinth:chapters:<version>`. From 1.10, GitHub Packages has it with its sources and Javadoc: `com.gabinx.chapters:chapters:<version>`.
+Depend on the jar from Modrinth Maven (`https://api.modrinth.com/maven`): `maven.modrinth:chapters:<version>`, where the version names the Minecraft too: `3.0+mc1.21.1`. From 1.10, GitHub Packages has it with its sources and Javadoc: `com.gabinx.chapters:chapters:<version>`.
 
 `ChaptersAPI` grants stages and tells what is locked for a player. `StageEvent` on the NeoForge event bus tells when a player gains or loses a stage. Only the `com.gabinx.chapters.api` packages are stable. Details: [For mod developers](https://gabinfqt.github.io/chapters/For-mod-developers).
 
 ## For contributors
 
-`./gradlew build` with Java 21 makes the jar. How to run the tests, the rules for mixins and tests, and how a release is made: [CONTRIBUTING.md](CONTRIBUTING.md).
+`./gradlew build` makes the jar of each Minecraft, from one source tree. How to run the tests, the rules for mixins and tests, and how a release is made: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

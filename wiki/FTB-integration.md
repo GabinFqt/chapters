@@ -135,4 +135,3 @@ With party sharing on, the grant still reaches the whole party.
 Sample in the repo (same shape, placeholder id):
 
 - [on `main`](https://github.com/GabinFqt/chapters/blob/main/examples/kubejs/server_scripts/ftbquests_chapter_reward.js)
-- [on `26`](https://github.com/GabinFqt/chapters/blob/26/examples/kubejs/server_scripts/ftbquests_chapter_reward.js)

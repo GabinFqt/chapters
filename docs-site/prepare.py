@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WIKI = ROOT / "wiki"
-JAVADOC = ROOT / "build" / "docs" / "api"
+JAVADOC = ROOT / "versions" / "1.21.1" / "build" / "docs" / "api"
 OUT = ROOT / "build" / "docs-site"
 # Left behind for old links to the wiki. It has nothing to read.
 SKIPPED = {"JEI-and-limitations"}
@@ -46,7 +46,7 @@ for source in sorted(WIKI.glob("*.md")):
         PAGES[source.stem] = title[1] if title else source.stem
 
 if not JAVADOC.is_dir():
-    sys.exit("Run ./gradlew apiJavadoc first")
+    sys.exit("Run ./gradlew :1.21.1:apiJavadoc first")
 shutil.rmtree(OUT, ignore_errors=True)
 OUT.mkdir(parents=True)
 for page in PAGES:

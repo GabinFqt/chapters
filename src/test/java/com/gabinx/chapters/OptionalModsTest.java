@@ -22,7 +22,6 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -77,13 +76,11 @@ class OptionalModsTest {
     @Test
     void theCodeNamesOnlyModsOfTheList() throws IOException {
         Set<String> named = new TreeSet<>();
-        try (Stream<Path> files = Files.walk(ProjectFiles.find("src/main/java/com/gabinx/chapters"))) {
-            for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
-                String code = Files.readString(file);
-                Matcher asked = ASKED.matcher(code);
-                while (asked.find()) {
-                    named.add(asked.group(1) != null ? asked.group(1) : constant(code, asked.group(2)));
-                }
+        for (Path file : ProjectFiles.sources("")) {
+            String code = ProjectFiles.read(file);
+            Matcher asked = ASKED.matcher(code);
+            while (asked.find()) {
+                named.add(asked.group(1) != null ? asked.group(1) : constant(code, asked.group(2)));
             }
         }
         HookCheck.all().stream().map(HookCheck.HookedClass::mod).filter(Objects::nonNull).forEach(named::add);

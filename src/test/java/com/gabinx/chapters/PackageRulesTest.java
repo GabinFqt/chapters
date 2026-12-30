@@ -7,7 +7,6 @@ import java.lang.reflect.Executable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Member;
 import java.lang.reflect.Modifier;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,7 +55,7 @@ class PackageRulesTest {
     @Test
     void logicDoesNotAskTheRunningServer() throws IOException {
         for (Path file : sources("logic")) {
-            assertFalse(Files.readString(file).contains("ServerLifecycleHooks"), file.toString());
+            assertFalse(ProjectFiles.read(file).contains("ServerLifecycleHooks"), file.toString());
         }
     }
 
@@ -111,7 +110,7 @@ class PackageRulesTest {
     }
 
     private static List<String> references(Path file) throws IOException {
-        String code = COMMENT.matcher(Files.readString(file)).replaceAll("");
+        String code = COMMENT.matcher(ProjectFiles.read(file)).replaceAll("");
         List<String> found = new ArrayList<>();
         Matcher matcher = REFERENCE.matcher(code);
         while (matcher.find()) {
@@ -121,12 +120,7 @@ class PackageRulesTest {
     }
 
     private static List<Path> sources(String packagePath) throws IOException {
-        Path dir = ProjectFiles.find("src/main/java/" + ROOT.replace('.', '/') + packagePath);
-        try (Stream<Path> files = Files.walk(dir)) {
-            List<Path> found = files.filter(file -> file.toString().endsWith(".java")).toList();
-            assertFalse(found.isEmpty(), "no source in " + dir);
-            return found;
-        }
+        return ProjectFiles.sources(packagePath.replaceFirst("^/", ""));
     }
 
     @SafeVarargs

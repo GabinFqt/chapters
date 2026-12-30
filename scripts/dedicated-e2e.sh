@@ -7,12 +7,14 @@
 # ./scripts/dedicated-e2e.sh                needs a display: CI runs it under xvfb
 # ./scripts/dedicated-e2e.sh --server-only  no client and no window: the servers start, load their datapack and listen
 #
+# CHAPTERS_MINECRAFT is the folder of versions/ to run. Without it, the version that src/ is written for.
 # CHAPTERS_E2E_PORT sets the port of the servers. Without it a free one is taken, so that several runs can go on at once.
 # CHAPTERS_E2E_PREPARED says that Gradle has written the launch scripts, with that port.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-root=$PWD
+minecraft=${CHAPTERS_MINECRAFT:-$(sed -n 's/^stonecutter active "\(.*\)"/\1/p' stonecutter.gradle.kts)}
+root=$PWD/versions/$minecraft
 server_dir=$root/run-e2e-dedicated-server
 mode=${1:-}
 
@@ -35,11 +37,11 @@ free_port() {
 port=${CHAPTERS_E2E_PORT:-$(free_port)}
 # Read by build.gradle.kts, for the server and for the client.
 export CHAPTERS_E2E_PORT=$port
-echo "The servers use port $port."
+echo "Minecraft $minecraft. The servers use port $port."
 
 # scripts/run-tests.py has already done it, with this port.
 if [ -z "${CHAPTERS_E2E_PREPARED:-}" ]; then
-  ./gradlew createDedicatedE2eServerLaunchScript createClientE2eDedicatedLaunchScript --no-daemon
+  ./gradlew ":$minecraft:createDedicatedE2eServerLaunchScript" ":$minecraft:createClientE2eDedicatedLaunchScript" --no-daemon
 fi
 launch=$root/build/moddev/runDedicatedE2eServer.sh
 

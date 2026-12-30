@@ -1,6 +1,9 @@
 {
   "pack": {
     "pack_format": 48,
+    "supported_formats": [48, 101],
+    "min_format": 48,
+    "max_format": [101, 1],
     "description": "Chapters — exemple de stages (copier dans saves/<monde>/datapacks/)"
   }
 }

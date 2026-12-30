@@ -2,6 +2,7 @@
 # Compare server and client perf runs on two refs.
 # Usage: ./scripts/perf-e2e-compare.sh <before-ref> <after-ref> <commit> [commit...]
 # Each commit is cherry-picked, in order, onto both refs inside a temporary worktree.
+# Minecraft 1.21.1, or the folder of versions/ in CHAPTERS_MINECRAFT. Both refs need that folder.
 # A conflict stops the script. The worktrees are deleted at the end.
 set -euo pipefail
 
@@ -14,6 +15,7 @@ before=$1
 after=$2
 shift 2
 root=$(git rev-parse --show-toplevel)
+minecraft=${CHAPTERS_MINECRAFT:-1.21.1}
 out=$root/build/perf-e2e
 rm -rf "$out"
 mkdir -p "$out"
@@ -35,14 +37,14 @@ run_ref() {
     done
     local i
     for i in 1 2 3; do
-      ./gradlew runPerfGameTestServer --no-daemon
-      cp run-perf/perf-server.tsv "$out/${label}-server-${i}.tsv"
+      ./gradlew ":$minecraft:runPerfGameTestServer" --no-daemon
+      cp "versions/$minecraft/run-perf/perf-server.tsv" "$out/${label}-server-${i}.tsv"
       if command -v xvfb-run >/dev/null 2>&1; then
-        xvfb-run -a --server-args="-screen 0 1280x720x24" ./gradlew runClientPerf --no-daemon
+        xvfb-run -a --server-args="-screen 0 1280x720x24" ./gradlew ":$minecraft:runClientPerf" --no-daemon
       else
-        ./gradlew runClientPerf --no-daemon
+        ./gradlew ":$minecraft:runClientPerf" --no-daemon
       fi
-      cp run-client-perf/perf-client.tsv "$out/${label}-client-${i}.tsv"
+      cp "versions/$minecraft/run-client-perf/perf-client.tsv" "$out/${label}-client-${i}.tsv"
     done
   )
   git worktree remove --force "$dir"

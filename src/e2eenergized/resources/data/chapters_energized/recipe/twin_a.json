@@ -1,9 +1,7 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    {
-      "item": "minecraft:echo_shard"
-    }
+    { "item": "minecraft:echo_shard" }
   ],
   "result": {
     "id": "minecraft:bowl"

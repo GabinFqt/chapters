@@ -661,6 +661,11 @@ tasks.test {
     useJUnitPlatform()
     // PerformanceTest writes its table there.
     systemProperty("chapters.perf.out", layout.buildDirectory.dir("perf").get().asFile.absolutePath)
+    // The rules for the code are checked on what this version compiles.
+    val sources = if (stonecutter.current.isActive) rootProject.file("src/main/java")
+        else layout.buildDirectory.dir("generated/stonecutter/main/java").get().asFile
+    inputs.dir(sources).withPropertyName("sources").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("chapters.sources", sources.absolutePath)
 }
 
 // Optional runtime mods stay available for runClient/runServer, but unit tests only need Chapters.

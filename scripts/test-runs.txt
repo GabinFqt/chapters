@@ -2,38 +2,40 @@
 #
 # run     the name of the run in build.gradle.kts. "build" is ./gradlew build, with the unit tests and the jars of a
 #         release, and "dedicated" is scripts/dedicated-e2e.sh
-# folder  where the game runs, below the project
+# folder  where the game runs, below versions/<minecraft>/
 # tests   the exact number of GameTests, so that a test that silently stops registering fails the run: change it with every
 #         GameTest you add or remove. "report" is a client, whose e2e-report.md has to say PASS
 # group   the job that runs it. The runs of "perf" have limits for their times and never share the machine
 # lowest  the job that runs it with lowest-versions.properties
 # neo     the NeoForge of that second job, for a mod that asks for a newer one than Chapters does
+# minecraft  the folder of versions/ that has the run, or * for all of them
 #
-# run                      folder                 tests   group           lowest          neo
-build                      -                      -       fast            -               -
-gameTestServer             run-gametest           223     fast            lowest-servers  -
-bareGameTestServer         run-bare               4       fast            lowest-servers  -
+# run                      folder                 tests   group           lowest          neo       minecraft
+build                      -                      -       fast            -               -         *
+gameTestServer             run-gametest           223     fast            lowest-servers  -         1.21.1
+gameTestServer             run-gametest           224     fast            lowest-servers  -         26.1
+bareGameTestServer         run-bare               4       fast            lowest-servers  -         *
 
-mekanismGameTestServer     run-mek                25      mods            lowest-newer    21.1.194
-createGameTestServer       run-create             18      mods            lowest-newer    21.1.200
-ae2GameTestServer          run-ae2                9       mods            lowest-servers  -
-curiosGameTestServer       run-curios             5       mods            lowest-servers  -
-accessoriesGameTestServer  run-accessories        2       mods            lowest-servers  -
-farmersGameTestServer      run-farmers            6       mods            lowest-servers  -
-energizedGameTestServer    run-energized          7       mods            lowest-servers  -
-lithiumGameTestServer      run-lithium            7       mods            lowest-servers  -
+mekanismGameTestServer     run-mek                25      mods            lowest-newer    21.1.194  1.21.1
+createGameTestServer       run-create             18      mods            lowest-newer    21.1.200  1.21.1
+ae2GameTestServer          run-ae2                9       mods            lowest-servers  -         *
+curiosGameTestServer       run-curios             5       mods            lowest-servers  -         *
+accessoriesGameTestServer  run-accessories        2       mods            lowest-servers  -         1.21.1
+farmersGameTestServer      run-farmers            6       mods            lowest-servers  -         1.21.1
+energizedGameTestServer    run-energized          7       mods            lowest-servers  -         *
+lithiumGameTestServer      run-lithium            7       mods            lowest-servers  -         *
 
-clientE2e                  run-e2e                report  client          lowest-clients  -
-dedicated                  run-e2e-dedicated      report  client          -               -
+clientE2e                  run-e2e                report  client          lowest-clients  -         *
+dedicated                  run-e2e-dedicated      report  client          -               -         *
 
-clientE2eEmi               run-e2e-emi            report  client-viewers  lowest-clients  -
-clientE2eEmiJei            run-e2e-emi-jei        report  client-viewers  -               -
-clientE2eRei               run-e2e-rei            report  client-viewers  lowest-clients  -
-clientE2eReiJei            run-e2e-rei-jei        report  client-viewers  -               -
-clientE2eMek               run-e2e-mek            report  client-viewers  -               -
-clientE2eMekEmi            run-e2e-mek-emi        report  client-viewers  -               -
+clientE2eEmi               run-e2e-emi            report  client-viewers  lowest-clients  -         1.21.1
+clientE2eEmiJei            run-e2e-emi-jei        report  client-viewers  -               -         1.21.1
+clientE2eRei               run-e2e-rei            report  client-viewers  lowest-clients  -         *
+clientE2eReiJei            run-e2e-rei-jei        report  client-viewers  -               -         *
+clientE2eMek               run-e2e-mek            report  client-viewers  -               -         1.21.1
+clientE2eMekEmi            run-e2e-mek-emi        report  client-viewers  -               -         1.21.1
 
-perfGameTestServer         run-perf               2       perf            -               -
-clientLarge                run-client-large       report  perf            -               -
-clientLargeEmi             run-client-large-emi   report  perf            -               -
-clientLargeRei             run-client-large-rei   report  perf            -               -
+perfGameTestServer         run-perf               2       perf            -               -         *
+clientLarge                run-client-large       report  perf            -               -         *
+clientLargeEmi             run-client-large-emi   report  perf            -               -         1.21.1
+clientLargeRei             run-client-large-rei   report  perf            -               -         *

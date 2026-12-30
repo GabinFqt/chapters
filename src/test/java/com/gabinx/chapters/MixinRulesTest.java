@@ -17,7 +17,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -56,7 +55,7 @@ class MixinRulesTest {
     @Test
     void noInjectorIsRequired() throws IOException {
         JsonObject config = JsonParser.parseString(
-                Files.readString(ProjectFiles.find("src/main/resources/chapters.mixins.json"))).getAsJsonObject();
+                Files.readString(ProjectFiles.shared("src/main/resources/chapters.mixins.json"))).getAsJsonObject();
         assertEquals(0, config.getAsJsonObject("injectors").get("defaultRequire").getAsInt());
         forEachMixin((file, source) -> {
             assertFalse(source.matches("(?s).*\\b(require|expect|allow)\\s*=.*"), file + " has a rule of its own for a missing place");
@@ -126,13 +125,12 @@ class MixinRulesTest {
     }
 
     private static void forEachMixin(Check check) throws IOException {
-        List<Path> mixins;
-        try (Stream<Path> files = Files.walk(ProjectFiles.find(MIXINS))) {
-            mixins = files.filter(file -> file.toString().endsWith("Mixin.java")).toList();
-        }
+        List<Path> mixins = ProjectFiles.sources("mixin").stream()
+                .filter(file -> file.toString().endsWith("Mixin.java"))
+                .toList();
         assertFalse(mixins.isEmpty());
         for (Path file : mixins) {
-            check.read(file, Files.readString(file));
+            check.read(file, ProjectFiles.read(file));
         }
     }
 

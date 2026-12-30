@@ -87,6 +87,10 @@ def table(run, first, second, failing):
     return text + f"<details><summary>All the other numbers</summary>\n\n{head}{rest}\n</details>\n\n"
 
 
+def file_of(run):
+    return OUT / f"{run.replace(' ', '-')}.json"
+
+
 def save(run, first, second, failing):
     """The better of two runs, for the trend: another program can only make one slower."""
     best = {
@@ -94,7 +98,7 @@ def save(run, first, second, failing):
         for name, measure in first.items()
     }
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"{run}.json").write_text(json.dumps({
+    file_of(run).write_text(json.dumps({
         "run": run,
         "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "commit": os.environ.get("GITHUB_SHA", ""),

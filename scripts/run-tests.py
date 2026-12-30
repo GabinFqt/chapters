@@ -3,11 +3,12 @@
 
 python3 scripts/run-tests.py fast mods          two groups, one run after the other
 python3 scripts/run-tests.py clientE2eEmi       a single run, by its name
+python3 scripts/run-tests.py --minecraft 26.1 fast    only one of the folders of versions/. Without it: all of them
 python3 scripts/run-tests.py --at-once 4 client client-viewers
 python3 scripts/run-tests.py --list
 
 Each run starts in an empty game folder. One that fails does not stop the others. Each one leaves its log and its report
-in build/test-runs/<group>/<run>/, and a line in the table at the end, which GitHub shows on the page of the workflow run.
+in build/test-runs/<group>/<minecraft>/<run>/, and a line in the table at the end, which GitHub shows on the page of the workflow run.
 """
 import argparse
 import os
@@ -46,6 +47,7 @@ class Run:
     folder: str
     tests: str
     group: str
+    minecraft: str
     # What Gradle needs to build it with other versions.
     options: tuple = ()
     problems: list = field(default_factory=list)
@@ -62,12 +64,25 @@ class Run:
 
     @property
     def out(self):
-        return OUT / self.group / self.name
+        return OUT / self.group / self.minecraft / self.name
+
+    @property
+    def project(self):
+        """The folder of the Gradle project that builds this version."""
+        return ROOT / "versions" / self.minecraft
+
+    @property
+    def title(self):
+        return f"{self.name} {self.minecraft}"
 
     @property
     def launchers(self):
         names = {"build": [], "dedicated": ["dedicatedE2eServer", "clientE2eDedicated"]}.get(self.name, [self.name])
-        return [f"create{name[0].upper()}{name[1:]}LaunchScript" for name in names]
+        return [f":{self.minecraft}:create{name[0].upper()}{name[1:]}LaunchScript" for name in names]
+
+
+def versions():
+    return sorted(folder.name for folder in (ROOT / "versions").iterdir() if (folder / "gradle.properties").is_file())
 
 
 def read_runs():
@@ -75,11 +90,12 @@ def read_runs():
     for line in RUNS.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):
             continue
-        name, folder, tests, group, lowest, neo = line.split()
-        runs.append(Run(name, folder, tests, group))
-        if lowest != "-":
-            options = ("-Plowest",) if neo == "-" else ("-Plowest", f"-Pneo={neo}")
-            runs.append(Run(name, folder, tests, lowest, options))
+        name, folder, tests, group, lowest, neo, only = line.split()
+        for minecraft in versions() if only == "*" else [only]:
+            runs.append(Run(name, folder, tests, group, minecraft))
+            if lowest != "-":
+                options = ("-Plowest",) if neo == "-" else ("-Plowest", f"-Pneo={neo}")
+                runs.append(Run(name, folder, tests, lowest, minecraft, options))
     return runs
 
 
@@ -122,19 +138,21 @@ def start(run, environment):
     """Runs it once and says what is wrong with it."""
     log = run.out / "console.log"
     if run.name == "build":
-        (ROOT / "build/perf/perf-unit.tsv").unlink(missing_ok=True)
+        (run.project / "build/perf/perf-unit.tsv").unlink(missing_ok=True)
         # The two other jars that a release publishes too, so that it takes all three from here.
-        code = execute(["./gradlew", "build", "mainSourcesJar", "apiJavadocJar", "--no-daemon"], log, timeout=15 * 60)
-        results = [ElementTree.parse(file).getroot() for file in (ROOT / "build/test-results/test").glob("*.xml")]
+        tasks = [f":{run.minecraft}:{task}" for task in ("build", "mainSourcesJar", "apiJavadocJar")]
+        code = execute(["./gradlew", "spotlessCheck", *tasks, "--no-daemon"], log, timeout=15 * 60)
+        results = [ElementTree.parse(file).getroot() for file in (run.project / "build/test-results/test").glob("*.xml")]
         run.detail = f"{sum(int(result.get('tests')) for result in results)} unit tests"
         return [] if code == 0 else ["the build failed" if code else "it took too long"]
 
-    folder = ROOT / run.folder
+    folder = run.project / run.folder
     # Empty, as on GitHub: an old report must not pass for the new one, and some tests start without the client's cache.
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir()
     command = ["./scripts/dedicated-e2e.sh"] if run.name == "dedicated" \
-        else ["bash", f"build/moddev/run{run.name[0].upper()}{run.name[1:]}.sh"]
+        else ["bash", run.project / f"build/moddev/run{run.name[0].upper()}{run.name[1:]}.sh"]
+    environment = {**environment, "CHAPTERS_MINECRAFT": run.minecraft}
     code = execute(with_screen(command) if run.is_client else command, log, environment)
     problems = [] if code == 0 else [f"exit code {code}" if code is not None else "it took too long"]
     if run.is_client:
@@ -156,14 +174,14 @@ def start(run, environment):
 def compare(run, environment):
     """The numbers with their limits. The benchmark runs again when a time is so high that it has to be confirmed."""
     def read():
-        return measures.read(sorted((ROOT / run.folder).glob("perf-*.tsv")))
+        return measures.read(sorted((run.project / run.folder).glob("perf-*.tsv")))
 
     first, second = read(), None
     if not any(measure["limit"] for measure in first.values()):
         return ["it wrote no number with a limit"]
     failing, doubtful = measures.judge(first)
     if doubtful:
-        say(f"  {run.name}: measured again, because of {', '.join(sorted(doubtful))}")
+        say(f"  {run.title}: measured again, because of {', '.join(sorted(doubtful))}")
         problems = start(run, environment)
         if problems:
             return problems
@@ -171,46 +189,46 @@ def compare(run, environment):
         failing, _ = measures.judge(first, second)
     slow = measures.over(second or first, "limit")
     run.detail += f", {len(slow)} of {len(first)} numbers above their limit" + (", measured twice" if second else "")
-    numbers.append(measures.table(run.name, first, second, failing))
-    measures.save(run.name, first, second, failing)
+    numbers.append(measures.table(run.title, first, second, failing))
+    measures.save(run.title, first, second, failing)
     return [f"too much: {name}" for name in sorted(failing)]
 
 
 def keep(run):
     """Its logs and its report, for the artifact."""
     if run.name == "build":
-        if (ROOT / "build/reports/tests").exists():
-            shutil.copytree(ROOT / "build/reports/tests", run.out / "tests", dirs_exist_ok=True)
+        if (run.project / "build/reports/tests").exists():
+            shutil.copytree(run.project / "build/reports/tests", run.out / "tests", dirs_exist_ok=True)
         return
-    folder = ROOT / run.folder
+    folder = run.project / run.folder
     files = [folder / "e2e-report.md", *folder.glob("perf-*.tsv"), *folder.glob("crash-reports/*"), *folder.glob("logs/*")]
     if run.name == "dedicated":
-        files += (ROOT / "run-e2e-dedicated-server").glob("*.log")
+        files += (run.project / "run-e2e-dedicated-server").glob("*.log")
     for file in files:
         if file.is_file():
             shutil.copy(file, run.out)
 
 
 def perform(run, environment):
-    say(f"> {run.name} ({run.group})")
+    say(f"> {run.title} ({run.group})")
     begun = time.monotonic()
     try:
         run.problems = start(run, environment)
         if run.is_timed and not run.problems:
             run.problems = compare(run, environment)
-        elif run.name == "build" and (ROOT / "build/perf/perf-unit.tsv").exists():
+        elif run.name == "build" and (run.project / "build/perf/perf-unit.tsv").exists():
             # PerformanceTest has already measured again what was too slow, and failed if it still was.
-            unit = measures.read([ROOT / "build/perf/perf-unit.tsv"])
+            unit = measures.read([run.project / "build/perf/perf-unit.tsv"])
             failing = measures.over(unit, "failsAbove")
-            numbers.append(measures.table("unit", unit, None, failing))
-            measures.save("unit", unit, None, failing)
+            numbers.append(measures.table(f"unit {run.minecraft}", unit, None, failing))
+            measures.save(f"unit {run.minecraft}", unit, None, failing)
     except Exception as error:
         run.problems.append(f"{type(error).__name__}: {error}")
     run.seconds = time.monotonic() - begun
     keep(run)
-    say(f"  {run.name}: {'FAIL' if run.problems else 'ok'} in {run.seconds:.0f} s, {run.detail}")
+    say(f"  {run.title}: {'FAIL' if run.problems else 'ok'} in {run.seconds:.0f} s, {run.detail}")
     if run.problems:
-        tail(run.out / "console.log", f"{run.name}: {'; '.join(run.problems)}")
+        tail(run.out / "console.log", f"{run.title}: {'; '.join(run.problems)}")
 
 
 def tail(log, title):
@@ -226,12 +244,13 @@ def prepare(runs, options, environment):
     tasks = [task for run in runs for task in run.launchers]
     if not tasks:
         return True
-    log = OUT / f"prepare{''.join(options)}.log"
+    minecraft = runs[0].minecraft
+    log = OUT / f"prepare-{minecraft}{''.join(options)}.log"
     log.unlink(missing_ok=True)
-    say(f"> prepare {' '.join(options)}")
+    say(f"> prepare {minecraft} {' '.join(options)}")
     begun = time.monotonic()
     code = execute(["./gradlew", *tasks, *options, "--no-daemon"], log, environment, timeout=15 * 60)
-    preparations.append((" ".join(options) or "usual versions", time.monotonic() - begun))
+    preparations.append((f"{minecraft}, {' '.join(options) or 'usual versions'}", time.monotonic() - begun))
     say(f"  prepared in {preparations[-1][1]:.0f} s" if code == 0 else "  the preparation FAILED")
     if code != 0:
         tail(log, "The game of these runs could not be built")
@@ -248,8 +267,8 @@ def free_port():
 
 
 def run_all(runs, at_once):
-    for options in dict.fromkeys(run.options for run in runs):
-        batch = [run for run in runs if run.options == options]
+    for minecraft, options in dict.fromkeys((run.minecraft, run.options) for run in runs):
+        batch = [run for run in runs if (run.minecraft, run.options) == (minecraft, options)]
         # Written into the launch scripts, so it is chosen before them. The variable tells dedicated-e2e.sh that they exist.
         environment = {"CHAPTERS_E2E_PORT": free_port(), "CHAPTERS_E2E_PREPARED": "true"}
         for run in batch:
@@ -271,16 +290,17 @@ def run_all(runs, at_once):
 
 
 def table(runs):
-    text = "### Test runs\n\n| Run | Group | Result | Time | Detail |\n| --- | --- | --- | ---: | --- |\n"
+    text = "### Test runs\n\n| Run | Minecraft | Group | Result | Time | Detail |\n| --- | --- | --- | --- | ---: | --- |\n"
     for run in runs:
         detail = "; ".join(run.problems).replace("|", "/").replace("\n", " ")[:600] if run.problems else run.detail
-        text += f"| {run.name} | {run.group} | {'❌ failed' if run.problems else '✅ passed'} | {run.seconds:.0f} s | {detail} |\n"
+        text += f"| {run.name} | {run.minecraft} | {run.group} | {'❌ failed' if run.problems else '✅ passed'} | {run.seconds:.0f} s | {detail} |\n"
     return text + "".join(f"\nPrepared ({name}) in {seconds:.0f} s.\n" for name, seconds in preparations) + "\n"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("names", nargs="*", metavar="group or run")
+    parser.add_argument("--minecraft", choices=versions(), help="only this version")
     parser.add_argument("--at-once", type=int, default=1, help="how many clients may run at the same time")
     parser.add_argument("--list", action="store_true", help="only show the runs of the groups")
     arguments = parser.parse_args()
@@ -290,16 +310,21 @@ def main():
     if unknown or not (arguments.names or arguments.list):
         parser.error(f"unknown: {', '.join(unknown)}" if unknown else f"name a group: {', '.join(sorted(groups))}")
     # A run named alone is the one with the usual versions.
-    runs = [run for run in every if not arguments.names or run.group in arguments.names
+    runs = [run for run in every if arguments.minecraft in (None, run.minecraft)]
+    runs = [run for run in runs if not arguments.names or run.group in arguments.names
             or run.name in arguments.names and not run.options]
     if arguments.list:
         for run in runs:
-            print(f"{run.group:<16}{run.name:<27}{run.tests:<8}{' '.join(run.options)}")
+            print(f"{run.group:<16}{run.minecraft:<8}{run.name:<27}{run.tests:<8}{' '.join(run.options)}")
         return
-    shutil.rmtree(OUT, ignore_errors=True)
-    shutil.rmtree(measures.OUT, ignore_errors=True)
+    if not runs:
+        parser.error(f"no such run for Minecraft {arguments.minecraft}")
+    # Only what these runs write: another version may be running next to this one.
     for run in runs:
+        shutil.rmtree(run.out, ignore_errors=True)
         run.out.mkdir(parents=True)
+        measures.file_of(run.title).unlink(missing_ok=True)
+    measures.file_of(f"unit {runs[0].minecraft}").unlink(missing_ok=True)
     try:
         run_all(runs, arguments.at_once)
     except KeyboardInterrupt:

@@ -3,13 +3,11 @@ package com.gabinx.chapters;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -105,19 +103,13 @@ class StaticStateTest {
     @Test
     void onlyKnownStaticFieldsCanChange() throws IOException {
         TreeSet<String> found = new TreeSet<>();
-        try (Stream<Path> files = Files.walk(ProjectFiles.find("src/main/java/com/gabinx/chapters"))) {
-            //? if <26 {
-            for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
-            //?} else {
-            /*for (Path file : files.filter(StaticStateTest::isCompiled).toList()) {
-            *///?}
-                String owner = file.getFileName().toString().replace(".java", "");
-                Matcher field = STATIC_FIELD.matcher(COMMENT.matcher(Files.readString(file)).replaceAll(""));
-                while (field.find()) {
-                    boolean fixed = field.group(1).contains("final");
-                    if (!fixed || field.group(4) != null && MUTABLE.matcher(field.group(4)).find()) {
-                        found.add(owner + "." + field.group(3));
-                    }
+        for (Path file : ProjectFiles.sources("")) {
+            String owner = file.getFileName().toString().replace(".java", "");
+            Matcher field = STATIC_FIELD.matcher(COMMENT.matcher(ProjectFiles.read(file)).replaceAll(""));
+            while (field.find()) {
+                boolean fixed = field.group(1).contains("final");
+                if (!fixed || field.group(4) != null && MUTABLE.matcher(field.group(4)).find()) {
+                    found.add(owner + "." + field.group(3));
                 }
             }
         }
@@ -125,9 +117,4 @@ class StaticStateTest {
     }
 
     /** The classes for Mekanism stay out of the jar until it has a version for Minecraft 26. */
-    //? if >=26 {
-    /*private static boolean isCompiled(Path file) {
-        return file.toString().endsWith(".java") && !file.toString().contains("mekanism");
-    }
-    *///?}
 }

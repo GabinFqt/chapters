@@ -11,7 +11,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -43,14 +42,11 @@ class LanguageFileTest {
     }
 
     private static Set<String> usedKeys() throws IOException {
-        Path sources = ProjectFiles.find("src/main/java/com/gabinx/chapters");
         Set<String> found = new TreeSet<>();
-        try (Stream<Path> files = Files.walk(sources)) {
-            for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
-                Matcher matcher = KEY.matcher(Files.readString(file));
-                while (matcher.find()) {
-                    found.add(matcher.group(1));
-                }
+        for (Path file : ProjectFiles.sources("")) {
+            Matcher matcher = KEY.matcher(ProjectFiles.read(file));
+            while (matcher.find()) {
+                found.add(matcher.group(1));
             }
         }
         found.removeAll(OF_PACKS);

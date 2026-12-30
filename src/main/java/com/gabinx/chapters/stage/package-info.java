@@ -30,4 +30,3 @@
  * player goes when they leave, in {@code event.PlayerJoinHandler}.
  */
 package com.gabinx.chapters.stage;
-

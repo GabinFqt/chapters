@@ -18,7 +18,7 @@ There is one branch, one source tree and one version number. [Stonecutter](https
 | Where | What |
 | --- | --- |
 | `src/` | The code, written for Minecraft **1.21.1** |
-| `versions/<minecraft>/gradle.properties` | Its NeoForge, its Java, and the version of each other mod. A mod without a line there is left out: its code, its runs and its tests |
+| `versions/<minecraft>/gradle.properties` | Its NeoForge, its Java, and the version of each other mod |
 | `versions/<minecraft>/lowest-versions.properties` | The lowest versions, for `-Plowest` |
 | `versions/<minecraft>/src/` | Files that this Minecraft has in another form, such as `neoforge.mods.toml` |
 | [`stonecutter.gradle.kts`](stonecutter.gradle.kts) | What 26 only calls by another name, and the classes that only one Minecraft has |
@@ -45,7 +45,7 @@ The code of the other version is in a comment. A block must not begin with a com
 **To add a Minecraft**, `26.3` for example:
 
 1. Add `version("26.3", "26.3")` to [`settings.gradle.kts`](settings.gradle.kts).
-2. Copy `versions/26.1` to `versions/26.3`, and put its versions in the two `.properties` files. Remove the line of each mod that has no build for it yet.
+2. Copy `versions/26.1` to `versions/26.3`, and put its versions in the two `.properties` files. For a mod that has no build for it yet, remove its line, there and in the `neoforge.mods.toml` of that folder. That is enough for EMI, Mekanism, Create, Accessories and the mods that only the tests use: their code, runs and tests are then left out. JEI, REI, KubeJS, Jade, AE2, Curios and the FTB mods are on every Minecraft today: the first time one is missing, add it to the list of `stonecutter.gradle.kts` and put `if (has("<mod>"))` around its lines in `build.gradle.kts`.
 3. Run `./gradlew :26.3:compileJava` and go through the errors: a new name goes in `stonecutter.gradle.kts`, a real difference in a `//? if` block.
 4. Add it to the `minecraft` lists of `build.yml` and `full.yml`. The runs marked `*` in `scripts/test-runs.txt` are then its own too.
 5. Add its column to [`wiki/Minecraft-versions.md`](wiki/Minecraft-versions.md).

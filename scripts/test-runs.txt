@@ -12,8 +12,8 @@
 #
 # run                      folder                 tests   group           lowest          neo       minecraft
 build                      -                      -       fast            -               -         *
-gameTestServer             run-gametest           223     fast            lowest-servers  -         1.21.1
-gameTestServer             run-gametest           224     fast            lowest-servers  -         26.1
+gameTestServer             run-gametest           224     fast            lowest-servers  -         1.21.1
+gameTestServer             run-gametest           225     fast            lowest-servers  -         26.1
 bareGameTestServer         run-bare               4       fast            lowest-servers  -         *
 
 mekanismGameTestServer     run-mek                25      mods            lowest-newer    21.1.194  1.21.1
@@ -22,6 +22,7 @@ ae2GameTestServer          run-ae2                9       mods            lowest
 curiosGameTestServer       run-curios             5       mods            lowest-servers  -         *
 accessoriesGameTestServer  run-accessories        2       mods            lowest-servers  -         1.21.1
 farmersGameTestServer      run-farmers            6       mods            lowest-servers  -         1.21.1
+immersiveGameTestServer    run-immersive          5       mods            lowest-servers  -         1.21.1
 energizedGameTestServer    run-energized          8       mods            lowest-servers  -         *
 lithiumGameTestServer      run-lithium            7       mods            lowest-servers  -         *
 

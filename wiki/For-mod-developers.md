@@ -191,10 +191,17 @@ if (!MachineGate.mayCraft(this, recipe.id(), result)) {
 | `mayCraft(player, recipeId, output)` | For a menu that knows its player |
 | `mayProduce(machine, kind, id)` | For an output that is not an item, such as `LockKind.FLUID` |
 | `mayProduce(server, ownerId, kind, id)` | Same, for a machine that keeps its own owner |
+| `mayMake(machine, recipeId, items, fluids)` | From 3.0, for a recipe that gives several things. One locked output refuses it |
+| `askingMachine(recipeType, level)` | From 3.0, for code that machines share, such as one list of recipes for all: the machine that ticks now, or `null` when nobody has to ask |
+| `trackStructures(block -> machine)` | From 3.0, once, for machines of several blocks: from any block of one to the block that ticks |
 | `coversRecipeTypes(ids...)` | Once: every machine that uses these recipe types asks |
 | `getOwner(machine)`, `setOwner(machine, player)` | For a machine that is not placed like a block |
 
-For a block, the last player who used it with a stage that the owner lacks counts too: see the [rule](Limits#whose-stages-count-for-a-machine). For that, the block must be tracked, and a right click must open its screen or put the item in hand into it. The answer is `true` when nobody knows the owner (unless the pack sets `machinesWithoutOwner`), when the owner has the stage, also offline, and when the pack sets `lockMachinesByOwner = false`. It follows `preventStationCraft`. Ask for each output when there are several, and do not keep the answer for more than a second: the owner can gain the stage at any moment. A check is a few hash lookups, or nothing when no stage locks a craft.
+Do not ask `mayCraft` for each output of a recipe: the owner could be allowed the first and the last user the second, while neither may make both. `mayMake` asks for all of them at once.
+
+With `askingMachine`, leave `trackOwners` out: Chapters already remembers who placed a block that uses recipes, and a tracked block is one that asks by itself. The bridge to Immersive Engineering in the source of Chapters shows the three together.
+
+For a block, the last player who used it with a stage that the owner lacks counts too: see the [rule](Limits#whose-stages-count-for-a-machine). For that, the block must be tracked, and a right click must open its screen or put the item in hand into it. The answer is `true` when nobody knows the owner (unless the pack sets `machinesWithoutOwner`), when the owner has the stage, also offline, and when the pack sets `lockMachinesByOwner = false`. It follows `preventStationCraft`. Do not keep the answer for more than a second: the owner can gain the stage at any moment. A check is a few hash lookups, or nothing when no stage locks a craft.
 
 Chapters only sees recipes, so it warns the pack author about locked ones in any recipe type that it does not know, `mymod:crushing` for instance. Once **all** your machines of that type ask, say so with `coversRecipeTypes`, and the warning goes away. It also goes away when a machine has asked the game for that type in its tick, and `/chapters problems` then names the machines that were seen. An id that no recipe type has is ignored.
 
@@ -219,8 +226,7 @@ final class ChaptersLocks {
 
     static boolean mayCrush(CrusherBlockEntity crusher, RecipeHolder<CrushingRecipe> recipe) {
         CrushingRecipe crushing = recipe.value();
-        return MachineGate.mayCraft(crusher, recipe.id(), crushing.result())
-                && MachineGate.mayCraft(crusher, null, crushing.byproduct());
+        return MachineGate.mayMake(crusher, recipe.id(), List.of(crushing.result(), crushing.byproduct()), List.of());
     }
 }
 ```
@@ -249,6 +255,8 @@ Do not take the input of a refused recipe. Do not store the answer in a cache th
 | `registerStages(source)` | Stages from your mod, such as from its config. `stages()` gives the JSON of each, as in a stage file. Change `revision()` when they change: Chapters asks for that number once a tick |
 | `registerEffects(effects)` | Something to do at once when a player's stages change, or when the locks change. `enforceLocks` is called after a loss, not after a gain. To only hear about stages, use the events |
 | `registerOwnership(ownership)` | Whose stages count for a player, for a mod with its own teams. There can only be one: it throws when another mod, such as FTB Teams, already does it |
+
+`reportNotEnforced("locked recipes in the ovens of My Machines")`, from 3.0, is for later: call it when your mod finds that a lock cannot work, such as after an update of a mod that you hook into. Operators read it at login and in `/chapters problems`, and with `strictLoading` the server does not start.
 
 ```java
 ChaptersExtensions.registerSlots(player -> List.of(MyMod.beltOf(player)));

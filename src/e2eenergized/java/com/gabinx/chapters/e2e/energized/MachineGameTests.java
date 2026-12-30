@@ -120,6 +120,7 @@ public class MachineGameTests {
         RecipeCache shared = new RecipeCache(10);
         GenericGate.refresh();
         E2eSupport.inTickOf(locked, () -> {
+            helper.assertTrue(MachineGate.askingMachine(RecipeType.CRAFTING, level) == locked, "it has to ask");
             helper.assertTrue(shared.get(level, bone).isEmpty(), "the first machine is refused, and fills the cache");
             //? if <26 {
             helper.assertTrue(level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, bone, level).isEmpty(), "all matches");
@@ -131,8 +132,11 @@ public class MachineGameTests {
                 helper.assertTrue(shared.get(level, bone).isPresent(), "the second finds the recipe in the same cache"));
         E2eSupport.inTickOf(locked, () ->
                 helper.assertTrue(shared.get(level, bone).isEmpty(), "and the first is still refused"));
-        E2eSupport.inTickOf(unchecked, () ->
-                helper.assertTrue(shared.get(level, bone).isPresent(), "a block of chapters:unchecked_machines is left alone"));
+        E2eSupport.inTickOf(unchecked, () -> {
+            helper.assertTrue(shared.get(level, bone).isPresent(), "a block of chapters:unchecked_machines is left alone");
+            helper.assertTrue(MachineGate.askingMachine(RecipeType.CRAFTING, level) == null, "and does not have to ask");
+        });
+        helper.assertTrue(MachineGate.askingMachine(RecipeType.CRAFTING, level) == null, "nothing ticks here");
         helper.assertTrue(shared.get(level, bone).isPresent(), "a lookup outside a tick has no owner");
         helper.assertTrue(MachineGate.getOwner(unchecked) == null, "nobody needs the owner of a machine that is left alone");
         helper.succeed();

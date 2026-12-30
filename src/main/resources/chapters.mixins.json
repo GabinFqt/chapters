@@ -55,6 +55,8 @@
     "compat.create.SandPaperItemMixin",
     "compat.create.SawBlockEntityMixin",
     "compat.create.SpoutBlockEntityMixin",
+    "compat.immersiveengineering.CachedRecipeListMixin",
+    "compat.immersiveengineering.MultiblockProcessorMixin",
     "compat.mekanism.CachedRecipeMixin",
     "compat.mekanism.ChemicalInventorySlotMixin",
     "compat.mekanism.ChemicalUtilsMixin",

@@ -208,22 +208,40 @@ public final class GenericGate {
     /*private static <I extends RecipeInput, T extends Recipe<I>> boolean mayUse(
             BlockEntity machine, Level level, RecipeHolder<T> recipe, I input) {
     *///?}
-        if (machine.getLevel() != level
-                || !(level instanceof ServerLevel serverLevel)
-                || isLeftAlone(machine)) {
+        if (!(level instanceof ServerLevel serverLevel) || !isAsked(machine, serverLevel, recipe.value().getType())) {
             return true;
-        }
-        RecipeType<?> type = recipe.value().getType();
-        Block block = machine.getBlockState().getBlock();
-        if (KNOWN.get().askedFor.computeIfAbsent(block, key -> new ReferenceOpenHashSet<>()).add(type)) {
-            GatedRecipeTypes.get(serverLevel.getServer())
-                    .add(BuiltInRegistries.RECIPE_TYPE.getKey(type), BuiltInRegistries.BLOCK.getKey(block));
         }
         //? if <26 {
         return StationGate.mayCraft(machine, recipe.id(), resultOf(recipe, serverLevel));
         //?} else {
         /*return StationGate.mayCraft(machine, recipe.id(), resultOf(recipe.value(), input, serverLevel));
         *///?}
+    }
+
+    /** Whether the machine has to ask for its recipes. One that does is remembered with the type of this one. */
+    private static boolean isAsked(BlockEntity machine, ServerLevel level, RecipeType<?> type) {
+        if (machine.getLevel() != level || isLeftAlone(machine)) {
+            return false;
+        }
+        Block block = machine.getBlockState().getBlock();
+        if (KNOWN.get().askedFor.computeIfAbsent(block, key -> new ReferenceOpenHashSet<>()).add(type)) {
+            GatedRecipeTypes.get(level.getServer())
+                    .add(BuiltInRegistries.RECIPE_TYPE.getKey(type), BuiltInRegistries.BLOCK.getKey(block));
+        }
+        return true;
+    }
+
+    /**
+     * For a mod whose machines find their recipes without the game: the machine that ticks now, when it has to ask before
+     * it uses a recipe of this type.
+     *
+     * @return {@code null} when nobody has to ask, also while no lock can refuse a craft
+     */
+    @Nullable
+    public static BlockEntity machineAskingFor(RecipeType<?> type, Level level) {
+        BlockEntity machine = ticking();
+        return machine != null && level instanceof ServerLevel serverLevel && isAsked(machine, serverLevel, type)
+                ? machine : null;
     }
 
     /** Whether the machine has a check of its own, which would then run twice, or the pack wants none. */

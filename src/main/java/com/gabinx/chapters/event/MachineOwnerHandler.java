@@ -70,7 +70,8 @@ public final class MachineOwnerHandler {
         if (event.getUsePhase() != UseItemOnBlockEvent.UsePhase.BLOCK) {
             return;
         }
-        BlockEntity machine = event.getLevel().getBlockEntity(event.getPos());
+        BlockEntity clicked = event.getLevel().getBlockEntity(event.getPos());
+        BlockEntity machine = clicked == null ? null : MachineOwners.wholeOf(clicked);
         if (machine != null && MachineOwners.remembers(machine)) {
             //? if <26 {
             int slot = event.getHand() == InteractionHand.MAIN_HAND ? player.getInventory().selected : Inventory.SLOT_OFFHAND;

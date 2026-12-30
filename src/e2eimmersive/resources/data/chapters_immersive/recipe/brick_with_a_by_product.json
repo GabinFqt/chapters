@@ -1,0 +1,18 @@
+{
+  "type": "immersiveengineering:crusher",
+  "energy": 1600,
+  "input": {
+    "item": "minecraft:brick"
+  },
+  "result": {
+    "id": "minecraft:clay_ball"
+  },
+  "secondaries": [
+    {
+      "chance": 0.01,
+      "output": {
+        "id": "minecraft:echo_shard"
+      }
+    }
+  ]
+}

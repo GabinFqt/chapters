@@ -5,6 +5,7 @@ import com.gabinx.chapters.ChaptersConfig;
 import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.stage.EffectiveStages;
+import com.gabinx.chapters.stage.Extensions;
 import com.gabinx.chapters.stage.PendingChanges;
 import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
@@ -25,6 +26,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 //? if >=26 {
 /*import net.minecraft.server.permissions.Permissions;
@@ -227,7 +229,10 @@ public final class LoadingProblems {
         return shown;
     }
 
-    private static List<String> locksOff() {
-        return HookCheck.missingAtStartup().stream().map(HookCheck.Hook::lock).distinct().toList();
+    /** The hooks of Chapters that found no place, and what other mods say about theirs. */
+    public static List<String> locksOff() {
+        return Stream.concat(HookCheck.missingAtStartup().stream().map(HookCheck.Hook::lock), Extensions.notEnforced().stream())
+                .distinct()
+                .toList();
     }
 }

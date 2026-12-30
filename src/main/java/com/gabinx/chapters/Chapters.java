@@ -63,6 +63,7 @@ import org.slf4j.Logger;
 //? if <26 {
 import com.gabinx.chapters.compat.accessories.AccessoriesCompat;
 import com.gabinx.chapters.compat.create.CreateCompat;
+import com.gabinx.chapters.compat.immersiveengineering.ImmersiveCompat;
 import com.gabinx.chapters.compat.mekanism.MekanismCompat;
 import com.gabinx.chapters.event.CauldronHandler;
 //?} else {
@@ -157,6 +158,7 @@ public final class Chapters {
         CuriosCompat.bootstrap();
         AccessoriesCompat.bootstrap();
         CreateCompat.bootstrap();
+        ImmersiveCompat.bootstrap();
         //?} else {
         /*CuriosCompat.bootstrap();
         *///?}
@@ -170,6 +172,7 @@ public final class Chapters {
         //? if <26 {
         MekanismCompat.declareCovered();
         CreateCompat.declareCovered();
+        ImmersiveCompat.declareCovered();
         //?}
         Ae2Compat.declareCovered();
         // Every mod is constructed. What comes later now always fails, and not only sometimes.

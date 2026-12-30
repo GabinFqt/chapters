@@ -1,13 +1,13 @@
-package com.gabinx.chapters.compat;
+package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.StageBook;
-import com.gabinx.chapters.stage.StageManager;
-import com.gabinx.chapters.stage.StationGate;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -28,6 +28,14 @@ public record MachineRecipe(
     public static boolean nothingIsLocked() {
         StageBook book = StageManager.get().book();
         return book.hasNoCraftLocks() && book.hasNoLocks(ContentKind.CHEMICAL);
+    }
+
+    /** Whether the owner of the machine or its last user may make all of it. */
+    public boolean mayRunIn(BlockEntity machine) {
+        return nothingIsLocked()
+                || !(machine.getLevel() instanceof ServerLevel level)
+                || !MachineOwners.refuses(
+                        machine, MachineOwners.resolve(machine), player -> isLockedFor(level.getServer(), player));
     }
 
     /** @param owner {@code null} when nobody knows: the recipe is then free */

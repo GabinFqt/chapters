@@ -133,6 +133,15 @@ These still work without the stage:
 - What Mekanism makes without a recipe: the SPS, the reactors, the Digital Miner, the flamethrower.
 - Machines that add-ons bring with their own code. An add-on machine built on Mekanism's recipe system or on one of the Create blocks above is covered.
 
+### Immersive Engineering
+
+From 3.0, on Minecraft 1.21.1: the Crusher, the Metal Press, the Arc Furnace, the Mixer, the Squeezer, the Fermenter, the Refinery, the Bottling Machine, the Coke Oven, the Alloy Smelter, the Blast Furnaces, the Sawmill and the Garden Cloche. The owner is who **formed** the structure with the hammer, and a click on any of its blocks counts as using it.
+
+- A locked recipe waits in the machine and goes on with the stage. In a machine with a queue, such as the Crusher, it also holds up what comes after it.
+- The Sawmill lets the wood of a locked recipe through unchanged.
+- A structure formed before the update has no owner, so it stays open. Form it again, or use the option of [Machines without a known owner](#machines-without-a-known-owner).
+- The Engineer's Workbench is not covered.
+
 If an update of one of these mods moves what Chapters hooks, the log and `/chapters problems` say which lock is off, and the recipe types are listed as open again.
 
 ## The Inscriber of AE2

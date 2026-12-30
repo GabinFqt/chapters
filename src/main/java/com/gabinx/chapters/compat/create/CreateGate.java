@@ -1,10 +1,10 @@
 package com.gabinx.chapters.compat.create;
 
-import com.gabinx.chapters.compat.MachineRecipe;
 import com.gabinx.chapters.compat.RecipeIds;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.FakePlayers;
 import com.gabinx.chapters.stage.MachineOwners;
+import com.gabinx.chapters.stage.MachineRecipe;
 import com.gabinx.chapters.stage.StationGate;
 import com.simibubi.create.AllRecipeTypes;
 import com.simibubi.create.content.equipment.sandPaper.SandPaperPolishingRecipe;

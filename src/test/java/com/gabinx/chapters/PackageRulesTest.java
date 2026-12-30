@@ -30,6 +30,8 @@ class PackageRulesTest {
     /** Plain types of the public API, which cannot move because other mods use them. They know nothing of the mod. */
     private static final List<String> API_TYPES = List.of("api.event.", "api.extension.", "api.TeamStageResult");
 
+    private static final List<String> ON_THE_API = List.of("immersiveengineering");
+
     private static final Map<String, List<String>> ALLOWED = Map.of(
             "logic", List.of("logic."),
             "stage", concat(List.of("stage.", "logic."), API_TYPES, SHARED),
@@ -49,6 +51,29 @@ class PackageRulesTest {
             }
         }
         assertEquals(List.of(), broken, "see stage/package-info.java for the rule and how to plug something in");
+    }
+
+    /**
+     * A mod that came after 3.0 only uses the public API, so that it can move to a mod of its own. What connects it, the
+     * {@code Compat} class, stays behind then, as do the names of the locks in {@code Guards}.
+     */
+    @Test
+    void newModsOnlyUseTheApi() throws IOException {
+        List<String> broken = new ArrayList<>();
+        for (String folder : List.of("compat", "mixin/compat")) {
+            for (Path file : sources(folder)) {
+                String mod = file.getParent().getFileName().toString();
+                if (!ON_THE_API.contains(mod) || file.toString().endsWith("Compat.java")) {
+                    continue;
+                }
+                for (String used : references(file)) {
+                    if (!used.startsWith("api.") && !used.equals("hook.Guards") && !used.startsWith("compat." + mod + ".")) {
+                        broken.add(file.getFileName() + " uses " + used);
+                    }
+                }
+            }
+        }
+        assertEquals(List.of(), broken, "add what is missing to the API, other mods will need it too");
     }
 
     /** What keeps {@code logic} testable without a game: whatever the server knows comes in as a parameter. */

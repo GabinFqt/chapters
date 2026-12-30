@@ -49,4 +49,15 @@ public final class ChaptersExtensions {
     public static void registerEffects(StageEffects effects) {
         Extensions.add(effects);
     }
+
+    /**
+     * Says that some locks do nothing, such as after an update of a mod whose code you hook into. Operators read it at
+     * login and in {@code /chapters problems}, and with {@code strictLoading} the server does not start. Unlike the rest
+     * of this class, you can call it until the server starts.
+     *
+     * @param what what is not enforced, such as {@code "locked recipes in the ovens of My Machines"}
+     */
+    public static void reportNotEnforced(String what) {
+        Extensions.reportNotEnforced(what);
+    }
 }

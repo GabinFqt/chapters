@@ -2,7 +2,6 @@ package com.gabinx.chapters.command;
 
 import com.gabinx.chapters.event.LoadingProblems;
 import com.gabinx.chapters.event.UnenforcedRecipes;
-import com.gabinx.chapters.hook.HookCheck;
 import com.gabinx.chapters.logic.StageBook;
 import com.gabinx.chapters.logic.StageContentCheck;
 import com.gabinx.chapters.logic.StageJsonCheck;
@@ -63,7 +62,7 @@ record ProblemReport(List<Section> sections) {
         }
         add(sections, "scripts", scriptLines(stages));
         add(sections, "sources", stages.unreadableStages());
-        add(sections, "hooks", HookCheck.missingAtStartup().stream().map(HookCheck.Hook::lock).distinct().toList());
+        add(sections, "hooks", LoadingProblems.locksOff());
         add(sections, "integrations", LoadingProblems.notConnected());
         add(sections, "slower", LoadingProblems.slower());
         add(sections, "unenforced", UnenforcedRecipes.lines());

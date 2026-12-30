@@ -1,6 +1,7 @@
 package com.gabinx.chapters.e2e.gametest;
 
 import com.gabinx.chapters.ChaptersConfig;
+import com.gabinx.chapters.api.MachineGate;
 import com.gabinx.chapters.e2e.E2ePlayers;
 import com.gabinx.chapters.e2e.E2eStages;
 import com.gabinx.chapters.e2e.E2eSupport;
@@ -18,6 +19,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
@@ -25,8 +28,11 @@ import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.entity.player.UseItemOnBlockEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
 
 /** A machine and the players around it: who placed it, who uses it, and the machine that acts as a player. */
 @GameTestHolder("chapters")
@@ -81,6 +87,31 @@ public class MachineUserGameTests {
         } finally {
             ChaptersConfig.MACHINES_WORK_FOR_LAST_USER.set(true);
         }
+        helper.succeed();
+    }
+
+    /** Each of the two may make one half of the recipe, and nobody both. */
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void recipeWithTwoOutputs_needsOnePlayerForBoth(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer owner = E2ePlayers.join(helper).player();
+        ServerPlayer user = E2ePlayers.join(helper).player();
+        E2eSupport.grant(owner, E2eStages.SOFT_AMETHYST);
+        E2eSupport.grant(user, E2eStages.TEASE_QUARTZ);
+        BlockPos pos = E2eSupport.placeAs(helper, owner, Items.FURNACE, MACHINE_POS);
+        use(helper, user, pos);
+        BlockEntity machine = helper.getLevel().getBlockEntity(pos);
+        ItemStack amethyst = new ItemStack(Items.AMETHYST_SHARD);
+        ItemStack quartz = new ItemStack(Items.QUARTZ);
+        helper.assertTrue(MachineGate.mayCraft(machine, null, amethyst), "the owner may make the first");
+        helper.assertTrue(MachineGate.mayCraft(machine, null, quartz), "the user may make the second");
+        List<ItemStack> both = List.of(amethyst, ItemStack.EMPTY, quartz);
+        helper.assertFalse(MachineGate.mayMake(machine, null, both, List.of()), "nobody may make both");
+
+        E2eSupport.grant(user, E2eStages.SOFT_AMETHYST);
+        helper.assertTrue(MachineGate.mayMake(machine, null, both, List.of()), "one player with both stages is enough");
+        List<FluidStack> water = List.of(new FluidStack(Fluids.WATER, 1000));
+        helper.assertFalse(MachineGate.mayMake(machine, null, both, water), "a locked fluid counts too");
         helper.succeed();
     }
 

@@ -18,7 +18,7 @@ stonecutter parameters {
     // versions/<minecraft>/gradle.properties.
     fun without(mod: String) = node.project.findProperty("${mod}_version") == null
     val code = "com/gabinx/chapters"
-    for (mod in listOf("accessories", "create", "emi", "mekanism")) {
+    for (mod in listOf("accessories", "create", "emi", "immersiveengineering", "mekanism")) {
         files.disable(without(mod), "$code/compat/$mod/**", "$code/mixin/compat/$mod/**")
     }
     files.disable(without("emi"), "$code/e2e/client/Emi*.java", "$code/e2e/client/GalleryScript.java")

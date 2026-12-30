@@ -1,6 +1,8 @@
 package com.gabinx.chapters.event;
 
+import com.gabinx.chapters.api.ChaptersExtensions;
 import com.gabinx.chapters.hook.InstalledMods;
+import com.gabinx.chapters.stage.Extensions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +23,7 @@ class LoadingProblemsTest {
             field.setAccessible(true);
             ((Collection<?>) field.get(null)).clear();
         }
+        Extensions.notEnforced().clear();
     }
 
     @Test
@@ -36,6 +39,13 @@ class LoadingProblemsTest {
         LoadingProblems.reportLeftOut(List.of(new InstalledMods.LeftOut("jei", "20.1", "Chapters works with JEI 19.")));
         assertThrows(IllegalStateException.class, LoadingProblems::requireNone);
         assertTrue(LoadingProblems.lines().toString().contains("jei 20.1. Chapters works with JEI 19."));
+    }
+
+    @Test
+    void whatAnotherModReportsCountsToo() {
+        ChaptersExtensions.reportNotEnforced("the ovens of My Machines");
+        assertThrows(IllegalStateException.class, LoadingProblems::requireNone);
+        assertTrue(LoadingProblems.lines().toString().contains("the ovens of My Machines"));
     }
 
     @Test

@@ -20,6 +20,8 @@ public final class Extensions {
     private static final List<StageSource> SOURCES = new CopyOnWriteArrayList<>();
     /** Each gives the stages that it changed since it was last asked, or {@code null}. */
     private static final List<Supplier<StageManager.RuntimeStages>> SCRIPTS = new CopyOnWriteArrayList<>();
+    /** Locks that another mod says do nothing. */
+    private static final List<String> NOT_ENFORCED = new CopyOnWriteArrayList<>();
     private static volatile boolean closed;
 
     private static final StageEffects ALL_EFFECTS = new StageEffects() {
@@ -66,6 +68,15 @@ public final class Extensions {
     public static void addScripts(Supplier<StageManager.RuntimeStages> scripts) {
         requireOpen();
         SCRIPTS.add(scripts);
+    }
+
+    /** At any time: a mod often only sees what is missing once the game has loaded. */
+    public static void reportNotEnforced(String what) {
+        NOT_ENFORCED.add(what);
+    }
+
+    public static List<String> notEnforced() {
+        return NOT_ENFORCED;
     }
 
     public static List<ExtraSlots> slots() {

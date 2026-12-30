@@ -1,0 +1,12 @@
+{
+  "recipes": [
+    "immersiveengineering:crusher/cobblestone",
+    "chapters_immersive:bamboo_in_the_oven"
+  ],
+  "items": [
+    {
+      "id": "minecraft:echo_shard",
+      "dropFromInventory": false
+    }
+  ]
+}

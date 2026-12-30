@@ -81,6 +81,16 @@ Two more are for the reader to check:
 - A hook on something that runs often returns at once when no stage locks that kind. A lock check is a hash lookup, and nothing on a tick may grow with the number of locks, players or registered items.
 - Keep the logic out of the mixin: it calls one method of a class that a test can call too.
 
+## When a mod gets its own support
+
+Most machines need nothing: `GenericGate` stops them on the way out of the recipe manager. A pack can also lock the block or the screen of a machine. Code for one mod costs a hook that its updates can break, so it only comes in when all of this is true:
+
+- many packs have the mod;
+- the general gate does not stop its machines, and a lock on the block or the screen is not enough;
+- two mixins are enough.
+
+It only uses the public API (`com.gabinx.chapters.api`), apart from its `Compat` class, which connects it. `PackageRulesTest` checks this. When something is missing, add it to the API: other mods will need it too. So the support of a mod can move to a mod of its own without being written again. That is for the day somebody else wants to maintain it, or when a mod makes us release while Chapters itself has not changed.
+
 ## Rules for tests
 
 - For a bug, write the test first and see it fail without the fix.

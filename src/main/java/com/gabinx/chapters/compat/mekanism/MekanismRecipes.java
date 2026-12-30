@@ -1,7 +1,7 @@
 package com.gabinx.chapters.compat.mekanism;
 
-import com.gabinx.chapters.compat.MachineRecipe;
 import com.gabinx.chapters.compat.RecipeIds;
+import com.gabinx.chapters.stage.MachineRecipe;
 import com.gabinx.chapters.stage.ServerState;
 import mekanism.api.chemical.ChemicalStack;
 import mekanism.api.recipes.ChemicalChemicalToChemicalRecipe;

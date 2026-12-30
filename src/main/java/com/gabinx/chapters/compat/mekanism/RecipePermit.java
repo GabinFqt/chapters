@@ -1,6 +1,6 @@
 package com.gabinx.chapters.compat.mekanism;
 
-import com.gabinx.chapters.compat.MachineRecipe;
+import com.gabinx.chapters.stage.MachineRecipe;
 import mekanism.api.recipes.MekanismRecipe;
 import mekanism.common.recipe.lookup.IRecipeLookupHandler;
 import net.minecraft.server.level.ServerLevel;

@@ -134,6 +134,21 @@ ordering="NONE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
+modId="immersiveengineering"
+type="optional"
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="immersiveengineering"
+type="discouraged"
+reason="Chapters works with Immersive Engineering 12.4.0 or later, before 13. It leaves this version alone, so its locks do nothing there."
+versionRange="(,12.4.0),[13,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
 modId="ae2"
 type="optional"
 versionRange="[0,)"

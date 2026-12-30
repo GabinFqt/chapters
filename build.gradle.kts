@@ -597,6 +597,7 @@ val slotModRuns = mapOf(
     "create" to "create",
     "farmers" to "farmers_delight",
     "energized" to "energized_power",
+    "immersive" to "immersiveengineering",
     "lithium" to "lithium"
 ).filterValues(::has).keys.associateWith { mod ->
     sourceSets.create("e2e$mod") {
@@ -620,6 +621,10 @@ dependencies {
     }
     if (has("farmers_delight")) {
         "e2efarmersImplementation"("maven.modrinth:farmers-delight:${runVersion("farmers_delight_version")}")
+    }
+    if (has("immersiveengineering")) {
+        "e2eimmersiveCompileOnly"("maven.modrinth:immersiveengineering:${property("immersiveengineering_version")}")
+        "e2eimmersiveRuntimeOnly"("maven.modrinth:immersiveengineering:${runVersion("immersiveengineering_version")}")
     }
     "e2eenergizedImplementation"("maven.modrinth:energized-power:${runVersion("energized_power_version")}")
     "e2elithiumImplementation"("maven.modrinth:lithium:${runVersion("lithium_version")}")
@@ -834,6 +839,10 @@ dependencies {
     }
     if (has("create")) {
         compileOnly("com.simibubi.create:create-$minecraftVersion:${property("create_version")}") { isTransitive = false }
+    }
+    if (has("immersiveengineering")) {
+        // The queue of its machines is not in the api jar.
+        compileOnly("maven.modrinth:immersiveengineering:${property("immersiveengineering_version")}")
     }
     // The terminal is not in the api jar of AE2.
     compileOnly("org.appliedenergistics:appliedenergistics2:${property("ae2_version")}") { isTransitive = false }

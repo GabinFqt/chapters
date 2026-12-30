@@ -22,6 +22,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 /**
  * Which blocks remember who placed them, and who that is.
@@ -45,6 +46,8 @@ import java.util.function.Predicate;
 public final class MachineOwners {
     /** Those of other mods that ask by themselves whether they may craft. */
     private static final List<Predicate<BlockEntity>> MACHINES = new CopyOnWriteArrayList<>();
+    /** For machines of several blocks: from one of them to the one that holds the machine. */
+    private static final List<UnaryOperator<BlockEntity>> WHOLES = new CopyOnWriteArrayList<>();
     /** As far as a player can be from a machine that nobody knows the owner of, and still be taken for it. */
     private static final double NEAR = 64;
     private static final int SEARCH_AGAIN_TICKS = 20;
@@ -61,6 +64,24 @@ public final class MachineOwners {
     /** Called while mods are constructed. */
     public static void track(Predicate<BlockEntity> machines) {
         MACHINES.add(machines);
+    }
+
+    /**
+     * For a mod with machines of several blocks. Called while mods are constructed.
+     *
+     * @param toWhole gives the block that ticks for a part of a machine, and any other block back as it is
+     */
+    public static void addWholes(UnaryOperator<BlockEntity> toWhole) {
+        WHOLES.add(toWhole);
+    }
+
+    /** The block that remembers the owner and the user, for any block of a machine. */
+    public static BlockEntity wholeOf(BlockEntity part) {
+        BlockEntity whole = part;
+        for (UnaryOperator<BlockEntity> toWhole : WHOLES) {
+            whole = toWhole.apply(whole);
+        }
+        return whole;
     }
 
     /** Asked when a player places a block, never on a tick. */

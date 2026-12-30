@@ -145,7 +145,7 @@ public final class LockMessages {
             return;
         }
         Told last = LAST.get().get(player.getUUID());
-        if (last != null && player.server.getTickCount() - last.tick < PICKUP_TICKS) {
+        if (last != null && player.level().getServer().getTickCount() - last.tick < PICKUP_TICKS) {
             return;
         }
         ItemStack stack = event.getItemEntity().getItem();
@@ -164,7 +164,11 @@ public final class LockMessages {
         if (player instanceof ServerPlayer serverPlayer && !isNews(serverPlayer, what, subject)) {
             return;
         }
+        //? if <26 {
         player.displayClientMessage(text(what, name, StageNames.anyOf(stages, player.level().isClientSide())), true);
+        //?} else {
+        /*player.sendOverlayMessage(text(what, name, StageNames.anyOf(stages, player.level().isClientSide())));
+        *///?}
     }
 
     static Component text(String what, Component name, @Nullable Component stages) {
@@ -173,7 +177,7 @@ public final class LockMessages {
     }
 
     private static boolean isNews(ServerPlayer player, String what, Object subject) {
-        int now = player.server.getTickCount();
+        int now = player.level().getServer().getTickCount();
         Told last = LAST.get().get(player.getUUID());
         if (last != null && last.what.equals(what) && last.subject.equals(subject) && now - last.tick < SAME_AGAIN_TICKS) {
             return false;

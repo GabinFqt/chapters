@@ -186,7 +186,11 @@ public final class RegistryContentCatalog implements ContentCatalog {
 
         @Override
         public Stream<ResourceLocation> tags() {
+            //? if <26 {
             return registry.getTagNames().map(TagKey::location);
+            //?} else {
+            /*return registry.getTags().map(tag -> tag.key().location());
+            *///?}
         }
     }
 
@@ -238,13 +242,21 @@ public final class RegistryContentCatalog implements ContentCatalog {
         @Override
         public boolean exists(ResourceLocation id) {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            //? if <26 {
             return server != null && server.getRecipeManager().byKey(id).isPresent();
+            //?} else {
+            /*return server != null && server.getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, id)).isPresent();
+            *///?}
         }
 
         @Override
         public Stream<ResourceLocation> ids() {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            //? if <26 {
             return server == null ? Stream.empty() : server.getRecipeManager().getRecipeIds();
+            //?} else {
+            /*return server == null ? Stream.empty() : server.getRecipeManager().getRecipes().stream().map(recipe -> recipe.id());
+            *///?}
         }
 
         @Override
@@ -310,8 +322,13 @@ public final class RegistryContentCatalog implements ContentCatalog {
             }
             Set<ResourceLocation> out = new LinkedHashSet<>();
             for (ResourceKey<Level> key : server.levelKeys()) {
+                //? if <26 {
                 if (namespace.equals(key.location().getNamespace())) {
                     out.add(key.location());
+                //?} else {
+                /*if (namespace.equals(key.identifier().getNamespace())) {
+                    out.add(key.identifier());
+                *///?}
                 }
             }
             return out;

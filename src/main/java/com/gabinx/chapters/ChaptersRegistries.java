@@ -13,7 +13,6 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.Util;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
@@ -26,10 +25,17 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+//? if <26 {
+import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
+//?} else {
+/*import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+*///?}
+
 public final class ChaptersRegistries {
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
             DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, Chapters.MOD_ID);
 
+    //? if <26 {
     public static final Supplier<AttachmentType<PlayerStages>> PLAYER_STAGES = ATTACHMENTS.register(
             "player_stages",
             () -> AttachmentType.builder(PlayerStages::empty)
@@ -37,8 +43,18 @@ public final class ChaptersRegistries {
                     .copyOnDeath()
                     .build()
     );
+    //?} else {
+    /*public static final Supplier<AttachmentType<PlayerStages>> PLAYER_STAGES = ATTACHMENTS.register(
+            "player_stages",
+            () -> AttachmentType.builder(PlayerStages::empty)
+                    .serialize(PlayerStages.MAP_CODEC)
+                    .copyOnDeath()
+                    .build()
+    );
+    *///?}
 
     /** What {@code grantedBy} has given to the player, or keeps for them: see {@code StageTriggers}. Not what they have. */
+    //? if <26 {
     public static final Supplier<AttachmentType<PlayerStages>> EARNED_STAGES = ATTACHMENTS.register(
             "earned_stages",
             () -> AttachmentType.builder(PlayerStages::empty)
@@ -46,28 +62,65 @@ public final class ChaptersRegistries {
                     .copyOnDeath()
                     .build()
     );
+    //?} else {
+    /*public static final Supplier<AttachmentType<PlayerStages>> EARNED_STAGES = ATTACHMENTS.register(
+            "earned_stages",
+            () -> AttachmentType.builder(PlayerStages::empty)
+                    .serialize(PlayerStages.MAP_CODEC)
+                    .copyOnDeath()
+                    .build()
+    );
+    *///?}
 
     /** Player who placed a machine: see {@code MachineOwners}. Absent when nobody knows, and then no lock stops it. */
+    //? if <26 {
     public static final Supplier<AttachmentType<UUID>> MACHINE_OWNER = ATTACHMENTS.register(
             "machine_owner",
             () -> AttachmentType.builder(() -> Util.NIL_UUID)
                     .serialize(UUIDUtil.CODEC)
                     .build()
     );
+    //?} else {
+    /*public static final Supplier<AttachmentType<UUID>> MACHINE_OWNER = ATTACHMENTS.register(
+            "machine_owner",
+            () -> AttachmentType.builder(() -> Util.NIL_UUID)
+                    .serialize(UUIDUtil.CODEC.fieldOf("player"))
+                    .build()
+    );
+    *///?}
 
     /** Last player who used the machine by hand with a stage that it lacked. Absent on almost every machine. */
+    //? if <26 {
     public static final Supplier<AttachmentType<UUID>> MACHINE_USER = ATTACHMENTS.register(
             "machine_user",
             () -> AttachmentType.builder(() -> Util.NIL_UUID)
                     .serialize(UUIDUtil.CODEC)
                     .build()
     );
+    //?} else {
+    /*public static final Supplier<AttachmentType<UUID>> MACHINE_USER = ATTACHMENTS.register(
+            "machine_user",
+            () -> AttachmentType.builder(() -> Util.NIL_UUID)
+                    .serialize(UUIDUtil.CODEC.fieldOf("player"))
+                    .build()
+    );
+    *///?}
 
+    //? if <26 {
     private static final DeferredRegister<LootItemConditionType> LOOT_CONDITIONS =
             DeferredRegister.create(Registries.LOOT_CONDITION_TYPE, Chapters.MOD_ID);
+    //?} else {
+    /*private static final DeferredRegister<MapCodec<? extends LootItemCondition>> LOOT_CONDITIONS =
+            DeferredRegister.create(Registries.LOOT_CONDITION_TYPE, Chapters.MOD_ID);
+    *///?}
 
+    //? if <26 {
     public static final Supplier<LootItemConditionType> HAS_STAGE =
             LOOT_CONDITIONS.register("has_stage", () -> new LootItemConditionType(HasStageCondition.CODEC));
+    //?} else {
+    /*public static final Supplier<MapCodec<HasStageCondition>> HAS_STAGE =
+            LOOT_CONDITIONS.register("has_stage", () -> HasStageCondition.CODEC);
+    *///?}
 
     private static final DeferredRegister<MapCodec<? extends IGlobalLootModifier>> LOOT_MODIFIERS =
             DeferredRegister.create(NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, Chapters.MOD_ID);

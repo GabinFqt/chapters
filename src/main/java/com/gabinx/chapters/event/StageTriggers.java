@@ -62,7 +62,11 @@ public final class StageTriggers {
 
     private static void onDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            //? if <26 {
             fire(player, Trigger.DIMENSIONS, event.getTo().location());
+            //?} else {
+            /*fire(player, Trigger.DIMENSIONS, event.getTo().identifier());
+            *///?}
         }
     }
 
@@ -82,7 +86,7 @@ public final class StageTriggers {
     public static void onLogin(ServerPlayer player) {
         GrantIndex grants = grants();
         for (ResourceLocation id : grants.ids(Trigger.ADVANCEMENTS)) {
-            AdvancementHolder advancement = player.server.getAdvancements().get(id);
+            AdvancementHolder advancement = player.level().getServer().getAdvancements().get(id);
             if (advancement != null && player.getAdvancements().getOrStartProgress(advancement).isDone()) {
                 giveOnce(player, grants.givenBy(Trigger.ADVANCEMENTS, id));
             }

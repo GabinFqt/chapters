@@ -13,11 +13,21 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+//? if >=26 {
+/*import net.minecraft.world.inventory.ItemCombinerMenuSlotDefinition;
+*///?}
+
 /** No event fires when a smithing table works out its result. */
 @Mixin(SmithingMenu.class)
 public abstract class SmithingMenuMixin extends ItemCombinerMenu {
+    //? if <26 {
     private SmithingMenuMixin(MenuType<?> type, int id, Inventory inventory, ContainerLevelAccess access) {
         super(type, id, inventory, access);
+    //?} else {
+    /*private SmithingMenuMixin(
+            MenuType<?> type, int id, Inventory inventory, ContainerLevelAccess access, ItemCombinerMenuSlotDefinition slots) {
+        super(type, id, inventory, access, slots);
+    *///?}
     }
 
     @Guards("locked recipes in the smithing table")

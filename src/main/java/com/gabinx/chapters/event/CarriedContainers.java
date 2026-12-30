@@ -20,9 +20,7 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
-import net.neoforged.neoforge.items.ComponentItemHandler;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -31,6 +29,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+
+//? if <26 {
+import net.neoforged.neoforge.items.ComponentItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
+//?} else {
+/*import net.minecraft.world.item.ItemStackTemplate;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.item.ItemAccessItemHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+*///?}
 
 /**
  * What a player carries inside a shulker box, a bundle or a backpack counts as carried ({@code checkCarriedContainers}):
@@ -41,7 +51,13 @@ import java.util.UUID;
  * backpacks, say nothing when they change: they are opened when a screen closes, when one is picked up, at the first
  * check after a login, and when locks or stages change.
  */
+// The older kind of item handler is the one of ExtraSlots.
+//? if <26 {
 public final class CarriedContainers {
+//?} else {
+/*@SuppressWarnings("removal")
+public final class CarriedContainers {
+*///?}
     /** Containers to leave alone, such as a bag that opens a storage shared between players. */
     public static final TagKey<Item> UNCHECKED = TagKey.create(
             Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Chapters.MOD_ID, "unchecked_containers"));
@@ -147,16 +163,28 @@ public final class CarriedContainers {
     }
 
     @Nullable
+    //? if <26 {
     private static IItemHandler handlerOf(ItemStack stack) {
         IItemHandler handler = stack.getCapability(Capabilities.ItemHandler.ITEM);
+    //?} else {
+    /*private static ResourceHandler<ItemResource> handlerOf(ItemStack stack) {
+        ItemAccess access = ItemAccess.forStack(stack);
+        ResourceHandler<ItemResource> handler = stack.getCapability(Capabilities.Item.ITEM, access);
+    *///?}
         if (handler != null) {
             return handler;
         }
         // A chest that a creative player picked with its content, or a box of a mod that offers no handler.
         ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
+        //? if <26 {
         return contents == null || contents.getSlots() == 0
                 ? null
                 : new ComponentItemHandler(stack, DataComponents.CONTAINER, contents.getSlots());
+        //?} else {
+        /*return contents == null || contents.getSlots() == 0
+                ? null
+                : new ItemAccessItemHandler(access, DataComponents.CONTAINER, contents.getSlots());
+        *///?}
     }
 
     /** One look into containers for one player, whose stages are read once. */
@@ -185,21 +213,35 @@ public final class CarriedContainers {
                 emptyBundle(container, bundle, depth);
                 return;
             }
+            //? if <26 {
             IItemHandler handler = handlerOf(container);
+            //?} else {
+            /*ResourceHandler<ItemResource> handler = handlerOf(container);
+            *///?}
             if (handler != null) {
                 emptyHandler(handler, depth);
             }
         }
 
         private void emptyBundle(ItemStack container, BundleContents bundle, int depth) {
+            //? if <26 {
             List<ItemStack> kept = new ArrayList<>(bundle.size());
             boolean changed = false;
             for (ItemStack inside : bundle.itemsCopy()) {
+            //?} else {
+            /*List<ItemStackTemplate> kept = new ArrayList<>(bundle.size());
+            boolean changed = false;
+            for (ItemStack inside : bundle.itemCopyStream().toList()) {
+            *///?}
                 ItemStack before = inside.copy();
                 ItemStack left = throwOut(inside);
                 if (!left.isEmpty()) {
                     empty(left, depth + 1);
+                    //? if <26 {
                     kept.add(left);
+                    //?} else {
+                    /*kept.add(ItemStackTemplate.fromNonEmptyStack(left));
+                    *///?}
                 }
                 changed |= !ItemStack.matches(before, left);
             }
@@ -208,39 +250,100 @@ public final class CarriedContainers {
             }
         }
 
+        //? if <26 {
         private void emptyHandler(IItemHandler handler, int depth) {
             for (int slot = 0; slot < handler.getSlots(); slot++) {
                 ItemStack inside = handler.getStackInSlot(slot);
                 if (inside.isEmpty()) {
+        //?} else {
+        /*private void emptyHandler(ResourceHandler<ItemResource> handler, int depth) {
+            for (int slot = 0; slot < handler.size(); slot++) {
+                ItemResource resource = handler.getResource(slot);
+                if (resource.isEmpty()) {
+        *///?}
                     continue;
                 }
+                //? if >=26 {
+                /*ItemStack inside = resource.toStack();
+                *///?}
                 if (InventoryAuditor.isForcedOut(inside, owned)) {
                     emptySlot(handler, slot);
+                //? if <26 {
                 } else if (!inside.isComponentsPatchEmpty() && handler instanceof IItemHandlerModifiable modifiable) {
                     ItemStack nested = inside.copy();
                     empty(nested, depth + 1);
                     if (!ItemStack.matches(nested, inside)) {
                         modifiable.setStackInSlot(slot, nested);
+                //?} else {
+                /*} else if (!inside.isComponentsPatchEmpty()
+                        && handler.getAmountAsInt(slot) == 1
+                        && replace(handler, slot, resource, resource, false)) {
+                    empty(inside, depth + 1);
+                    ItemResource emptied = ItemResource.of(inside);
+                    if (!emptied.equals(resource)) {
+                        replace(handler, slot, resource, emptied, true);
+                *///?}
                     }
                 }
             }
         }
 
         /** A backpack can hold more than one stack in a slot, and can refuse to give anything. */
+        //? if <26 {
         private void emptySlot(IItemHandler handler, int slot) {
             while (true) {
                 ItemStack inside = handler.getStackInSlot(slot);
                 int most = Math.min(inside.getCount(), inside.getMaxStackSize());
                 if (inside.isEmpty() || !LockedDrops.hasPlaceFor(player, inside.copyWithCount(most))) {
+        //?} else {
+        /*private static boolean replace(
+                ResourceHandler<ItemResource> handler, int slot, ItemResource old, ItemResource next, boolean commit) {
+            try (Transaction transaction = Transaction.openRoot()) {
+                boolean done = handler.extract(slot, old, 1, transaction) == 1
+                        && handler.insert(slot, next, 1, transaction) == 1;
+                if (done && commit) {
+                    transaction.commit();
+                }
+                return done;
+            }
+        }
+
+        /^* A backpack can hold more than one stack in a slot, and can refuse to give anything. ^/
+        private void emptySlot(ResourceHandler<ItemResource> handler, int slot) {
+            while (true) {
+                ItemResource resource = handler.getResource(slot);
+                int most = Math.min(handler.getAmountAsInt(slot), resource.getMaxStackSize());
+                if (resource.isEmpty() || !LockedDrops.hasPlaceFor(player, resource.toStack(most))) {
+        *///?}
                     return;
                 }
+                //? if <26 {
                 ItemStack taken = handler.extractItem(slot, most, false);
                 if (taken.isEmpty()) {
+                //?} else {
+                /*int taken;
+                try (Transaction transaction = Transaction.openRoot()) {
+                    taken = handler.extract(slot, resource, most, transaction);
+                    transaction.commit();
+                }
+                if (taken == 0) {
+                *///?}
                     return;
                 }
+                //? if <26 {
                 ItemStack left = throwOut(taken);
                 if (!left.isEmpty()) {
                     LockedDrops.returnLeftover(player, handler.insertItem(slot, left, false));
+                //?} else {
+                /*ItemStack left = throwOut(resource.toStack(taken));
+                if (!left.isEmpty()) {
+                    int back;
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        back = handler.insert(slot, resource, left.getCount(), transaction);
+                        transaction.commit();
+                    }
+                    LockedDrops.returnLeftover(player, left.copyWithCount(left.getCount() - back));
+                *///?}
                     return;
                 }
             }

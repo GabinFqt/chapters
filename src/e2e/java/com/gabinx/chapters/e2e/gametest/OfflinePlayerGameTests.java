@@ -20,6 +20,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+//? if >=26 {
+/*import net.minecraft.server.permissions.LevelBasedPermissionSet;
+*///?}
+
 /** {@code /chapters add} and {@code remove} for a player who is away. The party case is in {@link TeamGameTests}. */
 @GameTestHolder("chapters")
 @PrefixGameTestTemplate(false)
@@ -49,8 +53,13 @@ public class OfflinePlayerGameTests {
                 && ChaptersAPI.hasStage(again, E2eStages.PLANKS), "a name should still find a player who is online");
         E2eSupport.revoke(again, E2eStages.PLANKS);
         // What functions and quests use.
+        //? if <26 {
         again.server.getCommands().performPrefixedCommand(again.createCommandSourceStack().withPermission(2).withSuppressedOutput(),
                 "chapters add @s " + E2eStages.PLANKS);
+        //?} else {
+        /*again.level().getServer().getCommands().performPrefixedCommand(again.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER).withSuppressedOutput(),
+                "chapters add @s " + E2eStages.PLANKS);
+        *///?}
         helper.assertTrue(ChaptersAPI.hasStage(again, E2eStages.PLANKS), "@s should still be the player who runs the command");
         helper.succeed();
     }

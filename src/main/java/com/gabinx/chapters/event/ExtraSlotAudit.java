@@ -17,7 +17,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Locked items in the slots that other mods give to a player, such as those of Curios. */
+// The older kind of item handler is the one of ExtraSlots.
+//? if <26 {
 public final class ExtraSlotAudit {
+//?} else {
+/*@SuppressWarnings("removal")
+public final class ExtraSlotAudit {
+*///?}
     private ExtraSlotAudit() {
     }
 

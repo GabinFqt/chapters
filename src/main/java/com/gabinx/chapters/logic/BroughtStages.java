@@ -1,13 +1,7 @@
 package com.gabinx.chapters.logic;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
-import org.jetbrains.annotations.Nullable;
 
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -16,19 +10,53 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
+//? if <26 {
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import org.jetbrains.annotations.Nullable;
+import java.util.Collection;
+//?} else {
+/*import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.UUIDUtil;
+import java.util.List;
+*///?}
+
 /**
  * Which stages of a party are only there because somebody had them before they joined. A stage that no member brought,
  * or that the party has earned since, is not listed: it belongs to the party for good. So is everything a party had
  * before Chapters wrote this down.
  */
 public final class BroughtStages {
+    /** One damaged entry costs that stage or that member alone: the game logs the error and keeps the others. */
+    //? if <26 {
     private static final String BROUGHT = "brought";
     private static final String HELD_BACK = "held_back";
+    //?} else {
+    /*public static final Codec<BroughtStages> CODEC = RecordCodecBuilder.create(brought -> brought.group(
+            Codec.unboundedMap(ResourceLocation.CODEC, UUIDUtil.STRING_CODEC.listOf())
+                    .optionalFieldOf("brought", Map.of()).forGetter(stages -> lists(stages.broughtBy)),
+            Codec.unboundedMap(UUIDUtil.STRING_CODEC, ResourceLocation.CODEC.listOf())
+                    .optionalFieldOf("held_back", Map.of()).forGetter(stages -> lists(stages.heldBack))
+    ).apply(brought, BroughtStages::new));
+    *///?}
 
     /** Stage → the members who brought it. */
     private final Map<ResourceLocation, Set<UUID>> broughtBy = new HashMap<>();
     /** Member → what they had and could not bring, because the party lacks a stage that it requires. */
     private final Map<UUID, Set<ResourceLocation>> heldBack = new HashMap<>();
+
+    //? if >=26 {
+    /*public BroughtStages() {
+    }
+
+    private BroughtStages(Map<ResourceLocation, List<UUID>> broughtBy, Map<UUID, List<ResourceLocation>> heldBack) {
+        broughtBy.forEach((stage, players) -> this.broughtBy.put(stage, new HashSet<>(players)));
+        heldBack.forEach((player, stages) -> this.heldBack.put(player, new HashSet<>(stages)));
+    }
+    *///?}
 
     /**
      * @param before  stages of the party before the player joined
@@ -98,6 +126,7 @@ public final class BroughtStages {
         return broughtBy.isEmpty() && heldBack.isEmpty();
     }
 
+    //? if <26 {
     public static BroughtStages load(CompoundTag tag) {
         BroughtStages loaded = new BroughtStages();
         CompoundTag brought = tag.getCompound(BROUGHT);
@@ -155,5 +184,11 @@ public final class BroughtStages {
         ListTag list = new ListTag();
         ids.forEach(id -> list.add(StringTag.valueOf(id.toString())));
         return list;
+    //?} else {
+    /*private static <K, V> Map<K, List<V>> lists(Map<K, Set<V>> sets) {
+        Map<K, List<V>> lists = new HashMap<>();
+        sets.forEach((key, values) -> lists.put(key, List.copyOf(values)));
+        return lists;
+    *///?}
     }
 }

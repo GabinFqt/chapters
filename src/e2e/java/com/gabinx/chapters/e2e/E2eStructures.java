@@ -39,16 +39,29 @@ public final class E2eStructures {
         LevelChunk home = level.getChunkAt(helper.absolutePos(from));
         StructureStart start = new StructureStart(structure, home.getPos(), 0, new PiecesContainer(List.of(new Piece(box))));
         home.setStartForStructure(structure, start);
+        //? if <26 {
         ChunkPos.rangeClosed(new ChunkPos(helper.absolutePos(from)), new ChunkPos(helper.absolutePos(to)))
                 .forEach(chunk -> level.getChunk(chunk.x, chunk.z).addReferenceForStructure(structure, home.getPos().toLong()));
+        //?} else {
+        /*ChunkPos.rangeClosed(ChunkPos.containing(helper.absolutePos(from)), ChunkPos.containing(helper.absolutePos(to)))
+                .forEach(chunk -> level.getChunk(chunk.x(), chunk.z()).addReferenceForStructure(structure, home.getPos().pack()));
+        *///?}
     }
 
     public static void clear(GameTestHelper helper, BlockPos from, BlockPos to) {
+        //? if <26 {
         ChunkPos.rangeClosed(new ChunkPos(helper.absolutePos(from)), new ChunkPos(helper.absolutePos(to))).forEach(chunk -> {
             LevelChunk loaded = helper.getLevel().getChunk(chunk.x, chunk.z);
             loaded.setAllStarts(new HashMap<>());
             loaded.setAllReferences(new HashMap<>(Map.of()));
         });
+        //?} else {
+        /*ChunkPos.rangeClosed(ChunkPos.containing(helper.absolutePos(from)), ChunkPos.containing(helper.absolutePos(to))).forEach(chunk -> {
+            LevelChunk loaded = helper.getLevel().getChunk(chunk.x(), chunk.z());
+            loaded.setAllStarts(new HashMap<>());
+            loaded.setAllReferences(new HashMap<>(Map.of()));
+        });
+        *///?}
     }
 
     private static final class Piece extends StructurePiece {

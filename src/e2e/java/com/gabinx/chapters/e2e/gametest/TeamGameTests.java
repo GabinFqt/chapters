@@ -28,8 +28,6 @@ import dev.ftb.mods.ftbquests.quest.reward.StageReward;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
 import dev.ftb.mods.ftbteams.api.TeamStagesHelper;
-import dev.ftb.mods.ftbteams.api.event.PlayerLoggedInAfterTeamEvent;
-import dev.ftb.mods.ftbteams.api.event.TeamEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -65,6 +63,15 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 import static com.gabinx.chapters.e2e.StageEventLog.line;
+
+//? if <26 {
+import dev.ftb.mods.ftbteams.api.event.PlayerLoggedInAfterTeamEvent;
+import dev.ftb.mods.ftbteams.api.event.TeamEvent;
+//?} else {
+/*import dev.ftb.mods.ftbteams.api.event.TeamPlayerLoggedInEvent;
+import dev.ftb.mods.ftbteams.api.neoforge.FTBTeamsEvent;
+import net.minecraft.world.entity.Relative;
+*///?}
 
 /**
  * FTB Teams party path. These tests run in their own batch so they do not race the standalone flag.
@@ -135,11 +142,20 @@ public class TeamGameTests {
     @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
     public static void party_ejectsBothFromEnd(GameTestHelper helper) {
         Party party = party(helper);
+        //? if <26 {
         ServerLevel end = party.a.player().server.getLevel(Level.END);
+        //?} else {
+        /*ServerLevel end = party.a.player().level().getServer().getLevel(Level.END);
+        *///?}
         helper.assertTrue(end != null, "the End level should exist");
         E2eSupport.grant(party.a.player(), E2eStages.END_TRAVEL);
+        //? if <26 {
         party.a.player().teleportTo(end, 0.5, 80, 0.5, 0, 0);
         party.b.player().teleportTo(end, 2.5, 80, 0.5, 0, 0);
+        //?} else {
+        /*party.a.player().teleportTo(end, 0.5, 80, 0.5, Set.<Relative>of(), 0, 0, false);
+        party.b.player().teleportTo(end, 2.5, 80, 0.5, Set.<Relative>of(), 0, 0, false);
+        *///?}
         helper.assertTrue(party.a.player().level().dimension() == Level.END, "A should reach the End");
         helper.assertTrue(party.b.player().level().dimension() == Level.END, "B should reach the End");
         E2eSupport.revoke(party.a.player(), E2eStages.END_TRAVEL);
@@ -307,7 +323,11 @@ public class TeamGameTests {
 
         int ofB = E2eExtension.timesEnforced(b);
         E2eSupport.grant(a, E2eStages.FULL_PRISMARINE);
+        //? if <26 {
         ChaptersAPI.addTeamStage(a.server, team.getId(), E2eStages.PLANKS);
+        //?} else {
+        /*ChaptersAPI.addTeamStage(a.level().getServer(), team.getId(), E2eStages.PLANKS);
+        *///?}
         TeamStagesHelper.addTeamStages(team, List.of(E2eStages.OR_A.toString(), E2eStages.OR_B.toString()));
         helper.assertTrue(ChaptersAPI.hasStage(b, E2eStages.OR_B), "the party should have all of them");
         helper.assertTrue(E2eExtension.timesEnforced(a) == ofA && E2eExtension.timesEnforced(b) == ofB,
@@ -352,7 +372,11 @@ public class TeamGameTests {
         trader.getOffers().clear();
         trader.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD), new ItemStack(Items.PHANTOM_MEMBRANE), 9, 1, 0));
         trader.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD), new ItemStack(Items.STICK), 9, 1, 0));
+        //? if <26 {
         b.interactOn(trader, InteractionHand.MAIN_HAND);
+        //?} else {
+        /*b.interactOn(trader, InteractionHand.MAIN_HAND, trader.position());
+        *///?}
         helper.assertValueEqual(offersSent(party.b), 1, "offers without the stage");
         TeamStagesHelper.addTeamStages(party.team, List.of(E2eStages.TRADES.toString(), E2eStages.PLANKS.toString()));
         helper.assertValueEqual(offersSent(party.b), 2, "offers once the stages have come");
@@ -379,7 +403,11 @@ public class TeamGameTests {
     public static void questReward_givesTheStage(GameTestHelper helper) {
         Solo solo = solo(helper);
         ServerPlayer player = solo.player();
+        //? if <26 {
         ServerQuestFile file = ServerQuestFile.INSTANCE;
+        //?} else {
+        /*ServerQuestFile file = ServerQuestFile.getInstance();
+        *///?}
         Chapter chapter = new Chapter(file.newID(), file, file.getDefaultChapterGroup());
         Quest quest = new Quest(file.newID(), chapter);
         quest.addReward(new StageReward(file.newID(), quest, E2eStages.PLANKS.toString()));
@@ -644,8 +672,13 @@ public class TeamGameTests {
     @GameTest(template = "empty", batch = "chaptersteams", timeoutTicks = 80)
     public static void party_earnsTogether(GameTestHelper helper) {
         Party party = party(helper);
+        //? if <26 {
         party.a.player().getAdvancements().award(
                 party.a.player().server.getAdvancements().get(E2eStages.EARNED), "done");
+        //?} else {
+        /*party.a.player().getAdvancements().award(
+                party.a.player().level().getServer().getAdvancements().get(E2eStages.EARNED), "done");
+        *///?}
         helper.assertTrue(ChaptersAPI.hasStage(party.b.player(), E2eStages.EARNED), "B should share what A earned");
 
         ServerPlayer stranger = solo(helper).player();
@@ -655,7 +688,11 @@ public class TeamGameTests {
             helper.assertFalse(
                     TeamStagesHelper.hasTeamStage(party.team, E2eStages.SERVER.toString()), "and the team should not keep it");
         } finally {
+            //? if <26 {
             ChaptersAPI.removeServerStage(stranger.server, E2eStages.SERVER);
+            //?} else {
+            /*ChaptersAPI.removeServerStage(stranger.level().getServer(), E2eStages.SERVER);
+            *///?}
         }
         helper.assertFalse(ChaptersAPI.hasStage(party.a.player(), E2eStages.SERVER), "nobody keeps a stage of the server");
         helper.succeed();
@@ -744,7 +781,11 @@ public class TeamGameTests {
     }
 
     private static void login(Team team, ServerPlayer player) {
+        //? if <26 {
         TeamEvent.PLAYER_LOGGED_IN.invoker().accept(new PlayerLoggedInAfterTeamEvent(team, player));
+        //?} else {
+        /*NeoForge.EVENT_BUS.post(new FTBTeamsEvent.TeamPlayerLoggedIn(new TeamPlayerLoggedInEvent.Data(team, player)));
+        *///?}
     }
 
     private static void setPlayerFile(ServerPlayer player, ResourceLocation... stages) {
@@ -793,7 +834,11 @@ public class TeamGameTests {
         ServerPlayer player = solo.player();
         E2eSupport.grant(player, E2eStages.END_TRAVEL);
         E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
-        player.teleportTo(player.server.getLevel(Level.END), 0.5, 80, 0.5, 0, 0);
+        //? if <26 {
+        player.teleportTo(player.level().getServer().getLevel(Level.END), 0.5, 80, 0.5, 0, 0);
+        //?} else {
+        /*player.teleportTo(player.level().getServer().getLevel(Level.END), 0.5, 80, 0.5, Set.<Relative>of(), 0, 0, false);
+        *///?}
         E2eSupport.give(player, Items.PRISMARINE_SHARD, 2);
         E2eSupport.logOut(player);
         helper.assertTrue(player.level().dimension() == Level.END, "the player should log out in the End");

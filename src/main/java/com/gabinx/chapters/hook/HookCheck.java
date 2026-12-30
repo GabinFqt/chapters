@@ -86,7 +86,11 @@ public final class HookCheck {
             if (hooked.mod() != null && !isModLoaded.test(hooked.mod())) {
                 continue;
             }
+            //? if <26 {
             if (hooked.isDisplay() && !FMLEnvironment.dist.isClient()) {
+            //?} else {
+            /*if (hooked.isDisplay() && !FMLEnvironment.getDist().isClient()) {
+            *///?}
                 continue;
             }
             load(hooked.target());

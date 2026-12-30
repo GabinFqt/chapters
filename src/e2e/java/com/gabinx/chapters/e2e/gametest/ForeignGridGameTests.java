@@ -138,7 +138,7 @@ public class ForeignGridGameTests {
 
     private static void click(ForeignCraftingMenu menu, ServerPlayer player, ClickType type) {
         menu.clicked(0, 0, type, player);
-        CraftingHandler.onServerTick(new ServerTickEvent.Post(() -> true, player.server));
+        CraftingHandler.onServerTick(new ServerTickEvent.Post(() -> true, player.level().getServer()));
     }
 
     private static void expect(GameTestHelper helper, ServerPlayer player, ForeignCraftingMenu menu, int ladders, int sticks) {

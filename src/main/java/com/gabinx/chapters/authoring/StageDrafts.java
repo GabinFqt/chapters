@@ -14,6 +14,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+//? if >=26 {
+/*import net.minecraft.server.permissions.Permissions;
+*///?}
+
 /** The stages that operators are writing with {@code /chapters stage}, until they save them. Server thread only. */
 public final class StageDrafts {
     private static final ServerState.Part<StageDrafts> OF_SERVER = ServerState.part(StageDrafts::new);

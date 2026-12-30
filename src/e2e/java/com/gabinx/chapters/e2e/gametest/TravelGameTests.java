@@ -11,36 +11,44 @@ import com.gabinx.chapters.network.ClientboundStageDeltaPayload;
 import com.gabinx.chapters.network.ClientboundStageIndicesPayload;
 import com.gabinx.chapters.network.ClientboundStagesPayload;
 import com.gabinx.chapters.network.StageSync;
-import com.gabinx.chapters.stage.StageManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Portal;
-import net.minecraft.world.level.portal.DimensionTransition;
-import net.minecraft.world.level.storage.PlayerDataStorage;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-import java.lang.reflect.Field;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+
+//? if <26 {
+import com.gabinx.chapters.stage.StageManager;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.storage.PlayerDataStorage;
+import java.lang.reflect.Field;
+//?} else {
+/*import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.players.NameAndId;
+import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.level.storage.LevelData;
+*///?}
 
 /**
  * Section 8 plus the server half of respawn, End exit, and {@code /reload}.
@@ -56,15 +64,24 @@ public class TravelGameTests {
     public static void endTravel_blockedUntilStage(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper).player();
-        ServerLevel end = player.server.getLevel(Level.END);
+        ServerLevel end = player.level().getServer().getLevel(Level.END);
         helper.assertTrue(end != null, "the End level should exist");
+        //? if <26 {
         player.teleportTo(end, 0.5, 80, 0.5, 0, 0);
+        //?} else {
+        /*player.teleportTo(end, 0.5, 80, 0.5, Set.of(), 0, 0, false);
+        *///?}
         helper.assertTrue(player.level().dimension() == Level.OVERWORLD, "travel into the End should be cancelled");
         E2eSupport.grant(player, E2eStages.END_TRAVEL);
+        //? if <26 {
         player.teleportTo(end, 0.5, 80, 0.5, 0, 0);
+        //?} else {
+        /*player.teleportTo(end, 0.5, 80, 0.5, Set.of(), 0, 0, false);
+        *///?}
         helper.assertTrue(player.level().dimension() == Level.END, "unlocked travel should reach the End");
         E2eSupport.revoke(player, E2eStages.END_TRAVEL);
         helper.assertTrue(player.level().dimension() == Level.OVERWORLD, "losing the stage should eject back to the Overworld");
+        //? if <26 {
         helper.succeed();
     }
 
@@ -79,12 +96,13 @@ public class TravelGameTests {
                 StageManager.get().book().index().stages(ContentKind.DIMENSION).getOrDefault(Level.END.location(), Set.of());
         helper.assertTrue(endStages.contains(E2eStages.END_TAG), "the End should be locked through #chapters:e2e_end_tag");
         ServerPlayer player = E2ePlayers.join(helper).player();
-        ServerLevel end = player.server.getLevel(Level.END);
+        ServerLevel end = player.level().getServer().getLevel(Level.END);
         E2eSupport.grant(player, E2eStages.END_TAG);
         player.teleportTo(end, 0.5, 80, 0.5, 0, 0);
         helper.assertTrue(player.level().dimension() == Level.END, "the tag stage alone should unlock the End");
         E2eSupport.revoke(player, E2eStages.END_TAG);
         helper.assertTrue(player.level().dimension() == Level.OVERWORLD, "losing it should eject back to the Overworld");
+        //?}
         helper.succeed();
     }
 
@@ -95,7 +113,11 @@ public class TravelGameTests {
         helper.assertTrue(joined.drainedIndicesContainItem(PRISMARINE), "login should send the item index");
         E2eSupport.grant(joined.player(), E2eStages.FULL_PRISMARINE);
         helper.assertTrue(joined.drainedStagesContain(E2eStages.FULL_PRISMARINE), "adding a stage should sync it");
+        //? if <26 {
         ServerPlayer respawned = joined.player().server.getPlayerList().respawn(joined.player(), false, Entity.RemovalReason.KILLED);
+        //?} else {
+        /*ServerPlayer respawned = joined.player().level().getServer().getPlayerList().respawn(joined.player(), false, Entity.RemovalReason.KILLED);
+        *///?}
         helper.assertTrue(ChaptersAPI.hasStage(respawned, E2eStages.FULL_PRISMARINE), "the new player should still own the stage");
         boolean sawStages = false;
         for (CustomPacketPayload payload : joined.drainPayloads()) {
@@ -116,22 +138,40 @@ public class TravelGameTests {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
         ServerLevel overworld = helper.getLevel();
+        //? if <26 {
         BlockPos oldSpawn = overworld.getSharedSpawnPos();
         float oldAngle = overworld.getSharedSpawnAngle();
         GameRules.IntegerValue radius = overworld.getGameRules().getRule(GameRules.RULE_SPAWN_RADIUS);
         int oldRadius = radius.get();
+        //?} else {
+        /*LevelData.RespawnData oldSpawn = overworld.getRespawnData();
+        GameRules rules = overworld.getGameRules();
+        int oldRadius = rules.get(GameRules.RESPAWN_RADIUS);
+        *///?}
         BlockPos buried = helper.absolutePos(new BlockPos(4, 2, 4));
         BlockPos.betweenClosed(buried.offset(-1, -1, -1), buried.offset(1, 2, 1))
                 .forEach(pos -> overworld.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState()));
         E2eSupport.grant(player, E2eStages.END_TRAVEL);
-        player.teleportTo(player.server.getLevel(Level.END), 0.5, 80, 0.5, 0, 0);
+        //? if <26 {
+        player.teleportTo(player.level().getServer().getLevel(Level.END), 0.5, 80, 0.5, 0, 0);
         try {
             overworld.setDefaultSpawnPos(buried, 0.0F);
-            radius.set(0, player.server);
+            radius.set(0, player.level().getServer());
+        //?} else {
+        /*player.teleportTo(player.level().getServer().getLevel(Level.END), 0.5, 80, 0.5, Set.of(), 0, 0, false);
+        try {
+            overworld.setRespawnData(LevelData.RespawnData.of(Level.OVERWORLD, buried, 0.0F, 0.0F));
+            rules.set(GameRules.RESPAWN_RADIUS, 0, player.level().getServer());
+        *///?}
             E2eSupport.revoke(player, E2eStages.END_TRAVEL);
         } finally {
+            //? if <26 {
             overworld.setDefaultSpawnPos(oldSpawn, oldAngle);
-            radius.set(oldRadius, player.server);
+            radius.set(oldRadius, player.level().getServer());
+            //?} else {
+            /*overworld.setRespawnData(oldSpawn);
+            rules.set(GameRules.RESPAWN_RADIUS, oldRadius, player.level().getServer());
+            *///?}
         }
         helper.assertTrue(player.level() == overworld, "the player should be sent out of the End");
         helper.assertTrue(overworld.noCollision(player), "not into a block, landed at " + player.position());
@@ -147,24 +187,44 @@ public class TravelGameTests {
     public static void endExit_withALockedRespawnPointLeadsToTheOverworld(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
-        ServerLevel nether = player.server.getLevel(Level.NETHER);
+        ServerLevel nether = player.level().getServer().getLevel(Level.NETHER);
         BlockPos bed = new BlockPos(0, 100, 0);
         BlockPos.betweenClosed(bed, bed.above(2)).forEach(pos -> nether.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+        //? if <26 {
         player.setRespawnPosition(Level.NETHER, bed, 0.0F, true, false);
-        ServerLevel end = player.server.getLevel(Level.END);
+        //?} else {
+        /*player.setRespawnPosition(
+                new ServerPlayer.RespawnConfig(LevelData.RespawnData.of(Level.NETHER, bed, 0.0F, 0.0F), true), false);
+        *///?}
+        ServerLevel end = player.level().getServer().getLevel(Level.END);
         E2eSupport.grant(player, E2eStages.END_TRAVEL);
+        //? if <26 {
         player.teleportTo(end, 0.5, 80, 0.5, 0, 0);
+        //?} else {
+        /*player.teleportTo(end, 0.5, 80, 0.5, Set.of(), 0, 0, false);
+        *///?}
 
         player.setAsInsidePortal((Portal) Blocks.END_PORTAL, player.blockPosition());
+        //? if <26 {
         DimensionTransition exit = player.portalProcess.getPortalDestination(end, player);
         helper.assertTrue(exit.newLevel() == nether, "the portal should lead to the respawn point");
         player.changeDimension(exit);
+        //?} else {
+        /*TeleportTransition exit = player.portalProcess.getPortalDestination(end, player);
+        helper.assertTrue(exit.newLevel() == nether, "the portal should lead to the respawn point");
+        player.teleport(exit);
+        *///?}
         helper.assertTrue(player.level().dimension() == Level.OVERWORLD,
                 "the player should land in the Overworld, is in " + player.level().dimension().location());
 
         E2eSupport.grant(player, E2eStages.NETHER_TRAVEL);
+        //? if <26 {
         player.teleportTo(end, 0.5, 80, 0.5, 0, 0);
         player.changeDimension(exit);
+        //?} else {
+        /*player.teleportTo(end, 0.5, 80, 0.5, Set.of(), 0, 0, false);
+        player.teleport(exit);
+        *///?}
         helper.assertTrue(player.level() == nether, "with the stage the portal should lead to the respawn point again");
         E2eSupport.logOut(player);
         helper.succeed();
@@ -179,7 +239,11 @@ public class TravelGameTests {
         helper.assertTrue(applyToClient(joined, client) == 1, "login should send the lock index once");
         E2eSupport.grant(joined.player(), E2eStages.FULL_PRISMARINE);
 
+        //? if <26 {
         ServerPlayer respawned = joined.player().server.getPlayerList().respawn(joined.player(), false, Entity.RemovalReason.KILLED);
+        //?} else {
+        /*ServerPlayer respawned = joined.player().level().getServer().getPlayerList().respawn(joined.player(), false, Entity.RemovalReason.KILLED);
+        *///?}
         helper.assertTrue(applyToClient(joined, client) == 0, "respawn should not send the lock index again");
         helper.assertFalse(client.hidden(null).of(ContentKind.ITEM).contains(PRISMARINE), "the owned item should stay visible after respawn");
         helper.assertTrue(client.hidden(null).of(ContentKind.ITEM).contains(DIAMOND), "a locked item should stay hidden after respawn");
@@ -189,7 +253,11 @@ public class TravelGameTests {
 
         // Definitions rebuilt while the player is dead: the broadcast must reach the old entity's connection.
         respawned.setHealth(0.0F);
+        //? if <26 {
         respawned.server.getPlayerList().getPlayers().forEach(StageSync::sendIndices);
+        //?} else {
+        /*respawned.level().getServer().getPlayerList().getPlayers().forEach(StageSync::sendIndices);
+        *///?}
         helper.assertTrue(applyToClient(joined, client) == 1, "a dead player should receive a rebuilt lock index");
         helper.succeed();
     }
@@ -226,16 +294,28 @@ public class TravelGameTests {
         E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
         E2eSupport.grant(player, E2eStages.PLANKS);
 
+        //? if <26 {
         save(player);
         Set<ResourceLocation> added = stagesInPlayerFile(player);
+        //?} else {
+        /*MinecraftServer server = player.level().getServer();
+        NameAndId id = new NameAndId(player.getGameProfile());
+        server.getPlayerList().getPlayerIo().save(player);
+        Set<ResourceLocation> added = stagesInPlayerFile(server, id);
+        *///?}
         helper.assertTrue(added.contains(E2eStages.FULL_PRISMARINE),
                 "an added stage should still be in the player file");
         helper.assertTrue(added.contains(E2eStages.PLANKS),
                 "a second stage should still be in the player file");
 
         ChaptersAPI.removeStage(player, E2eStages.FULL_PRISMARINE);
+        //? if <26 {
         save(player);
         Set<ResourceLocation> removed = stagesInPlayerFile(player);
+        //?} else {
+        /*server.getPlayerList().getPlayerIo().save(player);
+        Set<ResourceLocation> removed = stagesInPlayerFile(server, id);
+        *///?}
         helper.assertFalse(removed.contains(E2eStages.FULL_PRISMARINE),
                 "a removed stage should stay out of the player file");
         helper.assertTrue(removed.contains(E2eStages.PLANKS),
@@ -243,6 +323,8 @@ public class TravelGameTests {
         helper.succeed();
     }
 
+    /** The attachment compound the next join deserializes. No second player: a connectionless one gets ticked and crashes. */
+    //? if <26 {
     private static void save(ServerPlayer player) {
         storage(player).save(player);
     }
@@ -272,10 +354,26 @@ public class TravelGameTests {
         try {
             Field field = PlayerList.class.getDeclaredField("playerIo");
             field.setAccessible(true);
-            return (PlayerDataStorage) field.get(player.server.getPlayerList());
+            return (PlayerDataStorage) field.get(player.level().getServer().getPlayerList());
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Could not reach the player data storage", e);
         }
+    //?} else {
+    /*private static Set<ResourceLocation> stagesInPlayerFile(MinecraftServer server, NameAndId id) {
+        CompoundTag tag = server.getPlayerList().loadPlayerData(id).orElseThrow(
+                () -> new IllegalStateException("player file was not written for " + id));
+        ListTag list = tag.getCompoundOrEmpty("neoforge:attachments")
+                .getCompoundOrEmpty("chapters:player_stages")
+                .getListOrEmpty("stages");
+        Set<ResourceLocation> ids = new LinkedHashSet<>();
+        for (int i = 0; i < list.size(); i++) {
+            ResourceLocation parsed = ResourceLocation.tryParse(list.getString(i).orElse(""));
+            if (parsed != null) {
+                ids.add(parsed);
+            }
+        }
+        return ids;
+    *///?}
     }
 
     @GameTest(template = "empty", batch = "chaptersreload", timeoutTicks = 400)
@@ -283,7 +381,7 @@ public class TravelGameTests {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper).player();
         E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
-        var server = player.server;
+        var server = player.level().getServer();
         AtomicBoolean finished = new AtomicBoolean();
         server.reloadResources(server.getPackRepository().getSelectedIds()).whenCompleteAsync((ignored, error) -> {
             if (!finished.compareAndSet(false, true)) {

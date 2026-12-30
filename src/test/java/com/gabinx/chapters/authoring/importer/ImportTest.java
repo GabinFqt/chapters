@@ -9,7 +9,6 @@ import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
@@ -23,10 +22,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+//? if <26 {
+import java.net.URISyntaxException;
+//?} else {
+/*import com.gabinx.chapters.ProjectFiles;
+*///?}
+
 /** Files written as the documentation of each mod shows them, in {@code src/test/resources/import}. */
 class ImportTest {
+    //? if <26 {
     private static StageImport read(ImportSource source) throws IOException, URISyntaxException {
         Path folder = Path.of(ImportTest.class.getResource("/import/" + source.id()).toURI());
+    //?} else {
+    /*private static StageImport read(ImportSource source) throws IOException {
+        Path folder = ProjectFiles.find("src/test/resources/import/" + source.id());
+    *///?}
         Map<String, String> files = new TreeMap<>();
         try (Stream<Path> paths = Files.walk(folder)) {
             for (Path path : paths.filter(Files::isRegularFile).toList()) {
@@ -53,7 +63,11 @@ class ImportTest {
     }
 
     @Test
+    //? if <26 {
     void stagelock() throws IOException, URISyntaxException {
+    //?} else {
+    /*void stagelock() throws IOException {
+    *///?}
         StageImport read = read(ImportSource.STAGELOCK);
         assertStage(read, "stagelock:iron_age", """
                 {
@@ -94,7 +108,11 @@ class ImportTest {
     }
 
     @Test
+    //? if <26 {
     void historyStages() throws IOException, URISyntaxException {
+    //?} else {
+    /*void historyStages() throws IOException {
+    *///?}
         StageImport read = read(ImportSource.HISTORY_STAGES);
         assertStage(read, "historystages:bronze_age", """
                 {
@@ -171,7 +189,11 @@ class ImportTest {
     }
 
     @Test
+    //? if <26 {
     void progressiveStages() throws IOException, URISyntaxException {
+    //?} else {
+    /*void progressiveStages() throws IOException {
+    *///?}
         StageImport read = read(ImportSource.PROGRESSIVE_STAGES);
         assertStage(read, "progressivestages:iron_age", """
                 {

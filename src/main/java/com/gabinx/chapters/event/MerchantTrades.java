@@ -63,7 +63,11 @@ public final class MerchantTrades {
     }
 
     public static void send(ServerPlayer player, MerchantMenu menu, Merchant trader) {
+        //? if <26 {
         int level = trader instanceof VillagerDataHolder villager ? villager.getVillagerData().getLevel() : 1;
+        //?} else {
+        /*int level = trader instanceof VillagerDataHolder villager ? villager.getVillagerData().level() : 1;
+        *///?}
         player.sendMerchantOffers(
                 menu.containerId, trader.getOffers(), level, trader.getVillagerXp(), trader.showProgressBar(), trader.canRestock());
         // The result that lies there may be locked by now, or open.

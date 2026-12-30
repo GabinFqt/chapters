@@ -22,6 +22,11 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+//? if >=26 {
+/*import net.minecraft.world.entity.MobSpawnType;
+import java.util.Set;
+*///?}
+
 /** Stages that the game gives by itself, through {@code grantedBy}, and those of the whole server. */
 @GameTestHolder("chapters")
 @PrefixGameTestTemplate(false)
@@ -36,8 +41,12 @@ public class EarnGameTests {
         earns(helper, "a kill", player -> kill(helper, player, EntityType.RABBIT));
         earns(helper, "a dimension", player -> {
             E2eSupport.grant(player, E2eStages.NETHER_TRAVEL);
-            ServerLevel nether = player.server.getLevel(Level.NETHER);
+            ServerLevel nether = player.level().getServer().getLevel(Level.NETHER);
+            //? if <26 {
             player.teleportTo(nether, 0.5, 80, 0.5, 0, 0);
+            //?} else {
+            /*player.teleportTo(nether, 0.5, 80, 0.5, Set.of(), 0, 0, true);
+            *///?}
         });
         earns(helper, "an item from the ground", player -> {
             E2eSupport.offerPickup(helper, player, Items.DISC_FRAGMENT_5);
@@ -148,7 +157,7 @@ public class EarnGameTests {
     }
 
     private static AdvancementHolder advancement(ServerPlayer player) {
-        return player.server.getAdvancements().get(E2eStages.EARNED);
+        return player.level().getServer().getAdvancements().get(E2eStages.EARNED);
     }
 
     private static void give(ServerPlayer player, Item item) {
@@ -162,10 +171,18 @@ public class EarnGameTests {
     }
 
     private static void kill(GameTestHelper helper, ServerPlayer player, EntityType<? extends LivingEntity> type) {
+        //? if <26 {
         LivingEntity victim = type.create(helper.getLevel());
+        //?} else {
+        /*LivingEntity victim = type.create(helper.getLevel(), MobSpawnType.COMMAND);
+        *///?}
         victim.setPos(helper.absoluteVec(SPOT.getCenter()));
         helper.getLevel().addFreshEntity(victim);
+        //? if <26 {
         victim.hurt(helper.getLevel().damageSources().playerAttack(player), 1000);
+        //?} else {
+        /*victim.hurtServer(helper.getLevel(), helper.getLevel().damageSources().playerAttack(player), 1000);
+        *///?}
         helper.assertTrue(victim.isDeadOrDying(), "the victim should die");
         victim.discard();
     }

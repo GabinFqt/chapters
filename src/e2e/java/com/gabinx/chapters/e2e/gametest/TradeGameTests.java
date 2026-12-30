@@ -71,7 +71,11 @@ public class TradeGameTests {
 
         E2ePlayers.Joined joined = E2ePlayers.join(helper, false);
         ServerPlayer player = joined.player();
+        //? if <26 {
         player.interactOn(trader, InteractionHand.MAIN_HAND);
+        //?} else {
+        /*player.interactOn(trader, InteractionHand.MAIN_HAND, trader.position());
+        *///?}
         helper.assertValueEqual(sentOffers(joined), List.of(Items.STICK), "offers for a player without the stage");
         AbstractContainerMenu menu = player.containerMenu;
 
@@ -90,7 +94,11 @@ public class TradeGameTests {
         player.closeContainer();
 
         E2ePlayers.Joined builder = E2ePlayers.join(helper, true);
+        //? if <26 {
         builder.player().interactOn(trader, InteractionHand.MAIN_HAND);
+        //?} else {
+        /*builder.player().interactOn(trader, InteractionHand.MAIN_HAND, trader.position());
+        *///?}
         helper.assertValueEqual(sentOffers(builder), List.of(LOCKED, Items.BOOK, Items.STICK), "offers in creative");
         builder.player().closeContainer();
         helper.assertTrue(trader.getOffers().size() == 3, "the trader should keep its offers");
@@ -150,7 +158,11 @@ public class TradeGameTests {
 
     private static Map<Item, Integer> chest(GameTestHelper helper, ServerPlayer opener) {
         helper.setBlock(SPOT, Blocks.CHEST);
+        //? if <26 {
         ChestBlockEntity chest = helper.getBlockEntity(SPOT);
+        //?} else {
+        /*ChestBlockEntity chest = helper.getBlockEntity(SPOT, ChestBlockEntity.class);
+        *///?}
         chest.setLootTable(SWAPS, 1);
         chest.unpackLootTable(opener);
         List<ItemStack> found = new ArrayList<>();

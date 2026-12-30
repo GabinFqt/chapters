@@ -129,7 +129,13 @@ public final class GeneratedPack {
         }
         JsonObject pack = new JsonObject();
         pack.addProperty("description", "Stages written with /chapters stage and /chapters import");
+        //? if <26 {
         pack.addProperty("pack_format", SharedConstants.getCurrentVersion().getPackVersion(PackType.SERVER_DATA));
+        //?} else {
+        /*int format = SharedConstants.getCurrentVersion().packVersion(PackType.SERVER_DATA).major();
+        pack.addProperty("min_format", format);
+        pack.addProperty("max_format", format);
+        *///?}
         JsonObject json = new JsonObject();
         json.add("pack", pack);
         replace(meta, json + "\n");

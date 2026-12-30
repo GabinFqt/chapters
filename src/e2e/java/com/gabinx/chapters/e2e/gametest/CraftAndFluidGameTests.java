@@ -10,7 +10,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -25,6 +24,15 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+//? if <26 {
+import net.minecraft.world.InteractionResultHolder;
+//?} else {
+/*import net.minecraft.world.level.material.Fluid;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
+import org.jetbrains.annotations.Nullable;
+*///?}
 
 /**
  * Sections 5 to 7, server side. {@link FluidUtil} and the vanilla bucket item are both gated.
@@ -111,6 +119,62 @@ public class CraftAndFluidGameTests {
         });
     }
 
+    /** NeoForge's newer helper, which tanks of other mods use: into and out of a tank, from and to the world. */
+    //? if >=26 {
+    /*@GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void newerFluidHelper_followsFluidLocks(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        helper.assertTrue(useTank(player, Items.BUCKET, Fluids.WATER) == 1000, "locked water should stay in the tank");
+        helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "the bucket should stay empty");
+        helper.assertTrue(useTank(player, Items.WATER_BUCKET, Fluids.EMPTY) == 0, "locked water should not enter a tank");
+        helper.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET), "the bucket should stay full");
+        helper.assertTrue(useTank(player, Items.BUCKET, Fluids.LAVA) == 0, "a fluid without the lock should move");
+        helper.assertFalse(takeAndPlaceWater(helper, player, false), "locked water should not be taken from the world");
+        helper.assertFalse(takeAndPlaceWater(helper, player, true), "locked water should not be placed");
+        helper.assertTrue(takeAndPlaceWater(helper, null, false), "a machine without a player should take water");
+        helper.assertTrue(takeAndPlaceWater(helper, null, true), "a machine without a player should place water");
+
+        E2eSupport.grant(player, E2eStages.WATER_TRANSFER);
+        helper.assertTrue(useTank(player, Items.BUCKET, Fluids.WATER) == 0, "unlocked water should leave the tank");
+        helper.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET), "the bucket should be full");
+        helper.assertTrue(useTank(player, Items.WATER_BUCKET, Fluids.EMPTY) == 1000, "unlocked water should enter a tank");
+        helper.assertTrue(takeAndPlaceWater(helper, player, false), "unlocked water should be taken from the world");
+        helper.assertTrue(takeAndPlaceWater(helper, player, true), "unlocked water should be placed");
+        helper.succeed();
+    }
+
+    /^* Right clicks a tank that holds one bucket of {@code fluid}, or nothing. Gives what is in it after. ^/
+    private static long useTank(ServerPlayer player, Item held, Fluid fluid) {
+        FluidStacksResourceHandler tank = tankWith(fluid);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(held));
+        net.neoforged.neoforge.transfer.fluid.FluidUtil.interactWithFluidHandler(
+                player, InteractionHand.MAIN_HAND, null, tank, null);
+        return tank.getAmountAsLong(0);
+    }
+
+    private static boolean takeAndPlaceWater(GameTestHelper helper, @Nullable ServerPlayer player, boolean place) {
+        helper.setBlock(FLUID_POS, place ? Blocks.AIR : Blocks.WATER);
+        BlockPos pos = helper.absolutePos(FLUID_POS);
+        FluidStack moved = place
+                ? net.neoforged.neoforge.transfer.fluid.FluidUtil.tryPlaceFluid(
+                        tankWith(Fluids.WATER), player, helper.getLevel(), pos, false, null)
+                : net.neoforged.neoforge.transfer.fluid.FluidUtil.tryPickupFluid(
+                        tankWith(Fluids.EMPTY), player, helper.getLevel(), pos, Direction.UP, null);
+        boolean isWater = helper.getLevel().getBlockState(pos).is(Blocks.WATER);
+        helper.assertTrue(moved.isEmpty() ? isWater != place : isWater == place, "the world should agree with the answer");
+        return !moved.isEmpty();
+    }
+
+    private static FluidStacksResourceHandler tankWith(Fluid fluid) {
+        FluidStacksResourceHandler tank = new FluidStacksResourceHandler(1, 1000);
+        if (fluid != Fluids.EMPTY) {
+            tank.set(0, FluidResource.of(fluid), 1000);
+        }
+        return tank;
+    }
+
+    *///?}
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
     public static void vanillaWater_blockedUntilStage(GameTestHelper helper) {
         E2eSupport.prepare(helper);
@@ -118,24 +182,44 @@ public class CraftAndFluidGameTests {
         BlockPos target = new BlockPos(2, 2, 4);
         BlockPos placedAt = new BlockPos(2, 2, 3);
         helper.setBlock(target, Blocks.STONE.defaultBlockState());
+        //? if <26 {
         InteractionResultHolder<ItemStack> placeBlocked = useBucket(player, Items.WATER_BUCKET);
         helper.assertTrue(placeBlocked.getResult() == InteractionResult.FAIL, "a vanilla water bucket should refuse to place");
+        //?} else {
+        /*InteractionResult placeBlocked = useBucket(player, Items.WATER_BUCKET);
+        helper.assertTrue(placeBlocked == InteractionResult.FAIL, "a vanilla water bucket should refuse to place");
+        *///?}
         helper.assertFalse(
                 helper.getLevel().getBlockState(helper.absolutePos(placedAt)).is(Blocks.WATER),
                 "locked water should not be placed");
         helper.setBlock(target, Blocks.WATER.defaultBlockState());
+        //? if <26 {
         InteractionResultHolder<ItemStack> blocked = useBucket(player, Items.BUCKET);
         helper.assertTrue(blocked.getResult() == InteractionResult.FAIL, "a vanilla bucket should refuse locked water");
+        //?} else {
+        /*InteractionResult blocked = useBucket(player, Items.BUCKET);
+        helper.assertTrue(blocked == InteractionResult.FAIL, "a vanilla bucket should refuse locked water");
+        *///?}
         helper.assertTrue(helper.getLevel().getBlockState(helper.absolutePos(target)).is(Blocks.WATER), "locked water should stay");
         E2eSupport.grant(player, E2eStages.WATER_TRANSFER);
+        //? if <26 {
         InteractionResultHolder<ItemStack> unlocked = useBucket(player, Items.BUCKET);
         helper.assertTrue(unlocked.getResult().consumesAction(), "an unlocked vanilla bucket should pick up water");
+        //?} else {
+        /*InteractionResult unlocked = useBucket(player, Items.BUCKET);
+        helper.assertTrue(unlocked.consumesAction(), "an unlocked vanilla bucket should pick up water");
+        *///?}
         helper.assertFalse(
                 helper.getLevel().getBlockState(helper.absolutePos(target)).is(Blocks.WATER),
                 "unlocked pickup should remove the source");
         helper.setBlock(target, Blocks.STONE.defaultBlockState());
+        //? if <26 {
         InteractionResultHolder<ItemStack> placed = useBucket(player, Items.WATER_BUCKET);
         helper.assertTrue(placed.getResult().consumesAction(), "an unlocked water bucket should place");
+        //?} else {
+        /*InteractionResult placed = useBucket(player, Items.WATER_BUCKET);
+        helper.assertTrue(placed.consumesAction(), "an unlocked water bucket should place");
+        *///?}
         helper.assertTrue(
                 helper.getLevel().getBlockState(helper.absolutePos(placedAt)).is(Blocks.WATER),
                 "unlocked place should leave a source");
@@ -149,14 +233,24 @@ public class CraftAndFluidGameTests {
         BlockPos lava = new BlockPos(2, 2, 4);
         BlockPos placedAt = new BlockPos(2, 2, 3);
         helper.setBlock(lava, Blocks.LAVA.defaultBlockState());
+        //? if <26 {
         InteractionResultHolder<ItemStack> picked = useBucket(player, Items.BUCKET);
         helper.assertTrue(picked.getResult().consumesAction(), "lava pickup stays allowed when preventTransfer is off");
+        //?} else {
+        /*InteractionResult picked = useBucket(player, Items.BUCKET);
+        helper.assertTrue(picked.consumesAction(), "lava pickup stays allowed when preventTransfer is off");
+        *///?}
         helper.assertFalse(
                 helper.getLevel().getBlockState(helper.absolutePos(lava)).is(Blocks.LAVA),
                 "lava pickup should remove the source");
         helper.setBlock(lava, Blocks.STONE.defaultBlockState());
+        //? if <26 {
         InteractionResultHolder<ItemStack> placed = useBucket(player, Items.LAVA_BUCKET);
         helper.assertTrue(placed.getResult().consumesAction(), "lava place stays allowed when preventTransfer is off");
+        //?} else {
+        /*InteractionResult placed = useBucket(player, Items.LAVA_BUCKET);
+        helper.assertTrue(placed.consumesAction(), "lava place stays allowed when preventTransfer is off");
+        *///?}
         helper.assertTrue(
                 helper.getLevel().getBlockState(helper.absolutePos(placedAt)).is(Blocks.LAVA),
                 "lava place should leave a source in front of the clicked block");
@@ -200,15 +294,23 @@ public class CraftAndFluidGameTests {
                 player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
     }
 
+    //? if <26 {
     private static InteractionResultHolder<ItemStack> useBucket(ServerPlayer player, Item item) {
+    //?} else {
+    /*private static InteractionResult useBucket(ServerPlayer player, Item item) {
+    *///?}
         player.setYRot(0.0F);
         player.setXRot(0.0F);
         player.setYHeadRot(0.0F);
         ItemStack stack = new ItemStack(item);
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        //? if <26 {
         InteractionResultHolder<ItemStack> result = stack.getItem().use(player.level(), player, InteractionHand.MAIN_HAND);
         player.setItemInHand(InteractionHand.MAIN_HAND, result.getObject());
         return result;
+        //?} else {
+        /*return stack.getItem().use(player.level(), player, InteractionHand.MAIN_HAND);
+        *///?}
     }
 
     private static ItemStack[] spyglassGrid() {

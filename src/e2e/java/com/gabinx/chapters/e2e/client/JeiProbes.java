@@ -4,7 +4,6 @@ import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Holder;
@@ -12,7 +11,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -24,6 +22,14 @@ import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 import java.util.List;
+
+//? if <26 {
+import mezz.jei.api.recipe.RecipeType;
+import net.minecraft.world.item.EnchantedBookItem;
+//?} else {
+/*import mezz.jei.api.recipe.types.IRecipeType;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+*///?}
 
 /** Reads JEI visibility. Hidden ingredients and recipes are what the player would not see. */
 public final class JeiProbes {
@@ -49,8 +55,13 @@ public final class JeiProbes {
     }
 
     static ItemStack book(ResourceKey<Enchantment> enchantment, int level) {
+        //? if <26 {
         var holder = Minecraft.getInstance().level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
                 .getHolderOrThrow(enchantment);
+        //?} else {
+        /*var holder = Minecraft.getInstance().level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(enchantment);
+        *///?}
         return EnchantedBookItem.createForEnchantment(new EnchantmentInstance(holder, level));
     }
 
@@ -88,11 +99,13 @@ public final class JeiProbes {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         return runtime.getIngredientFilter().getFilteredItemStacks().stream()
                 .anyMatch(stack -> id.equals(BuiltInRegistries.ITEM.getKey(stack.getItem())));
+    //? if <26 {
     }
 
     /** Types in JEI's search bar. */
     public static void search(String text) {
         E2eJeiPlugin.runtime().getIngredientFilter().setFilterText(text);
+    //?}
     }
 
     public static boolean craftingRecipeVisible(ResourceLocation recipeId, Item output) {
@@ -144,7 +157,11 @@ public final class JeiProbes {
                 .anyMatch(recipe -> recipe == E2eJeiPlugin.UNLISTED);
     }
 
+    //? if <26 {
     private static boolean recipeVisible(RecipeType<?> type, ResourceLocation recipeId, Item output) {
+    //?} else {
+    /*private static boolean recipeVisible(IRecipeType<?> type, ResourceLocation recipeId, Item output) {
+    *///?}
         IJeiRuntime runtime = E2eJeiPlugin.runtime();
         if (runtime == null) {
             return false;

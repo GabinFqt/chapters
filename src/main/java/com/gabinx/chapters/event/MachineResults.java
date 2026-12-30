@@ -5,7 +5,6 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.StageManager;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -16,6 +15,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
+
+//? if <26 {
+import net.minecraft.resources.ResourceLocation;
+//?} else {
+/*import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.crafting.AbstractCookingRecipe;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+*///?}
 
 /**
  * The result slot of a machine that worked for somebody else. The machine is right to work, and the player who clicks
@@ -31,7 +39,11 @@ public final class MachineResults {
     /** What the mixin on the furnace adds to it. */
     public interface UsedRecipes {
         /** The recipes it has made something with since a player last emptied it. */
+        //? if <26 {
         Iterable<ResourceLocation> chapters$usedRecipes();
+        //?} else {
+        /*Iterable<ResourceKey<Recipe<?>>> chapters$usedRecipes();
+        *///?}
     }
 
     private MachineResults() {
@@ -72,12 +84,24 @@ public final class MachineResults {
             return null;
         }
         RecipeHolder<?> locked = null;
+        //? if <26 {
         for (ResourceLocation id : furnace.chapters$usedRecipes()) {
-            RecipeHolder<?> recipe = player.server.getRecipeManager().byKey(id).orElse(null);
+            RecipeHolder<?> recipe = player.level().getServer().getRecipeManager().byKey(id).orElse(null);
             if (recipe == null || !recipe.value().getResultItem(player.registryAccess()).is(slot.getItem().getItem())) {
+        //?} else {
+        /*for (ResourceKey<Recipe<?>> id : furnace.chapters$usedRecipes()) {
+            RecipeHolder<?> recipe = player.level().getServer().getRecipeManager().byKey(id).orElse(null);
+            if (recipe == null
+                    || !(recipe.value() instanceof AbstractCookingRecipe cooking)
+                    || !cooking.assemble(new SingleRecipeInput(ItemStack.EMPTY)).is(slot.getItem().getItem())) {
+        *///?}
                 continue;
             }
+            //? if <26 {
             if (!LockResolver.isRecipeRestricted(player, id, Restriction.STATION)) {
+            //?} else {
+            /*if (!LockResolver.isRecipeRestricted(player, id.identifier(), Restriction.STATION)) {
+            *///?}
                 return null;
             }
             locked = recipe;

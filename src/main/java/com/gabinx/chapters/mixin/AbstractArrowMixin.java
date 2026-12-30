@@ -22,11 +22,19 @@ public abstract class AbstractArrowMixin {
 
     @Guards("picking up a locked arrow or trident stuck in the ground")
     @Inject(
+            //? if <26 {
             method = "playerTouch",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/entity/projectile/AbstractArrow;tryPickup(Lnet/minecraft/world/entity/player/Player;)Z"
             ),
+            //?} else {
+            /*method = "playerTouch",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/entity/projectile/arrow/AbstractArrow;tryPickup(Lnet/minecraft/world/entity/player/Player;)Z"
+            ),
+            *///?}
             cancellable = true
     )
     private void chapters$blockPickup(Player player, CallbackInfo ci) {

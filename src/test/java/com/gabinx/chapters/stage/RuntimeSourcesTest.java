@@ -6,7 +6,6 @@ import com.gabinx.chapters.logic.StageProblems;
 import com.gabinx.chapters.stage.StageManager.RuntimeStages;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
@@ -20,6 +19,12 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+//? if <26 {
+import net.minecraft.nbt.CompoundTag;
+//?} else {
+/*import net.minecraft.nbt.NbtOps;
+*///?}
 
 /** Scripts and other mods are asked in the tick of the server: what they throw must not reach it, nor open a lock. */
 class RuntimeSourcesTest {
@@ -144,7 +149,12 @@ class RuntimeSourcesTest {
     }
 
     private void restart() {
+        //? if <26 {
         world = KnownStages.load(world.save(new CompoundTag(), null), null);
+        //?} else {
+        /*world = KnownStages.CODEC.parse(
+                NbtOps.INSTANCE, KnownStages.CODEC.encodeStart(NbtOps.INSTANCE, world).getOrThrow()).getOrThrow();
+        *///?}
         sources = new RuntimeSources(() -> world);
     }
 

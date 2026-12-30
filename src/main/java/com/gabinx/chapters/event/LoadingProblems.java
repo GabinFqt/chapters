@@ -26,6 +26,10 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.stream.Collectors;
 
+//? if >=26 {
+/*import net.minecraft.server.permissions.Permissions;
+*///?}
+
 /**
  * Locks that are off although the pack asks for them: a broken stage file or script, a hook that found no place in the game, or a
  * mod that Chapters could not connect to.
@@ -155,7 +159,12 @@ public final class LoadingProblems {
     }
 
     private static boolean isOperator(ServerPlayer player) {
-        return player.hasPermissions(2) || player.server.isSingleplayerOwner(player.getGameProfile());
+        //? if <26 {
+        return player.hasPermissions(2) || player.level().getServer().isSingleplayerOwner(player.getGameProfile());
+        //?} else {
+        /*return player.hasPermissions(2)
+                || player.level().getServer().isSingleplayerOwner(player.nameAndId());
+        *///?}
     }
 
     /** Those who are online. The others read {@link #lines} when they come. */

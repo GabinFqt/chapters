@@ -10,7 +10,6 @@ import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.advanced.ISimpleRecipeManagerPlugin;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.IAdvancedRegistration;
@@ -26,6 +25,12 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
+//? if <26 {
+import mezz.jei.api.recipe.RecipeType;
+//?} else {
+/*import mezz.jei.api.recipe.types.IRecipeType;
+*///?}
+
 /**
  * Stands in for two other mods. One hides a vanilla recipe, the way KubeJS does from {@code onRuntimeAvailable}.
  * The other shows machine recipes that are not a {@code RecipeHolder} and may have several outputs, and keeps one of
@@ -36,8 +41,13 @@ public final class E2eJeiPlugin implements IModPlugin {
     /** Its output is locked by {@code chapters:e2e_planks}, so unlocking that stage must not bring it back. */
     static final ResourceLocation HIDDEN_BY_OTHER = ResourceLocation.withDefaultNamespace("oak_planks");
 
+    //? if <26 {
     static final RecipeType<MachineRecipe> MACHINE =
             RecipeType.create(ChaptersE2e.MOD_ID, "machine", MachineRecipe.class);
+    //?} else {
+    /*static final IRecipeType<MachineRecipe> MACHINE =
+            IRecipeType.create(ChaptersE2e.MOD_ID, "machine", MachineRecipe.class);
+    *///?}
 
     static final MachineRecipe FREE = new MachineRecipe(Items.COBBLESTONE, List.of(Items.GRAVEL));
     static final MachineRecipe DIAMOND_BYPRODUCT = new MachineRecipe(Items.COBBLESTONE, List.of(Items.GRAVEL, Items.DIAMOND));
@@ -127,7 +137,11 @@ public final class E2eJeiPlugin implements IModPlugin {
         }
 
         @Override
+        //? if <26 {
         public RecipeType<MachineRecipe> getRecipeType() {
+        //?} else {
+        /*public IRecipeType<MachineRecipe> getRecipeType() {
+        *///?}
             return MACHINE;
         }
 

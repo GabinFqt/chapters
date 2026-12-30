@@ -35,7 +35,7 @@ final class PerfNewStages {
     }
 
     static void measure(GameTestHelper helper, ServerPlayer player, PerfRows report) {
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         try {
             StageManager.get().updateFiles(Map.of(
                     EARNED, json("{'grantedBy': {'items': ['#minecraft:planks', 'minecraft:stick']}}"),
@@ -61,13 +61,22 @@ final class PerfNewStages {
             // The longest way: nothing on it is locked, and every enchantment is asked for.
             ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
             for (ResourceKey<Enchantment> key : List.of(Enchantments.SHARPNESS, Enchantments.UNBREAKING, Enchantments.LOOTING)) {
+                //? if <26 {
                 sword.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(key), 1);
+                //?} else {
+                /*sword.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getOrThrow(key), 1);
+                *///?}
             }
             helper.assertFalse(LockResolver.isUseLocked(player, sword), "the sword should be free");
             report.add("enchanted_item_check_ns", each(() -> sink = LockResolver.isUseLocked(player, sword)));
             report.add("plain_item_check_ns", each(() -> sink = LockResolver.isUseLocked(player, stone)));
+            //? if <26 {
             List<Holder<Enchantment>> all = List.copyOf(helper.getLevel().registryAccess()
                     .registryOrThrow(Registries.ENCHANTMENT).holders().toList());
+            //?} else {
+            /*List<Holder<Enchantment>> all = List.copyOf(helper.getLevel().registryAccess()
+                    .registryOrThrow(Registries.ENCHANTMENT).listElements().toList());
+            *///?}
             report.add("enchanting_draw_us", each(() -> sink = EnchantmentGate.offered(player, all.stream()).count()) / 1_000);
         } finally {
             ChaptersAPI.removeStage(player, EARNED);

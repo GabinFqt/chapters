@@ -23,6 +23,7 @@ public abstract class CrafterMenuMixin {
     private CraftingContainer container;
 
     @Guards("hiding a locked result in the Crafter screen (the block itself has its own check)")
+    //? if <26 {
     @ModifyExpressionValue(
             method = "refreshRecipeResult",
             at = @At(
@@ -31,6 +32,16 @@ public abstract class CrafterMenuMixin {
             )
     )
     private Optional<RecipeHolder<CraftingRecipe>> chapters$hideLockedPreview(Optional<RecipeHolder<CraftingRecipe>> found) {
+    //?} else {
+    /*@ModifyExpressionValue(
+            method = "refreshRecipeResult",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/level/block/CrafterBlock;getPotentialResults(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/crafting/CraftingInput;)Ljava/util/Optional;"
+            )
+    )
+    private Optional<RecipeHolder<CraftingRecipe>> chapters$hideLockedPreview(Optional<RecipeHolder<CraftingRecipe>> found) {
+    *///?}
         return this.container instanceof CrafterBlockEntity crafter
                 ? StationGate.filterCrafter(found, crafter, crafter.asCraftInput())
                 : found;

@@ -47,6 +47,15 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import java.util.ArrayList;
 import java.util.List;
 
+//? if >=26 {
+/*import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.crafting.AbstractCookingRecipe;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeMap;
+*///?}
+
 /**
  * Craft locks outside the crafting grid: two menus that know their player, two blocks that know who placed them.
  */
@@ -148,7 +157,11 @@ public class StationGameTests {
         ServerPlayer without = E2ePlayers.join(helper, false).player();
         BlockPos lockedPos = E2eSupport.placeAs(helper, without, Items.FURNACE, MACHINE_POS);
         ServerPlayer with = E2ePlayers.join(helper, false).player();
+        //? if <26 {
         BlockPos openPos = E2eSupport.placeAs(helper, with, Items.FURNACE, MACHINE_POS.above(2));
+        //?} else {
+        /*BlockPos openPos = E2eSupport.placeAs(helper, with, Items.FURNACE, MACHINE_POS.west(3));
+        *///?}
         // Gained after the furnace was placed: only the save at logout can know about it.
         E2eSupport.grant(with, E2eStages.STATIONS);
         E2eSupport.logOut(without);
@@ -185,7 +198,11 @@ public class StationGameTests {
         ItemStack fragment = new ItemStack(Items.DISC_FRAGMENT_5);
         ServerLevel level = helper.getLevel();
         BlockPos pos = E2eSupport.placeAs(helper, owner, Items.FURNACE, MACHINE_POS);
+        //? if <26 {
         BlockPos crafterPos = E2eSupport.placeAs(helper, owner, Items.CRAFTER, MACHINE_POS.above(2));
+        //?} else {
+        /*BlockPos crafterPos = E2eSupport.placeAs(helper, owner, Items.CRAFTER, MACHINE_POS.west(3));
+        *///?}
         CrafterBlockEntity crafter = (CrafterBlockEntity) level.getBlockEntity(crafterPos);
         crafter.setItem(0, fragment.copyWithCount(3));
         helper.assertTrue(smeltFragment(helper, pos).isEmpty(), "both recipes are locked");
@@ -193,7 +210,11 @@ public class StationGameTests {
 
         RecipeHolder<?> smelted = level.getRecipeManager()
                 .getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(fragment), level).orElseThrow();
+        //? if <26 {
         boolean firstIsA = smelted.id().getPath().endsWith("_a");
+        //?} else {
+        /*boolean firstIsA = smelted.id().identifier().getPath().endsWith("_a");
+        *///?}
         E2eSupport.grant(owner, firstIsA ? E2eStages.TWIN_B : E2eStages.TWIN_A);
         ItemStack made = smeltFragment(helper, pos);
         helper.assertTrue(made.is(firstIsA ? Items.FLINT : Items.BOWL), "the furnace should make the allowed one, made " + made);
@@ -201,7 +222,11 @@ public class StationGameTests {
 
         RecipeHolder<?> crafted = level.getRecipeManager()
                 .getRecipeFor(RecipeType.CRAFTING, crafter.asCraftInput(), level).orElseThrow();
+        //? if <26 {
         firstIsA = crafted.id().getPath().endsWith("_a");
+        //?} else {
+        /*firstIsA = crafted.id().identifier().getPath().endsWith("_a");
+        *///?}
         E2eSupport.grant(owner, firstIsA ? E2eStages.TWIN_B : E2eStages.TWIN_A);
         made = preview(crafter, owner);
         helper.assertTrue(made.is(firstIsA ? Items.FLINT : Items.BOWL), "the Crafter should make the allowed one, shows " + made);
@@ -220,16 +245,32 @@ public class StationGameTests {
         BlockPos pos = E2eSupport.placeAs(helper, owner, Items.FURNACE, MACHINE_POS);
         helper.assertTrue(smeltFragment(helper, pos).isEmpty(), "both recipes are locked");
         RecipeManager manager = helper.getLevel().getRecipeManager();
+        //? if <26 {
         List<RecipeHolder<?>> before = List.copyOf(manager.getRecipes());
         List<RecipeHolder<?>> more = new ArrayList<>(before);
         more.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath("chapters_e2e", "late"), new SmeltingRecipe(
                 "", CookingBookCategory.MISC, Ingredient.of(Items.DISC_FRAGMENT_5), new ItemStack(Items.CLAY_BALL), 0, 100)));
         try {
             manager.replaceRecipes(more);
+        //?} else {
+        /*RecipeMap before = manager.recipeMap();
+        List<RecipeHolder<?>> more = new ArrayList<>(before.values());
+        more.add(new RecipeHolder<>(
+                ResourceKey.create(Registries.RECIPE, ResourceLocation.fromNamespaceAndPath("chapters_e2e", "late")),
+                new SmeltingRecipe(new Recipe.CommonInfo(true),
+                        new AbstractCookingRecipe.CookingBookInfo(CookingBookCategory.MISC, ""),
+                        Ingredient.of(Items.DISC_FRAGMENT_5), new ItemStackTemplate(Items.CLAY_BALL), 0, 100)));
+        try {
+            E2eSupport.setRecipes(manager, RecipeMap.create(more));
+        *///?}
             ItemStack made = smeltFragment(helper, pos);
             helper.assertTrue(made.is(Items.CLAY_BALL), "the furnace should make the new one, made " + made);
         } finally {
+            //? if <26 {
             manager.replaceRecipes(before);
+            //?} else {
+            /*E2eSupport.setRecipes(manager, before);
+            *///?}
         }
         helper.succeed();
     }
@@ -344,8 +385,14 @@ public class StationGameTests {
         open(player, menu, Blocks.STONECUTTER);
         menu.getSlot(StonecutterMenu.INPUT_SLOT).set(new ItemStack(Items.COPPER_BLOCK));
         ResourceLocation id = ResourceLocation.withDefaultNamespace(recipe);
+        //? if <26 {
         for (int i = 0; i < menu.getNumRecipes(); i++) {
             if (menu.getRecipes().get(i).id().equals(id)) {
+        //?} else {
+        /*for (int i = 0; i < menu.getNumberOfVisibleRecipes(); i++) {
+            var shown = menu.getVisibleRecipes().entries().get(i).recipe().recipe();
+            if (shown.isPresent() && shown.get().id().identifier().equals(id)) {
+        *///?}
                 menu.clickMenuButton(player, i);
                 return menu.getSlot(StonecutterMenu.RESULT_SLOT).getItem();
             }
@@ -355,7 +402,7 @@ public class StationGameTests {
 
     /** The game closes the menu of a block that is not there on the next tick. */
     private static void open(ServerPlayer player, AbstractContainerMenu menu, Block block) {
-        player.serverLevel().setBlockAndUpdate(player.blockPosition(), block.defaultBlockState());
+        ((ServerLevel) player.level()).setBlockAndUpdate(player.blockPosition(), block.defaultBlockState());
         player.containerMenu = menu;
     }
 
@@ -368,6 +415,6 @@ public class StationGameTests {
     }
 
     private static ContainerLevelAccess access(ServerPlayer player) {
-        return ContainerLevelAccess.create(player.serverLevel(), player.blockPosition());
+        return ContainerLevelAccess.create((ServerLevel) player.level(), player.blockPosition());
     }
 }

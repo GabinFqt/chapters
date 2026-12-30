@@ -33,9 +33,15 @@ public final class LootPlayer {
     /** The piglin that gives something for gold here, or {@code null} for any other roll. Its death has a damage source. */
     @Nullable
     static Piglin barteringPiglin(LootContext context) {
+        //? if <26 {
         return context.getParamOrNull(LootContextParams.THIS_ENTITY) instanceof Piglin piglin
                 && !context.hasParam(LootContextParams.DAMAGE_SOURCE)
                 && !context.hasParam(LootContextParams.ORIGIN) ? piglin : null;
+        //?} else {
+        /*return context.getParamOrNull(LootContextParams.THIS_ENTITY) instanceof Piglin piglin
+                && !context.hasParameter(LootContextParams.DAMAGE_SOURCE)
+                && !context.hasParameter(LootContextParams.ORIGIN) ? piglin : null;
+        *///?}
     }
 
     /** The player a piglin throws its goods to. Without one in sight it throws them anywhere, and nobody bought them. */

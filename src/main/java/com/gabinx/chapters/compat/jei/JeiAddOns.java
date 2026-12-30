@@ -36,9 +36,15 @@ final class JeiAddOns {
             List<IRecipeManagerPlugin> found = new ArrayList<>();
             for (Object plugin : (List<?>) read(read(read(manager, "internal"), "pluginManager"), "plugins")) {
                 // JEI wraps the simple kind of plugin.
+                //? if <26 {
                 Object owner = plugin.getClass().getSimpleName().equals("TypedRecipeManagerPluginAdapter")
                         ? read(plugin, "plugin")
                         : plugin;
+                //?} else {
+                /*Object owner = plugin.getClass().getSimpleName().endsWith("RecipeManagerPluginAdapter")
+                        ? read(plugin, "plugin")
+                        : plugin;
+                *///?}
                 if (!owner.getClass().getName().startsWith("mezz.jei.")) {
                     Chapters.LOGGER.debug("{} may give JEI recipes that are in no category", owner.getClass().getName());
                     found.add((IRecipeManagerPlugin) plugin);
@@ -63,13 +69,21 @@ final class JeiAddOns {
     }
 
     /** What the plugins give for these outputs, by category. */
+    //? if <26 {
     Map<RecipeType<?>, List<Object>> recipes(IRecipeManager manager, List<IFocus<?>> foci) {
+    //?} else {
+    /*Map<RecipeType<?>, List<Object>> recipes(List<IFocus<?>> foci) {
+    *///?}
         Map<RecipeType<?>, List<Object>> found = new LinkedHashMap<>();
         for (IRecipeManagerPlugin plugin : List.copyOf(plugins)) {
             try {
                 for (IFocus<?> focus : foci) {
                     for (RecipeType<?> type : plugin.getRecipeTypes(focus)) {
+                        //? if <26 {
                         List<?> recipes = plugin.getRecipes(manager.getRecipeCategory(type), focus);
+                        //?} else {
+                        /*List<?> recipes = plugin.getRecipes(type, focus);
+                        *///?}
                         if (!recipes.isEmpty()) {
                             found.computeIfAbsent(type, key -> new ArrayList<>()).addAll(recipes);
                         }

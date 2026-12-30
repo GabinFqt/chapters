@@ -11,6 +11,10 @@ import java.util.function.Function;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+//? if >=26 {
+/*import net.minecraft.nbt.NbtOps;
+*///?}
+
 class BroughtStagesTest {
     private static final ResourceLocation A = stage("a");
     private static final ResourceLocation B = stage("b");
@@ -63,7 +67,12 @@ class BroughtStagesTest {
     void savedAndLoadedAgain() {
         BroughtStages brought = new BroughtStages();
         brought.join(FIRST, Set.of(), Set.of(A, B), Set.of(B));
+        //? if <26 {
         BroughtStages loaded = BroughtStages.load(brought.save());
+        //?} else {
+        /*BroughtStages loaded = BroughtStages.CODEC.parse(
+                NbtOps.INSTANCE, BroughtStages.CODEC.encodeStart(NbtOps.INSTANCE, brought).getOrThrow()).getOrThrow();
+        *///?}
         assertEquals(Set.of(B), loaded.takeHeldBack(FIRST));
         assertEquals(Set.of(), loaded.takeHeldBack(FIRST));
         assertEquals(Set.of(A), loaded.leave(FIRST, Set.of(A), false, FREE));

@@ -12,7 +12,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CampfireCookingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
+
+//? if <26 {
 import net.minecraft.world.level.block.entity.CampfireBlockEntity;
+//?} else {
+/*import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+*///?}
 
 /**
  * Craft locks of the campfire and the brewing stand. Same rule as for the other stations, asked through {@link MachineGate}: the
@@ -25,15 +31,29 @@ public final class SlowStations {
     private SlowStations() {
     }
 
+    //? if <26 {
     public static boolean refusesFood(ServerPlayer cook, CampfireBlockEntity campfire, ItemStack food) {
+    //?} else {
+    /*public static boolean refusesFood(ServerPlayer cook, ServerLevel level, ItemStack food) {
+    *///?}
         if (StageManager.get().book().hasNoCraftLocks()) {
             return false;
         }
+        //? if <26 {
         RecipeHolder<CampfireCookingRecipe> recipe = campfire.getCookableRecipe(food).orElse(null);
+        //?} else {
+        /*RecipeHolder<CampfireCookingRecipe> recipe = level.getRecipeManager()
+                .getRecipeFor(RecipeType.CAMPFIRE_COOKING, new SingleRecipeInput(food), level)
+                .orElse(null);
+        *///?}
         if (recipe == null) {
             return false;
         }
+        //? if <26 {
         ItemStack result = recipe.value().getResultItem(cook.registryAccess());
+        //?} else {
+        /*ItemStack result = recipe.value().assemble(new SingleRecipeInput(food));
+        *///?}
         if (MachineGate.mayCraft(cook, recipe.id(), result)) {
             return false;
         }

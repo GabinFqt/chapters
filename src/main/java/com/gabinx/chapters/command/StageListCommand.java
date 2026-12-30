@@ -96,11 +96,18 @@ final class StageListCommand {
 
     /** Name and id. A click asks for more. */
     static MutableComponent named(ResourceLocation stage) {
+        //? if <26 {
         return Component.translatable("commands.chapters.stage", StageNames.of(stage), stage.toString())
                 .withStyle(style -> style
                         .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/chapters info " + stage))
                         .withHoverEvent(new HoverEvent(
                                 HoverEvent.Action.SHOW_TEXT, Component.translatable("commands.chapters.stage.click"))));
+        //?} else {
+        /*return Component.translatable("commands.chapters.stage", StageNames.of(stage), stage.toString())
+                .withStyle(style -> style
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/chapters info " + stage))
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("commands.chapters.stage.click"))));
+        *///?}
     }
 
     private static int describe(CommandSourceStack source, ResourceLocation stage) throws CommandSyntaxException {

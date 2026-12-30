@@ -1,15 +1,9 @@
 package com.gabinx.chapters.stage;
 
 import com.google.common.hash.Hashing;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.neoforged.fml.loading.LoadingModList;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
@@ -18,6 +12,21 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+
+//? if <26 {
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.neoforged.fml.loading.LoadingModList;
+//?} else {
+/*import com.gabinx.chapters.Chapters;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.world.level.saveddata.SavedDataType;
+import net.neoforged.fml.loading.FMLLoader;
+*///?}
 
 /**
  * Which blocks {@link GenericGate} has seen ask for which recipe type. The blocks and not only the type: another machine
@@ -28,6 +37,7 @@ import java.util.stream.Collectors;
  * other recipes in a type what was seen of that type.
  */
 final class GatedRecipeTypes extends SavedData {
+    //? if <26 {
     private static final String FILE = "chapters_gated_recipe_types";
     private static final String MODS = "mods";
     private static final String MACHINES = "machines";
@@ -36,9 +46,23 @@ final class GatedRecipeTypes extends SavedData {
     private static final Factory<GatedRecipeTypes> FACTORY = new Factory<>(
             () -> new GatedRecipeTypes(installedMods()), (tag, registries) -> load(tag, installedMods()));
 
+    //?}
     /** @param recipes the recipes of the type when the blocks were seen */
     private record Seen(long recipes, Set<ResourceLocation> blocks) {
+    //? if <26 {
     }
+    //?} else {
+        /*static final Codec<Seen> CODEC = RecordCodecBuilder.create(seen -> seen.group(
+                Codec.LONG.fieldOf("recipes").forGetter(Seen::recipes),
+                ResourceLocation.CODEC.listOf().fieldOf("blocks").forGetter(saved -> saved.blocks.stream().sorted().toList()))
+                .apply(seen, (recipes, blocks) -> new Seen(recipes, new HashSet<>(blocks))));
+    }
+
+    private static final SavedDataType<GatedRecipeTypes> TYPE = new SavedDataType<>(
+            ResourceLocation.fromNamespaceAndPath(Chapters.MOD_ID, "gated_recipe_types"),
+            () -> new GatedRecipeTypes(installedMods()),
+            Codec.lazyInitialized(() -> codec(installedMods())));
+    *///?}
 
     private final String mods;
     private final Map<ResourceLocation, Seen> byType = new HashMap<>();
@@ -49,8 +73,27 @@ final class GatedRecipeTypes extends SavedData {
         this.mods = mods;
     }
 
+    /** @param mods the mods of now. What was saved with others is left out */
+    //? if <26 {
     static GatedRecipeTypes get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE);
+    //?} else {
+    /*static Codec<GatedRecipeTypes> codec(String mods) {
+        return RecordCodecBuilder.create(file -> file.group(
+                Codec.STRING.fieldOf("mods").forGetter(saved -> saved.mods),
+                Codec.unboundedMap(ResourceLocation.CODEC, Seen.CODEC).fieldOf("machines").forGetter(saved -> saved.byType))
+                .apply(file, (savedMods, machines) -> {
+                    GatedRecipeTypes loaded = new GatedRecipeTypes(mods);
+                    if (savedMods.equals(mods)) {
+                        loaded.byType.putAll(machines);
+                    }
+                    return loaded;
+                }));
+    }
+
+    static GatedRecipeTypes get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+    *///?}
     }
 
     /** @param now for each recipe type a number that changes with the ids of its recipes */
@@ -78,13 +121,21 @@ final class GatedRecipeTypes extends SavedData {
     }
 
     private static String installedMods() {
+        //? if <26 {
         String mods = LoadingModList.get().getMods().stream()
                 .map(mod -> mod.getModId() + " " + mod.getVersion())
                 .sorted()
                 .collect(Collectors.joining("\n"));
+        //?} else {
+        /*String mods = FMLLoader.getCurrent().getLoadingModList().getMods().stream()
+                .map(mod -> mod.getModId() + " " + mod.getVersion())
+                .sorted()
+                .collect(Collectors.joining("\n"));
+        *///?}
         return Hashing.sha256().hashString(mods, StandardCharsets.UTF_8).toString();
     }
 
+    //? if <26 {
     static GatedRecipeTypes load(CompoundTag tag, String mods) {
         GatedRecipeTypes loaded = new GatedRecipeTypes(mods);
         if (!tag.getString(MODS).equals(mods)) {
@@ -122,4 +173,5 @@ final class GatedRecipeTypes extends SavedData {
         tag.put(MACHINES, machines);
         return tag;
     }
+    //?}
 }

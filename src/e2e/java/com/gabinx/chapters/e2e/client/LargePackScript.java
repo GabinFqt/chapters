@@ -74,11 +74,13 @@ final class LargePackScript {
     private LargePackScript() {
     }
 
+    //? if <26 {
     private static Viewer emi() {
         return new Viewer("emi", EmiProbes::itemVisible, EmiProbes::ready, () -> LogTap.lastWork("EMI matches the locks"),
                 EmiProbes::recipeVisible, EmiProbes::recipeVisible, new Limit(40, 40, 40));
     }
 
+    //?}
     private static Viewer rei() {
         return new Viewer("rei", ReiProbes::itemVisible, ReiProbes::ready, () -> LogTap.lastWork("REI matches the locks"),
                 ReiProbes::recipeVisible, ReiProbes::recipeVisible, new Limit(120, 120, 120));
@@ -89,8 +91,13 @@ final class LargePackScript {
                 () -> LogTap.lastWork("JEI matches the locks"), JeiProbes::craftingRecipeVisible, JeiProbes::smithingRecipeVisible, null);
     }
 
+    //? if <26 {
     static void build(boolean emi, boolean rei) {
         Viewer viewer = emi ? emi() : rei ? rei() : jei();
+    //?} else {
+    /*static void build(boolean rei) {
+        Viewer viewer = rei ? rei() : jei();
+    *///?}
         String prefix = "timing.large." + viewer.name;
         Item one = item("perf_0");
         Item other = item("perf_1");
@@ -181,12 +188,20 @@ final class LargePackScript {
     /** How large the pack is: read here, so that the wiki does not have to guess. */
     private static void content(String prefix) {
         ClientStageView.Hidden hidden = ClientStageIndices.hidden(RegistryContentCatalog.INSTANCE);
+        //? if <26 {
         ViewerTiming.report(prefix + ".content", String.format(Locale.ROOT,
                 "%d of %d items, %d of %d fluids and %d recipe ids locked, %d recipes in the game",
                 hidden.of(ContentKind.ITEM).size(), BuiltInRegistries.ITEM.size(),
                 hidden.of(ContentKind.FLUID).size(), BuiltInRegistries.FLUID.size(),
                 hidden.of(ContentKind.RECIPE).size(),
                 Minecraft.getInstance().level.getRecipeManager().getRecipes().size()));
+        //?} else {
+        /*ViewerTiming.report(prefix + ".content", String.format(Locale.ROOT,
+                "%d of %d items, %d of %d fluids and %d recipe ids locked",
+                hidden.of(ContentKind.ITEM).size(), BuiltInRegistries.ITEM.size(),
+                hidden.of(ContentKind.FLUID).size(), BuiltInRegistries.FLUID.size(),
+                hidden.of(ContentKind.RECIPE).size()));
+        *///?}
     }
 
     private static boolean recipesHidden(Viewer viewer, Item crafted, Item smithed) {

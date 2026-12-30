@@ -11,7 +11,10 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+
+//? if <26 {
 import java.util.Optional;
+//?}
 
 /**
  * The recipe slots of JEI, for the mixins on them. JEI holds what a slot accepts as {@code ITypedIngredient}, before
@@ -36,9 +39,16 @@ public final class JeiSlots {
         }
     }
 
+    /** JEI has moved the origin to the item. */
+    //? if <26 {
     public static void darkenLocked(GuiGraphics graphics, ITypedIngredient<?> ingredient, int x, int y) {
         if (RecipeSlots.isLocked(item(ingredient))) {
             LockIcon.darken(graphics, x, y);
+    //?} else {
+    /*public static void darkenLocked(GuiGraphics graphics, Object ingredient) {
+        if (RecipeSlots.isLocked(item(ingredient))) {
+            LockIcon.darken(graphics, 0, 0);
+    *///?}
         }
     }
 
@@ -47,9 +57,11 @@ public final class JeiSlots {
         if (accepted instanceof ItemStack stack) {
             return stack;
         }
+        //? if <26 {
         if (accepted instanceof Optional<?> maybe) {
             return maybe.isPresent() ? item(maybe.get()) : null;
         }
+        //?}
         return accepted instanceof ITypedIngredient<?> typed ? typed.getIngredient(VanillaTypes.ITEM_STACK).orElse(null) : null;
     }
 }

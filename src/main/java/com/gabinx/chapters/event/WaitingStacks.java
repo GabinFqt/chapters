@@ -1,8 +1,6 @@
 package com.gabinx.chapters.event;
 
 import com.gabinx.chapters.Chapters;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,6 +15,16 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
 
+//? if <26 {
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+//?} else {
+/*import com.mojang.serialization.Codec;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.saveddata.SavedDataType;
+*///?}
+
 /**
  * Which stacks on the ground wait for which player, in every dimension and also where nothing is loaded. Such a stack
  * never despawns, so a player who walks away and gets a locked item again would otherwise leave more of them for ever.
@@ -26,8 +34,17 @@ import java.util.function.Predicate;
  * still exists after all, it counts again as soon as its chunk loads.
  */
 public final class WaitingStacks extends SavedData {
+    /** One damaged entry costs that player alone: the game logs the error and keeps the others. */
+    //? if <26 {
     private static final String FILE = "chapters_waiting_stacks";
     private static final Factory<WaitingStacks> FACTORY = new Factory<>(WaitingStacks::new, WaitingStacks::load);
+    //?} else {
+    /*static final Codec<WaitingStacks> CODEC = Codec.unboundedMap(
+                    UUIDUtil.STRING_CODEC, Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.LONG))
+            .xmap(WaitingStacks::new, WaitingStacks::saved);
+    private static final SavedDataType<WaitingStacks> TYPE = new SavedDataType<>(
+            ResourceLocation.fromNamespaceAndPath(Chapters.MOD_ID, "waiting_stacks"), WaitingStacks::new, CODEC);
+    *///?}
     /** For each player: three full inventories fit. What comes after goes to {@link ReturnedItems}. */
     static final int MAX_FOR_PLAYER = 128;
 
@@ -37,8 +54,20 @@ public final class WaitingStacks extends SavedData {
     /** For each owner the ids of the stacks, with the game time at which each was last seen to exist. */
     private final Map<UUID, Map<UUID, Long>> byOwner = new HashMap<>();
 
+    //? if <26 {
     static WaitingStacks get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE);
+    //?} else {
+    /*WaitingStacks() {
+    }
+
+    private WaitingStacks(Map<UUID, Map<UUID, Long>> saved) {
+        saved.forEach((owner, waiting) -> byOwner.put(owner, new HashMap<>(waiting)));
+    }
+
+    static WaitingStacks get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+    *///?}
     }
 
     /** Fires for every entity that goes away. Not destroyed means that its chunk unloads or that it changes dimension. */
@@ -65,7 +94,11 @@ public final class WaitingStacks extends SavedData {
     }
 
     static boolean hasRoom(ServerPlayer owner) {
+        //? if <26 {
         MinecraftServer server = owner.server;
+        //?} else {
+        /*MinecraftServer server = owner.level().getServer();
+        *///?}
         return get(server).hasRoom(owner.getUUID(), server.overworld().getGameTime(), stack -> {
             for (ServerLevel level : server.getAllLevels()) {
                 if (level.getEntity(stack) != null) {
@@ -115,6 +148,7 @@ public final class WaitingStacks extends SavedData {
         }
     }
 
+    //? if <26 {
     static WaitingStacks load(CompoundTag tag, HolderLookup.Provider registries) {
         WaitingStacks loaded = new WaitingStacks();
         for (String key : tag.getAllKeys()) {
@@ -140,5 +174,9 @@ public final class WaitingStacks extends SavedData {
             tag.put(owner.toString(), stacks);
         });
         return tag;
+    //?} else {
+    /*private Map<UUID, Map<UUID, Long>> saved() {
+        return byOwner;
+    *///?}
     }
 }

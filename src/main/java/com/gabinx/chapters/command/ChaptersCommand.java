@@ -9,7 +9,11 @@ import java.util.function.Predicate;
 
 /** {@code /chapters}. Each subcommand is in a class of this package. */
 public final class ChaptersCommand {
+    //? if <26 {
     static final Predicate<CommandSourceStack> OPERATOR = source -> source.hasPermission(2);
+    //?} else {
+    /*static final Predicate<CommandSourceStack> OPERATOR = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS);
+    *///?}
 
     private ChaptersCommand() {
     }

@@ -35,8 +35,16 @@ public abstract class StonecutterMenuMixin {
     }
 
     @Guards("locked recipes in the stonecutter")
+    //? if <26 {
     @Inject(method = "setupResultSlot", at = @At("RETURN"))
     private void chapters$hideLockedResult(CallbackInfo ci) {
+    //?} else {
+    /*@Inject(
+            method = "setupResultSlot",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/StonecutterMenu;broadcastChanges()V")
+    )
+    private void chapters$hideLockedResult(CallbackInfo ci) {
+    *///?}
         if (this.chapters$player != null) {
             LockedGrids.clearLockedStation(
                     this.chapters$player, (AbstractContainerMenu) (Object) this, StonecutterMenu.RESULT_SLOT);

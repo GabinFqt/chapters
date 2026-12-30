@@ -1,6 +1,5 @@
 package com.gabinx.chapters.loot;
 
-import com.gabinx.chapters.ChaptersRegistries;
 import com.gabinx.chapters.message.UnknownGrants;
 import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
@@ -9,7 +8,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+
+//? if <26 {
+import com.gabinx.chapters.ChaptersRegistries;
 import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
+//?}
 
 /**
  * {@code {"condition": "chapters:has_stage", "stage": "mypack:iron_age"}}: whether the player who caused the loot has the
@@ -24,8 +27,13 @@ public record HasStageCondition(ResourceLocation stage) implements LootItemCondi
             ResourceLocation.CODEC.fieldOf("stage").xmap(HasStageCondition::new, HasStageCondition::stage);
 
     @Override
+    //? if <26 {
     public LootItemConditionType getType() {
         return ChaptersRegistries.HAS_STAGE.get();
+    //?} else {
+    /*public MapCodec<HasStageCondition> codec() {
+        return CODEC;
+    *///?}
     }
 
     @Override

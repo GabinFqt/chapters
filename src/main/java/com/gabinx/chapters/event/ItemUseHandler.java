@@ -4,7 +4,6 @@ import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.EffectiveStages;
 import com.gabinx.chapters.stage.LockResolver;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
@@ -18,6 +17,13 @@ import net.neoforged.neoforge.event.entity.living.LivingUseTotemEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.entity.player.UseItemOnBlockEvent;
+
+//? if <26 {
+import net.minecraft.world.ItemInteractionResult;
+//?} else {
+/*import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+*///?}
 
 /**
  * Refuses the use of a locked item at once ({@code preventUse}), on the server and predicted on the client. Only the
@@ -54,7 +60,13 @@ public final class ItemUseHandler {
      */
     private static void onUseOnBlock(UseItemOnBlockEvent event) {
         if (refuseIfLocked(event, event.getPlayer(), event.getItemStack())) {
+            //? if <26 {
             event.setCancellationResult(ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION);
+            //?} else {
+            /*event.setCancellationResult(event.getUsePhase() == UseItemOnBlockEvent.UsePhase.BLOCK
+                    ? InteractionResult.TRY_WITH_EMPTY_HAND
+                    : InteractionResult.PASS);
+            *///?}
         }
     }
 
@@ -81,6 +93,21 @@ public final class ItemUseHandler {
 
     private static void onAttack(AttackEntityEvent event) {
         refuseIfLocked(event, event.getEntity(), event.getEntity().getMainHandItem());
+    //? if >=26 {
+    /*}
+
+    /^* A spear stab goes through no attack event. The client does not predict this refusal, so the server tells the player. ^/
+    public static boolean refusesStab(LivingEntity attacker, EquipmentSlot hand) {
+        if (!(attacker instanceof ServerPlayer player)) {
+            return false;
+        }
+        ItemStack weapon = player.getItemBySlot(hand);
+        if (!LockResolver.isUseLocked(player, weapon)) {
+            return false;
+        }
+        LockMessages.use(player, weapon);
+        return true;
+    *///?}
     }
 
     private static void onHitBlock(PlayerInteractEvent.LeftClickBlock event) {

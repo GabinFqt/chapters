@@ -17,6 +17,10 @@ import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+//? if >=26 {
+/*import java.util.Set;
+*///?}
+
 /** The one rule for creative players, over every kind of lock. The use locks have their own test. */
 @GameTestHolder("chapters")
 @PrefixGameTestTemplate(false)
@@ -44,7 +48,11 @@ public class CreativeGameTests {
         E2eSupport.settle(builder);
         helper.assertTrue(builder.getMainHandItem().is(Items.WATER_BUCKET), "should hold a bucket of it");
 
+        //? if <26 {
         builder.teleportTo(builder.server.getLevel(Level.END), 0.5, 80, 0.5, 0, 0);
+        //?} else {
+        /*builder.teleportTo(builder.level().getServer().getLevel(Level.END), 0.5, 80, 0.5, Set.of(), 0, 0, false);
+        *///?}
         helper.assertTrue(builder.level().dimension() == Level.END, "should enter a locked dimension");
         E2eSupport.logOut(builder);
 

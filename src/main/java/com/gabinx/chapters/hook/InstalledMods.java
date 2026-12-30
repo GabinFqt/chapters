@@ -8,6 +8,10 @@ import net.neoforged.neoforgespi.language.IModInfo.DependencyType;
 import java.util.ArrayList;
 import java.util.List;
 
+//? if >=26 {
+/*import net.neoforged.fml.loading.FMLLoader;
+*///?}
+
 /**
  * Which of the optional mods Chapters works with: those that are installed, in a version it was tested with.
  * <p>
@@ -29,8 +33,13 @@ public final class InstalledMods {
 
     /** Whether the mod is installed in a version that Chapters supports. */
     public static boolean isUsable(String modId) {
+        //? if <26 {
         return LoadingModList.get().getModFileById(modId) != null
                 && leftOut().stream().noneMatch(left -> left.mod().equals(modId));
+        //?} else {
+        /*return modList().getModFileById(modId) != null
+                && leftOut().stream().noneMatch(left -> left.mod().equals(modId));
+        *///?}
     }
 
     /** The installed mods in a version that Chapters does not support. */
@@ -43,8 +52,17 @@ public final class InstalledMods {
         private static final List<LeftOut> LEFT_OUT = read();
     }
 
+    //? if <26 {
     private static List<LeftOut> read() {
         ModFileInfo own = LoadingModList.get().getModFileById(OWN_ID);
+    //?} else {
+    /*private static LoadingModList modList() {
+        return FMLLoader.getCurrent().getLoadingModList();
+    }
+
+    private static List<LeftOut> read() {
+        ModFileInfo own = modList().getModFileById(OWN_ID);
+    *///?}
         if (own == null) {
             return List.of();
         }
@@ -53,11 +71,19 @@ public final class InstalledMods {
             if (dependency.getType() != DependencyType.DISCOURAGED) {
                 continue;
             }
+            //? if <26 {
             LoadingModList.get().getMods().stream()
                     .filter(mod -> mod.getModId().equals(dependency.getModId()))
                     .filter(mod -> dependency.getVersionRange().containsVersion(mod.getVersion()))
                     .forEach(mod -> found.add(new LeftOut(
                             mod.getModId(), mod.getVersion().toString(), dependency.getReason().orElse(""))));
+            //?} else {
+            /*modList().getMods().stream()
+                    .filter(mod -> mod.getModId().equals(dependency.getModId()))
+                    .filter(mod -> dependency.getVersionRange().containsVersion(mod.getVersion()))
+                    .forEach(mod -> found.add(new LeftOut(
+                            mod.getModId(), mod.getVersion().toString(), dependency.getReason().orElse(""))));
+            *///?}
         }
         return List.copyOf(found);
     }

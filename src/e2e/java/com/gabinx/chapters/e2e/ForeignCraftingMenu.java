@@ -48,9 +48,19 @@ public final class ForeignCraftingMenu extends AbstractContainerMenu {
             grid = ofTheGame;
             addSlot(new ResultSlot(player, ofTheGame, result, 0, 0, 0));
         } else {
+            //? if <26 {
             SimpleContainer plain = new SimpleContainer(9);
             plain.addListener(this::slotsChanged);
             grid = plain;
+            //?} else {
+            /*grid = new SimpleContainer(9) {
+                @Override
+                public void setChanged() {
+                    super.setChanged();
+                    slotsChanged(this);
+                }
+            };
+            *///?}
             addSlot(new OwnResultSlot());
         }
         for (int slot = 0; slot < 9; slot++) {
@@ -139,10 +149,17 @@ public final class ForeignCraftingMenu extends AbstractContainerMenu {
             items.add(grid.getItem(slot));
         }
         CraftingInput input = CraftingInput.of(3, 3, items);
+        //? if <26 {
         result.setItem(0, player.level().getRecipeManager()
                 .getRecipeFor(RecipeType.CRAFTING, input, player.level())
                 .map(recipe -> recipe.value().assemble(input, player.registryAccess()))
                 .orElse(ItemStack.EMPTY));
+        //?} else {
+        /*result.setItem(0, player.level().recipeAccess()
+                .getRecipeFor(RecipeType.CRAFTING, input, player.level())
+                .map(recipe -> recipe.value().assemble(input))
+                .orElse(ItemStack.EMPTY));
+        *///?}
     }
 
     @Override

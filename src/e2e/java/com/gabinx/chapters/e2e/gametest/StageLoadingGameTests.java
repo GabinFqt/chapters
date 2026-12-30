@@ -49,6 +49,11 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
+//? if >=26 {
+/*import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import java.io.UncheckedIOException;
+*///?}
+
 /** What a reload sends to players, and what the stage commands answer. */
 @GameTestHolder("chapters")
 @PrefixGameTestTemplate(false)
@@ -161,7 +166,11 @@ public class StageLoadingGameTests {
         E2eSupport.prepare(helper);
         E2ePlayers.Joined joined = E2ePlayers.join(helper);
         joined.drainPayloads();
+        //? if <26 {
         MinecraftServer server = joined.player().server;
+        //?} else {
+        /*MinecraftServer server = joined.player().level().getServer();
+        *///?}
         server.reloadResources(server.getPackRepository().getSelectedIds()).whenCompleteAsync((ignored, error) -> {
             try {
                 helper.assertTrue(error == null, "reload failed: " + error);
@@ -178,7 +187,11 @@ public class StageLoadingGameTests {
 
     /** Own batch, for the same reason. A typo saved on a live server must not open what the file locked. */
     @GameTest(template = "empty", batch = "chaptersbrokenfile", timeoutTicks = 1200)
+    //? if <26 {
     public static void brokenFile_keepsItsStageOnReload(GameTestHelper helper) throws IOException {
+    //?} else {
+    /*public static void brokenFile_keepsItsStageOnReload(GameTestHelper helper) {
+    *///?}
         E2eSupport.prepare(helper);
         E2ePlayers.Joined joined = E2ePlayers.join(helper);
         EncodedLockIndex login = only(helper, joined.drainPayloads(), ClientboundStageIndicesPayload.class).encoded();
@@ -211,8 +224,15 @@ public class StageLoadingGameTests {
             helper.assertTrue(
                     stagesOfBarrier().equals(Set.of(id("e2e_bad_syntax"), id("e2e_bad_shape"))),
                     "broken files should keep their stage and a deleted file should not, found " + stagesOfBarrier());
+        //? if <26 {
         } finally {
             FileUtils.deleteDirectory(pack.toFile());
+        //?} else {
+        /*} catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } finally {
+            FileUtils.deleteQuietly(pack.toFile());
+        *///?}
             reload(server, false);
         }
         helper.assertTrue(stagesOfBarrier().isEmpty(), "the stages should go with the datapack");
@@ -228,7 +248,12 @@ public class StageLoadingGameTests {
         E2eSupport.prepare(helper);
         MinecraftServer server = helper.getLevel().getServer();
         E2ePlayers.Joined operator = E2ePlayers.join(helper);
+        //? if <26 {
         server.getPlayerList().getOps().add(new ServerOpListEntry(operator.player().getGameProfile(), 2, false));
+        //?} else {
+        /*server.getPlayerList().getOps().add(new ServerOpListEntry(
+                operator.player().nameAndId(), LevelBasedPermissionSet.GAMEMASTER, false));
+        *///?}
         Path pack = server.getWorldPath(LevelResource.DATAPACK_DIR).resolve("chapters_e2e_broken");
         Path stages = pack.resolve("data/chapters/chapters/stages");
         Field current = ServerState.class.getDeclaredField("current");
@@ -251,7 +276,11 @@ public class StageLoadingGameTests {
             helper.assertTrue(told.equals(List.of("chapters.problems.file_kept")), "the operator should be told, read " + told);
         } finally {
             current.set(null, state);
+            //? if <26 {
             server.getPlayerList().deop(operator.player().getGameProfile());
+            //?} else {
+            /*server.getPlayerList().deop(operator.player().nameAndId());
+            *///?}
             FileUtils.deleteDirectory(pack.toFile());
             reload(server, false);
         }
@@ -260,7 +289,11 @@ public class StageLoadingGameTests {
 
     /** Own batch, for the same reason. A file that never loaded leaves its locks open, and nobody reads the log. */
     @GameTest(template = "empty", batch = "chaptersbrokenreport", timeoutTicks = 1200)
+    //? if <26 {
     public static void brokenFile_isReported(GameTestHelper helper) throws IOException, CommandSyntaxException {
+    //?} else {
+    /*public static void brokenFile_isReported(GameTestHelper helper) {
+    *///?}
         E2eSupport.prepare(helper);
         MinecraftServer server = helper.getLevel().getServer();
         LoadingProblems.requireNone();
@@ -269,7 +302,12 @@ public class StageLoadingGameTests {
         E2ePlayers.Joined operator = E2ePlayers.join(helper);
         E2ePlayers.Joined visitor = E2ePlayers.join(helper);
         // Not op(): the test server gives its operators level 0.
+        //? if <26 {
         server.getPlayerList().getOps().add(new ServerOpListEntry(operator.player().getGameProfile(), 2, false));
+        //?} else {
+        /*server.getPlayerList().getOps().add(new ServerOpListEntry(
+                operator.player().nameAndId(), LevelBasedPermissionSet.GAMEMASTER, false));
+        *///?}
         try {
             Files.createDirectories(stages);
             Files.writeString(pack.resolve("pack.mcmeta"),
@@ -296,9 +334,17 @@ public class StageLoadingGameTests {
             } catch (IllegalStateException refused) {
                 helper.assertTrue(refused.getMessage().contains("e2e_never_loaded.json"), refused.getMessage());
             }
+        //? if <26 {
         } finally {
             server.getPlayerList().deop(operator.player().getGameProfile());
             FileUtils.deleteDirectory(pack.toFile());
+        //?} else {
+        /*} catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } finally {
+            server.getPlayerList().deop(operator.player().nameAndId());
+            FileUtils.deleteQuietly(pack.toFile());
+        *///?}
             reload(server, false);
         }
         List<String> answers = reloadCommand(server);
@@ -310,13 +356,23 @@ public class StageLoadingGameTests {
 
     /** Own batch, for the same reason. Another mod's reload listener that fails makes the game give the reload up. */
     @GameTest(template = "empty", batch = "chaptersfailedreload", timeoutTicks = 1200)
+    //? if <26 {
     public static void failedReload_isReported(GameTestHelper helper) throws CommandSyntaxException {
+    //?} else {
+    /*public static void failedReload_isReported(GameTestHelper helper) {
+    *///?}
         E2eSupport.prepare(helper);
         MinecraftServer server = helper.getLevel().getServer();
         Set<ResourceLocation> before = Set.copyOf(StageManager.get().stageIds());
+        //? if <26 {
         Consumer<AddReloadListenerEvent> failing = event -> event.addListener(
                 (barrier, resources, prepareProfiler, applyProfiler, background, game) ->
                         CompletableFuture.failedFuture(new IllegalStateException("e2e: this listener fails")));
+        //?} else {
+        /*Consumer<AddReloadListenerEvent> failing = event -> event.addListener(
+                id("e2e_failing"), (state, background, barrier, game) ->
+                        CompletableFuture.failedFuture(new IllegalStateException("e2e: this listener fails")));
+        *///?}
         NeoForge.EVENT_BUS.addListener(failing);
         try {
             List<String> answers = reloadCommand(server);
@@ -332,7 +388,11 @@ public class StageLoadingGameTests {
     }
 
     /** The translation keys of what the command answers. */
+    //? if <26 {
     private static List<String> reloadCommand(MinecraftServer server) throws CommandSyntaxException {
+    //?} else {
+    /*private static List<String> reloadCommand(MinecraftServer server) {
+    *///?}
         List<String> answers = new ArrayList<>();
         CommandSource source = new CommandSource() {
             @Override
@@ -355,7 +415,15 @@ public class StageLoadingGameTests {
                 return false;
             }
         };
+        //? if <26 {
         server.getCommands().getDispatcher().execute("chapters reload", server.createCommandSourceStack().withSource(source));
+        //?} else {
+        /*try {
+            server.getCommands().getDispatcher().execute("chapters reload", server.createCommandSourceStack().withSource(source));
+        } catch (CommandSyntaxException e) {
+            throw new IllegalStateException(e);
+        }
+        *///?}
         return answers;
     }
 
@@ -399,7 +467,11 @@ public class StageLoadingGameTests {
     }
 
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    //? if <26 {
     public static void commands_reportWhatChanged(GameTestHelper helper) throws CommandSyntaxException {
+    //?} else {
+    /*public static void commands_reportWhatChanged(GameTestHelper helper) {
+    *///?}
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper).player();
         helper.assertTrue(run(player, "add") == 1, "the first add should succeed");
@@ -409,10 +481,22 @@ public class StageLoadingGameTests {
         helper.succeed();
     }
 
+    //? if <26 {
     private static int run(ServerPlayer player, String action) throws CommandSyntaxException {
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         return server.getCommands().getDispatcher().execute(
                 "chapters " + action + " " + player.getGameProfile().getName() + " " + E2eStages.PLANKS,
                 server.createCommandSourceStack());
+    //?} else {
+    /*private static int run(ServerPlayer player, String action) {
+        MinecraftServer server = player.level().getServer();
+        try {
+            return server.getCommands().getDispatcher().execute(
+                    "chapters " + action + " " + player.getGameProfile().getName() + " " + E2eStages.PLANKS,
+                    server.createCommandSourceStack());
+        } catch (CommandSyntaxException e) {
+            throw new IllegalStateException(e);
+        }
+    *///?}
     }
 }

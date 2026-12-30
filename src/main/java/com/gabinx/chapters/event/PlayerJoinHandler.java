@@ -18,7 +18,7 @@ public final class PlayerJoinHandler {
             StageSync.sendLogin(player);
             // Before the dimension check, which would send the player out of where they may stay by now.
             for (ResourceLocation refused : PendingChanges.apply(player)) {
-                LoadingProblems.tellOperators(player.server, Component.translatable(
+                LoadingProblems.tellOperators(player.level().getServer(), Component.translatable(
                         "chapters.problems.refused", refused.toString(), player.getGameProfile().getName()));
             }
             StageTriggers.onLogin(player);

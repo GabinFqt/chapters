@@ -39,6 +39,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+//? if >=26 {
+/*import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.ValueInput;
+import java.util.LinkedHashMap;
+import java.util.Optional;
+*///?}
+
 /**
  * A real {@link ServerPlayer} joined through {@code placeNewPlayer}, so login, respawn, and
  * {@code StageSync.sendAll} run. The embedded channel keeps the outbound packets.
@@ -135,7 +145,11 @@ public final class E2ePlayers {
     public static Joined join(GameTestHelper helper, boolean creative) {
         UUID uuid = UUID.randomUUID();
         String name = ("e" + uuid.toString().replace("-", "")).substring(0, 16);
+        //? if <26 {
         Joined joined = connect(helper.getLevel(), new GameProfile(uuid, name), creative);
+        //?} else {
+        /*Joined joined = connect(helper.getLevel(), new GameProfile(uuid, name), creative, Optional.empty());
+        *///?}
         Vec3 feet = helper.absoluteVec(new Vec3(2.5, 1.0, 2.5));
         joined.player().teleportTo(feet.x, feet.y, feet.z);
         return joined;
@@ -143,19 +157,40 @@ public final class E2ePlayers {
 
     /** Logs a player who left back in from their player file. They stay where the login puts them. */
     public static Joined rejoin(GameTestHelper helper, ServerPlayer left) {
+        //? if <26 {
         return connect(helper.getLevel(), left.getGameProfile(), left.isCreative());
+        //?} else {
+        /*MinecraftServer server = helper.getLevel().getServer();
+        CompoundTag tag = server.getPlayerList().loadPlayerData(left.nameAndId()).orElseThrow(
+                () -> new IllegalStateException("no player file for " + left.getScoreboardName()));
+        ValueInput file = TagValueInput.create(ProblemReporter.DISCARDING, server.registryAccess(), tag);
+        ServerLevel level = file.read(ServerPlayer.SavedPosition.MAP_CODEC)
+                .flatMap(ServerPlayer.SavedPosition::dimension)
+                .map(server::getLevel)
+                .orElseThrow(() -> new IllegalStateException("no dimension in the player file"));
+        return connect(level, left.getGameProfile(), left.isCreative(), Optional.of(file));
+        *///?}
     }
 
     /** Logs a player out and in again as a builder. */
     public static ServerPlayer rejoinInCreative(GameTestHelper helper, ServerPlayer player) {
-        player.server.getPlayerList().remove(player);
+        player.level().getServer().getPlayerList().remove(player);
+        //? if <26 {
         return connect(helper.getLevel(), player.getGameProfile(), true).player();
+        //?} else {
+        /*return connect(helper.getLevel(), player.getGameProfile(), true, Optional.empty()).player();
+        *///?}
     }
 
+    //? if <26 {
     private static Joined connect(ServerLevel level, GameProfile profile, boolean creative) {
+    //?} else {
+    /*private static Joined connect(ServerLevel level, GameProfile profile, boolean creative, Optional<ValueInput> file) {
+    *///?}
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
         ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation()) {
             @Override
+            //? if <26 {
             public boolean isSpectator() {
                 return false;
             }
@@ -163,6 +198,10 @@ public final class E2ePlayers {
             @Override
             public boolean isCreative() {
                 return creative;
+            //?} else {
+            /*public GameType gameMode() {
+                return creative ? GameType.CREATIVE : GameType.SURVIVAL;
+            *///?}
             }
         };
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
@@ -170,7 +209,17 @@ public final class E2ePlayers {
         // The mock client never negotiates channels. Without this, KubeJS and Chapters payloads throw
         // "may not be sent to the client" during login.
         acceptModPayloads(connection);
+        // Respawn builds a plain ServerPlayer on this connection. NeoForge refuses to tick a
+        // plain player whose connection never went through the configuration sync task.
+        //? if <26 {
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        //?} else {
+        /*markConfigSynced(connection);
+        file.ifPresent(player::load);
+        level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        // The server ignores what a player does with their hands until their client says that the world is on screen.
+        player.connection.markClientLoaded();
+        *///?}
         player.setGameMode(creative ? GameType.CREATIVE : GameType.SURVIVAL);
         return new Joined(player, channel);
     }
@@ -191,4 +240,24 @@ public final class E2ePlayers {
             throw new IllegalStateException("Could not open the mock connection to mod payloads", e);
         }
     }
+
+    //? if >=26 {
+    /*@SuppressWarnings("unchecked")
+    private static void markConfigSynced(Connection connection) {
+        try {
+            Class<?> sync = Class.forName("net.neoforged.neoforge.network.ConfigSync");
+            Field lockField = sync.getDeclaredField("lock");
+            lockField.setAccessible(true);
+            Field mapField = sync.getDeclaredField("configsToSync");
+            mapField.setAccessible(true);
+            Object lock = lockField.get(null);
+            Map<Connection, Map<String, byte[]>> configs = (Map<Connection, Map<String, byte[]>>) mapField.get(null);
+            synchronized (lock) {
+                configs.put(connection, new LinkedHashMap<>());
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not register the mock connection for config sync", e);
+        }
+    }
+    *///?}
 }

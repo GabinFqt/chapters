@@ -38,7 +38,7 @@ public final class LockedDrops {
      */
     static ItemStack drop(ServerPlayer player, ItemStack stack) {
         boolean waits = canThrowOut(player);
-        ReturnedItems returned = ReturnedItems.get(player.server);
+        ReturnedItems returned = ReturnedItems.get(player.level().getServer());
         if (!waits && returned.hold(player.getUUID(), stack)) {
             return ItemStack.EMPTY;
         }
@@ -111,13 +111,13 @@ public final class LockedDrops {
         // Takes what fits out of the stack.
         player.getInventory().add(left);
         if (!left.isEmpty()) {
-            ReturnedItems.get(player.server).keep(player.getUUID(), left);
+            ReturnedItems.get(player.level().getServer()).keep(player.getUUID(), left);
         }
     }
 
     /** Whether {@link #drop} keeps the stack for its owner. When not, it would become a drop like any other. */
     static boolean hasPlaceFor(ServerPlayer player, ItemStack stack) {
-        return canThrowOut(player) || ReturnedItems.get(player.server).hasRoom(player.getUUID(), stack);
+        return canThrowOut(player) || ReturnedItems.get(player.level().getServer()).hasRoom(player.getUUID(), stack);
     }
 
     /**
@@ -143,7 +143,7 @@ public final class LockedDrops {
         entity.setInvulnerable(true);
         entity.setNeverPickUp();
         entity.setTarget(player.getUUID());
-        WaitingStacks.get(player.server).add(player.getUUID(), entity.getUUID(), player.level().getGameTime());
+        WaitingStacks.get(player.level().getServer()).add(player.getUUID(), entity.getUUID(), player.level().getGameTime());
     }
 
     static int countOf(ServerPlayer player, ItemStack kind) {
@@ -159,7 +159,11 @@ public final class LockedDrops {
     }
 
     static boolean wasDroppedByLock(ItemEntity entity) {
+        //? if <26 {
         return entity.getPersistentData().getBoolean(DROPPED_BY_LOCK);
+        //?} else {
+        /*return entity.getPersistentData().getBooleanOr(DROPPED_BY_LOCK, false);
+        *///?}
     }
 
     /** Whether the stack waits for one player. The target comes first: ordinary drops have none, nor any data. */

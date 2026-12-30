@@ -1,8 +1,5 @@
 package com.gabinx.chapters.compat.jei;
 
-import com.gabinx.chapters.Chapters;
-import com.gabinx.chapters.compat.mekanism.MekanismJeiChemicals;
-import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.logic.ClientStageView;
 import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.ItemVariant;
@@ -20,6 +17,12 @@ import org.jetbrains.annotations.Nullable;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+//? if <26 {
+import com.gabinx.chapters.Chapters;
+import com.gabinx.chapters.compat.mekanism.MekanismJeiChemicals;
+import com.gabinx.chapters.hook.InstalledMods;
+//?}
+
 /** The kinds of content that JEI lists. A kind that this JEI does not know is left out. */
 final class JeiContents {
     private JeiContents() {
@@ -30,12 +33,14 @@ final class JeiContents {
         contents.put(ContentKind.ITEM, new JeiContent<>(jei, ContentKind.ITEM, new Items()));
         jei.getIngredientManager().getIngredientTypeChecked(FluidStack.class)
                 .ifPresent(type -> contents.put(ContentKind.FLUID, new JeiContent<>(jei, ContentKind.FLUID, new FluidStacks(type))));
+        //? if <26 {
         if (InstalledMods.isUsable("mekanism")) {
             MekanismJeiChemicals.ingredientType(jei.getIngredientManager()).ifPresentOrElse(
                     type -> contents.put(ContentKind.CHEMICAL, new JeiContent<>(jei, ContentKind.CHEMICAL, new ChemicalStacks(type))),
                     () -> Chapters.LOGGER.warn(
                             "Mekanism lists no chemicals in JEI. Locked chemicals cannot be hidden there."));
         }
+        //?}
         return contents;
     }
 
@@ -95,6 +100,7 @@ final class JeiContents {
     }
 
     /** Plain objects, because this class also loads without Mekanism. */
+    //? if <26 {
     private record ChemicalStacks(IIngredientType<Object> type) implements JeiContent.Stacks<Object> {
         @Override
         @Nullable
@@ -113,4 +119,5 @@ final class JeiContents {
             return true;
         }
     }
+    //?}
 }

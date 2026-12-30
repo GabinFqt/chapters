@@ -26,7 +26,6 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,6 +33,14 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+
+//? if <26 {
+import java.util.ArrayList;
+//?} else {
+/*import net.minecraft.world.item.crafting.display.RecipeDisplay;
+import net.minecraft.world.item.crafting.display.SlotDisplayContext;
+import java.util.stream.Stream;
+*///?}
 
 /**
  * Stops locked recipes in the machines of mods that Chapters knows nothing about. Such a machine asks the game's recipe
@@ -138,13 +145,23 @@ public final class GenericGate {
             return found;
         }
         BlockEntity machine = ticking();
+        //? if <26 {
         if (machine == null || mayUse(machine, level, found.get())) {
+        //?} else {
+        /*if (machine == null || mayUse(machine, level, found.get(), input)) {
+        *///?}
             return found;
         }
+        //? if <26 {
         return NextRecipe.after(
                 found.get(), input, (ServerLevel) level, machine, recipe -> mayUse(machine, level, recipe));
+        //?} else {
+        /*return NextRecipe.after(
+                found.get(), input, (ServerLevel) level, machine, recipe -> mayUse(machine, level, recipe, input));
+        *///?}
     }
 
+    //? if <26 {
     public static <T extends RecipeHolder<?>> List<T> filter(List<T> found, Level level) {
         BlockEntity machine = found.isEmpty() ? null : ticking();
         if (machine == null) {
@@ -157,9 +174,20 @@ public final class GenericGate {
             }
         }
         return allowed;
+    //?} else {
+    /*public static <I extends RecipeInput, T extends Recipe<I>> Stream<RecipeHolder<T>> filter(
+            Stream<RecipeHolder<T>> found, I input, Level level) {
+        BlockEntity machine = ticking();
+        return machine == null ? found : found.filter(recipe -> mayUse(machine, level, recipe, input));
+    *///?}
     }
 
+    //? if <26 {
     private static boolean mayUse(BlockEntity machine, Level level, RecipeHolder<?> recipe) {
+    //?} else {
+    /*private static <I extends RecipeInput, T extends Recipe<I>> boolean mayUse(
+            BlockEntity machine, Level level, RecipeHolder<T> recipe, I input) {
+    *///?}
         if (machine.getLevel() != level
                 || !(level instanceof ServerLevel serverLevel)
                 || isLeftAlone(machine)) {
@@ -171,7 +199,11 @@ public final class GenericGate {
             GatedRecipeTypes.get(serverLevel.getServer())
                     .add(BuiltInRegistries.RECIPE_TYPE.getKey(type), BuiltInRegistries.BLOCK.getKey(block));
         }
+        //? if <26 {
         return StationGate.mayCraft(machine, recipe.id(), resultOf(recipe, serverLevel));
+        //?} else {
+        /*return StationGate.mayCraft(machine, recipe.id(), resultOf(recipe.value(), input, serverLevel));
+        *///?}
     }
 
     /** Whether the machine has a check of its own, which would then run twice, or the pack wants none. */
@@ -190,11 +222,27 @@ public final class GenericGate {
                 || MachineOwners.asksItself(machine);
     }
 
-    /** Only the main item. A recipe that makes several things says nothing about the others here. */
+    /**
+     * Only the main item. A recipe that makes several things says nothing about the others here. In 26 some recipes of
+     * mods make nothing when they are asked, and only show their result.
+     */
+    //? if <26 {
     private static ItemStack resultOf(RecipeHolder<?> recipe, ServerLevel level) {
         try {
             ItemStack result = recipe.value().getResultItem(level.registryAccess());
             return result == null ? ItemStack.EMPTY : result;
+    //?} else {
+    /*private static <I extends RecipeInput> ItemStack resultOf(Recipe<I> recipe, I input, ServerLevel level) {
+        try {
+            ItemStack result = recipe.assemble(input);
+            if (result != null && !result.isEmpty()) {
+                return result;
+            }
+            List<RecipeDisplay> shown = recipe.display();
+            return shown.isEmpty()
+                    ? ItemStack.EMPTY
+                    : shown.getFirst().result().resolveForFirstStack(SlotDisplayContext.fromLevel(level));
+    *///?}
         } catch (RuntimeException e) {
             // Some mods have recipes with no fixed output and throw here. The recipe id still counts.
             return ItemStack.EMPTY;

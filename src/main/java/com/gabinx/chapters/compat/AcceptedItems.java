@@ -19,7 +19,11 @@ public record AcceptedItems(List<ItemStack> items) implements TooltipComponent, 
     private static final int MOST = COLUMNS * 6;
 
     @Override
+    //? if <26 {
     public int getHeight() {
+    //?} else {
+    /*public int getHeight(Font font) {
+    *///?}
         return (drawn() + COLUMNS - 1) / COLUMNS * CELL + 2;
     }
 
@@ -29,18 +33,31 @@ public record AcceptedItems(List<ItemStack> items) implements TooltipComponent, 
     }
 
     @Override
+    //? if <26 {
     public void renderImage(Font font, int left, int top, GuiGraphics graphics) {
+    //?} else {
+    /*public void extractImage(Font font, int left, int top, int width, int height, GuiGraphics graphics) {
+    *///?}
         boolean cut = items.size() > MOST;
         for (int i = 0; i < drawn(); i++) {
             int x = left + i % COLUMNS * CELL + 1;
             int y = top + i / COLUMNS * CELL + 1;
             if (cut && i == MOST - 1) {
+                //? if <26 {
                 graphics.drawString(font, "+" + (items.size() - i), x, y + 4, 0xFFAAAAAA);
+                //?} else {
+                /*graphics.text(font, "+" + (items.size() - i), x, y + 4, 0xFFAAAAAA);
+                *///?}
                 return;
             }
             ItemStack stack = items.get(i);
+            //? if <26 {
             graphics.renderItem(stack, x, y);
             graphics.renderItemDecorations(font, stack, x, y);
+            //?} else {
+            /*graphics.item(stack, x, y);
+            graphics.itemDecorations(font, stack, x, y);
+            *///?}
             if (RecipeSlots.isLocked(stack)) {
                 LockIcon.darken(graphics, x, y);
             }

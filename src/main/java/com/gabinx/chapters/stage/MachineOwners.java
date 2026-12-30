@@ -107,7 +107,7 @@ public final class MachineOwners {
     }
 
     private static void remember(ServerPlayer player) {
-        OwnerStages.get(player.server).remember(
+        OwnerStages.get(player.level().getServer()).remember(
                 player.getUUID(), player.getData(ChaptersRegistries.PLAYER_STAGES).view());
     }
 
@@ -121,8 +121,8 @@ public final class MachineOwners {
         if (player.getUUID().equals(placer) || player.getUUID().equals(user)) {
             return;
         }
-        Set<ResourceLocation> ofPlacer = stagesOf(player.server, placer);
-        Set<ResourceLocation> ofUser = stagesOf(player.server, user);
+        Set<ResourceLocation> ofPlacer = stagesOf(player.level().getServer(), placer);
+        Set<ResourceLocation> ofUser = stagesOf(player.level().getServer(), user);
         for (ResourceLocation stage : EffectiveStages.view(player)) {
             if (!ofPlacer.contains(stage) && !ofUser.contains(stage)) {
                 remember(player);

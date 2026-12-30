@@ -6,7 +6,6 @@ import com.gabinx.chapters.logic.CraftGate;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.logic.StageBook;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -30,6 +29,10 @@ import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+//? if <26 {
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+//?}
+
 /**
  * Craft locks outside the crafting grid. A menu knows its player; a furnace or a Crafter only knows who placed it.
  * <p>
@@ -48,8 +51,10 @@ public final class StationGate {
         }
         slot.set(ItemStack.EMPTY);
         // The client predicted the result with its own recipes, and the server never announced one to take back.
+        //? if <26 {
         player.connection.send(new ClientboundContainerSetSlotPacket(
                 menu.containerId, menu.incrementStateId(), resultSlot, ItemStack.EMPTY));
+        //?}
     }
 
     /** Whether the slot shows the result of a recipe that the player may not craft in a station. */
@@ -75,8 +80,13 @@ public final class StationGate {
                 || !(furnace.getLevel() instanceof ServerLevel level)) {
             return found;
         }
+        //? if <26 {
         Predicate<RecipeHolder<T>> allowed = recipe -> !isLockedForOwner(
                 level, furnace, recipe.id(), recipe.value().getResultItem(level.registryAccess()));
+        //?} else {
+        /*Predicate<RecipeHolder<T>> allowed = recipe -> !isLockedForOwner(
+                level, furnace, recipe.id(), recipe.value().assemble(new SingleRecipeInput(furnace.getItem(0))));
+        *///?}
         return allowed.test(found.get()) ? found
                 : NextRecipe.after(found.get(), new SingleRecipeInput(furnace.getItem(0)), level, furnace, allowed);
     }
@@ -90,8 +100,13 @@ public final class StationGate {
             return found;
         }
         // Assembled, because special recipes have no fixed result.
+        //? if <26 {
         Predicate<RecipeHolder<CraftingRecipe>> allowed = recipe -> !isLockedForOwner(
                 level, crafter, recipe.id(), recipe.value().assemble(input, level.registryAccess()));
+        //?} else {
+        /*Predicate<RecipeHolder<CraftingRecipe>> allowed = recipe -> !isLockedForOwner(
+                level, crafter, recipe.id(), recipe.value().assemble(input));
+        *///?}
         return allowed.test(found.get()) ? found : NextRecipe.after(found.get(), input, level, crafter, allowed);
     }
 

@@ -72,7 +72,11 @@ public final class MachineOwnerHandler {
         }
         BlockEntity machine = event.getLevel().getBlockEntity(event.getPos());
         if (machine != null && MachineOwners.remembers(machine)) {
+            //? if <26 {
             int slot = event.getHand() == InteractionHand.MAIN_HAND ? player.getInventory().selected : Inventory.SLOT_OFFHAND;
+            //?} else {
+            /*int slot = event.getHand() == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : Inventory.SLOT_OFFHAND;
+            *///?}
             CLICK.get().set(new Click(player, machine, slot, event.getItemStack().copy()));
         }
     }
@@ -100,7 +104,7 @@ public final class MachineOwnerHandler {
     /** Fires on autosave and on logout, right after the player file is written, so both files tell the same story. */
     public static void onPlayerSaved(PlayerEvent.SaveToFile event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            OwnerStages.get(player.server).refresh(
+            OwnerStages.get(player.level().getServer()).refresh(
                     player.getUUID(), player.getData(ChaptersRegistries.PLAYER_STAGES).view());
         }
     }

@@ -12,14 +12,14 @@ description='''Dev-only GameTests for Chapters with AE2. Not shipped in the Chap
 [[dependencies.chapters_ae2]]
 modId="neoforge"
 type="required"
-versionRange="[21.1,)"
+versionRange="[${lowest_neo_version},)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.chapters_ae2]]
 modId="minecraft"
 type="required"
-versionRange="[1.21.1]"
+versionRange="[${minecraft_version}]"
 ordering="NONE"
 side="BOTH"
 
@@ -33,6 +33,6 @@ side="BOTH"
 [[dependencies.chapters_ae2]]
 modId="ae2"
 type="required"
-versionRange="[19,)"
+versionRange="[0,)"
 ordering="AFTER"
 side="BOTH"

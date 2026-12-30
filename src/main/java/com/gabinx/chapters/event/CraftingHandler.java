@@ -149,11 +149,19 @@ public final class CraftingHandler {
     @Nullable
     private static RecipeHolder<CraftingRecipe> recipeOf(
             ServerPlayer player, Container grid, CraftingInput input, ItemStack crafted) {
+        //? if <26 {
         return player.level().getRecipeManager()
                 .getRecipeFor(RecipeType.CRAFTING, input, player.level(), lastCraftingRecipe(player))
                 .filter(recipe -> grid instanceof CraftingContainer
                         || recipe.value().assemble(input, player.registryAccess()).is(crafted.getItem()))
                 .orElse(null);
+        //?} else {
+        /*return player.level().recipeAccess()
+                .getRecipeFor(RecipeType.CRAFTING, input, player.level(), lastCraftingRecipe(player))
+                .filter(recipe -> grid instanceof CraftingContainer
+                        || recipe.value().assemble(input).is(crafted.getItem()))
+                .orElse(null);
+        *///?}
     }
 
     /**
@@ -198,9 +206,15 @@ public final class CraftingHandler {
             return true;
         }
         boolean itemLocked = LockResolver.isRestricted(player, result, Restriction.CRAFT);
+        //? if <26 {
         boolean recipeLocked = !itemLocked
                 && used != null
                 && LockResolver.isRecipeRestricted(player, used.id(), Restriction.CRAFT);
+        //?} else {
+        /*boolean recipeLocked = !itemLocked
+                && used != null
+                && LockResolver.isRecipeRestricted(player, used.id().identifier(), Restriction.CRAFT);
+        *///?}
         if (!CraftGate.shouldBlock(itemLocked, recipeLocked)) {
             return false;
         }
@@ -224,8 +238,13 @@ public final class CraftingHandler {
             if (slot.container instanceof CraftingContainer grid) {
                 CraftingInput input = grid.asCraftInput();
                 RecipeHolder<CraftingRecipe> recipe = recipeOf(player, grid, input, result.getItem());
+                //? if <26 {
                 return recipe != null && ItemStack.isSameItem(
                         recipe.value().assemble(input, player.registryAccess()), result.getItem()) ? recipe : null;
+                //?} else {
+                /*return recipe != null && ItemStack.isSameItem(
+                        recipe.value().assemble(input), result.getItem()) ? recipe : null;
+                *///?}
             }
         }
         return null;

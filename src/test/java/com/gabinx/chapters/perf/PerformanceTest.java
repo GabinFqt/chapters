@@ -54,6 +54,10 @@ import java.util.function.Predicate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+//? if >=26 {
+/*import net.minecraft.core.component.DataComponentMap;
+*///?}
+
 /**
  * Runs in every build and fails it when Chapters gets much slower. The pack: 40 000 items, half of them locked, 2 000 locked
  * fluids, 2 000 locked recipes, 200 stages, and a player who owns every other stage.
@@ -139,7 +143,11 @@ class PerformanceTest {
         StageBook book = new StageBook(new FixedContentCatalog() {
             @Override
             public DataResult<Predicate<ItemStack>> itemVariant(String components) {
+                //? if <26 {
                 return ItemPredicate.CODEC.parse(json, JsonParser.parseString(components)).map(predicate -> predicate);
+                //?} else {
+                /*return ItemPredicate.CODEC.parse(json, JsonParser.parseString(components)).map(predicate -> predicate::test);
+                *///?}
             }
         });
         ResourceLocation potion = ResourceLocation.withDefaultNamespace("potion");
@@ -154,6 +162,10 @@ class PerformanceTest {
         ResourceLocation id = id("pack", "brewing");
         book.replaceDatapack(Map.of(id, StageDefinition.fromJson(id, stage)));
         assertEquals(10, book.variants(potion).size());
+        // A server binds them when it loads its datapacks.
+        //? if >=26 {
+        /*Items.POTION.builtInRegistryHolder().bindComponents(DataComponentMap.EMPTY);
+        *///?}
         ItemStack locked = PotionContents.createItemStack(Items.POTION, Potions.STRENGTH);
         assertTrue(book.isStackRestricted(potion, null, locked, OWNED, Restriction.PICKUP));
 

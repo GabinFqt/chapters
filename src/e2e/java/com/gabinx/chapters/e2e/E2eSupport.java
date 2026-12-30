@@ -29,6 +29,12 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
+//? if >=26 {
+/*import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.RecipeMap;
+import java.lang.reflect.Field;
+*///?}
+
 /** Shared setup and interactions for the flag GameTests. */
 public final class E2eSupport {
     private E2eSupport() {
@@ -39,6 +45,19 @@ public final class E2eSupport {
         helper.assertTrue(
                 StageManager.get().get(E2eStages.SOFT_AMETHYST).isPresent(),
                 "e2e stage datapack was not loaded (chapters:e2e_soft_amethyst)");
+    //? if >=26 {
+    /*}
+
+    /^* Only a reload of the datapacks sets them. ^/
+    public static void setRecipes(RecipeManager manager, RecipeMap recipes) {
+        try {
+            Field field = RecipeManager.class.getDeclaredField("recipes");
+            field.setAccessible(true);
+            field.set(manager, recipes);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not replace the recipes", e);
+        }
+    *///?}
     }
 
     public static void grant(ServerPlayer player, ResourceLocation stage) {
@@ -101,7 +120,7 @@ public final class E2eSupport {
         CraftingMenu menu = new CraftingMenu(
                 42,
                 player.getInventory(),
-                ContainerLevelAccess.create(player.serverLevel(), BlockPos.containing(player.position())));
+                ContainerLevelAccess.create((ServerLevel) player.level(), BlockPos.containing(player.position())));
         for (int i = 0; i < 9; i++) {
             ItemStack stack = grid[i] == null ? ItemStack.EMPTY : grid[i];
             if (!stack.isEmpty()) {
@@ -165,6 +184,6 @@ public final class E2eSupport {
 
     /** Logs a player out, which saves them and leaves only what the server remembers. */
     public static void logOut(ServerPlayer player) {
-        player.server.getPlayerList().remove(player);
+        player.level().getServer().getPlayerList().remove(player);
     }
 }

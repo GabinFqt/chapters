@@ -26,7 +26,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.EnchantmentMenu;
-import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -43,6 +42,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+//? if <26 {
+import net.minecraft.world.item.EnchantedBookItem;
+//?} else {
+/*import net.minecraft.world.item.enchantment.EnchantmentHelper;
+*///?}
 
 /** Locks on enchantments: on what carries one, on the anvil and in the enchanting table. */
 @GameTestHolder("chapters")
@@ -148,11 +153,21 @@ public class EnchantmentGameTests {
         player.giveExperienceLevels(1000);
         try {
             define("{\"enchantments\": [\"#minecraft:in_enchanting_table\", \"!minecraft:unbreaking\"]}");
+            //? if <26 {
             helper.assertValueEqual(enchantOften(helper, player), Set.of(Enchantments.UNBREAKING.location()),
                     "clues and enchantments without the stage");
+            //?} else {
+            /*helper.assertValueEqual(enchantOften(helper, player), Set.of(Enchantments.UNBREAKING.identifier()),
+                    "clues and enchantments without the stage");
+            *///?}
             E2eSupport.grant(player, ALL_BUT_ONE);
+            //? if <26 {
             helper.assertTrue(enchantOften(helper, player).contains(Enchantments.EFFICIENCY.location()),
                     "the stage should bring the others back");
+            //?} else {
+            /*helper.assertTrue(enchantOften(helper, player).contains(Enchantments.EFFICIENCY.identifier()),
+                    "the stage should bring the others back");
+            *///?}
         } finally {
             E2eSupport.revoke(player, ALL_BUT_ONE);
             define("{}");
@@ -172,11 +187,19 @@ public class EnchantmentGameTests {
             menu.getSlot(0).set(new ItemStack(Items.IRON_PICKAXE));
             for (int clue : menu.enchantClue) {
                 if (clue >= 0) {
+                    //? if <26 {
                     seen.add(registry.getHolder(clue).orElseThrow().key().location());
+                    //?} else {
+                    /*seen.add(registry.asHolderIdMap().byIdOrThrow(clue).getKey().identifier());
+                    *///?}
                 }
             }
             menu.clickMenuButton(player, 2);
+            //? if <26 {
             menu.getSlot(0).getItem().getTagEnchantments().keySet().forEach(got -> seen.add(got.getKey().location()));
+            //?} else {
+            /*menu.getSlot(0).getItem().getTagEnchantments().keySet().forEach(got -> seen.add(got.getKey().identifier()));
+            *///?}
         }
         return seen;
     }
@@ -196,6 +219,10 @@ public class EnchantmentGameTests {
     }
 
     private static Holder<Enchantment> holder(GameTestHelper helper, ResourceKey<Enchantment> enchantment) {
+        //? if <26 {
         return helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(enchantment);
+        //?} else {
+        /*return helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getOrThrow(enchantment);
+        *///?}
     }
 }

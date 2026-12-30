@@ -15,11 +15,21 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+//? if >=26 {
+/*import net.minecraft.world.inventory.ItemCombinerMenuSlotDefinition;
+*///?}
+
 /** The anvil event comes before the game works out the result, so it cannot tell what the result carries. */
 @Mixin(AnvilMenu.class)
 public abstract class AnvilMenuMixin extends ItemCombinerMenu {
+    //? if <26 {
     private AnvilMenuMixin(MenuType<?> type, int id, Inventory inventory, ContainerLevelAccess access) {
         super(type, id, inventory, access);
+    //?} else {
+    /*private AnvilMenuMixin(MenuType<?> type, int id, Inventory inventory, ContainerLevelAccess access,
+            ItemCombinerMenuSlotDefinition slots) {
+        super(type, id, inventory, access, slots);
+    *///?}
     }
 
     @Guards("locked enchantments on the anvil")

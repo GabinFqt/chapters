@@ -50,7 +50,7 @@ public final class FakePlayers {
     public static UUID ownerOf(ServerPlayer fake) {
         AtomicReference<Found> last = LAST.get();
         Found found = last.get();
-        int tick = fake.server.getTickCount();
+        int tick = fake.level().getServer().getTickCount();
         int revision = OwnerRevision.now();
         if (found != null && found.isFor(fake, tick, revision)) {
             return found.owner;
@@ -66,8 +66,8 @@ public final class FakePlayers {
     @Nullable
     private static UUID findOwner(ServerPlayer fake) {
         UUID id = fake.getUUID();
-        MachineOwners.keepStagesOf(fake.server, id);
-        if (EffectiveStages.view(fake.server, id) != null) {
+        MachineOwners.keepStagesOf(fake.level().getServer(), id);
+        if (EffectiveStages.view(fake.level().getServer(), id) != null) {
             return id;
         }
         BlockPos pos = fake.blockPosition();
@@ -87,6 +87,6 @@ public final class FakePlayers {
             return null;
         }
         UUID owner = ownerOf(fake);
-        return owner == null ? null : EffectiveStages.view(fake.server, owner);
+        return owner == null ? null : EffectiveStages.view(fake.level().getServer(), owner);
     }
 }

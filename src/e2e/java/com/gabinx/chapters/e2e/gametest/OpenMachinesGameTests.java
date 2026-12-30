@@ -16,7 +16,6 @@ import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.players.ServerOpListEntry;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CookingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -38,6 +37,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+//? if <26 {
+import net.minecraft.world.item.ItemStack;
+//?} else {
+/*import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.crafting.AbstractCookingRecipe;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeMap;
+*///?}
+
 /**
  * What the log, {@code /chapters problems} and the login of an operator say about locked recipes that machines of other mods
  * may make. Each test has its own batch: it changes the recipes and the options of the whole server.
@@ -54,18 +65,31 @@ public class OpenMachinesGameTests {
     private static class CrushingRecipe extends SmeltingRecipe {
         CrushingRecipe() {
             // Locked by the stage e2e_stations.
+            //? if <26 {
             super("", CookingBookCategory.MISC, Ingredient.of(Items.DIRT), new ItemStack(Items.GREEN_DYE), 0, 200);
+            //?} else {
+            /*super(new Recipe.CommonInfo(true), new AbstractCookingRecipe.CookingBookInfo(CookingBookCategory.MISC, ""),
+                    Ingredient.of(Items.DIRT), new ItemStackTemplate(Items.GREEN_DYE), 0, 200);
+            *///?}
         }
 
         @Override
+        //? if <26 {
         public RecipeType<?> getType() {
+        //?} else {
+        /*public RecipeType<SmeltingRecipe> getType() {
+        *///?}
             return CRUSHING;
         }
     }
 
     private static final class GrindingRecipe extends CrushingRecipe {
         @Override
+        //? if <26 {
         public RecipeType<?> getType() {
+        //?} else {
+        /*public RecipeType<SmeltingRecipe> getType() {
+        *///?}
             return GRINDING;
         }
     }
@@ -85,9 +109,15 @@ public class OpenMachinesGameTests {
             helper.assertTrue(toldAtLogin(helper).contains(UNENFORCED), "an operator should read it at login");
             // As if the recipes were new.
             List<RecipeHolder<?>> open = List.copyOf(server.getRecipeManager().getRecipes());
+            //? if <26 {
             server.getRecipeManager().replaceRecipes(List.of());
             count(server);
             server.getRecipeManager().replaceRecipes(open);
+            //?} else {
+            /*E2eSupport.setRecipes(server.getRecipeManager(), RecipeMap.create(List.of()));
+            count(server);
+            E2eSupport.setRecipes(server.getRecipeManager(), RecipeMap.create(open));
+            *///?}
             List<String> log = logOf(() -> count(server));
             helper.assertTrue(log.size() == 1 && log.getFirst().startsWith("WARN") && log.getFirst().contains("2 recipe types")
                     && log.getFirst().contains("CrushingRecipe (2)") && log.getFirst().contains("GrindingRecipe (1)"),
@@ -139,22 +169,36 @@ public class OpenMachinesGameTests {
         try {
             List<RecipeHolder<?>> withOpen = new ArrayList<>(usual);
             withOpen.addAll(openRecipes());
+            //? if <26 {
             server.getRecipeManager().replaceRecipes(withOpen);
+            //?} else {
+            /*E2eSupport.setRecipes(server.getRecipeManager(), RecipeMap.create(withOpen));
+            *///?}
             count(server);
             check.run();
         } finally {
             ChaptersConfig.LOCK_MACHINES_BY_OWNER.set(true);
             ChaptersConfig.LOCK_MACHINES_OF_OTHER_MODS.set(true);
             ChaptersConfig.MACHINES_WITHOUT_OWNER.set(UnknownOwner.ALLOW);
+            //? if <26 {
             server.getRecipeManager().replaceRecipes(usual);
+            //?} else {
+            /*E2eSupport.setRecipes(server.getRecipeManager(), RecipeMap.create(usual));
+            *///?}
             count(server);
         }
     }
 
     private static List<RecipeHolder<?>> openRecipes() {
+        //? if <26 {
         return List.of(new RecipeHolder<>(id("open_crushing_a"), new CrushingRecipe()),
                 new RecipeHolder<>(id("open_crushing_b"), new CrushingRecipe()),
                 new RecipeHolder<>(id("open_grinding"), new GrindingRecipe()));
+        //?} else {
+        /*return List.of(new RecipeHolder<>(key("open_crushing_a"), new CrushingRecipe()),
+                new RecipeHolder<>(key("open_crushing_b"), new CrushingRecipe()),
+                new RecipeHolder<>(key("open_grinding"), new GrindingRecipe()));
+        *///?}
     }
 
     private static void count(MinecraftServer server) {
@@ -187,11 +231,19 @@ public class OpenMachinesGameTests {
         MinecraftServer server = helper.getLevel().getServer();
         E2ePlayers.Joined operator = E2ePlayers.join(helper);
         // Not op(): the test server gives its operators level 0.
+        //? if <26 {
         server.getPlayerList().getOps().add(new ServerOpListEntry(operator.player().getGameProfile(), 2, false));
+        //?} else {
+        /*server.getPlayerList().getOps().add(new ServerOpListEntry(operator.player().nameAndId(), LevelBasedPermissionSet.GAMEMASTER, false));
+        *///?}
         try {
             LoadingProblems.onLogin(new PlayerEvent.PlayerLoggedInEvent(operator.player()));
         } finally {
+            //? if <26 {
             server.getPlayerList().deop(operator.player().getGameProfile());
+            //?} else {
+            /*server.getPlayerList().deop(operator.player().nameAndId());
+            *///?}
         }
         operator.channel().runPendingTasks();
         List<String> keys = new ArrayList<>();
@@ -238,6 +290,12 @@ public class OpenMachinesGameTests {
         return new Report(count, lines);
     }
 
+    //? if >=26 {
+    /*private static ResourceKey<Recipe<?>> key(String path) {
+        return ResourceKey.create(Registries.RECIPE, id(path));
+    }
+
+    *///?}
     private static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath("chapters_e2e", path);
     }

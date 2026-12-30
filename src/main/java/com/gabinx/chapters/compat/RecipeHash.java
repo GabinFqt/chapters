@@ -61,14 +61,26 @@ public final class RecipeHash {
     private static <T> long hashOf(Registry<T> registry) {
         long ids = 0;
         for (ResourceLocation id : registry.keySet()) {
+            //? if <26 {
             ids += mix(id.hashCode(), registry.getId(registry.get(id)));
+            //?} else {
+            /*ids += mix(id.hashCode(), registry.getId(registry.getValue(id)));
+            *///?}
         }
         long tags = registry.getTags().mapToLong(tag -> {
             long members = 0;
+            //? if <26 {
             for (Holder<T> entry : tag.getSecond()) {
+            //?} else {
+            /*for (Holder<T> entry : tag) {
+            *///?}
                 members = 31 * members + registry.getId(entry.value());
             }
+            //? if <26 {
             return mix(tag.getFirst().location().hashCode(), members);
+            //?} else {
+            /*return mix(tag.key().location().hashCode(), members);
+            *///?}
         }).sum();
         return mix(ids, tags);
     }

@@ -21,6 +21,10 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 
+//? if >=26 {
+/*import net.minecraft.world.item.ItemStackTemplate;
+*///?}
+
 /** Locked items inside what a player carries. src/e2ecurios does the same with real backpacks. */
 @GameTestHolder("chapters")
 @PrefixGameTestTemplate(false)
@@ -54,15 +58,25 @@ public class CarriedContainerGameTests {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
         ItemStack bundle = new ItemStack(Items.BUNDLE);
+        //? if <26 {
         bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(
                 List.of(new ItemStack(Items.PRISMARINE_SHARD, 5), new ItemStack(Items.STICK, 3))));
+        //?} else {
+        /*bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(
+                List.of(new ItemStackTemplate(Items.PRISMARINE_SHARD, 5), new ItemStackTemplate(Items.STICK, 3))));
+        *///?}
         player.getInventory().setItem(9, box(bundle));
         E2eSupport.settle(player);
 
         ItemStack after = contents(player.getInventory().getItem(9)).getFirst();
         BundleContents left = after.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY);
+        //? if <26 {
         helper.assertTrue(after.is(Items.BUNDLE) && left.size() == 1 && left.getItemUnsafe(0).is(Items.STICK),
                 "the bundle should keep its sticks only");
+        //?} else {
+        /*helper.assertTrue(after.is(Items.BUNDLE) && left.size() == 1 && left.items().getFirst().is(Items.STICK),
+                "the bundle should keep its sticks only");
+        *///?}
         helper.assertTrue(thrown(helper, player, Items.PRISMARINE_SHARD) == 5, "the locked stack should wait on the ground");
         helper.succeed();
     }
@@ -91,6 +105,10 @@ public class CarriedContainerGameTests {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
         try {
+            // Tests next to this one may have left some, and they count too.
+            //? if >=26 {
+            /*discardDrops(helper, player);
+            *///?}
             // 128 stacks: as many as may lie there.
             throwStacks(player, 4);
             player.getInventory().setItem(9, box(new ItemStack(Items.PRISMARINE_SHARD, 40)));
@@ -153,7 +171,11 @@ public class CarriedContainerGameTests {
     }
 
     private static List<ItemStack> contents(ItemStack box) {
+        //? if <26 {
         return box.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyStream().toList();
+        //?} else {
+        /*return box.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItemCopyStream().toList();
+        *///?}
     }
 
     private static int thrown(GameTestHelper helper, ServerPlayer player, Item item) {

@@ -25,7 +25,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
@@ -45,6 +44,12 @@ import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+
+//? if <26 {
+import net.minecraft.world.item.EnchantedBookItem;
+//?} else {
+/*import net.minecraft.world.item.enchantment.EnchantmentHelper;
+*///?}
 
 /** Stages that name other stages, locks on item components and recipe types, and what another mod can add. */
 @GameTestHolder("chapters")
@@ -117,8 +122,13 @@ public class RuleGameTests {
     }
 
     private static ItemStack book(GameTestHelper helper, ResourceKey<Enchantment> key) {
+        //? if <26 {
         Holder<Enchantment> enchantment =
                 helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(key);
+        //?} else {
+        /*Holder<Enchantment> enchantment =
+                helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
+        *///?}
         return EnchantedBookItem.createForEnchantment(new EnchantmentInstance(enchantment, 1));
     }
 
@@ -136,11 +146,19 @@ public class RuleGameTests {
         Path pack = server.getWorldPath(LevelResource.DATAPACK_DIR).resolve("chapters_e2e_recipes");
         try {
             Path recipes = Files.createDirectories(pack.resolve("data/chapters/recipe"));
+            //? if <26 {
             Files.writeString(pack.resolve("pack.mcmeta"),
                     "{\"pack\": {\"description\": \"Chapters e2e\", \"pack_format\": 48}}");
             Files.writeString(recipes.resolve("e2e_campfire_stick.json"), """
                     {"type": "minecraft:campfire_cooking", "ingredient": {"item": "minecraft:bamboo"},
                      "result": {"id": "minecraft:stick"}, "experience": 0.0, "cookingtime": 100}""");
+            //?} else {
+            /*Files.writeString(pack.resolve("pack.mcmeta"),
+                    "{\"pack\": {\"description\": \"Chapters e2e\", \"min_format\": 101, \"max_format\": 101}}");
+            Files.writeString(recipes.resolve("e2e_campfire_stick.json"), """
+                    {"type": "minecraft:campfire_cooking", "ingredient": "minecraft:bamboo",
+                     "result": {"id": "minecraft:stick"}, "experience": 0.0, "cookingtime": 100}""");
+            *///?}
             reload(server, true);
             helper.assertTrue(ChaptersAPI.isRecipeLocked(player, added), "a new recipe of the type should be locked");
         } finally {

@@ -19,6 +19,7 @@ import java.util.Optional;
 @Mixin(CrafterBlock.class)
 public abstract class CrafterBlockMixin {
     @Guards("locked recipes in Crafters")
+    //? if <26 {
     @ModifyExpressionValue(
             method = "dispenseFrom",
             at = @At(
@@ -28,6 +29,17 @@ public abstract class CrafterBlockMixin {
     )
     private Optional<RecipeHolder<CraftingRecipe>> chapters$hideLockedRecipe(
             Optional<RecipeHolder<CraftingRecipe>> found, BlockState state, ServerLevel level, BlockPos pos) {
+    //?} else {
+    /*@ModifyExpressionValue(
+            method = "dispenseFrom",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/level/block/CrafterBlock;getPotentialResults(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/crafting/CraftingInput;)Ljava/util/Optional;"
+            )
+    )
+    private Optional<RecipeHolder<CraftingRecipe>> chapters$hideLockedRecipe(
+            Optional<RecipeHolder<CraftingRecipe>> found, BlockState state, ServerLevel level, BlockPos pos) {
+    *///?}
         return found.isPresent() && level.getBlockEntity(pos) instanceof CrafterBlockEntity crafter
                 ? StationGate.filterCrafter(found, crafter, crafter.asCraftInput())
                 : found;

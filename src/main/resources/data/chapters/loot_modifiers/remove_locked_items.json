@@ -1,4 +1,5 @@
 {
   "type": "chapters:remove_locked_items",
-  "conditions": []
+  "conditions": [],
+  "priority": 0
 }

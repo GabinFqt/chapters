@@ -129,7 +129,12 @@ class StageFileTest {
     @Test
     void anIdCannotLeaveTheDatapack(@TempDir Path datapacks) throws IOException {
         GeneratedPack pack = new GeneratedPack(datapacks);
+        // Minecraft 26 refuses "..:x" by itself: a namespace has no way out of its folder any more.
+        //? if <26 {
         for (String id : List.of("mypack:../../../../../outside", "..:x", "mypack:a/../b")) {
+        //?} else {
+        /*for (String id : List.of("mypack:../../../../../outside", "mypack:a/../b")) {
+        *///?}
             assertThrows(IllegalArgumentException.class, () -> pack.write(ResourceLocation.parse(id), new StageFile()), id);
         }
         List<Path> written = new ArrayList<>();

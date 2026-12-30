@@ -1,5 +1,6 @@
 package com.gabinx.chapters.api;
 
+
 /**
  * Answer of {@link ChaptersAPI#addTeamStage}. The three names are part of the stable API: other mods read them by name,
  * so none is added or renamed in 1.x.

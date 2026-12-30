@@ -25,11 +25,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
 import java.util.AbstractList;
 import java.util.ArrayList;
@@ -40,6 +38,16 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+
+//? if <26 {
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
+//?} else {
+/*import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+*///?}
 
 /**
  * The crusher of Energized Power, which Chapters knows nothing about. It asks the recipe manager directly and keeps its
@@ -67,9 +75,15 @@ public class MachineGameTests {
         BlockPos byId = E2eSupport.placeAs(helper, owner, machine("crusher"), FIRST);
         BlockPos byOutput = E2eSupport.placeAs(helper, owner, machine("crusher"), SECOND);
         BlockPos free = E2eSupport.placeAs(helper, owner, machine("crusher"), SECOND.north(3));
+        //? if <26 {
         items(helper, byId).setStackInSlot(0, new ItemStack(Items.DEEPSLATE));
         items(helper, byOutput).setStackInSlot(0, new ItemStack(Items.COBBLESTONE));
         items(helper, free).setStackInSlot(0, new ItemStack(Items.STONE));
+        //?} else {
+        /*fill(helper, byId, Items.DEEPSLATE);
+        fill(helper, byOutput, Items.COBBLESTONE);
+        fill(helper, free, Items.STONE);
+        *///?}
         helper.onEachTick(() -> List.of(byId, byOutput, free).forEach(pos -> charge(helper, pos)));
         helper.startSequence()
                 .thenIdle(CRUSHED)
@@ -104,7 +118,11 @@ public class MachineGameTests {
         try {
             GenericGate.beforeTick(locked);
             helper.assertTrue(shared.get(level, bone).isEmpty(), "the first machine is refused, and fills the cache");
+            //? if <26 {
             helper.assertTrue(level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, bone, level).isEmpty(), "all matches");
+            //?} else {
+            /*helper.assertTrue(level.getRecipeManager().recipeMap().getRecipesFor(RecipeType.CRAFTING, bone, level).findAny().isEmpty(), "all matches");
+            *///?}
             GenericGate.beforeTick(open);
             helper.assertTrue(shared.get(level, bone).isPresent(), "the second finds the recipe in the same cache");
             GenericGate.beforeTick(locked);
@@ -149,7 +167,11 @@ public class MachineGameTests {
         BlockEntity machine = level.getBlockEntity(E2eSupport.placeAs(helper, owner, machine("crusher"), FIRST));
         BlockEntity ofAnother = level.getBlockEntity(E2eSupport.placeAs(helper, another, machine("crusher"), SECOND));
         CraftingInput shard = CraftingInput.of(1, 1, List.of(new ItemStack(Items.ECHO_SHARD)));
+        //? if <26 {
         ResourceLocation first = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, shard, level).orElseThrow().id();
+        //?} else {
+        /*ResourceLocation first = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, shard, level).orElseThrow().id().identifier();
+        *///?}
         ResourceLocation a = ResourceLocation.fromNamespaceAndPath("chapters_energized", "twin_a");
         ResourceLocation b = ResourceLocation.fromNamespaceAndPath("chapters_energized", "twin_b");
         ResourceLocation next = first.equals(a) ? b : a;
@@ -168,7 +190,11 @@ public class MachineGameTests {
                     GenericGate.beforeTick(ofAnother);
                     helper.assertTrue(ways.get(way).get().isEmpty(), "both recipes are locked for the other machine, way " + way);
                     GenericGate.beforeTick(machine);
+                    //? if <26 {
                     helper.assertValueEqual(ways.get(way).get().map(RecipeHolder::id), Optional.of(next), "the recipe of way " + way);
+                    //?} else {
+                    /*helper.assertValueEqual(ways.get(way).get().map(recipe -> recipe.id()), Optional.of(next), "the recipe of way " + way);
+                    *///?}
                 }
             }
         } finally {
@@ -281,20 +307,48 @@ public class MachineGameTests {
 
     /** Whether the machine that ticks now is refused the recipe for bone meal. */
     private static boolean isRefused(ServerLevel level) {
+        //? if <26 {
         return level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, bone(), level).isEmpty();
+        //?} else {
+        /*return level.getRecipeManager().recipeMap().getRecipesFor(RecipeType.CRAFTING, bone(), level).findAny().isEmpty();
+        *///?}
     }
 
     private static void charge(GameTestHelper helper, BlockPos pos) {
+        //? if <26 {
         IEnergyStorage energy = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, pos, null);
         energy.receiveEnergy(Integer.MAX_VALUE, false);
+        //?} else {
+        /*EnergyHandler energy = helper.getLevel().getCapability(Capabilities.Energy.BLOCK, pos, null);
+        try (Transaction transaction = Transaction.openRoot()) {
+            energy.insert(Integer.MAX_VALUE, transaction);
+            transaction.commit();
+        }
+        *///?}
     }
 
+    //? if <26 {
     private static IItemHandlerModifiable items(GameTestHelper helper, BlockPos pos) {
         return (IItemHandlerModifiable) helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
+    //?} else {
+    /*private static void fill(GameTestHelper helper, BlockPos pos, Item item) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            helper.assertTrue(items(helper, pos).insert(0, ItemResource.of(item), 1, transaction) == 1, "the machine should take " + item);
+            transaction.commit();
+        }
+    }
+
+    private static ResourceHandler<ItemResource> items(GameTestHelper helper, BlockPos pos) {
+        return helper.getLevel().getCapability(Capabilities.Item.BLOCK, pos, null);
+    *///?}
     }
 
     private static ItemStack output(GameTestHelper helper, BlockPos pos) {
+        //? if <26 {
         return items(helper, pos).getStackInSlot(1);
+        //?} else {
+        /*return items(helper, pos).getResource(1).toStack();
+        *///?}
     }
 
     private static Item machine(String path) {

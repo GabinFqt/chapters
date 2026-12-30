@@ -74,7 +74,11 @@ public class SleepingStationGameTests {
         Stations stations = Stations.place(helper, owner);
         E2eSupport.logOut(owner);
         stations.startAfter(() -> {
+            //? if <26 {
             StageChanges.changeAway(owner.server, owner.getUUID(), E2eStages.STATIONS, true);
+            //?} else {
+            /*StageChanges.changeAway(owner.level().getServer(), owner.getUUID(), E2eStages.STATIONS, true);
+            *///?}
             E2ePlayers.rejoin(helper, owner);
         });
     }
@@ -186,7 +190,11 @@ public class SleepingStationGameTests {
                     .thenExecute(() -> helper.setBlock(CRAFTER.above(), Blocks.REDSTONE_BLOCK))
                     .thenIdle(AWAKE / 2)
                     .thenExecute(() -> {
+                        //? if <26 {
                         boolean brews = stand.saveWithoutMetadata(helper.getLevel().registryAccess()).getShort("BrewTime") > 0;
+                        //?} else {
+                        /*boolean brews = stand.saveWithoutMetadata(helper.getLevel().registryAccess()).getShortOr("BrewTime", (short) 0) > 0;
+                        *///?}
                         boolean crafted = crafter.getItem(0).getCount() == 1;
                         helper.assertTrue(isLit(helper, furnace) && brews && crafted, "a second after the stage, furnace: "
                                 + isLit(helper, furnace) + ", brewing stand: " + brews + ", Crafter: " + crafted);

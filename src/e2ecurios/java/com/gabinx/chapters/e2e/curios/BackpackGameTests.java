@@ -88,7 +88,11 @@ public class BackpackGameTests {
 
     private static void put(ItemStack backpack, ItemStack stack) {
         var inventory = BackpackWrapper.fromStack(backpack).getInventoryHandler();
+        //? if <26 {
         for (int slot = 0; slot < inventory.getSlots(); slot++) {
+        //?} else {
+        /*for (int slot = 0; slot < inventory.size(); slot++) {
+        *///?}
             if (inventory.getStackInSlot(slot).isEmpty()) {
                 inventory.setStackInSlot(slot, stack);
                 return;
@@ -99,7 +103,11 @@ public class BackpackGameTests {
     private static int count(ItemStack backpack, Item item) {
         var inventory = BackpackWrapper.fromStack(backpack).getInventoryHandler();
         int count = 0;
+        //? if <26 {
         for (int slot = 0; slot < inventory.getSlots(); slot++) {
+        //?} else {
+        /*for (int slot = 0; slot < inventory.size(); slot++) {
+        *///?}
             count += inventory.getStackInSlot(slot).is(item) ? inventory.getStackInSlot(slot).getCount() : 0;
         }
         return count;

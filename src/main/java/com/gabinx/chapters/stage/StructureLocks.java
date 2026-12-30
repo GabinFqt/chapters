@@ -61,7 +61,11 @@ public final class StructureLocks {
                 || LockResolver.isFree(serverPlayer)) {
             return null;
         }
+        //? if <26 {
         return lockedAt(serverPlayer, serverPlayer.serverLevel(), pos, restriction);
+        //?} else {
+        /*return lockedAt(serverPlayer, serverPlayer.level(), pos, restriction);
+        *///?}
     }
 
     /** In any world, for a player whom locks apply to. */
@@ -69,7 +73,11 @@ public final class StructureLocks {
     public static ResourceLocation lockedAt(
             ServerPlayer serverPlayer, ServerLevel level, BlockPos pos, Restriction restriction) {
         StageBook book = StageManager.get().book();
+        //? if <26 {
         for (Found found : listedIn(level, new ChunkPos(pos), book)) {
+        //?} else {
+        /*for (Found found : listedIn(level, ChunkPos.containing(pos), book)) {
+        *///?}
             // The stages first: a village has a hundred pieces to go through.
             if (LockResolver.isBlocked(serverPlayer, ContentKind.STRUCTURE, found.id, restriction)
                     && level.structureManager().structureHasPieceAt(pos, found.start)) {

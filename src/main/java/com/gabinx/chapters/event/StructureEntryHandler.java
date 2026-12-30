@@ -54,7 +54,7 @@ public final class StructureEntryHandler {
             putBack(player, structure);
         } else if (player.onGround() || player.isInWater() || player.onClimbable()) {
             LAST_OUTSIDE.get().put(player.getUUID(),
-                    new Place(player.serverLevel(), player.position(), player.getYRot(), player.getXRot()));
+                    new Place((ServerLevel) player.level(), player.position(), player.getYRot(), player.getXRot()));
         }
     }
 
@@ -66,8 +66,13 @@ public final class StructureEntryHandler {
     private static void putBack(ServerPlayer player, ResourceLocation structure) {
         Place place = LAST_OUTSIDE.get().get(player.getUUID());
         if (place != null && isFree(player, place)) {
+            //? if <26 {
             player.teleportTo(
                     place.level, place.pos.x, place.pos.y, place.pos.z, Set.of(), place.yaw, place.pitch);
+            //?} else {
+            /*player.teleportTo(
+                    place.level, place.pos.x, place.pos.y, place.pos.z, Set.of(), place.yaw, place.pitch, true);
+            *///?}
         } else if (!sendToSpawn(player)) {
             return;
         }
@@ -78,14 +83,19 @@ public final class StructureEntryHandler {
     /** They may have stood there with a stage that is gone by now, or something was built there. */
     private static boolean isFree(ServerPlayer player, Place place) {
         return place.level.noCollision(player, player.getDimensions(player.getPose()).makeBoundingBox(place.pos))
-                && (place.level != player.serverLevel() || lockedAt(player, BlockPos.containing(place.pos)) == null);
+                && (place.level != (ServerLevel) player.level() || lockedAt(player, BlockPos.containing(place.pos)) == null);
     }
 
     /** For who was inside before the lock, or since before the server started. With nowhere to go, they stay. */
     private static boolean sendToSpawn(ServerPlayer player) {
-        ServerLevel overworld = player.server.overworld();
+        ServerLevel overworld = player.level().getServer().overworld();
+        //? if <26 {
         boolean isLocked = StructureLocks.lockedAt(player, overworld, overworld.getSharedSpawnPos(), Restriction.ENTER) != null
                 || LockResolver.isDimensionRestricted(player, overworld.dimension().location(), Restriction.TRAVEL);
+        //?} else {
+        /*boolean isLocked = StructureLocks.lockedAt(player, overworld, overworld.getRespawnData().pos(), Restriction.ENTER) != null
+                || LockResolver.isDimensionRestricted(player, overworld.dimension().location(), Restriction.TRAVEL);
+        *///?}
         return !isLocked && DimensionHandler.sendToOverworld(player);
     }
 

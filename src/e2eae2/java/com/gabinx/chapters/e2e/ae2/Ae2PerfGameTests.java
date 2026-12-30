@@ -29,6 +29,11 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+//? if >=26 {
+/*import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+*///?}
+
 /** What a login and a stage change cost on a server with many Pattern Providers. In its own batch: it measures time. */
 @GameTestHolder("chapters_ae2")
 @PrefixGameTestTemplate(false)
@@ -61,7 +66,12 @@ public class Ae2PerfGameTests {
                     }
                 })
                 .thenExecuteAfter(5, () -> {
+                    //? if <26 {
                     helper.assertTrue(knownProviders() == PROVIDERS, "every provider should be known, found " + knownProviders());
+                    //?} else {
+                    /*long known = known(providers);
+                    helper.assertTrue(known == PROVIDERS, "every provider should be known, found " + known);
+                    *///?}
                     double idle = medianMicros(() -> { });
                     double login = medianMicros(OwnerRevision::next);
                     boolean[] has = new boolean[1];
@@ -79,13 +89,23 @@ public class Ae2PerfGameTests {
                 .thenSucceed();
     }
 
+    /** Only these: the tests run in any order, and others leave providers behind. */
+    //? if <26 {
     private static int knownProviders() {
+    //?} else {
+    /*private static long known(List<PatternProviderBlockEntity> providers) {
+    *///?}
         try {
             Field server = Ae2Crafts.class.getDeclaredField("OF_THE_SERVER");
             Field offers = Ae2Crafts.class.getDeclaredField("offers");
             server.setAccessible(true);
             offers.setAccessible(true);
+            //? if <26 {
             return ((Map<?, ?>) offers.get(((ServerState.Part<?>) server.get(null)).get())).size();
+            //?} else {
+            /*Map<?, ?> known = (Map<?, ?>) offers.get(((ServerState.Part<?>) server.get(null)).get());
+            return providers.stream().filter(provider -> known.containsKey(provider.getMainNode().getNode())).count();
+            *///?}
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -117,8 +137,13 @@ public class Ae2PerfGameTests {
         grid[1] = new ItemStack(Items.AMETHYST_SHARD);
         grid[4] = new ItemStack(Items.COPPER_INGOT);
         grid[7] = new ItemStack(Items.COPPER_INGOT);
+        //? if <26 {
         RecipeHolder<CraftingRecipe> recipe = (RecipeHolder<CraftingRecipe>) helper.getLevel().getRecipeManager()
                 .byKey(ResourceLocation.withDefaultNamespace("spyglass")).orElseThrow();
+        //?} else {
+        /*RecipeHolder<CraftingRecipe> recipe = (RecipeHolder<CraftingRecipe>) helper.getLevel().getRecipeManager()
+                .byKey(ResourceKey.create(Registries.RECIPE, ResourceLocation.withDefaultNamespace("spyglass"))).orElseThrow();
+        *///?}
         return PatternDetailsHelper.encodeCraftingPattern(recipe, grid, new ItemStack(Items.SPYGLASS), false, false);
     }
 }

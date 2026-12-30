@@ -9,6 +9,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ServerboundPlaceRecipePacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -20,7 +21,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.block.SlabBlock;
@@ -34,6 +34,17 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
+
+//? if <26 {
+import net.minecraft.world.item.crafting.RecipeHolder;
+//?} else {
+/*import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.display.RecipeDisplayEntry;
+import java.util.ArrayList;
+*///?}
 
 /**
  * A player who wants a locked recipe or a locked fluid and tries every way in that does not need the stage. What stays
@@ -98,7 +109,7 @@ public class BypassCraftAndFluidGameTests {
     public static void staleStationResult_isRefusedAndCostsNothing(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
-        ContainerLevelAccess access = ContainerLevelAccess.create(player.serverLevel(), player.blockPosition());
+        ContainerLevelAccess access = ContainerLevelAccess.create((ServerLevel) player.level(), player.blockPosition());
 
         E2eSupport.grant(player, E2eStages.STATIONS);
         SmithingMenu smithing = new SmithingMenu(43, player.getInventory(), access);
@@ -111,8 +122,14 @@ public class BypassCraftAndFluidGameTests {
         StonecutterMenu stonecutter = new StonecutterMenu(44, player.getInventory(), access);
         stonecutter.getSlot(StonecutterMenu.INPUT_SLOT).set(new ItemStack(Items.COPPER_BLOCK));
         ResourceLocation cut = ResourceLocation.withDefaultNamespace("cut_copper_from_copper_block_stonecutting");
+        //? if <26 {
         for (int i = 0; i < stonecutter.getNumRecipes(); i++) {
             if (stonecutter.getRecipes().get(i).id().equals(cut)) {
+        //?} else {
+        /*for (int i = 0; i < stonecutter.getNumberOfVisibleRecipes(); i++) {
+            if (stonecutter.getVisibleRecipes().entries().get(i).recipe().recipe()
+                    .filter(shown -> shown.id().identifier().equals(cut)).isPresent()) {
+        *///?}
                 stonecutter.clickMenuButton(player, i);
             }
         }
@@ -217,11 +234,21 @@ public class BypassCraftAndFluidGameTests {
 
     /** What a click in the recipe book sends, with shift held. */
     private static void clickRecipe(ServerPlayer player, String recipe) {
-        RecipeHolder<?> holder = player.server.getRecipeManager()
+        //? if <26 {
+        RecipeHolder<?> holder = player.level().getServer().getRecipeManager()
                 .byKey(ResourceLocation.withDefaultNamespace(recipe)).orElseThrow();
         player.awardRecipes(List.of(holder));
         player.connection.handlePlaceRecipe(
                 new ServerboundPlaceRecipePacket(player.containerMenu.containerId, holder, true));
+        //?} else {
+        /*ResourceKey<Recipe<?>> key = ResourceKey.create(Registries.RECIPE, ResourceLocation.withDefaultNamespace(recipe));
+        RecipeManager recipes = player.level().getServer().getRecipeManager();
+        player.awardRecipes(List.of(recipes.byKey(key).orElseThrow()));
+        List<RecipeDisplayEntry> shown = new ArrayList<>();
+        recipes.listDisplaysForRecipe(key, shown::add);
+        player.connection.handlePlaceRecipe(
+                new ServerboundPlaceRecipePacket(player.containerMenu.containerId, shown.getFirst().id(), true));
+        *///?}
     }
 
     /** The joined player stands at relative (2, 1, 2): looking +Z, a block at (2, 2, 4) is at eye height. */

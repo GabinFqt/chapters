@@ -2,10 +2,6 @@ package com.gabinx.chapters.stage;
 
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.api.event.StageEvent;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,6 +15,18 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+//? if <26 {
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+//?} else {
+/*import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.level.saveddata.SavedDataType;
+*///?}
+
 /**
  * Stages to give to players who are away, or to take from them, at their next login. Their own file is not touched: a
  * copy that is read, changed and written again next to the game would lose whatever another mod does to it meanwhile,
@@ -30,6 +38,7 @@ import java.util.UUID;
  * A stage that a player has earned too early waits here as well, until they have what it requires.
  */
 public final class PendingChanges extends SavedData {
+    //? if <26 {
     private static final String FILE = "chapters_pending_changes";
     private static final Factory<PendingChanges> FACTORY = new Factory<>(PendingChanges::new, PendingChanges::load);
     private static final String STAGE = "stage";
@@ -37,6 +46,7 @@ public final class PendingChanges extends SavedData {
     private static final String REFUSED = "refused";
     private static final String EARNED = "earned";
 
+    //?}
     enum Change {
         ADD,
         /** An addition that did not work at the last login. */
@@ -46,11 +56,47 @@ public final class PendingChanges extends SavedData {
         REMOVE
     }
 
+    /** One change in the file, where the change has always been {@code add}, and what came later sits next to it. */
+    //? if >=26 {
+    /*private record Entry(ResourceLocation stage, Change change) {
+        static final Codec<Entry> CODEC = RecordCodecBuilder.create(entry -> entry.group(
+                ResourceLocation.CODEC.fieldOf("stage").forGetter(Entry::stage),
+                Codec.BOOL.fieldOf("add").forGetter(saved -> saved.change != Change.REMOVE),
+                Codec.BOOL.optionalFieldOf("refused", false).forGetter(saved -> saved.change == Change.ADD_REFUSED),
+                Codec.BOOL.optionalFieldOf("earned", false).forGetter(saved -> saved.change == Change.ADD_EARNED))
+                .apply(entry, Entry::read));
+
+        private static Entry read(ResourceLocation stage, boolean add, boolean refused, boolean earned) {
+            return new Entry(stage, !add ? Change.REMOVE
+                    : earned ? Change.ADD_EARNED : refused ? Change.ADD_REFUSED : Change.ADD);
+        }
+    }
+
+    /^* One damaged entry costs that player alone: the game logs the error and keeps the others. ^/
+    static final Codec<PendingChanges> CODEC = Codec.unboundedMap(UUIDUtil.STRING_CODEC, Entry.CODEC.listOf())
+            .xmap(PendingChanges::new, PendingChanges::saved);
+    private static final SavedDataType<PendingChanges> TYPE = new SavedDataType<>(
+            ResourceLocation.fromNamespaceAndPath(Chapters.MOD_ID, "pending_changes"), PendingChanges::new, CODEC);
+
+    *///?}
     /** By player, in the order of the commands: a stage may require the one before it. */
     private final Map<UUID, Map<ResourceLocation, Change>> byPlayer = new HashMap<>();
 
+    //? if <26 {
     static PendingChanges get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE);
+    //?} else {
+    /*PendingChanges() {
+    }
+
+    private PendingChanges(Map<UUID, List<Entry>> saved) {
+        saved.forEach((player, changes) -> changes.forEach(change -> put(player, change.stage, change.change)));
+        setDirty(false);
+    }
+
+    static PendingChanges get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+    *///?}
     }
 
     /** The last command for a stage is the one that counts. */
@@ -81,7 +127,7 @@ public final class PendingChanges extends SavedData {
 
     /** For a stage that the player has earned and cannot have yet. */
     public static void keepEarned(ServerPlayer player, ResourceLocation stage) {
-        PendingChanges pending = get(player.server);
+        PendingChanges pending = get(player.level().getServer());
         if (!pending.of(player.getUUID()).containsKey(stage)) {
             pending.put(player.getUUID(), stage, Change.ADD_EARNED);
         }
@@ -90,7 +136,7 @@ public final class PendingChanges extends SavedData {
     /** The stage they just got may be the last one that another one waited for. */
     private static void giveEarned(ServerPlayer player) {
         // A copy: each stage that is added leaves the list, and may bring the next one.
-        for (Map.Entry<ResourceLocation, Change> change : List.copyOf(get(player.server).of(player.getUUID()).entrySet())) {
+        for (Map.Entry<ResourceLocation, Change> change : List.copyOf(get(player.level().getServer()).of(player.getUUID()).entrySet())) {
             if (change.getValue() == Change.ADD_EARNED && StageChanges.missingRequirements(
                     change.getKey(), EffectiveStages.view(player)).isEmpty()) {
                 StageChanges.add(player, change.getKey());
@@ -108,7 +154,7 @@ public final class PendingChanges extends SavedData {
 
     /** @return whether the stage was still to be added to this player */
     public static boolean forget(ServerPlayer player, ResourceLocation stage) {
-        return get(player.server).forget(player.getUUID(), stage);
+        return get(player.level().getServer()).forget(player.getUUID(), stage);
     }
 
     /**
@@ -118,7 +164,7 @@ public final class PendingChanges extends SavedData {
      * @return the stages that are refused for the first time, for the operators
      */
     public static List<ResourceLocation> apply(ServerPlayer player) {
-        PendingChanges pending = get(player.server);
+        PendingChanges pending = get(player.level().getServer());
         Map<ResourceLocation, Change> changes = new LinkedHashMap<>(pending.of(player.getUUID()));
         List<ResourceLocation> refused = new ArrayList<>();
         boolean anyAdded = false;
@@ -179,6 +225,7 @@ public final class PendingChanges extends SavedData {
         return lines;
     }
 
+    //? if <26 {
     static PendingChanges load(CompoundTag tag, HolderLookup.Provider registries) {
         PendingChanges loaded = new PendingChanges();
         for (String key : tag.getAllKeys()) {
@@ -220,5 +267,12 @@ public final class PendingChanges extends SavedData {
             tag.put(player.toString(), list);
         });
         return tag;
+    //?} else {
+    /*private Map<UUID, List<Entry>> saved() {
+        Map<UUID, List<Entry>> saved = new HashMap<>();
+        byPlayer.forEach((player, changes) -> saved.put(player,
+                changes.entrySet().stream().map(change -> new Entry(change.getKey(), change.getValue())).toList()));
+        return saved;
+    *///?}
     }
 }

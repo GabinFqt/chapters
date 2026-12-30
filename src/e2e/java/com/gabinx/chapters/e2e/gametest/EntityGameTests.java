@@ -49,6 +49,12 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+//? if >=26 {
+/*import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.random.Weighted;
+import net.minecraft.world.level.storage.TagValueInput;
+*///?}
+
 /** Locks on entity types. Stage {@code e2e_beasts} has cows, and leaves mooshrooms out of its tag. */
 @GameTestHolder("chapters")
 @PrefixGameTestTemplate(false)
@@ -66,7 +72,11 @@ public class EntityGameTests {
         assertHurt(helper, cow, false, "an arrow", () -> shoot(helper, player, cow));
         Wolf wolf = helper.spawnWithNoFreeWill(EntityType.WOLF, SPOT);
         wolf.tame(player);
+        //? if <26 {
         assertHurt(helper, cow, false, "a tamed wolf", () -> wolf.doHurtTarget(cow));
+        //?} else {
+        /*assertHurt(helper, cow, false, "a tamed wolf", () -> wolf.doHurtTarget(helper.getLevel(), cow));
+        *///?}
 
         // Nobody else is stopped, and what the tag leaves out is free.
         assertHurt(helper, cow, true, "a fall", () -> cow.hurt(helper.getLevel().damageSources().fall(), 1));
@@ -80,7 +90,11 @@ public class EntityGameTests {
         E2eSupport.grant(player, E2eStages.BEASTS);
         assertHurt(helper, cow, true, "a hit by hand with the stage", () -> player.attack(cow));
         assertHurt(helper, cow, true, "an arrow with the stage", () -> shoot(helper, player, cow));
+        //? if <26 {
         assertHurt(helper, cow, true, "a wolf of a player with the stage", () -> wolf.doHurtTarget(cow));
+        //?} else {
+        /*assertHurt(helper, cow, true, "a wolf of a player with the stage", () -> wolf.doHurtTarget(helper.getLevel(), cow));
+        *///?}
         helper.succeed();
     }
 
@@ -122,7 +136,11 @@ public class EntityGameTests {
 
     private static boolean milk(ServerPlayer player, Entity cow) {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
+        //? if <26 {
         player.interactOn(cow, InteractionHand.MAIN_HAND);
+        //?} else {
+        /*player.interactOn(cow, InteractionHand.MAIN_HAND, Vec3.ZERO);
+        *///?}
         return player.getMainHandItem().is(Items.MILK_BUCKET);
     }
 
@@ -142,8 +160,13 @@ public class EntityGameTests {
         }
         player.teleportTo(middle.getX() + 40, middle.getY(), middle.getZ());
 
+        //? if <26 {
         MobSpawnSettings.SpawnerData cows = new MobSpawnSettings.SpawnerData(EntityType.COW, 1_000_000, 4, 4);
         Consumer<LevelEvent.PotentialSpawns> onlyCows = event -> event.addSpawnerData(cows);
+        //?} else {
+        /*MobSpawnSettings.SpawnerData cows = new MobSpawnSettings.SpawnerData(EntityType.COW, 4, 4);
+        Consumer<LevelEvent.PotentialSpawns> onlyCows = event -> event.addSpawnerData(new Weighted<>(cows, 1_000_000));
+        *///?}
         Consumer<MobSpawnEvent.SpawnPlacementCheck> anywhere =
                 event -> event.setResult(MobSpawnEvent.SpawnPlacementCheck.Result.SUCCEED);
         NeoForge.EVENT_BUS.addListener(LevelEvent.PotentialSpawns.class, onlyCows);
@@ -207,10 +230,20 @@ public class EntityGameTests {
     private static int cowsFromSpawner(GameTestHelper helper) {
         BlockPos at = GRASS.east(2);
         helper.setBlock(at, Blocks.SPAWNER);
+        //? if <26 {
         SpawnerBlockEntity spawner = helper.getBlockEntity(at);
+        //?} else {
+        /*SpawnerBlockEntity spawner = helper.getBlockEntity(at, SpawnerBlockEntity.class);
+        *///?}
         CompoundTag settings = new CompoundTag();
         settings.put("SpawnData", cowAt(helper));
+        //? if <26 {
         spawner.getSpawner().load(helper.getLevel(), helper.absolutePos(at), settings);
+        //?} else {
+        /*settings.putShort("Delay", (short) 0);
+        spawner.getSpawner().load(helper.getLevel(), helper.absolutePos(at),
+                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), settings));
+        *///?}
         spawner.getSpawner().serverTick(helper.getLevel(), helper.absolutePos(at));
         return removeCows(helper, at);
     }
@@ -219,10 +252,18 @@ public class EntityGameTests {
     private static int cowsFromTrialSpawner(GameTestHelper helper) {
         BlockPos at = GRASS.east(2);
         helper.setBlock(at, Blocks.TRIAL_SPAWNER);
+        //? if <26 {
         TrialSpawnerBlockEntity spawner = helper.getBlockEntity(at);
+        //?} else {
+        /*TrialSpawnerBlockEntity spawner = helper.getBlockEntity(at, TrialSpawnerBlockEntity.class);
+        *///?}
         CompoundTag settings = new CompoundTag();
         settings.put("spawn_data", cowAt(helper));
+        //? if <26 {
         spawner.loadWithComponents(settings, helper.getLevel().registryAccess());
+        //?} else {
+        /*spawner.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), settings));
+        *///?}
         boolean counted = spawner.getTrialSpawner().spawnMob(helper.getLevel(), helper.absolutePos(at)).isPresent();
         int cows = removeCows(helper, at);
         helper.assertTrue(counted == cows > 0, "the trial spawner counts " + counted + " for " + cows + " cows");
@@ -231,7 +272,11 @@ public class EntityGameTests {
 
     /** The two steps that the game takes: the event while the terrain is made, then the way into the world. */
     private static int cowsFromTerrain(GameTestHelper helper, MobSpawnType type) {
+        //? if <26 {
         Cow cow = EntityType.COW.create(helper.getLevel());
+        //?} else {
+        /*Cow cow = EntityType.COW.create(helper.getLevel(), type);
+        *///?}
         cow.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(GRASS)));
         EventHooks.finalizeMobSpawn(
                 cow, helper.getLevel(), helper.getLevel().getCurrentDifficultyAt(cow.blockPosition()), type, null);
@@ -256,16 +301,28 @@ public class EntityGameTests {
     }
 
     private static int pillagersFromPatrol(GameTestHelper helper) {
+        //? if <26 {
         callPrivate(PatrolSpawner.class, new PatrolSpawner(), "spawnPatrolMember",
                 new Class<?>[] {ServerLevel.class, BlockPos.class, RandomSource.class, boolean.class},
                 helper.getLevel(), helper.absolutePos(GRASS), helper.getLevel().random, true);
+        //?} else {
+        /*callPrivate(PatrolSpawner.class, new PatrolSpawner(), "spawnPatrolMember",
+                new Class<?>[] {ServerLevel.class, BlockPos.class, RandomSource.class, boolean.class},
+                helper.getLevel(), helper.absolutePos(GRASS), helper.getLevel().getRandom(), true);
+        *///?}
         return removePillagers(helper);
     }
 
     /** One wave of a raid that the level does not know, so that nothing else happens to it. */
     private static int pillagersFromRaid(GameTestHelper helper) {
+        //? if <26 {
         Raid raid = new Raid(1, helper.getLevel(), helper.absolutePos(GRASS));
         callPrivate(Raid.class, raid, "spawnGroup", new Class<?>[] {BlockPos.class}, helper.absolutePos(GRASS));
+        //?} else {
+        /*Raid raid = new Raid(helper.absolutePos(GRASS), helper.getLevel().getDifficulty());
+        callPrivate(Raid.class, raid, "spawnGroup", new Class<?>[] {ServerLevel.class, BlockPos.class},
+                helper.getLevel(), helper.absolutePos(GRASS));
+        *///?}
         int counted = (int) raid.getAllRaiders().stream().filter(raider -> raider.getType() == EntityType.PILLAGER).count();
         raid.getAllRaiders().forEach(Entity::discard);
         int came = removePillagers(helper);

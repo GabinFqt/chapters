@@ -37,10 +37,15 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
 
 import java.util.ArrayList;
 import java.util.List;
+
+//? if <26 {
+import net.neoforged.neoforge.fluids.FluidUtil;
+//?} else {
+/*import net.neoforged.neoforge.transfer.fluid.FluidUtil;
+*///?}
 
 /** {@code /chapters stage add}: what is in the hand, looked at or around the operator, or an id. */
 final class StageAddCommand {
@@ -190,7 +195,11 @@ final class StageAddCommand {
     }
 
     private static ResourceLocation fluidInHand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        //? if <26 {
         FluidStack fluid = FluidUtil.getFluidContained(held(ctx)).orElse(FluidStack.EMPTY);
+        //?} else {
+        /*FluidStack fluid = FluidUtil.getFirstStackContained(held(ctx));
+        *///?}
         if (fluid.isEmpty()) {
             throw nothing(ContentKind.FLUID);
         }

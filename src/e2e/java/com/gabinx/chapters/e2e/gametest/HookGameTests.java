@@ -31,6 +31,11 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 
+//? if >=26 {
+/*import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+*///?}
+
 /** The hooks in game code: that they are all in place here, and what happens when one is not, or when it is left by a throw. */
 @GameTestHolder("chapters")
 @PrefixGameTestTemplate(false)
@@ -54,8 +59,13 @@ public class HookGameTests {
         CraftingMenu menu = E2eSupport.openCraftingTable(player, grid);
         helper.assertTrue(menu.getSlot(0).getItem().isEmpty(), "the mixin should hide the spyglass in this run");
         ResultContainer result = (ResultContainer) menu.getSlot(0).container;
-        result.setRecipeUsed(player.server.getRecipeManager()
+        //? if <26 {
+        result.setRecipeUsed(player.level().getServer().getRecipeManager()
                 .byKey(ResourceLocation.withDefaultNamespace("spyglass")).orElseThrow());
+        //?} else {
+        /*result.setRecipeUsed(player.level().getServer().getRecipeManager()
+                .byKey(ResourceKey.create(Registries.RECIPE, ResourceLocation.withDefaultNamespace("spyglass"))).orElseThrow());
+        *///?}
         result.setItem(0, new ItemStack(Items.SPYGLASS));
 
         for (ClickType click : List.of(ClickType.PICKUP, ClickType.QUICK_MOVE, ClickType.THROW, ClickType.SWAP)) {
@@ -87,7 +97,7 @@ public class HookGameTests {
         grid[6] = new ItemStack(Items.COPPER_INGOT, 5);
         CraftingMenu menu = E2eSupport.openCraftingTable(player, grid);
         Container matrix = menu.getSlot(1).container;
-        ServerTickEvent.Post endOfTick = new ServerTickEvent.Post(() -> true, player.server);
+        ServerTickEvent.Post endOfTick = new ServerTickEvent.Post(() -> true, player.level().getServer());
 
         craftLocked(player, menu);
         // The last slot is left alone: a grid that takes nothing must not gain anything.
@@ -118,7 +128,7 @@ public class HookGameTests {
     public static void removedOutput_givesBackIngredientsThatLeaveSomething(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
-        ServerTickEvent.Post endOfTick = new ServerTickEvent.Post(() -> true, player.server);
+        ServerTickEvent.Post endOfTick = new ServerTickEvent.Post(() -> true, player.level().getServer());
         ItemStack[] cake = new ItemStack[9];
         for (int slot = 0; slot < 9; slot++) {
             cake[slot] = new ItemStack(slot < 3 ? Items.MILK_BUCKET : slot == 4 ? Items.EGG

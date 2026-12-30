@@ -77,7 +77,7 @@ public final class LockedGrids {
             @Nullable ResourceLocation recipe,
             BooleanSupplier stillLocked) {
         WAITING.get().put(player.getUUID(),
-                new Refused(player, menu, result, recipe, stillLocked, player.server.getTickCount()));
+                new Refused(player, menu, result, recipe, stillLocked, player.level().getServer().getTickCount()));
     }
 
     static void onServerTick(ServerTickEvent.Post event) {

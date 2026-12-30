@@ -5,11 +5,14 @@ import com.google.common.hash.HashCode;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
+
+//? if <26 {
+import java.util.ArrayList;
+import java.util.Collection;
+//?}
 
 /**
  * The locks for which JEI gives no recipe outside its categories, kept from one login to the next. They hold as long as
@@ -30,8 +33,13 @@ final class JeiCompleteLocks {
     /** One recipe has no hash, so nobody can tell whether the recipes are the same. */
     private boolean unknown;
 
+    //? if <26 {
     JeiCompleteLocks(Collection<RecipeHolder<?>> recipes, RecipeHash hash) {
         this.toRead = new ArrayList<>(recipes).iterator();
+    //?} else {
+    /*JeiCompleteLocks(Iterator<RecipeHolder<?>> recipes, RecipeHash hash) {
+        this.toRead = recipes;
+    *///?}
         this.hash = hash;
     }
 

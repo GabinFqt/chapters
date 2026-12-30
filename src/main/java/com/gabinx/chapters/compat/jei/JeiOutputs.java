@@ -12,10 +12,8 @@ import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.runtime.IJeiRuntime;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.BlastingRecipe;
 import net.minecraft.world.item.crafting.CampfireCookingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -32,6 +30,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+
+//? if <26 {
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.world.item.ItemStack;
+//?} else {
+/*import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.display.RecipeDisplay;
+import net.minecraft.world.item.crafting.display.SlotDisplay;
+import org.jetbrains.annotations.Nullable;
+*///?}
 
 /**
  * What each recipe of one JEI runtime outputs, as the locks that would hide it.
@@ -56,23 +65,36 @@ final class JeiOutputs {
 
     private final IRecipeManager manager;
     private final Map<ContentKind, JeiContent<?>> contents;
+    //? if <26 {
     private final RegistryAccess registries;
+    //?}
     private final RecipeHash hash;
     private final Map<RecipeType<?>, Map<Object, List<Lock>>> built = new HashMap<>();
     private boolean firstPass = true;
     private boolean warned;
+
+    //? if <26 {
     private boolean canAskForOneRole = true;
 
     JeiOutputs(IJeiRuntime jei, Map<ContentKind, JeiContent<?>> contents, RegistryAccess registries, RecipeHash hash) {
+    //?} else {
+    /*JeiOutputs(IJeiRuntime jei, Map<ContentKind, JeiContent<?>> contents, RecipeHash hash) {
+    *///?}
         this.manager = jei.getRecipeManager();
         this.contents = contents;
+        //? if <26 {
         this.registries = registries;
+        //?}
         this.hash = hash;
     }
 
     private static boolean canListIngredients() {
         try {
+            //? if <26 {
             IRecipeManager.class.getMethod("getRecipeIngredients", IRecipeCategory.class, Object.class, Set.class);
+            //?} else {
+            /*IRecipeManager.class.getMethod("getRecipeIngredients", IRecipeCategory.class, Object.class);
+            *///?}
             return true;
         } catch (NoSuchMethodException | LinkageError e) {
             return false;
@@ -83,11 +105,29 @@ final class JeiOutputs {
         if (recipe instanceof RecipeHolder<?> holder
                 && ONE_RESULT.contains(holder.value().getClass())
                 && type.getUid().getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE)) {
+            //? if <26 {
             ItemStack result = holder.value().getResultItem(registries);
             return result.isEmpty() ? List.of() : List.of(new Lock(ContentKind.ITEM, BuiltInRegistries.ITEM.getKey(result.getItem())));
+            //?} else {
+            /*List<Lock> result = shownResult(holder.value());
+            if (result != null) {
+                return result;
+            }
+            *///?}
         }
         return built.computeIfAbsent(type, key -> new IdentityHashMap<>())
                 .computeIfAbsent(recipe, key -> knownOrFromLayout(type, recipe));
+    //? if >=26 {
+    /*}
+
+    /^* {@code null} when the recipe does not simply show one item. ^/
+    @Nullable
+    private static List<Lock> shownResult(Recipe<?> recipe) {
+        List<RecipeDisplay> displays = recipe.display();
+        return displays.size() == 1 && displays.getFirst().result() instanceof SlotDisplay.ItemStackSlotDisplay(ItemStackTemplate result)
+                ? List.of(new Lock(ContentKind.ITEM, BuiltInRegistries.ITEM.getKey(result.item().value())))
+                : null;
+    *///?}
     }
 
     /** Whether the recipe outputs a stack that this lock on some stacks of an item is on. True when nobody can tell. */
@@ -118,7 +158,11 @@ final class JeiOutputs {
         if (content == null) {
             return fromLayout(type, recipe);
         }
+        //? if <26 {
         Name name = new Name(type.getUid(), ((RecipeHolder<?>) recipe).id());
+        //?} else {
+        /*Name name = new Name(type.getUid(), ((RecipeHolder<?>) recipe).id().identifier());
+        *///?}
         Optional<List<Lock>> known = KNOWN.find(name, content);
         if (known.isPresent()) {
             return known.get();
@@ -157,6 +201,7 @@ final class JeiOutputs {
     /** What JEI itself does for each recipe when it starts. The recipe was read from {@code type}, so the cast holds. */
     @SuppressWarnings("unchecked")
     private <T> IIngredientSupplier ingredients(RecipeType<T> type, Object recipe) {
+        //? if <26 {
         if (canAskForOneRole) {
             try {
                 return manager.getRecipeIngredients(
@@ -166,6 +211,7 @@ final class JeiOutputs {
                 canAskForOneRole = false;
             }
         }
+        //?}
         return manager.getRecipeIngredients(manager.getRecipeCategory(type), (T) recipe);
     }
 }

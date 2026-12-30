@@ -9,7 +9,13 @@ import java.util.List;
  * Slots that another mod adds to a player, such as those of Curios. Chapters checks them like armour: at login, and when
  * the stages of the player or the locks change. A locked item in one of them is thrown out.
  */
+//? if <26 {
 @FunctionalInterface
 public interface ExtraSlots {
+//?} else {
+/*@SuppressWarnings("removal")
+@FunctionalInterface
+public interface ExtraSlots {
+*///?}
     List<? extends IItemHandlerModifiable> of(ServerPlayer player);
 }

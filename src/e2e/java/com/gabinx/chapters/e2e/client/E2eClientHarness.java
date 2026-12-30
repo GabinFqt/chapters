@@ -24,13 +24,17 @@ import static com.gabinx.chapters.e2e.client.HarnessSteps.row;
  */
 public final class E2eClientHarness {
     private static final String WORLD_NAME = "flags-e2e";
-    /** The EMI runs may have no JEI, so nothing on their way may touch {@link JeiProbes}. */
+    /** The EMI and REI runs may have no JEI, so nothing on their way may touch {@link JeiProbes}. */
+    //? if <26 {
     static final boolean EMI = ModList.get().isLoaded("emi");
     /** The REI runs may have no JEI either. */
+    //?}
     static final boolean REI = ModList.get().isLoaded("roughlyenoughitems");
     private static final boolean JEI = ModList.get().isLoaded("jei");
     /** Takes the pictures of the store pages instead of testing. */
+    //? if <26 {
     private static final boolean GALLERY = Boolean.getBoolean("chapters.e2e.gallery");
+    //?}
     /** Times the recipe viewer on the pack of {@code generateE2eLargePack} instead of testing. */
     private static final boolean LARGE = Boolean.getBoolean("chapters.e2e.large");
 
@@ -120,7 +124,11 @@ public final class E2eClientHarness {
             buildScript();
             return;
         }
+        //? if <26 {
         int bootLimit = GALLERY || PerfScript.wanted() ? 10800 : 3600;
+        //?} else {
+        /*int bootLimit = PerfScript.wanted() ? 10800 : 3600;
+        *///?}
         if (bootTicks > bootLimit) {
             row("0.boot", false, "timed out waiting for a world with recipe viewer locks applied");
             finish();
@@ -128,9 +136,11 @@ public final class E2eClientHarness {
     }
 
     private static boolean shardVisible() {
+        //? if <26 {
         if (EMI) {
             return EmiProbes.itemVisible(Items.PRISMARINE_SHARD);
         }
+        //?}
         return REI ? ReiProbes.itemVisible(Items.PRISMARINE_SHARD) : JeiProbes.itemVisible(Items.PRISMARINE_SHARD);
     }
 
@@ -141,11 +151,13 @@ public final class E2eClientHarness {
         ui.setAllowCommands(true);
         selectFlat(ui.getNormalPresetList(), ui);
         selectFlat(ui.getAltPresetList(), ui);
+        //? if <26 {
         if (GALLERY) {
             // The same bare ground in every run, with no village behind the scene.
             ui.setSeed("chapters");
             ui.setGenerateStructures(false);
         }
+        //?}
         worldFolder = ui.getTargetFolder();
         try {
             Method onCreate = CreateWorldScreen.class.getDeclaredMethod("onCreate");
@@ -186,6 +198,7 @@ public final class E2eClientHarness {
     }
 
     private static void buildScript() {
+        //? if <26 {
         if (GALLERY) {
             GalleryScript.build(EMI);
             return;
@@ -200,6 +213,10 @@ public final class E2eClientHarness {
         }
         if (EMI) {
             EmiScript.build();
+        //?} else {
+        /*if (LARGE) {
+            LargePackScript.build(REI);
+        *///?}
             return;
         }
         if (REI) {

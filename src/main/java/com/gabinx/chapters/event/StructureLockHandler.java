@@ -29,6 +29,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
+//? if >=26 {
+/*import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+*///?}
+
 /**
  * Locked structures: a player does not break, place, click or open anything inside their pieces. Walking in is
  * the matter of {@link StructureEntryHandler}, and only for a pack that asks for it.
@@ -50,7 +54,11 @@ public final class StructureLockHandler {
         bus.addListener(EventPriority.HIGH, StructureLockHandler::onEntityUseAt);
     }
 
+    //? if <26 {
     private static void onBroken(BlockEvent.BreakEvent event) {
+    //?} else {
+    /*private static void onBroken(BreakBlockEvent event) {
+    *///?}
         if (refuses(event.getPlayer(), event.getPos(), Restriction.BREAK)) {
             event.setCanceled(true);
         }
@@ -138,7 +146,11 @@ public final class StructureLockHandler {
             return false;
         }
         BlockLockHandler.sendHands(serverPlayer);
+        //? if <26 {
         serverPlayer.connection.send(new ClientboundBlockUpdatePacket(serverPlayer.serverLevel(), pos));
+        //?} else {
+        /*serverPlayer.connection.send(new ClientboundBlockUpdatePacket(serverPlayer.level(), pos));
+        *///?}
         return true;
     }
 

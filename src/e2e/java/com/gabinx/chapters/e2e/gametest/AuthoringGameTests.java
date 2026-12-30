@@ -48,6 +48,10 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 
+//? if >=26 {
+/*import net.minecraft.server.permissions.LevelBasedPermissionSet;
+*///?}
+
 /** {@code /chapters stage} and {@code /chapters import}. Own batches: they change the locks of the server. */
 @GameTestHolder("chapters")
 @PrefixGameTestTemplate(false)
@@ -60,7 +64,7 @@ public class AuthoringGameTests {
     public static void stage_isBuiltWithCommandsAlone(GameTestHelper helper) throws CommandSyntaxException, IOException {
         E2eSupport.prepare(helper);
         ServerPlayer player = operator(helper);
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         try {
             helper.assertTrue(refusal(player, "stage show").endsWith("none_open"), "a stage must be opened first");
             helper.assertTrue(refusal(player, "stage create built").endsWith("namespace"), "an id without a namespace is a mistake");
@@ -187,7 +191,7 @@ public class AuthoringGameTests {
     public static void stage_neverReplacesTheWorkOfAPerson(GameTestHelper helper) throws CommandSyntaxException, IOException {
         E2eSupport.prepare(helper);
         ServerPlayer player = operator(helper);
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         try {
             helper.assertTrue(refusal(player, "stage create " + COPIED).endsWith("other_file"), "another datapack has it");
             helper.assertTrue(refusal(player, "stage open " + COPIED).endsWith("other_file"), "another datapack has it");
@@ -261,7 +265,7 @@ public class AuthoringGameTests {
     public static void import_writesStagesThatLock(GameTestHelper helper) throws CommandSyntaxException, IOException {
         E2eSupport.prepare(helper);
         ServerPlayer player = operator(helper);
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         ResourceLocation bronze = ResourceLocation.parse("historystages:bronze_age");
         Path config = FMLPaths.CONFIGDIR.get().resolve("historystages");
         try {
@@ -293,7 +297,11 @@ public class AuthoringGameTests {
     private static ServerPlayer operator(GameTestHelper helper) {
         ServerPlayer player = E2ePlayers.join(helper, false).player();
         // Not op(): the test server gives its operators level 0.
-        player.server.getPlayerList().getOps().add(new ServerOpListEntry(player.getGameProfile(), 2, false));
+        //? if <26 {
+        player.level().getServer().getPlayerList().getOps().add(new ServerOpListEntry(player.getGameProfile(), 2, false));
+        //?} else {
+        /*player.level().getServer().getPlayerList().getOps().add(new ServerOpListEntry(player.nameAndId(), LevelBasedPermissionSet.GAMEMASTER, false));
+        *///?}
         return player;
     }
 
@@ -304,7 +312,7 @@ public class AuthoringGameTests {
     }
 
     private static int run(ServerPlayer player, String command) throws CommandSyntaxException {
-        return player.server.getCommands().getDispatcher().execute("chapters " + command, player.createCommandSourceStack());
+        return player.level().getServer().getCommands().getDispatcher().execute("chapters " + command, player.createCommandSourceStack());
     }
 
     /** The key of the reason, or a failure when the command worked. */
@@ -319,7 +327,7 @@ public class AuthoringGameTests {
     }
 
     private static List<String> suggestions(ServerPlayer player, String typed) {
-        CommandDispatcher<CommandSourceStack> dispatcher = player.server.getCommands().getDispatcher();
+        CommandDispatcher<CommandSourceStack> dispatcher = player.level().getServer().getCommands().getDispatcher();
         return dispatcher.getCompletionSuggestions(dispatcher.parse("chapters " + typed, player.createCommandSourceStack()))
                 .join().getList().stream().map(Suggestion::getText).toList();
     }
@@ -343,11 +351,15 @@ public class AuthoringGameTests {
 
     /** The other tests need the stages as they were. */
     private static void cleanUp(ServerPlayer player) throws IOException {
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         for (ResourceLocation stage : List.of(BUILT, COPIED)) {
             StageDrafts.get().drop(stage);
         }
+        //? if <26 {
         server.getPlayerList().deop(player.getGameProfile());
+        //?} else {
+        /*server.getPlayerList().deop(player.nameAndId());
+        *///?}
         FileUtils.deleteDirectory(pack(server).toFile());
         server.getPackRepository().reload();
         server.reloadResources(server.getPackRepository().getSelectedIds()).join();

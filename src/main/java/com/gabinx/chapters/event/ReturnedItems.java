@@ -3,11 +3,6 @@ package com.gabinx.chapters.event;
 import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.stage.LockResolver;
-import com.gabinx.chapters.stage.PlayerNames;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.MinecraftServer;
@@ -17,7 +12,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,21 +20,55 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 
+//? if <26 {
+import com.gabinx.chapters.stage.PlayerNames;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
+//?} else {
+/*import com.mojang.serialization.Codec;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.saveddata.SavedDataType;
+*///?}
+
 /**
  * Stacks that a lock threw out and that cannot wait on the ground: they fell into the void, too many lay there
  * already, or another mod let them go nowhere else. Kept with the world, and given back to their owner once they may
  * hold them: when their stages or the locks change, at login and after a respawn.
  */
 public final class ReturnedItems extends SavedData {
+    /** A damaged entry, or the item of a mod that is gone, costs that alone: the game logs it and keeps the others. */
+    //? if <26 {
     private static final String FILE = "chapters_returned_items";
     private static final Factory<ReturnedItems> FACTORY = new Factory<>(ReturnedItems::new, ReturnedItems::load);
+    //?} else {
+    /*static final Codec<ReturnedItems> CODEC = Codec.unboundedMap(UUIDUtil.STRING_CODEC, ItemStack.CODEC.listOf())
+            .xmap(ReturnedItems::new, saved -> saved.byOwner);
+    private static final SavedDataType<ReturnedItems> TYPE = new SavedDataType<>(
+            ResourceLocation.fromNamespaceAndPath(Chapters.MOD_ID, "returned_items"), ReturnedItems::new, CODEC);
+    *///?}
     /** For each player. It is there for whatever gives a locked item again and again. */
     static final int MAX_STACKS = 128;
 
     private final Map<UUID, List<ItemStack>> byOwner = new HashMap<>();
 
+    //? if <26 {
     static ReturnedItems get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE);
+    //?} else {
+    /*ReturnedItems() {
+    }
+
+    private ReturnedItems(Map<UUID, List<ItemStack>> saved) {
+        saved.forEach((owner, stacks) -> byOwner.put(owner, new ArrayList<>(stacks)));
+    }
+
+    static ReturnedItems get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+    *///?}
     }
 
     /** Fires for every entity that goes away, so the checks that tell most of them apart come first. */
@@ -94,7 +122,7 @@ public final class ReturnedItems extends SavedData {
 
     /** Hands over what the player may hold by now. Costs one lookup when nothing is held for them. */
     static void giveBack(ServerPlayer player) {
-        ReturnedItems returned = get(player.server);
+        ReturnedItems returned = get(player.level().getServer());
         List<ItemStack> held = returned.byOwner.get(player.getUUID());
         if (held == null || !player.isAlive()) {
             return;
@@ -120,6 +148,7 @@ public final class ReturnedItems extends SavedData {
         }
     }
 
+    //? if <26 {
     static ReturnedItems load(CompoundTag tag, HolderLookup.Provider registries) {
         ReturnedItems loaded = new ReturnedItems();
         for (String key : tag.getAllKeys()) {
@@ -148,4 +177,5 @@ public final class ReturnedItems extends SavedData {
         });
         return tag;
     }
+    //?}
 }

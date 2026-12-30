@@ -44,6 +44,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
+//? if >=26 {
+/*import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.component.DataComponents;
+*///?}
+
 /** {@code preventUse}, the cursor stack, and the pickup and drop loop. Stage {@code e2e_use} lets the player hold its items. */
 @GameTestHolder("chapters")
 @PrefixGameTestTemplate(false)
@@ -96,6 +101,28 @@ public class ItemUseGameTests {
         helper.assertTrue(pig.getHealth() < pig.getMaxHealth(), "a hit with an unlocked item should land");
         startBreaking(helper, player, TARGET.above());
         helper.assertBlockPresent(Blocks.AIR, TARGET.above());
+        //? if >=26 {
+        /*helper.succeed();
+    }
+
+    /^* A spear stab goes through no attack event, so it has its own check. The spear hits nothing closer than two blocks. ^/
+    @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
+    public static void lockedSpear_doesNotStab(GameTestHelper helper) {
+        E2eSupport.prepare(helper);
+        ServerPlayer player = E2ePlayers.join(helper, false).player();
+        Vec3 feet = helper.absoluteVec(new Vec3(0.5, 1.0, 0.5));
+        player.teleportTo(feet.x, feet.y, feet.z);
+        Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, TARGET);
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, pig.getBoundingBox().getCenter());
+
+        hold(player, Items.IRON_SPEAR);
+        stab(player);
+        helper.assertTrue(pig.getHealth() == pig.getMaxHealth(), "a stab with a locked spear should do nothing");
+
+        E2eSupport.grant(player, E2eStages.USE);
+        stab(player);
+        helper.assertTrue(pig.getHealth() < pig.getMaxHealth(), "a stab with an unlocked spear should land");
+        *///?}
         helper.succeed();
     }
 
@@ -158,9 +185,15 @@ public class ItemUseGameTests {
 
             helper.setBlock(water, Blocks.WATER);
             hold(machine, Items.BUCKET);
+            //? if <26 {
             helper.assertTrue(
                     Items.BUCKET.use(machine.level(), machine, InteractionHand.MAIN_HAND).getObject().is(Items.WATER_BUCKET),
                     "a machine should fill a bucket with a locked fluid");
+            //?} else {
+            /*helper.assertTrue(
+                    Items.BUCKET.use(machine.level(), machine, InteractionHand.MAIN_HAND).consumesAction(),
+                    "a machine should fill a bucket with a locked fluid");
+            *///?}
             machine.getInventory().clearContent();
 
             ItemEntity offered = E2eSupport.offerPickup(helper, machine, Items.PRISMARINE_SHARD);
@@ -306,6 +339,12 @@ public class ItemUseGameTests {
         helper.succeed();
     }
 
+    //? if >=26 {
+    /*private static void stab(ServerPlayer player) {
+        player.getMainHandItem().get(DataComponents.PIERCING_WEAPON).attack(player, EquipmentSlot.MAINHAND);
+    }
+
+    *///?}
     /** What the lock throws out must still be there when the player gets the stage, however long that takes. */
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
     public static void droppedByLock_waitsForItsOwner(GameTestHelper helper) {
@@ -319,7 +358,11 @@ public class ItemUseGameTests {
         int age = dropped.getAge();
         dropped.tick();
         helper.assertTrue(age < 0 && dropped.getAge() == age, "the stack should not age");
+        //? if <26 {
         dropped.hurt(helper.getLevel().damageSources().lava(), 100);
+        //?} else {
+        /*dropped.hurtServer(helper.getLevel(), helper.getLevel().damageSources().lava(), 100);
+        *///?}
         helper.assertTrue(dropped.isAlive(), "lava should not destroy it");
 
         // The time that any thrown item takes. The endless delay itself stays.

@@ -1,3 +1,8 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.io.FilterReader
+import java.io.Reader
+import java.io.StringReader
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
@@ -7,10 +12,18 @@ plugins {
     java
     eclipse
     `maven-publish`
-    id("net.neoforged.moddev") version "2.0.74"
-    id("me.modmuss50.mod-publish-plugin") version "2.2.0"
-    id("com.diffplug.spotless") version "8.12.0"
+    // Their versions are in stonecutter.gradle.kts.
+    id("net.neoforged.moddev")
+    id("me.modmuss50.mod-publish-plugin")
 }
+
+// This script is run once for each Minecraft, in versions/<minecraft>/. Paths and properties are the ones of that folder;
+// rootProject has what every version shares.
+val minecraftVersion = property("minecraft_version").toString()
+val before26 = stonecutter.current.parsed < "26"
+
+/** Whether this Minecraft has the mod: its versions/<minecraft>/gradle.properties names a version of it. */
+fun has(mod: String) = hasProperty("${mod}_version")
 
 // -Plowest runs the game with the versions of lowest-versions.properties. Chapters is still compiled against those of
 // gradle.properties, like the jar that players get. Only NeoForge has one version for both.
@@ -24,14 +37,14 @@ fun runVersion(name: String) =
     (if (hasProperty("lowest")) lowestVersions.getProperty(name) else null) ?: property(name).toString()
 
 group = property("mod_group_id")!!
-version = property("mod_version")!!
+version = "${property("mod_version")}+mc$minecraftVersion"
 
 base {
     archivesName.set(property("mod_id").toString())
 }
 
 java {
-    toolchain.languageVersion.set(JavaLanguageVersion.of(21))
+    toolchain.languageVersion.set(JavaLanguageVersion.of(property("java_version").toString()))
 }
 
 repositories {
@@ -114,7 +127,9 @@ dependencies {
 // Every warning of the compiler stops the build of the mod itself. The harness and the tests are free.
 tasks.named<JavaCompile>("compileJava") {
     // classfile: annotations that the jars of other mods carry without their classes. processing: Mixin has no processor here.
-    options.compilerArgs.addAll(listOf("-Xlint:all,-classfile,-processing", "-Xmaxwarns", "500", "-Werror"))
+    // cast: what 1.21 has to cast has the type already in 26. The build of 1.21 still tells of a cast that nobody needs.
+    val lint = "-Xlint:all,-classfile,-processing" + if (before26) "" else ",-cast"
+    options.compilerArgs.addAll(listOf(lint, "-Xmaxwarns", "500", "-Werror"))
 }
 
 // Dev-only GameTests and the client harness. Not part of the published jar (jar uses source set main).
@@ -126,7 +141,27 @@ val e2eSourceSet = sourceSets.create("e2e") {
 }
 
 // MachineSpeed, by which the time limits of the unit benchmark and of the game benchmarks follow the machine.
-listOf(sourceSets.test.get(), e2eSourceSet).forEach { it.java.srcDir("src/speed/java") }
+listOf(sourceSets.test.get(), e2eSourceSet).forEach { it.java.srcDir(rootProject.file("src/speed/java")) }
+
+// Minecraft 26 has no annotation for GameTests any more. These are the same ones, and what registers their tests.
+fun SourceSet.annotatedGameTests() {
+    if (!before26) {
+        java.srcDir(rootProject.file("src/gametests26/java"))
+    }
+}
+e2eSourceSet.annotatedGameTests()
+
+/** An item in a recipe file. */
+fun ingredient(id: String) = if (before26) "{ \"item\": \"$id\" }" else "\"$id\""
+
+// The recipes of the tests are written as 1.21 reads them.
+if (!before26) {
+    tasks.withType<ProcessResources>().configureEach {
+        filesMatching("data/*/recipe/*.json") {
+            filter { line -> line.replace(Regex("\\{ \"item\": (\"[^\"]+\") }"), "$1") }
+        }
+    }
+}
 
 // Big datapack used only by the perf runs. Kept out of the normal GameTest and client runs.
 val generateE2ePerfPack = tasks.register("generateE2ePerfPack") {
@@ -183,7 +218,7 @@ val generateE2ePerfPack = tasks.register("generateE2ePerfPack") {
                 """
                 {
                   "type": "minecraft:crafting_shapeless",
-                  "ingredients": [{ "item": "chapters_e2e:perf_$input" }],
+                  "ingredients": [${ingredient("chapters_e2e:perf_$input")}],
                   "result": { "id": "chapters_e2e:perf_$output", "count": 1 }
                 }
                 """.trimIndent() + "\n"
@@ -221,8 +256,15 @@ val generateE2eLargePack = tasks.register("generateE2eLargePack") {
         // Also locked above. This stage unlocks it alone.
         write("data/chapters/chapters/stages/e2e_large_one.json", "{ \"items\": [\"chapters_e2e:perf_0\"] }")
         for (i in 0 until items) {
-            write("assets/chapters_e2e/models/item/perf_$i.json", "{ \"parent\": \"minecraft:item/stick\" }")
-            val input = "{ \"item\": \"chapters_e2e:perf_${(i + 1) % items}\" }"
+            if (before26) {
+                write("assets/chapters_e2e/models/item/perf_$i.json", "{ \"parent\": \"minecraft:item/stick\" }")
+            } else {
+                write(
+                    "assets/chapters_e2e/items/perf_$i.json",
+                    "{ \"model\": { \"type\": \"minecraft:model\", \"model\": \"minecraft:item/stick\" } }"
+                )
+            }
+            val input = ingredient("chapters_e2e:perf_${(i + 1) % items}")
             val result = "{ \"id\": \"chapters_e2e:perf_$i\", \"count\": 1 }"
             if (i % 2 == 0) {
                 write(
@@ -232,8 +274,8 @@ val generateE2eLargePack = tasks.register("generateE2eLargePack") {
             } else {
                 write(
                     "data/chapters_e2e/recipe/large_smith_$i.json",
-                    "{ \"type\": \"minecraft:smithing_transform\", \"template\": { \"item\": \"minecraft:paper\" }, " +
-                        "\"base\": $input, \"addition\": { \"item\": \"minecraft:diamond\" }, \"result\": $result }"
+                    "{ \"type\": \"minecraft:smithing_transform\", \"template\": ${ingredient("minecraft:paper")}, " +
+                        "\"base\": $input, \"addition\": ${ingredient("minecraft:diamond")}, \"result\": $result }"
                 )
             }
         }
@@ -250,25 +292,42 @@ val e2eGallerySourceSet = sourceSets.create("e2egallery")
 // nothing from the main runtime classpath, which holds KubeJS, JEI and the FTB mods.
 val e2eBareSourceSet = sourceSets.create("e2ebare") {
     compileClasspath += sourceSets.main.get().output
+    annotatedGameTests()
 }
 
 // The other runs use the classpath of main, which has JEI and no EMI. These two hold the mods of the EMI client runs.
-val emiClientSourceSet = sourceSets.create("e2eemi")
-val emiJeiClientSourceSet = sourceSets.create("e2eemijei")
+val emiClientSourceSet = if (has("emi")) sourceSets.create("e2eemi") else null
+val emiJeiClientSourceSet = if (has("emi")) sourceSets.create("e2eemijei") else null
 // The same for REI, alone and with JEI.
 val reiClientSourceSet = sourceSets.create("e2erei")
 val reiJeiClientSourceSet = sourceSets.create("e2ereijei")
 
+/** A server that only runs the GameTests of one namespace. */
+fun net.neoforged.moddevgradle.dsl.RunModel.gameTests(namespace: String) {
+    server()
+    if (before26) {
+        systemProperty("neoforge.gameTestServer", "true")
+        systemProperty("neoforge.enabledGameTestNamespaces", namespace)
+    } else {
+        mainClass.set("net.neoforged.fml.startup.GameTestServer")
+        // Also keeps the tests of the game out of the run.
+        programArguments.addAll("--tests", "$namespace:*")
+        systemProperty("neoforge.enableGameTest", "true")
+        // AnnotatedGameTests says why a client must not have it.
+        systemProperty("chapters.gametests", "true")
+    }
+}
+
 neoForge {
     version = findProperty("neo")?.toString() ?: runVersion("neo_version")
-    addModdingDependenciesTo(emiClientSourceSet)
-    addModdingDependenciesTo(emiJeiClientSourceSet)
-    addModdingDependenciesTo(reiClientSourceSet)
-    addModdingDependenciesTo(reiJeiClientSourceSet)
+    listOfNotNull(emiClientSourceSet, emiJeiClientSourceSet, reiClientSourceSet, reiJeiClientSourceSet)
+        .forEach(::addModdingDependenciesTo)
 
-    parchment {
-        minecraftVersion = property("minecraft_version").toString()
-        mappingsVersion = "2024.11.17"
+    if (before26) {
+        parchment {
+            minecraftVersion = property("minecraft_version").toString()
+            mappingsVersion = "2024.11.17"
+        }
     }
 
     addModdingDependenciesTo(e2eBareSourceSet)
@@ -331,21 +390,16 @@ neoForge {
             server()
             loadedMods.set(chaptersOnly)
         }
-        // Dedicated server with -Dneoforge.gameTestServer=true (see Minecraft server Main).
         create("gameTestServer") {
-            server()
+            gameTests("chapters")
             gameDirectory = file("run-gametest")
-            systemProperty("neoforge.gameTestServer", "true")
-            systemProperty("neoforge.enabledGameTestNamespaces", "chapters")
             loadedMods.set(withE2e)
         }
         // KubeJS binds tags earlier than the game does, so only a server without it shows when the index is built.
         create("bareGameTestServer") {
-            server()
+            gameTests("chapters_bare")
             sourceSet = e2eBareSourceSet
             gameDirectory = file("run-bare")
-            systemProperty("neoforge.gameTestServer", "true")
-            systemProperty("neoforge.enabledGameTestNamespaces", "chapters_bare")
             loadedMods.set(setOf(chaptersMod!!, e2eBareMod!!))
         }
         create("clientE2e") {
@@ -356,24 +410,26 @@ neoForge {
             logLevel.set(org.slf4j.event.Level.DEBUG)
             loadedMods.set(withE2e)
         }
-        // The harness picks its EMI script when EMI is loaded.
-        create("clientE2eEmi") {
-            client()
-            sourceSet.set(emiClientSourceSet)
-            gameDirectory = file("run-e2e-emi")
-            programArguments.addAll("--username", "E2E")
-            systemProperty("chapters.e2e", "true")
-            logLevel.set(org.slf4j.event.Level.DEBUG)
-            loadedMods.set(withE2e)
-        }
-        create("clientE2eEmiJei") {
-            client()
-            sourceSet.set(emiJeiClientSourceSet)
-            gameDirectory = file("run-e2e-emi-jei")
-            programArguments.addAll("--username", "E2E")
-            systemProperty("chapters.e2e", "true")
-            logLevel.set(org.slf4j.event.Level.DEBUG)
-            loadedMods.set(withE2e)
+        if (emiClientSourceSet != null && emiJeiClientSourceSet != null) {
+            // The harness picks its EMI script when EMI is loaded.
+            create("clientE2eEmi") {
+                client()
+                sourceSet.set(emiClientSourceSet)
+                gameDirectory = file("run-e2e-emi")
+                programArguments.addAll("--username", "E2E")
+                systemProperty("chapters.e2e", "true")
+                logLevel.set(org.slf4j.event.Level.DEBUG)
+                loadedMods.set(withE2e)
+            }
+            create("clientE2eEmiJei") {
+                client()
+                sourceSet.set(emiJeiClientSourceSet)
+                gameDirectory = file("run-e2e-emi-jei")
+                programArguments.addAll("--username", "E2E")
+                systemProperty("chapters.e2e", "true")
+                logLevel.set(org.slf4j.event.Level.DEBUG)
+                loadedMods.set(withE2e)
+            }
         }
         // The harness picks its REI script when REI is loaded.
         mapOf("clientE2eRei" to reiClientSourceSet, "clientE2eReiJei" to reiJeiClientSourceSet).forEach { (run, classpath) ->
@@ -411,10 +467,8 @@ neoForge {
         }
         // Same server as gameTestServer, but only the perf namespace and the big pack.
         create("perfGameTestServer") {
-            server()
+            gameTests("chapters_perf")
             gameDirectory = file("run-perf")
-            systemProperty("neoforge.gameTestServer", "true")
-            systemProperty("neoforge.enabledGameTestNamespaces", "chapters_perf")
             systemProperty("chapters.e2e.perf", "true")
             loadedMods.set(withPerf)
         }
@@ -444,7 +498,7 @@ neoForge {
             loadedMods.set(withLarge)
         }
         large("clientLarge", "run-client-large", null)
-        large("clientLargeEmi", "run-client-large-emi", emiClientSourceSet)
+        emiClientSourceSet?.let { large("clientLargeEmi", "run-client-large-emi", it) }
         large("clientLargeRei", "run-client-large-rei", reiClientSourceSet)
         // Pictures for the store pages, in <run dir>/screenshots. The size is also in GalleryScript and gallery.yml.
         create("clientGallery") {
@@ -455,45 +509,17 @@ neoForge {
             systemProperty("chapters.e2e.gallery", "true")
             loadedMods.set(withGallery)
         }
-        create("clientGalleryEmi") {
-            client()
-            sourceSet.set(emiClientSourceSet)
-            gameDirectory = file("run-gallery-emi")
-            programArguments.addAll("--username", "Steve", "--width", "1920", "--height", "1080")
-            systemProperty("chapters.e2e", "true")
-            systemProperty("chapters.e2e.gallery", "true")
-            loadedMods.set(withGallery)
+        if (emiClientSourceSet != null) {
+            create("clientGalleryEmi") {
+                client()
+                sourceSet.set(emiClientSourceSet)
+                gameDirectory = file("run-gallery-emi")
+                programArguments.addAll("--username", "Steve", "--width", "1920", "--height", "1080")
+                systemProperty("chapters.e2e", "true")
+                systemProperty("chapters.e2e.gallery", "true")
+                loadedMods.set(withGallery)
+            }
         }
-    }
-}
-
-// Chapters with Mekanism, which no other run loads. src/e2emek holds the GameTests and stages, and borrows the players and
-// the client harness of src/e2e. The server run has both recipe viewers, the client runs have one each.
-val e2eMekSourceSet = sourceSets.create("e2emek") {
-    compileClasspath += sourceSets.main.get().compileClasspath
-    compileClasspath += sourceSets.main.get().output
-    compileClasspath += e2eSourceSet.output
-}
-val mekJeiClientSourceSet = sourceSets.create("e2emekjei")
-val mekEmiClientSourceSet = sourceSets.create("e2emekemi")
-listOf(e2eMekSourceSet, mekJeiClientSourceSet, mekEmiClientSourceSet).forEach { set ->
-    configurations.named(set.runtimeOnlyConfigurationName) { extendsFrom(configurations.runtimeOnly.get()) }
-}
-configurations.named(mekEmiClientSourceSet.runtimeClasspathConfigurationName) {
-    exclude(group = "mezz.jei")
-    exclude(group = "net.mezzdev.config")
-}
-
-// The style the code already has. `./gradlew spotlessApply` fixes what `build` complains about. It leaves line breaks to
-// the author: a formatter that also owns those would rewrite a third of the files.
-spotless {
-    java {
-        target("src/*/java/**/*.java")
-        importOrder("", "java|javax", "\\#")
-        removeUnusedImports()
-        leadingTabsToSpaces(4)
-        trimTrailingWhitespace()
-        endWithNewline()
     }
 }
 
@@ -502,43 +528,59 @@ configurations.configureEach {
     exclude(group = "com.github.rtyley")
 }
 
-dependencies {
-    val mekanism = "mekanism:Mekanism:${runVersion("mekanism_version")}"
-    val emi = "dev.emi:emi-neoforge:${runVersion("emi_version")}"
-    "e2emekRuntimeOnly"(mekanism)
-    "e2emekRuntimeOnly"(emi)
-    "e2emekjeiRuntimeOnly"(mekanism)
-    "e2emekemiRuntimeOnly"(mekanism)
-    "e2emekemiRuntimeOnly"(emi)
-}
-neoForge {
-    addModdingDependenciesTo(e2eMekSourceSet)
-    addModdingDependenciesTo(mekJeiClientSourceSet)
-    addModdingDependenciesTo(mekEmiClientSourceSet)
-    val withMek = setOf(
-        mods.getByName(property("mod_id").toString()),
-        mods.getByName("chapters_e2e"),
-        mods.create("chapters_mek") { sourceSet(e2eMekSourceSet) }
-    )
-    runs {
-        create("mekanismGameTestServer") {
-            server()
-            sourceSet = e2eMekSourceSet
-            gameDirectory = file("run-mek")
-            systemProperty("neoforge.gameTestServer", "true")
-            systemProperty("neoforge.enabledGameTestNamespaces", "chapters_mek")
-            loadedMods.set(withMek)
-        }
-        // The harness picks its chemical script when Mekanism is loaded.
-        mapOf("clientE2eMek" to mekJeiClientSourceSet, "clientE2eMekEmi" to mekEmiClientSourceSet).forEach { (run, classpath) ->
-            create(run) {
-                client()
-                sourceSet = classpath
-                gameDirectory = file(if (run == "clientE2eMek") "run-e2e-mek" else "run-e2e-mek-emi")
-                programArguments.addAll("--username", "E2E")
-                systemProperty("chapters.e2e", "true")
-                logLevel.set(org.slf4j.event.Level.DEBUG)
+// Chapters with Mekanism, which no other run loads. src/e2emek holds the GameTests and stages, and borrows the players and
+// the client harness of src/e2e. The server run has both recipe viewers, the client runs have one each.
+if (has("mekanism")) {
+    val e2eMekSourceSet = sourceSets.create("e2emek") {
+        compileClasspath += sourceSets.main.get().compileClasspath
+        compileClasspath += sourceSets.main.get().output
+        compileClasspath += e2eSourceSet.output
+    }
+    val mekJeiClientSourceSet = sourceSets.create("e2emekjei")
+    val mekEmiClientSourceSet = sourceSets.create("e2emekemi")
+    listOf(e2eMekSourceSet, mekJeiClientSourceSet, mekEmiClientSourceSet).forEach { set ->
+        configurations.named(set.runtimeOnlyConfigurationName) { extendsFrom(configurations.runtimeOnly.get()) }
+    }
+    configurations.named(mekEmiClientSourceSet.runtimeClasspathConfigurationName) {
+        exclude(group = "mezz.jei")
+        exclude(group = "net.mezzdev.config")
+    }
+    dependencies {
+        val mekanism = "mekanism:Mekanism:${runVersion("mekanism_version")}"
+        val emi = "dev.emi:emi-neoforge:${runVersion("emi_version")}"
+        "e2emekRuntimeOnly"(mekanism)
+        "e2emekRuntimeOnly"(emi)
+        "e2emekjeiRuntimeOnly"(mekanism)
+        "e2emekemiRuntimeOnly"(mekanism)
+        "e2emekemiRuntimeOnly"(emi)
+    }
+    neoForge {
+        addModdingDependenciesTo(e2eMekSourceSet)
+        addModdingDependenciesTo(mekJeiClientSourceSet)
+        addModdingDependenciesTo(mekEmiClientSourceSet)
+        val withMek = setOf(
+            mods.getByName(property("mod_id").toString()),
+            mods.getByName("chapters_e2e"),
+            mods.create("chapters_mek") { sourceSet(e2eMekSourceSet) }
+        )
+        runs {
+            create("mekanismGameTestServer") {
+                gameTests("chapters_mek")
+                sourceSet = e2eMekSourceSet
+                gameDirectory = file("run-mek")
                 loadedMods.set(withMek)
+            }
+            // The harness picks its chemical script when Mekanism is loaded.
+            mapOf("clientE2eMek" to mekJeiClientSourceSet, "clientE2eMekEmi" to mekEmiClientSourceSet).forEach { (run, classpath) ->
+                create(run) {
+                    client()
+                    sourceSet = classpath
+                    gameDirectory = file(if (run == "clientE2eMek") "run-e2e-mek" else "run-e2e-mek-emi")
+                    programArguments.addAll("--username", "E2E")
+                    systemProperty("chapters.e2e", "true")
+                    logLevel.set(org.slf4j.event.Level.DEBUG)
+                    loadedMods.set(withMek)
+                }
             }
         }
     }
@@ -546,9 +588,17 @@ neoForge {
 
 // Chapters with AE2, with Curios and Sophisticated Backpacks, with Accessories, with Create, with two mods it knows nothing
 // about, Farmer's Delight and Energized Power, and with Lithium, which stops the ticks of machines that wait: no other run
-// loads them. One source set each, src/e2eae2, src/e2ecurios, src/e2eaccessories, src/e2ecreate, src/e2efarmers,
+// loads them. A mod that this Minecraft does not have is left out. One source set each, src/e2eae2, src/e2ecurios, src/e2eaccessories, src/e2ecreate, src/e2efarmers,
 // src/e2eenergized and src/e2elithium, with its GameTests and stages, and the players of src/e2e.
-val slotModRuns = listOf("ae2", "curios", "accessories", "create", "farmers", "energized", "lithium").associateWith { mod ->
+val slotModRuns = mapOf(
+    "ae2" to "ae2",
+    "curios" to "curios",
+    "accessories" to "accessories",
+    "create" to "create",
+    "farmers" to "farmers_delight",
+    "energized" to "energized_power",
+    "lithium" to "lithium"
+).filterValues(::has).keys.associateWith { mod ->
     sourceSets.create("e2e$mod") {
         compileClasspath += sourceSets.main.get().compileClasspath
         compileClasspath += sourceSets.main.get().output
@@ -565,15 +615,21 @@ dependencies {
     "e2ecuriosRuntimeOnly"("top.theillusivec4.curios:curios-neoforge:${runVersion("curios_version")}")
     "e2ecuriosImplementation"("maven.modrinth:sophisticated-core:${runVersion("sophisticated_core_version")}")
     "e2ecuriosImplementation"("maven.modrinth:sophisticated-backpacks:${runVersion("sophisticated_backpacks_version")}")
-    "e2eaccessoriesImplementation"("io.wispforest:accessories-neoforge:${runVersion("accessories_version")}")
-    "e2efarmersImplementation"("maven.modrinth:farmers-delight:${runVersion("farmers_delight_version")}")
+    if (has("accessories")) {
+        "e2eaccessoriesImplementation"("io.wispforest:accessories-neoforge:${runVersion("accessories_version")}")
+    }
+    if (has("farmers_delight")) {
+        "e2efarmersImplementation"("maven.modrinth:farmers-delight:${runVersion("farmers_delight_version")}")
+    }
     "e2eenergizedImplementation"("maven.modrinth:energized-power:${runVersion("energized_power_version")}")
     "e2elithiumImplementation"("maven.modrinth:lithium:${runVersion("lithium_version")}")
-    // Its jar holds Ponder, Flywheel and Registrate, and its Maven file asks for a dozen mods it only knows how to talk to.
-    "e2ecreateCompileOnly"("com.simibubi.create:create-1.21.1:${property("create_version")}") { isTransitive = false }
-    "e2ecreateRuntimeOnly"("com.simibubi.create:create-1.21.1:${runVersion("create_version")}") { isTransitive = false }
-    // Block entities of Create have a parent class there. When the tests run it comes out of the jar above.
-    "e2ecreateCompileOnly"("net.createmod.ponder:ponder-neoforge:${property("ponder_version")}") { isTransitive = false }
+    if (has("create")) {
+        // Its jar holds Ponder, Flywheel and Registrate, and its Maven file asks for a dozen mods it only knows how to talk to.
+        "e2ecreateCompileOnly"("com.simibubi.create:create-$minecraftVersion:${property("create_version")}") { isTransitive = false }
+        "e2ecreateRuntimeOnly"("com.simibubi.create:create-$minecraftVersion:${runVersion("create_version")}") { isTransitive = false }
+        // Block entities of Create have a parent class there. When the tests run it comes out of the jar above.
+        "e2ecreateCompileOnly"("net.createmod.ponder:ponder-neoforge:${property("ponder_version")}") { isTransitive = false }
+    }
 }
 neoForge {
     slotModRuns.forEach { (mod, set) ->
@@ -584,11 +640,9 @@ neoForge {
             mods.create("chapters_$mod") { sourceSet(set) }
         )
         runs.create("${mod}GameTestServer") {
-            server()
+            gameTests("chapters_$mod")
             sourceSet = set
             gameDirectory = file("run-$mod")
-            systemProperty("neoforge.gameTestServer", "true")
-            systemProperty("neoforge.enabledGameTestNamespaces", "chapters_$mod")
             loadedMods.set(loaded)
         }
     }
@@ -627,10 +681,10 @@ listOf("testRuntimeClasspath", "testCompileClasspath").forEach { configName ->
 }
 
 // Same optional mods as the other client runs, plus EMI or REI. The first run of each has no JEI at all.
-listOf("e2eemi", "e2eemijei", "e2erei", "e2ereijei").forEach { name ->
+listOfNotNull(emiClientSourceSet, emiJeiClientSourceSet, reiClientSourceSet, reiJeiClientSourceSet).map { it.name }.forEach { name ->
     configurations.named("${name}RuntimeOnly") { extendsFrom(configurations.runtimeOnly.get()) }
 }
-listOf("e2eemi", "e2erei").forEach { name ->
+listOfNotNull(emiClientSourceSet, reiClientSourceSet).map { it.name }.forEach { name ->
     configurations.named("${name}RuntimeClasspath") {
         exclude(group = "mezz.jei")
         exclude(group = "net.mezzdev.config")
@@ -646,7 +700,7 @@ val linkKubejs by tasks.registering {
     group = "chapters dev"
     description = "Symlink run/kubejs and run-bob/kubejs to the shared project-root kubejs/ folder."
 
-    val rootKubejs = layout.projectDirectory.dir("kubejs").asFile.toPath()
+    val rootKubejs = rootProject.layout.projectDirectory.dir("kubejs").asFile.toPath()
     val targets = listOf(
         layout.projectDirectory.dir("run").asFile.toPath().resolve("kubejs"),
         layout.projectDirectory.dir("run-bob").asFile.toPath().resolve("kubejs"),
@@ -729,19 +783,37 @@ dependencies {
 
     compileOnly("dev.latvian.mods:kubejs-neoforge:${property("kubejs_version")}")
     runtimeOnly("dev.latvian.mods:kubejs-neoforge:${runVersion("kubejs_version")}")
-    runtimeOnly("dev.latvian.mods:rhino:${property("rhino_version")}")
-    val minecraftVersion = property("minecraft_version").toString()
+    runtimeOnly("dev.latvian.mods:rhino:${runVersion("rhino_version")}")
+    if (has("better_advanced_tooltips")) {
+        // KubeJS 26.1.2-8.0.4 embeds better-advanced-tooltips build.8 (broken ItemStack mixin on 26.1.2).
+        // JarJar build.9+ so NeoForge selects the fixed jar over KubeJS's embedded copy for published + dev runs.
+        val batVersion = property("better_advanced_tooltips_version").toString()
+        jarJar(implementation("dev.latvian.mods:better-advanced-tooltips") {
+            version {
+                strictly("[2601.1.0-build.9,)")
+                prefer(batVersion)
+            }
+        })
+        // These classpaths do not take `implementation`: without this line they get the broken build.8 of KubeJS.
+        listOf("e2ereiRuntimeOnly", "e2ereijeiRuntimeOnly").forEach { config ->
+            config("dev.latvian.mods:better-advanced-tooltips:$batVersion")
+        }
+    }
     compileOnly("mezz.jei:jei-$minecraftVersion-neoforge:${property("jei_version")}")
     runtimeOnly("mezz.jei:jei-$minecraftVersion-neoforge:${runVersion("jei_version")}")
-    // JEI 19.71+ requires this mod, but declares the Maven dependency optional, so dev runs must ask for it.
-    runtimeOnly("net.mezzdev.config:mezz_config_gui-$minecraftVersion-neoforge:mc$minecraftVersion-0.7.1")
+    if (has("mezz_config_gui")) {
+        val configGui = property("mezz_config_gui_version")
+        runtimeOnly("net.mezzdev.config:mezz_config_gui-$minecraftVersion-neoforge:mc$minecraftVersion-$configGui")
+    }
 
-    // The full jar, not the api one: ChaptersEmiView reads EMI's lists. On the classpath of the EMI client runs only.
-    val emi = "dev.emi:emi-neoforge:${property("emi_version")}"
-    compileOnly(emi)
-    testImplementation(emi)
-    listOf("e2eemiRuntimeOnly", "e2eemijeiRuntimeOnly").forEach { config ->
-        config("dev.emi:emi-neoforge:${runVersion("emi_version")}")
+    if (has("emi")) {
+        // The full jar, not the api one: ChaptersEmiView reads EMI's lists. On the classpath of the EMI client runs only.
+        val emi = "dev.emi:emi-neoforge:${property("emi_version")}"
+        compileOnly(emi)
+        testImplementation(emi)
+        listOf("e2eemiRuntimeOnly", "e2eemijeiRuntimeOnly").forEach { config ->
+            config("dev.emi:emi-neoforge:${runVersion("emi_version")}")
+        }
     }
 
     // The api jar is enough: ChaptersReiView needs nothing else. The whole mod is on the classpath of the REI client runs.
@@ -751,25 +823,37 @@ dependencies {
         config("me.shedaniel.cloth:cloth-config-neoforge:${property("cloth_config_version")}")
     }
 
-    val mekanismVersion = property("mekanism_version").toString()
-    // The recipe monitor that every machine shares is not in the api jar of Mekanism.
-    compileOnly("mekanism:Mekanism:$mekanismVersion") { isTransitive = false }
-    compileOnly("com.simibubi.create:create-1.21.1:${property("create_version")}") { isTransitive = false }
+    if (has("mekanism")) {
+        // The recipe monitor that every machine shares is not in the api jar of Mekanism.
+        compileOnly("mekanism:Mekanism:${property("mekanism_version")}") { isTransitive = false }
+    }
+    if (has("create")) {
+        compileOnly("com.simibubi.create:create-$minecraftVersion:${property("create_version")}") { isTransitive = false }
+    }
     // The terminal is not in the api jar of AE2.
     compileOnly("org.appliedenergistics:appliedenergistics2:${property("ae2_version")}") { isTransitive = false }
     compileOnly("top.theillusivec4.curios:curios-neoforge:${property("curios_version")}") { isTransitive = false }
-    compileOnly("io.wispforest:accessories-neoforge:${property("accessories_version")}") { isTransitive = false }
-    // The events of Accessories have the types of Fabric.
-    compileOnly("org.sinytra.forgified-fabric-api:fabric-api-base:${property("fabric_api_base_version")}") { isTransitive = false }
+    if (has("accessories")) {
+        compileOnly("io.wispforest:accessories-neoforge:${property("accessories_version")}") { isTransitive = false }
+        // The events of Accessories have the types of Fabric.
+        compileOnly("org.sinytra.forgified-fabric-api:fabric-api-base:${property("fabric_api_base_version")}") { isTransitive = false }
+    }
 
     compileOnly("maven.modrinth:jade:${property("jade_version")}")
     runtimeOnly("maven.modrinth:jade:${runVersion("jade_version")}")
 
-    val architecturyVersion = property("architectury_version").toString()
-    compileOnly("dev.architectury:architectury-neoforge:$architecturyVersion")
+    val architectury = "dev.architectury:architectury-neoforge:${property("architectury_version")}"
+    if (before26) {
+        // FTB Library needs it.
+        compileOnly(architectury)
+        runtimeOnly(architectury)
+    } else {
+        // Only the plugins of REI do.
+        compileOnly(architectury) { isTransitive = false }
+        listOf("e2ereiRuntimeOnly", "e2ereijeiRuntimeOnly").forEach { config -> config(architectury) }
+    }
     compileOnly("dev.ftb.mods:ftb-library-neoforge:${property("ftblibrary_version")}")
     compileOnly("dev.ftb.mods:ftb-teams-neoforge:${property("ftbteams_version")}")
-    runtimeOnly("dev.architectury:architectury-neoforge:$architecturyVersion")
     runtimeOnly("dev.ftb.mods:ftb-library-neoforge:${runVersion("ftblibrary_version")}")
     runtimeOnly("dev.ftb.mods:ftb-teams-neoforge:${runVersion("ftbteams_version")}")
     runtimeOnly("dev.ftb.mods:ftb-quests-neoforge:${runVersion("ftbquests_version")}")
@@ -789,22 +873,49 @@ tasks.withType<ProcessResources>().configureEach {
     )
 
     inputs.properties(properties)
+    inputs.property("java_version", project.property("java_version"))
     filesMatching("META-INF/neoforge.mods.toml") {
         expand(properties)
     }
+    // src/ lists every mixin. Those whose class is not in this version leave the list here.
+    val sources = sourceSets.main.map { it.java.matching { include("com/gabinx/chapters/mixin/**") } }
+    inputs.files(sources).withPropertyName("mixins").withPathSensitivity(PathSensitivity.RELATIVE)
+    filesMatching("chapters.mixins.json") {
+        val root = "com/gabinx/chapters/mixin/"
+        val present = sources.get().files.map { it.invariantSeparatorsPath.substringAfter(root).removeSuffix(".java") }.toSet()
+        filter(MixinList::class, "present" to present, "javaVersion" to project.property("java_version").toString())
+    }
+}
+
+/** chapters.mixins.json for one version: only the mixins that it has, and its Java. */
+class MixinList(private val source: Reader) : FilterReader(source) {
+    lateinit var present: Set<String>
+    lateinit var javaVersion: String
+    private val text: StringReader by lazy {
+        @Suppress("UNCHECKED_CAST")
+        val config = JsonSlurper().parse(source) as MutableMap<String, Any>
+        config["compatibilityLevel"] = "JAVA_$javaVersion"
+        for (side in listOf("mixins", "client")) {
+            config[side] = (config[side] as List<*>).filter { it.toString().replace('.', '/') in present }
+        }
+        StringReader(JsonOutput.prettyPrint(JsonOutput.toJson(config)) + "\n")
+    }
+
+    override fun read() = text.read()
+    override fun read(buffer: CharArray, offset: Int, length: Int) = text.read(buffer, offset, length)
 }
 
 // release.yml publishes the very jars that its tests built: -PtestedJars=<their folder>. Then nothing is compiled again.
 fun published(jar: TaskProvider<out AbstractArchiveTask>): Provider<RegularFile> {
     val folder = findProperty("testedJars")?.toString() ?: return jar.flatMap { it.archiveFile }
-    return layout.projectDirectory.dir(folder).file(jar.flatMap { it.archiveFileName })
+    return rootProject.layout.projectDirectory.dir(folder).file(jar.flatMap { it.archiveFileName })
 }
 
 publishMods {
     file = published(tasks.jar)
     type = STABLE
     modLoaders.add("neoforge")
-    displayName = "${property("mod_name")} ${property("mod_version")}"
+    displayName = "${property("mod_name")} ${property("mod_version")} for Minecraft $minecraftVersion"
 
     val changelogFile = rootProject.file("CHANGELOG.md")
     changelog = if (changelogFile.exists()) {
@@ -821,10 +932,14 @@ publishMods {
             minecraftVersions.add(property("minecraft_version").toString())
             // FTB mods are CurseForge-only (no Modrinth projects).
             optional { slug = "jei" }
-            optional { slug = "emi" }
+            if (has("emi")) {
+                optional { slug = "emi" }
+            }
             optional { slug = "rei" }
             optional { slug = "kubejs" }
-            optional { slug = "mekanism" }
+            if (has("mekanism")) {
+                optional { slug = "mekanism" }
+            }
         }
     }
 
@@ -838,10 +953,14 @@ publishMods {
             client = true
             server = true
             optional { slug = "jei" }
-            optional { slug = "emi" }
+            if (has("emi")) {
+                optional { slug = "emi" }
+            }
             optional { slug = "roughly-enough-items" }
             optional { slug = "kubejs" }
-            optional { slug = "mekanism" }
+            if (has("mekanism")) {
+                optional { slug = "mekanism" }
+            }
             optional { slug = "ftb-library-forge" }
             optional { slug = "ftb-teams-forge" }
             optional { slug = "ftb-quests-forge" }

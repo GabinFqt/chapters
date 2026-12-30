@@ -5,7 +5,6 @@ import com.gabinx.chapters.logic.ParsedStageCache;
 import com.gabinx.chapters.stage.ServerState;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
-import dev.ftb.mods.ftbteams.api.event.TeamEvent;
 import dev.ftb.mods.ftbteams.api.event.TeamPropertiesChangedEvent;
 import dev.ftb.mods.ftbteams.api.property.TeamProperties;
 import dev.ftb.mods.ftbteams.api.property.TeamPropertyCollection;
@@ -23,6 +22,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
+
+//? if <26 {
+import dev.ftb.mods.ftbteams.api.event.TeamEvent;
+//?} else {
+/*import dev.ftb.mods.ftbteams.api.neoforge.FTBTeamsEvent;
+import net.neoforged.neoforge.common.NeoForge;
+*///?}
 
 /**
  * Direct FTB Teams interactions. This class only loads when {@code ftbteams}
@@ -48,7 +54,9 @@ final class FtbTeamsBridge {
      */
     private static final ServerState.Part<Map<UUID, Set<ResourceLocation>>> LAST_KNOWN = ServerState.part(HashMap::new);
 
+    //? if <26 {
     private static final String BROUGHT_KEY = "chapters:brought_stages";
+    //?}
 
     private FtbTeamsBridge() {
     }
@@ -239,27 +247,48 @@ final class FtbTeamsBridge {
 
     /** Which stages of a party its members brought. Kept with the team, in the data that FTB Teams leaves to other mods. */
     static BroughtStages broughtTo(Team party) {
+        //? if <26 {
         return BroughtStages.load(party.getExtraData().getCompound(BROUGHT_KEY));
+        //?} else {
+        /*BroughtStages brought = savedBrought().of(party.getId());
+        return brought == null ? new BroughtStages() : brought;
+        *///?}
     }
 
     static void saveBrought(Team party, BroughtStages brought) {
+        //? if <26 {
         if (brought.isEmpty()) {
             party.getExtraData().remove(BROUGHT_KEY);
         } else {
             party.getExtraData().put(BROUGHT_KEY, brought.save());
         }
         party.markDirty();
+        //?} else {
+        /*savedBrought().put(party.getId(), brought);
+        *///?}
     }
 
     /** Costs one lookup for a team to which nobody brought anything. */
     static void updateBrought(Team team, Predicate<BroughtStages> change) {
+        //? if <26 {
         if (!team.getExtraData().contains(BROUGHT_KEY)) {
             return;
         }
         BroughtStages brought = broughtTo(team);
         if (change.test(brought)) {
+        //?} else {
+        /*BroughtStages brought = savedBrought().of(team.getId());
+        if (brought != null && change.test(brought)) {
+        *///?}
             saveBrought(team, brought);
         }
+    //? if >=26 {
+    /*}
+
+    /^* Teams only change while a server runs. ^/
+    private static BroughtToParties savedBrought() {
+        return BroughtToParties.get(ServerLifecycleHooks.getCurrentServer());
+    *///?}
     }
 
     static boolean removeStage(ServerPlayer player, ResourceLocation stage) {
@@ -340,7 +369,13 @@ final class FtbTeamsBridge {
         TeamPropertyCollection old = team.getProperties().copy();
         team.setProperty(TeamProperties.TEAM_STAGES, next);
         WRITING.get().set(team);
+        //? if <26 {
         TeamEvent.PROPERTIES_CHANGED.invoker().accept(new TeamPropertiesChangedEvent(team, old));
+        //?} else {
+        /*NeoForge.EVENT_BUS.post(new FTBTeamsEvent.TeamPropertiesChanged(
+                new TeamPropertiesChangedEvent.Data(team, old, false)
+        ));
+        *///?}
         team.syncOnePropertyToTeam(TeamProperties.TEAM_STAGES, next);
     }
 }

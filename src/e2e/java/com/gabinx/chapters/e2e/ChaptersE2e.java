@@ -12,6 +12,12 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.slf4j.Logger;
 
+//? if >=26 {
+/*import com.gabinx.chapters.e2e.annotated.AnnotatedGameTests;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.ResourceKey;
+*///?}
+
 /**
  * Dev-only mod loaded by the {@code gameTestServer} and {@code clientE2e} runs. It is not in the published jar.
  */
@@ -31,11 +37,20 @@ public final class ChaptersE2e {
     }
 
     public ChaptersE2e(IEventBus modBus) {
+        //? if >=26 {
+        /*modBus.addListener(AnnotatedGameTests::register);
+        *///?}
         E2eExtension.register();
         if (Boolean.getBoolean("chapters.e2e.perf")) {
             for (int i = 0; i < PERF_ITEMS; i++) {
                 int index = i;
+                //? if <26 {
                 PERF_ITEM_REGISTER.register("perf_" + index, () -> new Item(new Item.Properties()));
+                //?} else {
+                /*ResourceLocation itemId = ResourceLocation.fromNamespaceAndPath(MOD_ID, "perf_" + index);
+                PERF_ITEM_REGISTER.register("perf_" + index, () -> new Item(new Item.Properties()
+                        .setId(ResourceKey.create(Registries.ITEM, itemId))));
+                *///?}
             }
             PERF_ITEM_REGISTER.register(modBus);
             // JEI lists creative-tab items. Without a tab the bulk stage never changes what the player sees.

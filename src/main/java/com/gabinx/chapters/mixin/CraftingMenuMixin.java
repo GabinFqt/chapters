@@ -15,12 +15,17 @@ import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+//? if <26 {
+import net.minecraft.world.level.Level;
+//?} else {
+/*import net.minecraft.server.level.ServerLevel;
+*///?}
 
 /**
  * The 3x3 table and the 2x2 inventory grid both call this method
@@ -33,6 +38,7 @@ public abstract class CraftingMenuMixin {
      * local variables of this method, so none is captured.
      */
     @Guards("hiding a locked result in the crafting grids (taking it has its own check)")
+    //? if <26 {
     @Inject(
         method = "slotChangedCraftingGrid",
         at = @At(
@@ -51,6 +57,26 @@ public abstract class CraftingMenuMixin {
         @Nullable RecipeHolder<CraftingRecipe> recipe,
         CallbackInfo ci
     ) {
+    //?} else {
+    /*@Inject(
+        method = "slotChangedCraftingGrid",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/inventory/ResultContainer;setItem(ILnet/minecraft/world/item/ItemStack;)V",
+            shift = At.Shift.AFTER
+        ),
+        cancellable = true
+    )
+    private static void chapters$hideLockedResult(
+        AbstractContainerMenu menu,
+        ServerLevel level,
+        Player player,
+        CraftingContainer craftSlots,
+        ResultContainer resultSlots,
+        @Nullable RecipeHolder<CraftingRecipe> recipe,
+        CallbackInfo ci
+    ) {
+    *///?}
         if (!(player instanceof ServerPlayer serverPlayer)) {
             return;
         }
@@ -63,14 +89,24 @@ public abstract class CraftingMenuMixin {
         boolean outputLocked = LockResolver.isRestricted(serverPlayer, result, Restriction.CRAFT);
         // A non-empty result means vanilla just stored the matched recipe via setRecipeUsed.
         RecipeHolder<?> used = resultSlots.getRecipeUsed();
+        //? if <26 {
         boolean recipeLocked = !outputLocked
                 && used != null
                 && LockResolver.isRecipeRestricted(serverPlayer, used.id(), Restriction.CRAFT);
+        //?} else {
+        /*boolean recipeLocked = !outputLocked
+                && used != null
+                && LockResolver.isRecipeRestricted(serverPlayer, used.id().identifier(), Restriction.CRAFT);
+        *///?}
         if (!CraftGate.shouldBlock(outputLocked, recipeLocked)) {
             return;
         }
 
+        //? if <26 {
         LockedGrids.refused(serverPlayer, menu, result, outputLocked ? null : used.id());
+        //?} else {
+        /*LockedGrids.refused(serverPlayer, menu, result, outputLocked ? null : used.id().identifier());
+        *///?}
         resultSlots.setItem(0, ItemStack.EMPTY);
         serverPlayer.connection.send(new ClientboundContainerSetSlotPacket(menu.containerId, menu.incrementStateId(), 0, ItemStack.EMPTY));
         ci.cancel();

@@ -12,10 +12,6 @@ import com.gabinx.chapters.stage.StageChanges;
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
 import dev.ftb.mods.ftbteams.api.event.PlayerChangedTeamEvent;
-import dev.ftb.mods.ftbteams.api.event.PlayerJoinedPartyTeamEvent;
-import dev.ftb.mods.ftbteams.api.event.PlayerLeftPartyTeamEvent;
-import dev.ftb.mods.ftbteams.api.event.PlayerLoggedInAfterTeamEvent;
-import dev.ftb.mods.ftbteams.api.event.TeamEvent;
 import dev.ftb.mods.ftbteams.api.event.TeamPropertiesChangedEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -31,6 +27,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+//? if <26 {
+import dev.ftb.mods.ftbteams.api.event.PlayerJoinedPartyTeamEvent;
+import dev.ftb.mods.ftbteams.api.event.PlayerLeftPartyTeamEvent;
+import dev.ftb.mods.ftbteams.api.event.PlayerLoggedInAfterTeamEvent;
+import dev.ftb.mods.ftbteams.api.event.TeamEvent;
+//?} else {
+/*import dev.ftb.mods.ftbteams.api.neoforge.FTBTeamsEvent;
+*///?}
+
 /**
  * Wires Chapters reactions to FTB Teams events. Only loaded when both
  * {@code ftblibrary} and {@code ftbteams} are present.
@@ -41,18 +46,34 @@ final class FtbTeamsListeners {
 
     static void register() {
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> FtbTeamsBridge.rememberAll());
+        //? if <26 {
         TeamEvent.DELETED.register(event -> FtbTeamsBridge.forget(event.getTeam()));
         TeamEvent.PROPERTIES_CHANGED.register(FtbTeamsListeners::onPropertiesChanged);
         TeamEvent.PLAYER_CHANGED.register(FtbTeamsListeners::onPlayerChangedTeam);
         TeamEvent.PLAYER_JOINED_PARTY.register(FtbTeamsListeners::onJoinedParty);
         TeamEvent.PLAYER_LEFT_PARTY.register(FtbTeamsListeners::onLeftParty);
         TeamEvent.PLAYER_LOGGED_IN.register(FtbTeamsListeners::onPlayerLoggedIn);
+        //?} else {
+        /*NeoForge.EVENT_BUS.addListener((FTBTeamsEvent.TeamDeleted event) -> FtbTeamsBridge.forget(event.getEventData().team()));
+        NeoForge.EVENT_BUS.addListener(FtbTeamsListeners::onPropertiesChanged);
+        NeoForge.EVENT_BUS.addListener(FtbTeamsListeners::onPlayerChangedTeam);
+        NeoForge.EVENT_BUS.addListener(FtbTeamsListeners::onJoinedParty);
+        NeoForge.EVENT_BUS.addListener(FtbTeamsListeners::onLeftParty);
+        NeoForge.EVENT_BUS.addListener(FtbTeamsListeners::onPlayerLoggedIn);
+        *///?}
         Chapters.LOGGER.info("Chapters: FTB Teams listeners registered");
     }
 
+    //? if <26 {
     private static void onPropertiesChanged(TeamPropertiesChangedEvent event) {
         Team team = event.getTeam();
         if (team == null || team.isClientTeam()) {
+    //?} else {
+    /*private static void onPropertiesChanged(FTBTeamsEvent.TeamPropertiesChanged event) {
+        TeamPropertiesChangedEvent.Data data = event.getEventData();
+        Team team = data.team();
+        if (team == null || team.isClientTeam() || data.isClient()) {
+    *///?}
             return;
         }
         boolean ownWrite = FtbTeamsBridge.isOwnWrite(team);
@@ -86,14 +107,24 @@ final class FtbTeamsListeners {
         StageChanges.publish(online);
     }
 
+    //? if <26 {
     private static void onPlayerChangedTeam(PlayerChangedTeamEvent event) {
+    //?} else {
+    /*private static void onPlayerChangedTeam(FTBTeamsEvent.PlayerChangedTeam event) {
+    *///?}
         if (!TeamStageOwnership.isOn()) {
             return;
         }
         // The machines of a player who is offline follow the new team too.
         OwnerRevision.next();
+        //? if <26 {
         ServerPlayer player = event.getPlayer();
         if (player == null || stagesMoveNext(event)) {
+        //?} else {
+        /*PlayerChangedTeamEvent.Data data = event.getEventData();
+        ServerPlayer player = data.player();
+        if (player == null || stagesMoveNext(data)) {
+        *///?}
             return;
         }
         StageChanges.publish(List.of(player));
@@ -103,11 +134,19 @@ final class FtbTeamsListeners {
      * FTB Teams announces the new team before the login, join or leave event in which the listeners below move the
      * stages. Until then the new team lacks them, and an audit would drop items the player is allowed to keep.
      */
+    //? if <26 {
     private static boolean stagesMoveNext(PlayerChangedTeamEvent event) {
         Team previous = event.getPreviousTeam().orElse(null);
         return previous == null
                 || previous.isPlayerTeam()
                 || previous.isPartyTeam() && event.getTeam().isPlayerTeam();
+    //?} else {
+    /*private static boolean stagesMoveNext(PlayerChangedTeamEvent.Data data) {
+        Team previous = data.previousTeam();
+        return previous == null
+                || previous.isPlayerTeam()
+                || previous.isPartyTeam() && data.team().isPlayerTeam();
+    *///?}
     }
 
     /**
@@ -116,13 +155,24 @@ final class FtbTeamsListeners {
      * the party later removes cannot come back from it. A stage whose required stages are not all in the
      * party is held back: the player has it again when they leave.
      */
+    //? if <26 {
     private static void onJoinedParty(PlayerJoinedPartyTeamEvent event) {
+    //?} else {
+    /*private static void onJoinedParty(FTBTeamsEvent.PlayerJoinedPartyTeam event) {
+    *///?}
         if (!TeamStageOwnership.isOn()) {
             return;
         }
+        //? if <26 {
         Team party = event.getTeam();
         Team previous = event.getPreviousTeam();
         ServerPlayer player = event.getPlayer();
+        //?} else {
+        /*var data = event.getEventData();
+        Team party = data.team();
+        Team previous = data.previousTeam();
+        ServerPlayer player = data.player();
+        *///?}
         if (party == null || party.isClientTeam()) {
             return;
         }
@@ -175,13 +225,24 @@ final class FtbTeamsListeners {
      * default that is what they earned themselves, not a copy of the party's stages; see {@link ChaptersConfig#keepPartyStagesOnLeave()}.
      * The party then loses what they alone had brought; see {@link ChaptersConfig#partyKeepsBroughtStages()}.
      */
+    //? if <26 {
     private static void onLeftParty(PlayerLeftPartyTeamEvent event) {
+    //?} else {
+    /*private static void onLeftParty(FTBTeamsEvent.PlayerLeftPartyTeam event) {
+    *///?}
         if (!TeamStageOwnership.isOn()) {
             return;
         }
+        //? if <26 {
         Team party = event.getTeam();
         Team personal = event.getPlayerTeam();
         ServerPlayer player = event.getPlayer();
+        //?} else {
+        /*var data = event.getEventData();
+        Team party = data.team();
+        Team personal = data.playerTeam();
+        ServerPlayer player = data.player();
+        *///?}
 
         Set<ResourceLocation> partyIds =
                 party != null ? toResourceLocations(FtbTeamsBridge.readStageStrings(party)) : Set.of();
@@ -191,7 +252,11 @@ final class FtbTeamsListeners {
                 ChaptersConfig.keepPartyStagesOnLeave()
         );
         if (party != null && !party.isClientTeam()) {
+            //? if <26 {
             snapshot.addAll(takeOutOfParty(party, event.getPlayerId(), partyIds, event.getTeamDeleted()));
+            //?} else {
+            /*snapshot.addAll(takeOutOfParty(party, data.playerId(), partyIds, data.teamDeleted()));
+            *///?}
         }
         if (personal != null && !personal.isClientTeam()) {
             FtbTeamsBridge.writeStageStrings(personal, toStrings(snapshot));
@@ -218,6 +283,9 @@ final class FtbTeamsListeners {
         Set<ResourceLocation> lost =
                 brought.leave(player, stages, ChaptersConfig.partyKeepsBroughtStages(), StageChanges::requirementsOfTeam);
         if (partyIsGone) {
+            //? if >=26 {
+            /*FtbTeamsBridge.saveBrought(party, new BroughtStages());
+            *///?}
             return heldBack;
         }
         FtbTeamsBridge.saveBrought(party, brought);
@@ -237,16 +305,29 @@ final class FtbTeamsListeners {
      * personal team's {@code TEAM_STAGES}. Skipped for party teams to avoid leaking
      * personal stages into a shared party.
      */
+    //? if <26 {
     private static void onPlayerLoggedIn(PlayerLoggedInAfterTeamEvent event) {
+    //?} else {
+    /*private static void onPlayerLoggedIn(FTBTeamsEvent.TeamPlayerLoggedIn event) {
+    *///?}
         if (!TeamStageOwnership.isOn()) {
             return;
         }
+        //? if <26 {
         ServerPlayer player = event.getPlayer();
+        //?} else {
+        /*var data = event.getEventData();
+        ServerPlayer player = data.player();
+        *///?}
         if (player == null) {
             return;
         }
 
+        //? if <26 {
         Team team = event.getTeam();
+        //?} else {
+        /*Team team = data.team();
+        *///?}
         PlayerStages legacy = player.getData(ChaptersRegistries.PLAYER_STAGES.get());
         boolean isParty = team != null && !team.isClientTeam() && team.isPartyTeam();
         if (team == null || team.isClientTeam()

@@ -27,6 +27,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
+//? if >=26 {
+/*import java.util.Iterator;
+*///?}
+
 /** The recipes of one JEI runtime, as {@link RecipeHider} sees them. */
 final class JeiRecipes implements RecipeHider.Viewer<Lock, RecipeType<?>, Object> {
     /** Render thread time in one client tick for the lookups after a pass. Everything else is done: nobody waits for them. */
@@ -54,9 +58,27 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, RecipeType<?>, Object
         this.contents = contents;
         ClientLevel level = Minecraft.getInstance().level;
         RecipeHash hash = new RecipeHash(level.registryAccess());
+        //? if <26 {
         this.outputs = new JeiOutputs(jei, contents, level.registryAccess(), hash);
         this.addOns = JeiAddOns.of(manager);
         this.completeLocks = new JeiCompleteLocks(level.getRecipeManager().getRecipes(), hash);
+        //?} else {
+        /*this.outputs = new JeiOutputs(jei, contents, hash);
+        this.addOns = JeiAddOns.of(manager);
+        this.completeLocks = new JeiCompleteLocks(allRecipes(), hash);
+    }
+
+    /^* Read type by type, when it gets there. A client has no other list: the game no longer sends it the recipes. ^/
+    private Iterator<RecipeHolder<?>> allRecipes() {
+        return types().stream()
+                .flatMap(type -> recipes(type).stream())
+                .<RecipeHolder<?>>mapMulti((recipe, out) -> {
+                    if (recipe instanceof RecipeHolder<?> holder) {
+                        out.accept(holder);
+                    }
+                })
+                .iterator();
+        *///?}
     }
 
     boolean isBusy() {
@@ -135,7 +157,11 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, RecipeType<?>, Object
     }
 
     private static Lock idLock(Object recipe) {
+        //? if <26 {
         return new Lock(ContentKind.RECIPE, ((RecipeHolder<?>) recipe).id());
+        //?} else {
+        /*return new Lock(ContentKind.RECIPE, ((RecipeHolder<?>) recipe).id().identifier());
+        *///?}
     }
 
     private static List<Lock> variantLocks(ClientStageView.Hidden hidden) {
@@ -221,11 +247,19 @@ final class JeiRecipes implements RecipeHider.Viewer<Lock, RecipeType<?>, Object
         }
         List<IFocus<?>> foci = contents.get(lock.kind()).outputFoci(lock.id());
         if (!foci.isEmpty()) {
+            //? if <26 {
             addOns.recipes(manager, foci).forEach((type, recipes) -> finds.found(
                     type,
                     recipes,
                     () -> manager.createRecipeLookup(type).limitFocus(foci).get().toList(),
                     recipe -> lock));
+            //?} else {
+            /*addOns.recipes(foci).forEach((type, recipes) -> finds.found(
+                    type,
+                    recipes,
+                    () -> manager.createRecipeLookup(type).limitFocus(foci).get().toList(),
+                    recipe -> lock));
+            *///?}
         }
     }
 

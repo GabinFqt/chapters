@@ -48,7 +48,7 @@ public final class StageChanges {
      */
     public static boolean add(ServerPlayer player, ResourceLocation stage) {
         if (ServerStages.isGlobal(stage)) {
-            return addToServer(player.server, EffectiveStages.view(player), stage,
+            return addToServer(player.level().getServer(), EffectiveStages.view(player), stage,
                     () -> isRefused(player, stage, false)) == TeamStageResult.ADDED;
         }
         if (EffectiveStages.has(player, stage)) {
@@ -313,7 +313,7 @@ public final class StageChanges {
             if (NeoForge.EVENT_BUS.post(new StageEvent.Removing(player, stage, false)).isCanceled()) {
                 return false;
             }
-            removeFromServer(player.server, stage);
+            removeFromServer(player.level().getServer(), stage);
             if (!EffectiveStages.has(player, stage)) {
                 return true;
             }
@@ -392,7 +392,7 @@ public final class StageChanges {
     public static void remember(ServerPlayer player) {
         OwnerRevision.next();
         // A fake player can carry the id of a real one, whose entry must not be replaced.
-        if (player.server.getPlayerList().getPlayer(player.getUUID()) == player) {
+        if (player.level().getServer().getPlayerList().getPlayer(player.getUUID()) == player) {
             KNOWN.get().put(player.getUUID(), Set.copyOf(EffectiveStages.view(player)));
         }
     }

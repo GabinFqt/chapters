@@ -92,9 +92,15 @@ public final class InventoryAuditor {
             if (stack.isEmpty()) {
                 continue;
             }
+            //? if <26 {
             boolean gone = LockedDrops.takeOut(player, carried
                     ? SlotAccess.of(player.containerMenu::getCarried, player.containerMenu::setCarried)
                     : SlotAccess.forContainer(inventory, slot));
+            //?} else {
+            /*boolean gone = LockedDrops.takeOut(player, carried
+                    ? SlotAccess.of(player.containerMenu::getCarried, player.containerMenu::setCarried)
+                    : SlotAccess.of(() -> inventory.getItem(slot), next -> inventory.setItem(slot, next)));
+            *///?}
             if (gone && thrownOut.isEmpty()) {
                 thrownOut = stack;
             }

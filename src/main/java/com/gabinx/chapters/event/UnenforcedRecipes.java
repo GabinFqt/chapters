@@ -11,7 +11,6 @@ import com.gabinx.chapters.stage.LockResolver;
 import com.gabinx.chapters.stage.ServerState;
 import com.gabinx.chapters.stage.StageManager;
 import it.unimi.dsi.fastutil.HashCommon;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -30,6 +29,14 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+
+//? if <26 {
+import net.minecraft.core.HolderLookup;
+//?} else {
+/*import net.minecraft.util.context.ContextMap;
+import net.minecraft.world.item.crafting.display.RecipeDisplay;
+import net.minecraft.world.item.crafting.display.SlotDisplayContext;
+*///?}
 
 /**
  * Locked recipes that a machine of another mod may make anyway, because nothing in Chapters is known to stand in its way:
@@ -141,6 +148,9 @@ public final class UnenforcedRecipes {
 
     private static void count(MinecraftServer server) {
         Map<String, Open> open = new TreeMap<>();
+        //? if >=26 {
+        /*ContextMap context = SlotDisplayContext.fromLevel(server.overworld());
+        *///?}
         StageBook book = StageManager.get().book();
         String openedBy = null;
         if (!book.hasNoCraftLocks()) {
@@ -150,13 +160,23 @@ public final class UnenforcedRecipes {
                 if (isEnforced(recipe.value().getType())) {
                     continue;
                 }
+                //? if >=26 {
+                /*ResourceLocation id = recipe.id();
+                *///?}
                 ResourceLocation type = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.value().getType());
                 if (type != null) {
-                    // A sum, because the recipes come in no fixed order.
+                    // A sum, because the recipes come in no fixed order. In 26 the key itself has another hash in every run.
+                    //? if <26 {
                     recipesOfType.merge(type, HashCommon.mix((long) recipe.id().hashCode()), Long::sum);
                 }
                 boolean listed = book.isRestricted(ContentKind.RECIPE, recipe.id(), Set.of(), Restriction.STATION);
                 if (listed || isOutputLocked(recipe, server.registryAccess())) {
+                    //?} else {
+                    /*recipesOfType.merge(type, HashCommon.mix((long) id.hashCode()), Long::sum);
+                }
+                boolean listed = book.isRestricted(ContentKind.RECIPE, id, Set.of(), Restriction.STATION);
+                if (listed || isOutputLocked(recipe, context)) {
+                    *///?}
                     open.merge(type == null ? recipe.value().getClass().getSimpleName() : type.toString(),
                             listed ? new Open(1, 0) : new Open(0, 1), Open::plus);
                 }
@@ -205,15 +225,31 @@ public final class UnenforcedRecipes {
         return id != null && CoveredRecipeTypes.contains(id);
     }
 
+    /** By what the recipe shows, the only output that every recipe can tell. Some recipes of mods show nothing. */
+    //? if <26 {
     private static boolean isOutputLocked(RecipeHolder<?> recipe, HolderLookup.Provider registries) {
         ItemStack result;
         try {
             result = recipe.value().getResultItem(registries);
+    //?} else {
+    /*private static boolean isOutputLocked(RecipeHolder<?> recipe, ContextMap context) {
+        try {
+            for (RecipeDisplay display : recipe.value().display()) {
+                ItemStack result = display.result().resolveForFirstStack(context);
+                if (!result.isEmpty() && LockResolver.isItemRestricted(result, Set.of(), Restriction.STATION)) {
+                    return true;
+                }
+            }
+    *///?}
         } catch (RuntimeException e) {
             // Some mods have recipes with no fixed output and throw here.
             return false;
         }
+        //? if <26 {
         return result != null && !result.isEmpty() && LockResolver.isItemRestricted(
                 result, Set.of(), Restriction.STATION);
+        //?} else {
+        /*return false;
+        *///?}
     }
 }

@@ -66,6 +66,14 @@ public final class InventoryClicks {
             return ItemStack.EMPTY;
         }
         BundleContents contents = (carried.isEmpty() ? inSlot : carried).get(DataComponents.BUNDLE_CONTENTS);
+        //? if <26 {
         return contents == null || contents.isEmpty() ? ItemStack.EMPTY : contents.getItemUnsafe(0);
+        //?} else {
+        /*if (contents == null || contents.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        int selected = contents.getSelectedItemIndex();
+        return contents.items().get(selected >= 0 && selected < contents.size() ? selected : 0).create();
+        *///?}
     }
 }

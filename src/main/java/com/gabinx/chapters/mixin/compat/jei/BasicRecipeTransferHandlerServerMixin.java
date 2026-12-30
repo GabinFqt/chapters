@@ -16,8 +16,13 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class BasicRecipeTransferHandlerServerMixin {
     /** The first name is the one since JEI 19.52. A variable, because the two methods do not return the same type. */
     @Guards("filling a grid from JEI with a locked item (the inventory check still runs every second)")
+    //? if <26 {
     @ModifyVariable(method = {"setItemsWithResult", "setItems"}, at = @At("HEAD"), argsOnly = true)
     private static Player chapters$dropLockedBeforeTransfer(Player player) {
+    //?} else {
+    /*@ModifyVariable(method = "calculateRequiredTransfers", at = @At("HEAD"), argsOnly = true)
+    private static Player chapters$dropLockedBeforeTransfer(Player player) {
+    *///?}
         if (player instanceof ServerPlayer serverPlayer) {
             InventoryAuditor.auditNow(serverPlayer);
         }

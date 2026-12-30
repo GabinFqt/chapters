@@ -18,9 +18,15 @@ final class ItemComponents {
     /** @param registries of the server, or of the connection on a client: components can name enchantments */
     static DataResult<Predicate<ItemStack>> read(String components, HolderLookup.Provider registries) {
         try {
+            //? if <26 {
             return ItemPredicate.CODEC
                     .parse(registries.createSerializationContext(JsonOps.INSTANCE), JsonParser.parseString(components))
                     .map(predicate -> predicate);
+            //?} else {
+            /*return ItemPredicate.CODEC
+                    .parse(registries.createSerializationContext(JsonOps.INSTANCE), JsonParser.parseString(components))
+                    .map(predicate -> predicate::test);
+            *///?}
         } catch (JsonParseException e) {
             return DataResult.error(e::getMessage);
         }

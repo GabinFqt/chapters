@@ -38,6 +38,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+//? if >=26 {
+/*import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+*///?}
+
 /**
  * {@code preventLoot} and the condition {@code chapters:has_stage}. The table {@code e2e_treasure} always gives a stick,
  * an echo shard that its stage takes out, and a prismarine shard that another stage locks without {@code preventLoot}.
@@ -71,7 +77,11 @@ public class LootGameTests {
     private static Set<Item> chest(GameTestHelper helper, @Nullable ServerPlayer opener) {
         helper.setBlock(SPOT, Blocks.AIR);
         helper.setBlock(SPOT, Blocks.CHEST);
+        //? if <26 {
         ChestBlockEntity chest = helper.getBlockEntity(SPOT);
+        //?} else {
+        /*ChestBlockEntity chest = helper.getBlockEntity(SPOT, ChestBlockEntity.class);
+        *///?}
         chest.setLootTable(TABLE, 1);
         chest.unpackLootTable(opener);
         Set<Item> found = new HashSet<>();
@@ -96,9 +106,17 @@ public class LootGameTests {
 
     private static Set<Item> kill(GameTestHelper helper, @Nullable ServerPlayer killer) {
         Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, SPOT);
+        //? if <26 {
         CompoundTag data = pig.saveWithoutId(new CompoundTag());
         data.putString("DeathLootTable", TABLE.location().toString());
         pig.load(data);
+        //?} else {
+        /*TagValueOutput saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        pig.saveWithoutId(saved);
+        CompoundTag data = saved.buildResult();
+        data.putString("DeathLootTable", TABLE.identifier().toString());
+        pig.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), data));
+        *///?}
         var sources = helper.getLevel().damageSources();
         pig.hurt(killer == null ? sources.fall() : sources.playerAttack(killer), 1_000);
         List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, pig.getBoundingBox().inflate(2));
@@ -146,7 +164,7 @@ public class LootGameTests {
     public static void advancement_asksForAStage(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
-        AdvancementHolder advancement = player.server.getAdvancements().get(E2eStages.TREASURE);
+        AdvancementHolder advancement = player.level().getServer().getAdvancements().get(E2eStages.TREASURE);
         helper.assertTrue(advancement != null, "the advancement was not loaded");
         CriteriaTriggers.TICK.trigger(player);
         helper.assertFalse(player.getAdvancements().getOrStartProgress(advancement).isDone(), "done without the stage");

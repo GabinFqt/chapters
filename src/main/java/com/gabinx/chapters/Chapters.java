@@ -5,16 +5,12 @@ import com.gabinx.chapters.authoring.StageDrafts;
 import com.gabinx.chapters.command.ChaptersCommand;
 import com.gabinx.chapters.compat.RecipeViewerBootstrap;
 import com.gabinx.chapters.compat.RecipeViewerClientHooks;
-import com.gabinx.chapters.compat.accessories.AccessoriesCompat;
 import com.gabinx.chapters.compat.ae2.Ae2Compat;
-import com.gabinx.chapters.compat.create.CreateCompat;
 import com.gabinx.chapters.compat.curios.CuriosCompat;
 import com.gabinx.chapters.compat.ftb.FtbCompat;
 import com.gabinx.chapters.compat.kubejs.ChaptersKubeJSBridge;
-import com.gabinx.chapters.compat.mekanism.MekanismCompat;
 import com.gabinx.chapters.event.BlockLockHandler;
 import com.gabinx.chapters.event.CarriedContainers;
-import com.gabinx.chapters.event.CauldronHandler;
 import com.gabinx.chapters.event.CraftingHandler;
 import com.gabinx.chapters.event.DimensionHandler;
 import com.gabinx.chapters.event.EntityHandler;
@@ -65,10 +61,23 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 
+//? if <26 {
+import com.gabinx.chapters.compat.accessories.AccessoriesCompat;
+import com.gabinx.chapters.compat.create.CreateCompat;
+import com.gabinx.chapters.compat.mekanism.MekanismCompat;
+import com.gabinx.chapters.event.CauldronHandler;
+//?} else {
+/*import net.minecraft.resources.ResourceLocation;
+*///?}
+
 @Mod(Chapters.MOD_ID)
 public final class Chapters {
     public static final String MOD_ID = "chapters";
     public static final Logger LOGGER = LogUtils.getLogger();
+    //? if >=26 {
+    /*public static final ResourceLocation STAGE_RELOAD_LISTENER_ID =
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "stages");
+    *///?}
 
     public Chapters(IEventBus modBus, ModContainer container) {
         ChaptersRegistries.register(modBus);
@@ -86,11 +95,17 @@ public final class Chapters {
         });
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListener);
+        //? if <26 {
         NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> StageManager.get().onTagsUpdated(event));
+        //?} else {
+        /*NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent.ServerDataLoad event) -> StageManager.get().onTagsUpdated(event));
+        *///?}
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> StageManager.get().onServerStarted(event));
         NeoForge.EVENT_BUS.addListener(ServerStages::onServerStarted);
         NeoForge.EVENT_BUS.addListener(UnenforcedRecipes::onServerStarted);
+        //? if <26 {
         NeoForge.EVENT_BUS.addListener(CauldronHandler::onUseOnBlock);
+        //?}
         PickupHandler.register(NeoForge.EVENT_BUS);
         ItemUseHandler.register(NeoForge.EVENT_BUS);
         EntityHandler.register(NeoForge.EVENT_BUS);
@@ -145,10 +160,14 @@ public final class Chapters {
 
         LoadingProblems.reportLeftOut(InstalledMods.leftOut());
         FtbCompat.bootstrap();
+        //? if <26 {
         MekanismCompat.bootstrap();
         CuriosCompat.bootstrap();
         AccessoriesCompat.bootstrap();
         CreateCompat.bootstrap();
+        //?} else {
+        /*CuriosCompat.bootstrap();
+        *///?}
         Ae2Compat.bootstrap();
 
         RecipeViewerBootstrap.logDetectedRecipeViewers();
@@ -156,8 +175,10 @@ public final class Chapters {
 
     private void onCommonSetup(FMLCommonSetupEvent event) {
         HookCheck.reportMissing(InstalledMods::isUsable);
+        //? if <26 {
         MekanismCompat.declareCovered();
         CreateCompat.declareCovered();
+        //?}
         Ae2Compat.declareCovered();
         // Every mod is constructed. What comes later now always fails, and not only sometimes.
         ContentKind.values();
@@ -169,6 +190,10 @@ public final class Chapters {
     }
 
     private void onAddReloadListener(AddReloadListenerEvent event) {
+        //? if <26 {
         event.addListener(StageManager.get());
+        //?} else {
+        /*event.addListener(STAGE_RELOAD_LISTENER_ID, StageManager.get());
+        *///?}
     }
 }

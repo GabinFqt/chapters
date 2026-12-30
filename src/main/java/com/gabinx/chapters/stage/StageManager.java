@@ -8,8 +8,6 @@ import com.gabinx.chapters.logic.StageDefinition;
 import com.gabinx.chapters.logic.StageJsonCheck;
 import com.gabinx.chapters.logic.StageProblems;
 import com.gabinx.chapters.logic.StageRuleCheck;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
@@ -19,7 +17,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
-import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -37,13 +34,23 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+//? if <26 {
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.minecraft.util.GsonHelper;
+//?} else {
+/*import com.google.gson.JsonParser;
+*///?}
+
 /**
  * Reads the stages of one server and owns the live {@link StageBook}. NeoForge gets it as the reload listener of each
  * load, and {@link ServerState} holds it: see {@link #get}.
  */
 public final class StageManager extends SimplePreparableReloadListener<StageManager.Files> {
     private static final FileToIdConverter LISTER = FileToIdConverter.json("chapters/stages");
+    //? if <26 {
     private static final Gson GSON = new GsonBuilder().create();
+    //?}
 
     private final StageBook book = new StageBook(RegistryContentCatalog.INSTANCE);
     private final RuntimeSources runtimeSources = new RuntimeSources(StageManager::knownStages);
@@ -175,7 +182,11 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
         LISTER.listMatchingResources(resourceManager).forEach((file, resource) -> {
             ResourceLocation id = LISTER.fileToId(file);
             try (Reader reader = resource.openAsReader()) {
+                //? if <26 {
                 files.read().put(id, GsonHelper.fromJson(GSON, reader, JsonElement.class));
+                //?} else {
+                /*files.read().put(id, JsonParser.parseReader(reader));
+                *///?}
             } catch (IOException | RuntimeException e) {
                 files.unreadable().put(id, String.valueOf(e.getMessage()));
             }
@@ -234,9 +245,15 @@ public final class StageManager extends SimplePreparableReloadListener<StageMana
      * The game binds tags after every reload listener has finished, so {@code #tag} entries can only be resolved
      * here. The indices are built once per load, from the stages {@link #apply} has just read.
      */
+    //? if <26 {
     public void onTagsUpdated(TagsUpdatedEvent event) {
         Loaded loaded = pending;
         if (loaded == null || event.getUpdateCause() != TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) {
+    //?} else {
+    /*public void onTagsUpdated(TagsUpdatedEvent.ServerDataLoad event) {
+        Loaded loaded = pending;
+        if (loaded == null) {
+    *///?}
             return;
         }
         pending = null;

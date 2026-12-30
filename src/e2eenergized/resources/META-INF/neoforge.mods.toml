@@ -12,14 +12,14 @@ description='''Dev-only GameTests for Chapters with Energized Power. Not shipped
 [[dependencies.chapters_energized]]
 modId="neoforge"
 type="required"
-versionRange="[21.1,)"
+versionRange="[${lowest_neo_version},)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.chapters_energized]]
 modId="minecraft"
 type="required"
-versionRange="[1.21.1]"
+versionRange="[${minecraft_version}]"
 ordering="NONE"
 side="BOTH"
 

@@ -26,6 +26,10 @@ public abstract class NaturalSpawnerMixin {
     )
     private static boolean chapters$refuseLockedSpawn(
             boolean fits, @Local Player nearest, @Local MobSpawnSettings.SpawnerData spawn) {
+        //? if <26 {
         return fits && !EntityHandler.refusesSpawn(nearest, spawn.type);
+        //?} else {
+        /*return fits && !EntityHandler.refusesSpawn(nearest, spawn.type());
+        *///?}
     }
 }

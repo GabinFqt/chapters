@@ -1,11 +1,14 @@
 package com.gabinx.chapters.e2e.client;
 
-import com.gabinx.chapters.compat.emi.ChaptersEmiView;
 import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
 import com.gabinx.chapters.compat.rei.ChaptersReiView;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+
+//? if <26 {
+import com.gabinx.chapters.compat.emi.ChaptersEmiView;
+//?}
 
 /**
  * What the mod keeps to itself and the harness has to know: whether a recipe viewer is done, and the slower way of EMI.
@@ -33,6 +36,7 @@ final class ModInternals {
                 && read(ChaptersReiView.class, null, "shownFor") == read(ChaptersReiView.class, null, "hidden");
     }
 
+    //? if <26 {
     static void reloadEmiFromNowOn() {
         try {
             Method method = ChaptersEmiView.class.getDeclaredMethod("useFullReload");
@@ -43,6 +47,7 @@ final class ModInternals {
         }
     }
 
+    //?}
     private static boolean ask(Object owner, String question) {
         try {
             Method method = owner.getClass().getDeclaredMethod(question);

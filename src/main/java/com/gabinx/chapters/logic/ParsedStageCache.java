@@ -26,9 +26,15 @@ public final class ParsedStageCache<K> {
         }
         Set<ResourceLocation> parsed = new LinkedHashSet<>();
         for (String s : raw) {
+            //? if <26 {
             ResourceLocation rl = ResourceLocation.tryParse(s);
             if (rl != null) {
                 parsed.add(rl);
+            //?} else {
+            /*ResourceLocation id = ResourceLocation.tryParse(s);
+            if (id != null) {
+                parsed.add(id);
+            *///?}
             }
         }
         Set<ResourceLocation> frozen = Collections.unmodifiableSet(parsed);

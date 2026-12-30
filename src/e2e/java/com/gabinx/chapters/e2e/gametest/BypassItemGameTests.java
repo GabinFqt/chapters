@@ -44,7 +44,13 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+//? if <26 {
 import java.util.List;
+//?} else {
+/*import net.minecraft.world.item.BundleItem;
+import net.minecraft.world.item.ItemStackTemplate;
+import java.util.stream.Stream;
+*///?}
 
 /**
  * A player who wants a locked item and tries every way in that does not need the stage. What stays possible is listed
@@ -100,15 +106,20 @@ public class BypassItemGameTests {
     public static void giveCommand_doesNotLast(GameTestHelper helper) {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper, false).player();
+        //? if <26 {
         String give = "give " + player.getScoreboardName()
                 + " minecraft:prismarine_shard[custom_name='\"Stick\"',enchantment_glint_override=true] 4";
-        run(player.server, give);
+        //?} else {
+        /*String give = "give " + player.getScoreboardName()
+                + " minecraft:prismarine_shard[custom_name='Stick',enchantment_glint_override=true] 4";
+        *///?}
+        run(player.level().getServer(), give);
         helper.assertTrue(owned(player, LOCKED) == 4, "the command should reach the inventory first");
         E2eSupport.settle(player);
         helper.assertTrue(owned(player, LOCKED) == 0, "the inventory drop should throw it out, whatever its name");
 
         fillWithDirt(player);
-        run(player.server, give);
+        run(player.level().getServer(), give);
         // Vanilla gives a full inventory an entity with no pickup delay, reserved for this player.
         player.drop(player.getInventory().removeItem(0, 64), false);
         touchAll(helper, player);
@@ -138,7 +149,11 @@ public class BypassItemGameTests {
         helper.setBlock(pos, Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, Direction.NORTH));
         ItemStack helmet = disguised(Items.IRON_HELMET);
         helmet.setDamageValue(20);
+        //? if <26 {
         DispenserBlockEntity dispenser = helper.getBlockEntity(pos);
+        //?} else {
+        /*DispenserBlockEntity dispenser = helper.getBlockEntity(pos, DispenserBlockEntity.class);
+        *///?}
         dispenser.setItem(0, helmet);
         helper.getBlockState(pos).tick(helper.getLevel(), helper.absolutePos(pos), helper.getLevel().getRandom());
         helper.assertTrue(player.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET), "the dispenser should dress the player");
@@ -196,6 +211,19 @@ public class BypassItemGameTests {
         menu.clicked(2, 0, ClickType.PICKUP, player);
         helper.assertTrue(chest.getItem(2).is(Items.BUNDLE), "the bundle itself should still move");
 
+        // The stack that the player has scrolled to in the tooltip leaves first.
+        //? if >=26 {
+        /*ItemStack mixed = bundleOf(Items.DIRT, LOCKED);
+        BundleItem.toggleSelectedItem(mixed, 1);
+        menu.setCarried(mixed);
+        menu.clicked(1, 1, ClickType.PICKUP, player);
+        helper.assertTrue(chest.getItem(1).isEmpty(), "a locked stack should not leave a bundle by being selected");
+        BundleItem.toggleSelectedItem(mixed, 0);
+        menu.clicked(1, 1, ClickType.PICKUP, player);
+        helper.assertTrue(chest.getItem(1).is(Items.DIRT), "a free stack should leave a bundle that also holds a locked one");
+        chest.setItem(1, ItemStack.EMPTY);
+
+        *///?}
         E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
         menu.setCarried(bundleOf(LOCKED));
         menu.clicked(1, 1, ClickType.PICKUP, player);
@@ -210,9 +238,15 @@ public class BypassItemGameTests {
         ServerPlayer player = E2ePlayers.join(helper, false).player();
         ArmorStand stand = helper.spawn(EntityType.ARMOR_STAND, new BlockPos(3, 1, 3));
         stand.setItemSlot(EquipmentSlot.HEAD, new ItemStack(LOCKED));
+        //? if <26 {
         stand.interactAt(player, new Vec3(0, 1.7, 0), InteractionHand.MAIN_HAND);
         helper.assertTrue(player.getMainHandItem().is(LOCKED), "the stand should hand its item over");
         stand.interactAt(player, new Vec3(0, 1.7, 0), InteractionHand.MAIN_HAND);
+        //?} else {
+        /*stand.interact(player, InteractionHand.MAIN_HAND, new Vec3(0, 1.7, 0));
+        helper.assertTrue(player.getMainHandItem().is(LOCKED), "the stand should hand its item over");
+        stand.interact(player, InteractionHand.MAIN_HAND, new Vec3(0, 1.7, 0));
+        *///?}
         E2eSupport.settle(player);
         helper.assertTrue(owned(player, LOCKED) == 0, "the inventory drop should throw it out");
         helper.succeed();
@@ -227,7 +261,11 @@ public class BypassItemGameTests {
         ItemFrame frame = new ItemFrame(helper.getLevel(), helper.absolutePos(new BlockPos(2, 2, 3)), Direction.NORTH);
         helper.getLevel().addFreshEntity(frame);
         frame.setItem(new ItemStack(LOCKED), false);
+        //? if <26 {
         frame.hurt(player.damageSources().playerAttack(player), 1.0F);
+        //?} else {
+        /*frame.hurtServer(helper.getLevel(), player.damageSources().playerAttack(player), 1.0F);
+        *///?}
         helper.assertTrue(frame.getItem().isEmpty(), "the frame should let its item go");
 
         BlockPos ore = new BlockPos(3, 1, 3);
@@ -310,7 +348,11 @@ public class BypassItemGameTests {
         BlockPos pos = new BlockPos(4, 1, 3);
         helper.setBlock(pos, Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, Direction.SOUTH));
         helper.setBlock(pos.south(), Blocks.WATER);
+        //? if <26 {
         DispenserBlockEntity dispenser = helper.getBlockEntity(pos);
+        //?} else {
+        /*DispenserBlockEntity dispenser = helper.getBlockEntity(pos, DispenserBlockEntity.class);
+        *///?}
         dispenser.setItem(0, new ItemStack(Items.BUCKET));
         helper.getBlockState(pos).tick(helper.getLevel(), helper.absolutePos(pos), helper.getLevel().getRandom());
         helper.assertTrue(dispenser.getItem(0).is(Items.WATER_BUCKET), "a dispenser works without a player");
@@ -325,18 +367,28 @@ public class BypassItemGameTests {
     private static ServerPlayer dieWith(GameTestHelper helper, boolean keepInventory) {
         ServerPlayer player = E2ePlayers.join(helper, false).player();
         E2eSupport.give(player, LOCKED, 2);
+        //? if <26 {
         GameRules.BooleanValue rule = helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY);
         boolean before = rule.get();
-        rule.set(keepInventory, player.server);
+        rule.set(keepInventory, player.level().getServer());
+        //?} else {
+        /*GameRules rules = helper.getLevel().getGameRules();
+        boolean before = rules.get(GameRules.KEEP_INVENTORY);
+        rules.set(GameRules.KEEP_INVENTORY, keepInventory, player.level().getServer());
+        *///?}
         try {
             player.setHealth(0.0F);
             player.die(player.damageSources().genericKill());
             // The packet, not PlayerList.respawn: only it hands the connection over to the new player.
             player.connection.handleClientCommand(
                     new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
-            return player.server.getPlayerList().getPlayer(player.getUUID());
+            return player.level().getServer().getPlayerList().getPlayer(player.getUUID());
         } finally {
-            rule.set(before, player.server);
+            //? if <26 {
+            rule.set(before, player.level().getServer());
+            //?} else {
+            /*rules.set(GameRules.KEEP_INVENTORY, before, player.level().getServer());
+            *///?}
         }
     }
 
@@ -350,9 +402,16 @@ public class BypassItemGameTests {
         return menu;
     }
 
+    //? if <26 {
     private static ItemStack bundleOf(Item item) {
         ItemStack bundle = new ItemStack(Items.BUNDLE);
         bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(new ItemStack(item, 2))));
+    //?} else {
+    /*private static ItemStack bundleOf(Item... items) {
+        ItemStack bundle = new ItemStack(Items.BUNDLE);
+        bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(
+                Stream.of(items).map(item -> new ItemStackTemplate(item, 2)).toList()));
+    *///?}
         return bundle;
     }
 
@@ -365,7 +424,11 @@ public class BypassItemGameTests {
     }
 
     private static void fillWithDirt(ServerPlayer player) {
+        //? if <26 {
         for (int slot = 0; slot < player.getInventory().items.size(); slot++) {
+        //?} else {
+        /*for (int slot = 0; slot < player.getInventory().getNonEquipmentItems().size(); slot++) {
+        *///?}
             player.getInventory().setItem(slot, new ItemStack(Items.DIRT, 64));
         }
     }

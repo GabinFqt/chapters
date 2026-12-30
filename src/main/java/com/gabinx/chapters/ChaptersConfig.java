@@ -122,12 +122,21 @@ public final class ChaptersConfig {
                         "When true (default), a locked item has a small padlock on its icon, in slots, the hotbar and recipe",
                         "viewers that show it. Read by the client.")
                 .define("lockedIcon", true);
+        //? if <26 {
         RECIPE_SLOTS_SHOW_UNLOCKED = builder
                 .comment(
                         "When true (default), a recipe slot of JEI, EMI or REI that accepts several items, some of them locked,",
                         "shows the one the player carries, or else turns through the unlocked ones only. Its tooltip counts them",
                         "and lists the locked ones last. Read by the client.")
                 .define("recipeSlotsShowUnlocked", true);
+        //?} else {
+        /*RECIPE_SLOTS_SHOW_UNLOCKED = builder
+                .comment(
+                        "When true (default), a recipe slot of JEI or REI that accepts several items, some of them locked,",
+                        "shows the one the player carries, or else turns through the unlocked ones only. Its tooltip counts them",
+                        "and lists the locked ones last. Read by the client.")
+                .define("recipeSlotsShowUnlocked", true);
+        *///?}
         builder.pop();
         builder.push("commands");
         PLAYERS_CAN_ASK_WHY = builder

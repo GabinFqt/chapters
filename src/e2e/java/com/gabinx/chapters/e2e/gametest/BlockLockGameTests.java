@@ -9,7 +9,6 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
-import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,6 +27,12 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+
+//? if <26 {
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+//?} else {
+/*import net.minecraft.network.protocol.game.ClientboundSetPlayerInventoryPacket;
+*///?}
 
 /** Blocks of {@code e2e_blocks}. Their items are in no stage, so every refusal here comes from the block. */
 @GameTestHolder("chapters")
@@ -51,7 +56,11 @@ public class BlockLockGameTests {
         List<Packet<?>> sent = packets(joined);
         helper.assertTrue(torches.getCount() == 3, "the stack should stay whole");
         // A client that placed it on its own has one torch less until it is told.
+        //? if <26 {
         helper.assertTrue(sentSlot(sent, player.getInventory().selected) == 3, "the held stack should be sent again");
+        //?} else {
+        /*helper.assertTrue(sentSlot(sent, player.getInventory().getSelectedSlot()) == 3, "the held stack should be sent again");
+        *///?}
         assertSaid(helper, sent, "You cannot place this block yet: Redstone Torch (needs Block Age)");
 
         click(helper, player, InteractionHand.OFF_HAND, torches, GROUND, Direction.UP);
@@ -70,9 +79,14 @@ public class BlockLockGameTests {
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
     public static void lockedBlock_isNotPlacedInOtherWays(GameTestHelper helper) {
         E2eSupport.prepare(helper);
-        // One lower than elsewhere: the player looks down from under the ceiling of the test.
+        // Lower than elsewhere: the player looks down from under the ceiling of the test.
+        //? if <26 {
         BlockPos ground = GROUND.below();
         BlockPos onTop = GROUND;
+        //?} else {
+        /*BlockPos ground = GROUND.below(2);
+        BlockPos onTop = GROUND.below();
+        *///?}
         ServerPlayer player = E2ePlayers.join(helper, false).player();
         helper.setBlock(ground, Blocks.ICE);
         Vec3 above = helper.absoluteVec(Vec3.atBottomCenterOf(onTop.above()));
@@ -189,7 +203,11 @@ public class BlockLockGameTests {
         helper.setBlock(GROUND, Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, Direction.UP));
         BlockPos dispenser = helper.absolutePos(GROUND);
         ((DispenserBlockEntity) helper.getLevel().getBlockEntity(dispenser)).setItem(0, new ItemStack(Items.CYAN_SHULKER_BOX));
+        //? if <26 {
         helper.getBlockState(GROUND).tick(helper.getLevel(), dispenser, helper.getLevel().random);
+        //?} else {
+        /*helper.getBlockState(GROUND).tick(helper.getLevel(), dispenser, helper.getLevel().getRandom());
+        *///?}
         helper.assertBlockPresent(Blocks.CYAN_SHULKER_BOX, ON_TOP);
 
         ServerPlayer machine = FakePlayerFactory.getMinecraft(helper.getLevel());
@@ -232,8 +250,13 @@ public class BlockLockGameTests {
     /** @return the count sent for this slot of the inventory, or -1 */
     private static int sentSlot(List<Packet<?>> packets, int slot) {
         for (Packet<?> packet : packets) {
+            //? if <26 {
             if (packet instanceof ClientboundContainerSetSlotPacket set && set.getContainerId() == -2 && set.getSlot() == slot) {
                 return set.getItem().getCount();
+            //?} else {
+            /*if (packet instanceof ClientboundSetPlayerInventoryPacket set && set.slot() == slot) {
+                return set.contents().getCount();
+            *///?}
             }
         }
         return -1;

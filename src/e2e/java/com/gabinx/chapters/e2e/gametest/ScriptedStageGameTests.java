@@ -57,7 +57,7 @@ public class ScriptedStageGameTests {
             // What the tick of a player does: a mock connection has none.
             player.inventoryMenu.broadcastChanges();
             boolean owned = ChaptersAPI.getServerStages().contains(stage);
-            ChaptersAPI.removeServerStage(player.server, stage);
+            ChaptersAPI.removeServerStage(player.level().getServer(), stage);
             ChaptersKubeJSBridge.clearStage(stage);
             helper.assertTrue(owned, "the shard should give the stage to the server");
             helper.succeed();

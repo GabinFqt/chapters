@@ -199,14 +199,26 @@ public final class Ae2Crafts {
         AEItemKey item = pattern.getDefinition();
         var crafting = item.get(AEComponents.ENCODED_CRAFTING_PATTERN);
         if (crafting != null) {
+            //? if <26 {
             return crafting.recipeId();
+            //?} else {
+            /*return crafting.recipeId().identifier();
+            *///?}
         }
         var smithing = item.get(AEComponents.ENCODED_SMITHING_TABLE_PATTERN);
         if (smithing != null) {
+            //? if <26 {
             return smithing.recipeId();
+            //?} else {
+            /*return smithing.recipeId().identifier();
+            *///?}
         }
         var stonecutting = item.get(AEComponents.ENCODED_STONECUTTING_PATTERN);
+        //? if <26 {
         return stonecutting == null ? null : stonecutting.recipeId();
+        //?} else {
+        /*return stonecutting == null ? null : stonecutting.recipeId().identifier();
+        *///?}
     }
 
     private static ItemStack outputOf(IPatternDetails pattern) {

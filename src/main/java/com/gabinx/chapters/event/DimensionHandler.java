@@ -17,6 +17,10 @@ import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 
 import java.util.Set;
 
+//? if >=26 {
+/*import net.minecraft.world.level.storage.LevelData;
+*///?}
+
 /**
  * Blocks travel into locked dimensions and ejects players already inside one.
  */
@@ -66,12 +70,21 @@ public final class DimensionHandler {
     }
 
     private static boolean isLocked(ServerPlayer player, ResourceKey<Level> dimension) {
+        //? if <26 {
         return !LockResolver.isFree(player)
                 && LockResolver.isDimensionRestricted(player, dimension.location(), Restriction.TRAVEL);
+        //?} else {
+        /*return !LockResolver.isFree(player)
+                && LockResolver.isDimensionRestricted(player, dimension.identifier(), Restriction.TRAVEL);
+        *///?}
     }
 
     private static boolean tryBlockPlayerTravel(ServerPlayer player, ResourceKey<Level> destination) {
+        //? if <26 {
         ResourceLocation destId = destination.location();
+        //?} else {
+        /*ResourceLocation destId = destination.identifier();
+        *///?}
         if (!isLocked(player, destination)) {
             return false;
         }
@@ -110,6 +123,7 @@ public final class DimensionHandler {
             return false;
         }
         // The spawn position itself can be inside a block: look for a free place, like a respawn does.
+        //? if <26 {
         var pos = player.adjustSpawnLocation(overworld, overworld.getSharedSpawnPos());
         float yaw = overworld.getSharedSpawnAngle();
         return player.teleportTo(
@@ -120,5 +134,19 @@ public final class DimensionHandler {
                 Set.of(),
                 yaw,
                 0.0F);
+        //?} else {
+        /*LevelData.RespawnData spawn = server.getWorldData().overworldData().getRespawnData();
+        // The spawn position itself can be inside a block: look for a free place, like a respawn does.
+        var pos = player.adjustSpawnLocation(overworld, spawn.pos());
+        return player.teleportTo(
+                overworld,
+                pos.getX() + 0.5,
+                pos.getY(),
+                pos.getZ() + 0.5,
+                Set.of(),
+                spawn.yaw(),
+                spawn.pitch(),
+                true);
+        *///?}
     }
 }

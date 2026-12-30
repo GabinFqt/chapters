@@ -8,7 +8,6 @@ import com.gabinx.chapters.stage.PendingChanges;
 import com.gabinx.chapters.stage.ServerStages;
 import com.gabinx.chapters.stage.StageChanges;
 import com.gabinx.chapters.stage.StageManager;
-import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -23,6 +22,12 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+
+//? if <26 {
+import com.mojang.authlib.GameProfile;
+//?} else {
+/*import net.minecraft.server.players.NameAndId;
+*///?}
 
 /** {@code /chapters add}, {@code remove} and {@code check}. */
 final class StageChangeCommand {
@@ -88,8 +93,13 @@ final class StageChangeCommand {
             for (ServerPlayer player : players.online()) {
                 accepted |= canRemove(ChaptersAPI.getStages(player), stage);
             }
+            //? if <26 {
             for (GameProfile player : players.away()) {
                 Set<ResourceLocation> stored = EffectiveStages.storedAway(player.getId());
+            //?} else {
+            /*for (NameAndId player : players.away()) {
+                Set<ResourceLocation> stored = EffectiveStages.storedAway(player.id());
+            *///?}
                 accepted |= canRemove(stored == null ? Set.of() : stored, stage);
             }
             StageArgument.require(accepted, stage);
@@ -122,21 +132,35 @@ final class StageChangeCommand {
 
     private static int change(CommandSourceStack source, PlayerTargets players, ResourceLocation stage, boolean add) {
         int changed = 0;
+        //? if <26 {
         for (GameProfile player : players.away()) {
+        //?} else {
+        /*for (NameAndId player : players.away()) {
+        *///?}
             changed += changeAway(source, player, stage, add) ? 1 : 0;
         }
         return players.online().isEmpty() ? changed : changed + change(source, players.online(), stage, add);
     }
 
+    //? if <26 {
     private static boolean changeAway(CommandSourceStack source, GameProfile player, ResourceLocation stage, boolean add) {
         String name = player.getName();
         switch (StageChanges.changeAway(source.getServer(), player.getId(), stage, add)) {
+    //?} else {
+    /*private static boolean changeAway(CommandSourceStack source, NameAndId player, ResourceLocation stage, boolean add) {
+        String name = player.name();
+        switch (StageChanges.changeAway(source.getServer(), player.id(), stage, add)) {
+    *///?}
             case CHANGED -> source.sendSuccess(() -> Component.translatable(
                     add ? "commands.chapters.add.success" : "commands.chapters.remove.success", stage.toString(), name), true);
             case AT_LOGIN -> source.sendSuccess(() -> Component.translatable(
                     add ? "commands.chapters.add.at_login" : "commands.chapters.remove.at_login", stage.toString(), name), true);
             case REFUSED -> {
+                //? if <26 {
                 Set<ResourceLocation> stored = EffectiveStages.storedAway(player.getId());
+                //?} else {
+                /*Set<ResourceLocation> stored = EffectiveStages.storedAway(player.id());
+                *///?}
                 Set<ResourceLocation> missing =
                         StageChanges.missingRequirements(stage, stored == null ? ServerStages.view() : stored);
                 source.sendFailure(missing.isEmpty()

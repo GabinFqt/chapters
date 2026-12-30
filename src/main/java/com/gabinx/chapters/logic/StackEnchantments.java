@@ -64,6 +64,10 @@ public final class StackEnchantments {
     @Nullable
     public static ResourceLocation idOf(Holder<Enchantment> enchantment) {
         ResourceKey<Enchantment> key = enchantment.getKey();
+        //? if <26 {
         return key == null ? null : key.location();
+        //?} else {
+        /*return key == null ? null : key.identifier();
+        *///?}
     }
 }

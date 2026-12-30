@@ -4,9 +4,6 @@ import com.gabinx.chapters.Chapters;
 import com.gabinx.chapters.logic.StageDefinition;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -20,16 +17,39 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+//? if <26 {
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+//?} else {
+/*import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.world.level.saveddata.SavedDataType;
+import java.nio.ByteBuffer;
+*///?}
+
 /**
  * The stages that the world last read without an error, from files and from scripts. What is broken when the server
  * starts gets its locks from here, because nothing else remembers them then.
  */
 final class KnownStages extends SavedData {
+    //? if <26 {
     private static final String FILE = "chapters_known_stages";
     private static final String KEY = "stages";
     private static final String SCRIPTS_KEY = "scripts";
     private static final String SCRIPTS_KNOWN_KEY = "scripts_known";
     private static final Factory<KnownStages> FACTORY = new Factory<>(KnownStages::new, KnownStages::load);
+    //?} else {
+    /*private static final Codec<Map<ResourceLocation, byte[]>> STAGES = Codec.unboundedMap(ResourceLocation.CODEC, Codec.BYTE_BUFFER.xmap(
+            KnownStages::bytes, ByteBuffer::wrap));
+    static final Codec<KnownStages> CODEC = RecordCodecBuilder.create(known -> known.group(
+            STAGES.optionalFieldOf("stages", Map.of()).forGetter(saved -> saved.files),
+            STAGES.optionalFieldOf("scripts", Map.of()).forGetter(saved -> saved.scripts),
+            Codec.BOOL.optionalFieldOf("scripts_known", false).forGetter(saved -> saved.scriptsKnown))
+            .apply(known, KnownStages::new));
+    private static final SavedDataType<KnownStages> TYPE = new SavedDataType<>(
+            ResourceLocation.fromNamespaceAndPath(Chapters.MOD_ID, "known_stages"), KnownStages::new, CODEC);
+    *///?}
 
     /** Each file as its bytes: a string in NBT ends at 64 KB, and a stage file does not. */
     private final Map<ResourceLocation, byte[]> files = new HashMap<>();
@@ -38,8 +58,28 @@ final class KnownStages extends SavedData {
     /** Whether the scripts have ever loaded without an error here. Until then nobody knows which stages they define. */
     private boolean scriptsKnown;
 
+    //? if <26 {
     static KnownStages get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE);
+    //?} else {
+    /*KnownStages() {
+    }
+
+    private KnownStages(Map<ResourceLocation, byte[]> files, Map<ResourceLocation, byte[]> scripts, boolean scriptsKnown) {
+        this.files.putAll(files);
+        this.scripts.putAll(scripts);
+        this.scriptsKnown = scriptsKnown;
+    }
+
+    private static byte[] bytes(ByteBuffer buffer) {
+        byte[] file = new byte[buffer.remaining()];
+        buffer.duplicate().get(file);
+        return file;
+    }
+
+    static KnownStages get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+    *///?}
     }
 
     /**
@@ -125,6 +165,7 @@ final class KnownStages extends SavedData {
         }
     }
 
+    //? if <26 {
     static KnownStages load(CompoundTag tag, HolderLookup.Provider registries) {
         KnownStages loaded = new KnownStages();
         load(tag.getCompound(KEY), loaded.files);
@@ -155,4 +196,5 @@ final class KnownStages extends SavedData {
         known.forEach((id, file) -> stages.putByteArray(id.toString(), file));
         return stages;
     }
+    //?}
 }

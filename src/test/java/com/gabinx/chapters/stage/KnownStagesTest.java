@@ -13,6 +13,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+//? if >=26 {
+/*import net.minecraft.nbt.NbtOps;
+*///?}
+
 /** What a broken stage file falls back on when the server starts. */
 class KnownStagesTest {
     private static final ResourceLocation STAGE = ResourceLocation.fromNamespaceAndPath("test", "stage");
@@ -26,7 +30,12 @@ class KnownStagesTest {
         known.replace(Map.of(STAGE, stage(LONG_NAME), DELETED, stage("deleted")), Set.of());
         known.replace(Map.of(), Set.of(STAGE));
 
+        //? if <26 {
         KnownStages loaded = KnownStages.load(known.save(new CompoundTag(), null), null);
+        //?} else {
+        /*KnownStages loaded = KnownStages.CODEC.parse(
+                NbtOps.INSTANCE, KnownStages.CODEC.encodeStart(NbtOps.INSTANCE, known).getOrThrow()).getOrThrow();
+        *///?}
         assertEquals(LONG_NAME, loaded.definition(STAGE).orElseThrow().display().name().getString());
         assertTrue(loaded.definition(DELETED).isEmpty(), "a file that is gone is no broken file");
     }
@@ -49,7 +58,11 @@ class KnownStagesTest {
         stages.putByteArray(STAGE.toString(), new byte[] {'{'});
         CompoundTag tag = new CompoundTag();
         tag.put("stages", stages);
+        //? if <26 {
         assertTrue(KnownStages.load(tag, null).definition(STAGE).isEmpty());
+        //?} else {
+        /*assertTrue(KnownStages.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow().definition(STAGE).isEmpty());
+        *///?}
     }
 
     private static JsonObject stage(String name) {

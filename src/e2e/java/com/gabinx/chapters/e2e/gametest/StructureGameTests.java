@@ -128,7 +128,11 @@ public class StructureGameTests {
 
     private static int lootFrom(GameTestHelper helper, ServerPlayer player, BlockPos at) {
         helper.setBlock(at, Blocks.CHEST);
+        //? if <26 {
         ChestBlockEntity chest = helper.getBlockEntity(at);
+        //?} else {
+        /*ChestBlockEntity chest = helper.getBlockEntity(at, ChestBlockEntity.class);
+        *///?}
         chest.setLootTable(BuiltInLootTables.IGLOO_CHEST, 7);
         helper.assertTrue(use(helper, player, at, ItemStack.EMPTY) && player.containerMenu != player.inventoryMenu,
                 "the chest should open");
@@ -170,7 +174,11 @@ public class StructureGameTests {
         helper.setBlock(at, Blocks.AIR);
 
         MinecartChest cart = helper.spawn(EntityType.CHEST_MINECART, at);
+        //? if <26 {
         player.interactOn(cart, InteractionHand.MAIN_HAND);
+        //?} else {
+        /*player.interactOn(cart, InteractionHand.MAIN_HAND, cart.position());
+        *///?}
         helper.assertTrue(player.containerMenu == player.inventoryMenu == isProtected, "a chest in a minecart" + where);
         player.closeContainer();
         cart.discard();

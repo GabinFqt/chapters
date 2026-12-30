@@ -38,6 +38,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+//? if >=26 {
+/*import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionLevel;
+*///?}
+
 /** What players and operators read: refusals that name the stage, and the commands that explain a lock. */
 @GameTestHolder("chapters")
 @PrefixGameTestTemplate(false)
@@ -287,10 +292,17 @@ public class MessageGameTests {
         helper.assertTrue(asOperator(player, "chapters list").lines.stream()
                 .anyMatch(line -> line.startsWith("- Tool Age (chapters:e2e_use), online players who have it: ")), "the stage is listed");
         List<String> info = asOperator(player, "chapters info chapters:e2e_use").lines;
+        //? if <26 {
         assertSaid(helper, List.of(
                 "Tool Age (chapters:e2e_use)",
                 "Defined in data/chapters/chapters/stages/e2e_use.json",
                 "Locks: items: 5"), info.subList(0, 3));
+        //?} else {
+        /*assertSaid(helper, List.of(
+                "Tool Age (chapters:e2e_use)",
+                "Defined in data/chapters/chapters/stages/e2e_use.json",
+                "Locks: items: 6"), info.subList(0, 3));
+        *///?}
         helper.assertTrue(info.get(3).contains(player.getGameProfile().getName()), "said " + info);
         helper.succeed();
     }
@@ -304,7 +316,7 @@ public class MessageGameTests {
 
     private static Answer run(ServerPlayer player, int permission, String command) throws CommandSyntaxException {
         List<String> lines = new ArrayList<>();
-        int result = player.server.getCommands().getDispatcher().execute(command, source(player, permission, lines));
+        int result = player.level().getServer().getCommands().getDispatcher().execute(command, source(player, permission, lines));
         return new Answer(result, lines);
     }
 
@@ -318,6 +330,7 @@ public class MessageGameTests {
     }
 
     private static CommandSourceStack source(ServerPlayer player, int permission, List<String> lines) {
+        //? if <26 {
         return player.createCommandSourceStack().withPermission(permission).withSource(new CommandSource() {
             @Override
             public void sendSystemMessage(Component message) {
@@ -339,6 +352,29 @@ public class MessageGameTests {
                 return false;
             }
         });
+        //?} else {
+        /*return player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.forLevel(PermissionLevel.byId(permission))).withSource(new CommandSource() {
+            @Override
+            public void sendSystemMessage(Component message) {
+                lines.add(message.getString());
+            }
+
+            @Override
+            public boolean acceptsSuccess() {
+                return true;
+            }
+
+            @Override
+            public boolean acceptsFailure() {
+                return true;
+            }
+
+            @Override
+            public boolean shouldInformAdmins() {
+                return false;
+            }
+        });
+        *///?}
     }
 
     /** The messages above the hotbar since the last call. */

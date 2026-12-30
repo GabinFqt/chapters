@@ -118,9 +118,15 @@ final class WorldTrips {
 
     static void quitToTitle(Minecraft minecraft) {
         if (minecraft.level != null) {
+            //? if <26 {
             minecraft.level.disconnect();
         }
         minecraft.disconnect(new GenericMessageScreen(Component.translatable("menu.savingLevel")));
+            //?} else {
+            /*minecraft.level.disconnect(Component.translatable("menu.savingLevel"));
+        }
+        minecraft.disconnect(new GenericMessageScreen(Component.translatable("menu.savingLevel")), false);
+            *///?}
         minecraft.setScreen(new TitleScreen());
     }
 
@@ -143,9 +149,11 @@ final class WorldTrips {
     }
 
     static boolean viewerReady() {
+        //? if <26 {
         if (E2eClientHarness.EMI) {
             return EmiProbes.ready();
         }
+        //?}
         return E2eClientHarness.REI ? ReiProbes.ready() : JeiProbes.ready();
     }
 

@@ -320,7 +320,12 @@ final class DedicatedScript {
 
     private static <T extends net.minecraft.network.protocol.common.custom.CustomPacketPayload> PayloadRegistration<T> withVersion(
             PayloadRegistration<T> now, String version) {
+        //? if <26 {
         return new PayloadRegistration<>(
                 now.type(), now.codec(), now.handler(), now.protocols(), now.flow(), version, now.optional());
+        //?} else {
+        /*return new PayloadRegistration<>(
+                now.type(), now.codec(), now.protocols(), now.flow(), version, now.optional());
+        *///?}
     }
 }

@@ -83,7 +83,11 @@ public class ApiGameTests {
         E2eSupport.prepare(helper);
         ServerPlayer player = E2ePlayers.join(helper).player();
         ResourceLocation spyglass = ResourceLocation.withDefaultNamespace("spyglass");
+        //? if <26 {
         ResourceLocation end = Level.END.location();
+        //?} else {
+        /*ResourceLocation end = Level.END.identifier();
+        *///?}
 
         helper.assertTrue(ChaptersAPI.isItemLocked(player, Items.PRISMARINE_SHARD), "the shard should be locked");
         helper.assertFalse(ChaptersAPI.isItemLocked(player, Items.STICK), "a free item should not be locked");
@@ -161,7 +165,7 @@ public class ApiGameTests {
     }
 
     private static TeamStageResult grantById(ServerPlayer player) {
-        return ChaptersAPI.addTeamStage(player.server, player.getUUID(), E2eStages.PLANKS);
+        return ChaptersAPI.addTeamStage(player.level().getServer(), player.getUUID(), E2eStages.PLANKS);
     }
 
     /** Runs on a dedicated server, so it also proves that the class loads there. Nothing else here reads the mirror. */

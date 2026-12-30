@@ -41,6 +41,11 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import java.util.Arrays;
 import java.util.concurrent.Future;
 
+//? if >=26 {
+/*import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+*///?}
+
 /** Crafts that no player makes: a network plans them, and a Molecular Assembler finds the recipe by its id. */
 @GameTestHolder("chapters_ae2")
 @PrefixGameTestTemplate(false)
@@ -167,8 +172,13 @@ public class Ae2AutocraftingGameTests {
 
     @SuppressWarnings("unchecked")
     private static ItemStack spyglassPattern(GameTestHelper helper) {
+        //? if <26 {
         RecipeHolder<CraftingRecipe> recipe = (RecipeHolder<CraftingRecipe>) helper.getLevel().getRecipeManager()
                 .byKey(ResourceLocation.withDefaultNamespace("spyglass")).orElseThrow();
+        //?} else {
+        /*RecipeHolder<CraftingRecipe> recipe = (RecipeHolder<CraftingRecipe>) helper.getLevel().getRecipeManager()
+                .byKey(ResourceKey.create(Registries.RECIPE, ResourceLocation.withDefaultNamespace("spyglass"))).orElseThrow();
+        *///?}
         return PatternDetailsHelper.encodeCraftingPattern(recipe, spyglassGrid(), new ItemStack(Items.SPYGLASS), false, false);
     }
 

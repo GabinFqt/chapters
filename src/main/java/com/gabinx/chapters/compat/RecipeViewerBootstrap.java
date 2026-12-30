@@ -8,9 +8,11 @@ public final class RecipeViewerBootstrap {
     }
 
     public static void logDetectedRecipeViewers() {
+        //? if <26 {
         if (InstalledMods.isUsable("emi")) {
             Chapters.LOGGER.info("Recipe viewer compat detected: EMI");
         }
+        //?}
         if (InstalledMods.isUsable("jei")) {
             Chapters.LOGGER.info("Recipe viewer compat detected: JEI");
         }

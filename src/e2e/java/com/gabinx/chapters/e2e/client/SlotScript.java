@@ -34,7 +34,9 @@ final class SlotScript {
     private static final int ALL_TURNS = 130;
 
     /** The lowest JEI that Chapters supports has no place for it. */
+    //? if <26 {
     private static final Set<String> NOT_IN_JEI_19_19 = Set.of("dark locked items in the tooltip of a slot of JEI");
+    //?}
 
     private static final Set<Item> seen = new HashSet<>();
 
@@ -57,7 +59,11 @@ final class SlotScript {
 
     static void build(String name, Supplier<Viewer> made) {
         Viewer viewer = made.get();
+        //? if <26 {
         check(name + ".slot.hooks", () -> NOT_IN_JEI_19_19.containsAll(HookCheck.notShown()), "not shown: " + HookCheck.notShown());
+        //?} else {
+        /*check(name + ".slot.hooks", () -> HookCheck.notShown().isEmpty(), "not shown: " + HookCheck.notShown());
+        *///?}
         command("clear @s");
         settle();
         step(viewer::open);
@@ -67,8 +73,13 @@ final class SlotScript {
         collect(viewer);
         check(name + ".slot.free", () -> seen.equals(Set.of(Items.STICK, Items.STONE)), "the slot should turn through what is free");
         check(name + ".slot.tooltip", viewer::tooltipTells, "the tooltip should count what is free and list the rest last");
+        //? if <26 {
         step(() -> Screenshot.grab(Minecraft.getInstance().gameDirectory, "slot-" + name + ".png",
                 Minecraft.getInstance().getMainRenderTarget(), message -> { }));
+        //?} else {
+        /*step(() -> Screenshot.grab(Minecraft.getInstance().gameDirectory, "slot-" + name + ".png",
+                Minecraft.getInstance().getMainRenderTarget(), 1, message -> { }));
+        *///?}
         settle();
         command("give @s minecraft:stone");
         settle();

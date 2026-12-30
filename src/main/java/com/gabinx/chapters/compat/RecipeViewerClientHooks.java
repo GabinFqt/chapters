@@ -1,12 +1,15 @@
 package com.gabinx.chapters.compat;
 
-import com.gabinx.chapters.compat.emi.ChaptersEmiView;
 import com.gabinx.chapters.compat.jei.ChaptersJeiModPlugin;
 import com.gabinx.chapters.hook.InstalledMods;
 import com.gabinx.chapters.stage.ClientStageCache;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
+
+//? if <26 {
+import com.gabinx.chapters.compat.emi.ChaptersEmiView;
+//?}
 
 /**
  * Client-only registration so dedicated servers never classload {@link ClientTickEvent} and the like.
@@ -18,9 +21,13 @@ public final class RecipeViewerClientHooks {
     public static void register() {
         NeoForge.EVENT_BUS.addListener(RecipeViewerClientHooks::onClientTick);
         NeoForge.EVENT_BUS.addListener(RecipeViewerClientHooks::onLoggingOut);
+        //? if <26 {
         if (InstalledMods.isUsable("emi")) {
             NeoForge.EVENT_BUS.addListener(ChaptersEmiView::onClientTick);
         } else if (InstalledMods.isUsable("jei")) {
+        //?} else {
+        /*if (InstalledMods.isUsable("jei")) {
+        *///?}
             NeoForge.EVENT_BUS.addListener(ChaptersJeiModPlugin::onClientTick);
         }
     }

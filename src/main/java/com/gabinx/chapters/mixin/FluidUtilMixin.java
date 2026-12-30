@@ -29,8 +29,15 @@ import java.util.function.Supplier;
  * tanks of other mods, which can throw: the player must not stay the actor of what this thread does next, or pipes
  * would be judged against them.
  */
+// NeoForge means to remove this helper. Mods still use it as long as it is there.
+//? if <26 {
 @Mixin(value = FluidUtil.class, remap = false)
 public abstract class FluidUtilMixin {
+//?} else {
+/*@SuppressWarnings("removal")
+@Mixin(value = FluidUtil.class, remap = false)
+public abstract class FluidUtilMixin {
+*///?}
     @Unique
     private static final ThreadLocal<Player> CHAPTERS_FLUID_ACTOR = new ThreadLocal<>();
 

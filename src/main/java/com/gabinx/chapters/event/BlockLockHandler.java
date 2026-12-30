@@ -4,7 +4,6 @@ import com.gabinx.chapters.logic.ContentKind;
 import com.gabinx.chapters.logic.Restriction;
 import com.gabinx.chapters.message.LockMessages;
 import com.gabinx.chapters.stage.LockResolver;
-import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
@@ -22,6 +21,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
+//? if <26 {
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+//?} else {
+/*import net.minecraft.network.protocol.game.ClientboundSetPlayerInventoryPacket;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+*///?}
+
 /**
  * Locked blocks: a player does not place, break or click them. Only what a player does counts. Explosions, pistons,
  * dispensers and hoppers have none, and a block that falls off because its support is gone is not broken by anybody.
@@ -30,8 +36,10 @@ import java.util.List;
  */
 public final class BlockLockHandler {
     /** The container id with which a packet names a slot of the inventory, whatever screen is open. */
+    //? if <26 {
     private static final int INVENTORY = -2;
 
+    //?}
     private BlockLockHandler() {
     }
 
@@ -109,21 +117,41 @@ public final class BlockLockHandler {
     }
 
     static void sendHands(ServerPlayer player) {
+        //? if <26 {
         sendSlot(player, player.getInventory().selected);
+        //?} else {
+        /*sendSlot(player, player.getInventory().getSelectedSlot());
+        *///?}
         sendSlot(player, Inventory.SLOT_OFFHAND);
     }
 
     private static void sendSlot(ServerPlayer player, int slot) {
+        //? if <26 {
         player.connection.send(
                 new ClientboundContainerSetSlotPacket(INVENTORY, 0, slot, player.getInventory().getItem(slot)));
+        //?} else {
+        /*player.connection.send(new ClientboundSetPlayerInventoryPacket(slot, player.getInventory().getItem(slot)));
+        *///?}
     }
 
     /** Server only. Tools that break several blocks ask here for each, without a click on it. */
+    //? if <26 {
     private static void onBroken(BlockEvent.BreakEvent event) {
+    //?} else {
+    /*private static void onBroken(BreakBlockEvent event) {
+    *///?}
         Block block = event.getState().getBlock();
         if (LockResolver.isBlockLocked(event.getPlayer(), block, Restriction.BREAK)) {
             event.setCanceled(true);
+            //? if <26 {
             LockMessages.breaking(event.getPlayer(), block);
+            //?} else {
+            /*if (event.getPlayer() instanceof ServerPlayer player) {
+                // The client may have broken it already: such a tool can work without asking there.
+                event.setNotifyClient(true);
+                LockMessages.breaking(player, block);
+            }
+            *///?}
         }
     }
 

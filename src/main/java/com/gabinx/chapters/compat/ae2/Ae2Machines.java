@@ -35,11 +35,19 @@ public final class Ae2Machines {
     /** What the machine found, or {@code null} when its owner may not make that. */
     @Nullable
     public static InscriberRecipe filter(InscriberBlockEntity inscriber, @Nullable InscriberRecipe found) {
+        //? if <26 {
         if (found == null
                 || StageManager.get().book().hasNoCraftLocks()
                 || !(inscriber.getLevel() instanceof ServerLevel level)
                 // Pressing a name into a plate has no recipe of its own: only a lock on the result counts there.
                 || StationGate.mayCraft(inscriber, RecipeIds.of(level.getServer(), found), found.getResultItem())) {
+        //?} else {
+        /*if (found == null
+                || StageManager.get().book().hasNoCraftLocks()
+                || !(inscriber.getLevel() instanceof ServerLevel level)
+                // Pressing a name into a plate has no recipe of its own: only a lock on the result counts there.
+                || StationGate.mayCraft(inscriber, RecipeIds.of(level.getServer(), found), found.result().create())) {
+        *///?}
             return found;
         }
         REFUSED.get().add(inscriber);

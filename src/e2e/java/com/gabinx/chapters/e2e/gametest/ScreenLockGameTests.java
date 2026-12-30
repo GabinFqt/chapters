@@ -36,6 +36,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
+//? if >=26 {
+/*import net.minecraft.world.entity.ContainerUser;
+*///?}
+
 /** Screens of {@code e2e_screens}. No block or item is locked with them. */
 @GameTestHolder("chapters")
 @PrefixGameTestTemplate(false)
@@ -63,10 +67,18 @@ public class ScreenLockGameTests {
                 "said " + sent.said);
 
         MinecartHopper minecart = helper.spawn(EntityType.HOPPER_MINECART, HOPPER.above());
+        //? if <26 {
         minecart.interact(player, InteractionHand.MAIN_HAND);
+        //?} else {
+        /*minecart.interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
+        *///?}
         assertClosed(helper, player, "the minecart");
         E2eSupport.grant(player, E2eStages.SCREENS);
+        //? if <26 {
         minecart.interact(player, InteractionHand.MAIN_HAND);
+        //?} else {
+        /*minecart.interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
+        *///?}
         helper.assertTrue(player.containerMenu instanceof HopperMenu, "the stage should open it");
         helper.succeed();
     }
@@ -80,12 +92,20 @@ public class ScreenLockGameTests {
         AtomicInteger viewers = new AtomicInteger();
         SimpleContainer box = new SimpleContainer(27) {
             @Override
+            //? if <26 {
             public void startOpen(Player viewer) {
+            //?} else {
+            /*public void startOpen(ContainerUser viewer) {
+            *///?}
                 viewers.incrementAndGet();
             }
 
             @Override
+            //? if <26 {
             public void stopOpen(Player viewer) {
+            //?} else {
+            /*public void stopOpen(ContainerUser viewer) {
+            *///?}
                 viewers.decrementAndGet();
             }
         };

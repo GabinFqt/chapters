@@ -37,8 +37,14 @@ final class NextRecipe {
     private static final int MAX_FOR_MACHINE = 64;
 
     /** What holds nothing but items, by its exact class. Any other input can have a fluid in it, for one. */
+    //? if <26 {
     private static final Set<Class<?>> ONLY_ITEMS =
             Set.of(SingleRecipeInput.class, CraftingInput.class, SmithingRecipeInput.class, RecipeWrapper.class);
+    //?} else {
+    /*@SuppressWarnings("removal")
+    private static final Set<Class<?>> ONLY_ITEMS =
+            Set.of(SingleRecipeInput.class, CraftingInput.class, SmithingRecipeInput.class, RecipeWrapper.class);
+    *///?}
 
     /** By level, or by machine for an input that says more than its items. Server thread only, like all that asks. */
     private static final ServerState.Part<Map<Object, Searches>> SEARCHES = ServerState.part(WeakHashMap::new);
@@ -162,7 +168,11 @@ final class NextRecipe {
             RecipeHolder<T> refused, I input, ServerLevel level) {
         RecipeType<T> type = (RecipeType<T>) refused.value().getType();
         List<RecipeHolder<?>> fitting = new ArrayList<>();
+        //? if <26 {
         for (RecipeHolder<T> recipe : level.getRecipeManager().getAllRecipesFor(type)) {
+        //?} else {
+        /*for (RecipeHolder<T> recipe : level.getRecipeManager().recipeMap().byType(type)) {
+        *///?}
             if (recipe != refused && recipe.value().matches(input, level)) {
                 fitting.add(recipe);
             }

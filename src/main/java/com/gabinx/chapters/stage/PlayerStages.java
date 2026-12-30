@@ -9,9 +9,18 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+//? if >=26 {
+/*import com.mojang.serialization.MapCodec;
+*///?}
+
 public final class PlayerStages {
     public static final Codec<PlayerStages> CODEC = ResourceLocation.CODEC.listOf()
             .xmap(PlayerStages::new, stages -> List.copyOf(stages.stages));
+
+    /** Attachment persistence expects a {@link MapCodec}. */
+    //? if >=26 {
+    /*public static final MapCodec<PlayerStages> MAP_CODEC = CODEC.fieldOf("stages");
+    *///?}
 
     private final Set<ResourceLocation> stages;
 

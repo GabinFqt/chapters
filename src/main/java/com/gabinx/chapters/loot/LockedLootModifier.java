@@ -45,8 +45,13 @@ public final class LockedLootModifier extends LootModifier {
     /** A replacement can be locked itself, and then its own one counts. Two that name each other end here. */
     private static final int MAX_REPLACEMENTS = 8;
 
+    //? if <26 {
     public LockedLootModifier(LootItemCondition[] conditions) {
         super(conditions);
+    //?} else {
+    /*public LockedLootModifier(LootItemCondition[] conditions, int priority) {
+        super(conditions, priority);
+    *///?}
     }
 
     @Override

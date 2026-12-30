@@ -121,7 +121,7 @@ public class ManyPlayersPerfGameTests {
         rows.add(name + "_reload_one_lock_kib", sentTo(joined).stream().mapToInt(E2ePlayers::bytesOf).sum() / 1024.0);
         lockOneItem(false);
 
-        players.forEach(player -> player.server.getPlayerList().remove(player));
+        players.forEach(player -> player.level().getServer().getPlayerList().remove(player));
     }
 
     /** Without the reload of the game itself, which reads every recipe and tag again. */

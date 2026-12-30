@@ -278,12 +278,20 @@ final class JeiScript {
                 "unlocked items should stay visible after respawn");
         check("11A.4", () -> JeiProbes.craftingRecipeVisible(id("birch_planks"), Items.BIRCH_PLANKS),
                 "birch planks recipe should be visible");
+        //? if <26 {
         command("gamerule keepInventory true");
+        //?} else {
+        /*command("gamerule keep_inventory true");
+        *///?}
         pause(10);
         check("11A.9-rule", JeiScript::keepInventoryOn, "keepInventory should be on before the kill");
         respawn("11A.9");
         check("11A.9b", () -> JeiProbes.itemVisible(Items.PRISMARINE_SHARD), "keepInventory respawn should keep JEI");
+        //? if <26 {
         command("gamerule keepInventory false");
+        //?} else {
+        /*command("gamerule keep_inventory false");
+        *///?}
 
         command("chapters remove @s chapters:e2e_full_prismarine");
         command("chapters remove @s chapters:e2e_planks");
@@ -423,7 +431,11 @@ final class JeiScript {
     private static boolean keepInventoryOn() {
         Minecraft minecraft = Minecraft.getInstance();
         var server = minecraft.getSingleplayerServer();
+        //? if <26 {
         return server != null && server.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
+        //?} else {
+        /*return server != null && Boolean.TRUE.equals(server.getGameRules().get(GameRules.KEEP_INVENTORY));
+        *///?}
     }
 
     private static boolean tooltipHas(Item item, String key) {
@@ -499,7 +511,11 @@ final class JeiScript {
             minecraft.level.setBlock(pos, target.defaultBlockState(), Block.UPDATE_CLIENTS);
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(bucket));
             player.setXRot(90.0F);
+            //? if <26 {
             return bucket.use(minecraft.level, player, InteractionHand.MAIN_HAND).getResult() == InteractionResult.FAIL;
+            //?} else {
+            /*return bucket.use(minecraft.level, player, InteractionHand.MAIN_HAND) == InteractionResult.FAIL;
+            *///?}
         } finally {
             player.setXRot(pitch);
             player.setItemInHand(InteractionHand.MAIN_HAND, held);

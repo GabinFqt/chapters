@@ -12,14 +12,14 @@ description='''Dev-only GameTests for Chapters with Curios and Sophisticated Bac
 [[dependencies.chapters_curios]]
 modId="neoforge"
 type="required"
-versionRange="[21.1,)"
+versionRange="[${lowest_neo_version},)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.chapters_curios]]
 modId="minecraft"
 type="required"
-versionRange="[1.21.1]"
+versionRange="[${minecraft_version}]"
 ordering="NONE"
 side="BOTH"
 
@@ -33,6 +33,6 @@ side="BOTH"
 [[dependencies.chapters_curios]]
 modId="curios"
 type="required"
-versionRange="[9,)"
+versionRange="[0,)"
 ordering="AFTER"
 side="BOTH"

@@ -16,13 +16,21 @@ import net.minecraft.world.entity.projectile.ThrownEnderpearl;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EndPortalBlock;
-import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.function.Consumer;
+
+//? if <26 {
+import net.minecraft.world.level.portal.DimensionTransition;
+//?} else {
+/*import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.level.storage.LevelData;
+*///?}
 
 /**
  * A player who wants into the locked End and tries every way in that does not need the stage. A teleport by code is in
@@ -45,8 +53,8 @@ public class BypassTravelGameTests {
     /** Attempt: {@code /tp} run from inside the End, which is how a command names another dimension. */
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
     public static void commands_doNotEnter(GameTestHelper helper) {
-        attempt(helper, player -> player.server.getCommands().performPrefixedCommand(
-                player.server.createCommandSourceStack().withSuppressedOutput(),
+        attempt(helper, player -> player.level().getServer().getCommands().performPrefixedCommand(
+                player.level().getServer().createCommandSourceStack().withSuppressedOutput(),
                 "execute in minecraft:the_end run tp " + player.getScoreboardName() + " 0 80 0"));
     }
 
@@ -54,22 +62,34 @@ public class BypassTravelGameTests {
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
     public static void vehicles_doNotCarryThePlayerIn(GameTestHelper helper) {
         attempt(helper, player -> {
+            //? if <26 {
             Entity boat = helper.spawn(EntityType.BOAT, new BlockPos(4, 1, 4));
             player.startRiding(boat, true);
-            boat.changeDimension(into(player.server.getLevel(Level.END)));
+            boat.changeDimension(into(player.level().getServer().getLevel(Level.END)));
         }, player -> {
             Entity boat = helper.spawn(EntityType.BOAT, new BlockPos(4, 1, 4));
             Entity pig = helper.spawn(EntityType.PIG, new BlockPos(4, 1, 4));
             pig.startRiding(boat, true);
             player.startRiding(pig, true);
-            boat.changeDimension(into(player.server.getLevel(Level.END)));
+            boat.changeDimension(into(player.level().getServer().getLevel(Level.END)));
+            //?} else {
+            /*Entity boat = helper.spawn(EntityType.OAK_BOAT, new BlockPos(4, 1, 4));
+            player.startRiding(boat, true, true);
+            boat.teleport(into(player.level().getServer().getLevel(Level.END)));
+        }, player -> {
+            Entity boat = helper.spawn(EntityType.OAK_BOAT, new BlockPos(4, 1, 4));
+            Entity pig = helper.spawn(EntityType.PIG, new BlockPos(4, 1, 4));
+            pig.startRiding(boat, true, true);
+            player.startRiding(pig, true, true);
+            boat.teleport(into(player.level().getServer().getLevel(Level.END)));
+            *///?}
         });
     }
 
     /** Attempt: throw an ender pearl through the portal and stay outside. It pulls its owner to where it lands. */
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
     public static void enderPearl_doesNotPullThePlayerIn(GameTestHelper helper) {
-        attempt(helper, player -> new Pearl(player.server.getLevel(Level.END), player).land());
+        attempt(helper, player -> new Pearl(player.level().getServer().getLevel(Level.END), player).land());
     }
 
     /**
@@ -78,8 +98,14 @@ public class BypassTravelGameTests {
      */
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
     public static void respawnPoint_doesNotKeepThePlayerInside(GameTestHelper helper) {
+        //? if <26 {
         Consumer<ServerPlayer> sleptInTheEnd =
                 player -> player.setRespawnPosition(Level.END, BlockPos.containing(IN_THE_END), 0.0F, true, false);
+        //?} else {
+        /*Consumer<ServerPlayer> sleptInTheEnd =
+                player -> player.setRespawnPosition(new ServerPlayer.RespawnConfig(
+                        LevelData.RespawnData.of(Level.END, BlockPos.containing(IN_THE_END), 0.0F, 0.0F), true), false);
+        *///?}
         attempt(helper, player -> {
             sleptInTheEnd.accept(player);
             player.setHealth(0.0F);
@@ -109,7 +135,7 @@ public class BypassTravelGameTests {
 
     /** Asks the player list: a respawn replaces the player object. */
     private static ResourceKey<Level> whereabouts(ServerPlayer player) {
-        return player.server.getPlayerList().getPlayer(player.getUUID()).level().dimension();
+        return player.level().getServer().getPlayerList().getPlayer(player.getUUID()).level().dimension();
     }
 
     private static void respawn(ServerPlayer player) {
@@ -117,13 +143,22 @@ public class BypassTravelGameTests {
                 new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
     }
 
+    //? if <26 {
     private static DimensionTransition into(ServerLevel end) {
         return new DimensionTransition(end, IN_THE_END, Vec3.ZERO, 0.0F, 0.0F, DimensionTransition.DO_NOTHING);
+    //?} else {
+    /*private static TeleportTransition into(ServerLevel end) {
+        return new TeleportTransition(end, IN_THE_END, Vec3.ZERO, 0.0F, 0.0F, TeleportTransition.DO_NOTHING);
+    *///?}
     }
 
     private static final class Pearl extends ThrownEnderpearl {
         private Pearl(ServerLevel level, ServerPlayer owner) {
+            //? if <26 {
             super(level, owner);
+            //?} else {
+            /*super(level, owner, new ItemStack(Items.ENDER_PEARL));
+            *///?}
             setPos(IN_THE_END);
         }
 

@@ -12,14 +12,14 @@ description='''Generated datapack for the perf runs. Not shipped.'''
 [[dependencies.chapters_e2e_perf]]
 modId="neoforge"
 type="required"
-versionRange="[21.1,)"
+versionRange="[${lowest_neo_version},)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.chapters_e2e_perf]]
 modId="minecraft"
 type="required"
-versionRange="[1.21.1]"
+versionRange="[${minecraft_version}]"
 ordering="NONE"
 side="BOTH"
 

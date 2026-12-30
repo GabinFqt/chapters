@@ -6,7 +6,6 @@ import com.gabinx.chapters.e2e.E2eSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
@@ -28,6 +27,15 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 import java.util.function.Consumer;
+
+//? if <26 {
+import net.minecraft.nbt.CompoundTag;
+//?} else {
+/*import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+*///?}
 
 /** What a lock throws out must reach its owner in the end: no machine takes it and the void does not eat it. */
 @GameTestHolder("chapters")
@@ -125,7 +133,13 @@ public class ThrownItemGameTests {
             helper.assertTrue(thrownOutNow(helper, player) == 1, "those that nobody has seen for so long should make room");
             for (ItemEntity entity : lost) {
                 ItemEntity back = new ItemEntity(helper.getLevel(), 0, 0, 0, ItemStack.EMPTY);
+                //? if <26 {
                 back.load(entity.saveWithoutId(new CompoundTag()));
+                //?} else {
+                /*TagValueOutput saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+                entity.saveWithoutId(saved);
+                back.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved.buildResult()));
+                *///?}
                 helper.getLevel().addFreshEntity(back);
             }
             helper.assertTrue(thrownOutNow(helper, player) == 0, "and count again once they are back");
@@ -249,7 +263,11 @@ public class ThrownItemGameTests {
     }
 
     private static void fillWith(ServerPlayer player, Item item) {
+        //? if <26 {
         for (int slot = 0; slot < player.getInventory().items.size(); slot++) {
+        //?} else {
+        /*for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+        *///?}
             player.getInventory().setItem(slot, new ItemStack(item, 64));
         }
     }

@@ -52,9 +52,14 @@ final class JeiSlot implements SlotScript.Viewer {
     @Override
     public boolean tooltipTells() {
         IJeiRuntime runtime = E2eJeiPlugin.runtime();
+        //? if <26 {
         var recipe = Minecraft.getInstance().level.getRecipeManager()
                 .getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING).stream()
                 .filter(holder -> holder.id().getPath().equals("e2e_slot_choice")).findFirst().orElseThrow();
+        //?} else {
+        /*var recipe = runtime.getRecipeManager().createRecipeLookup(RecipeTypes.CRAFTING).get()
+                .filter(holder -> holder.id().getPath().equals("e2e_slot_choice")).findFirst().orElseThrow();
+        *///?}
         var layout = runtime.getRecipeManager().createRecipeLayoutDrawable(
                 runtime.getRecipeManager().getRecipeCategory(RecipeTypes.CRAFTING), recipe,
                 runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup()).orElseThrow();

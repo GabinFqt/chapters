@@ -41,7 +41,7 @@ public final class CreateCompat {
         covers(List.of("milling"), "MillstoneBlockEntityMixin", "CrushingWheelControllerBlockEntityMixin");
         covers(List.of("mechanical_crafting"), "MechanicalCrafterBlockEntityMixin", "RecipeGridHandlerMixin");
         covers(List.of("cutting"), "SawBlockEntityMixin");
-        covers(List.of("splashing", "haunting"), "AirCurrentMixin", "RecipeApplierMixin");
+        covers(List.of("splashing", "haunting"), "EncasedFanBlockEntityMixin", "RecipeApplierMixin");
         covers(List.of("filling"), "SpoutBlockEntityMixin");
         covers(List.of("emptying"), "ItemDrainBlockEntityMixin");
         // Each step is a recipe of one of these four.

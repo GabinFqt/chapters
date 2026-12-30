@@ -4,7 +4,6 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import org.junit.jupiter.api.Test;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.StringReader;
@@ -25,11 +24,9 @@ class DuplicateKeyTest {
     void noJsonFileOfTheProjectHasAKeyTwice() throws IOException {
         List<Path> files = new ArrayList<>();
         for (String folder : List.of("src", "versions", "schema", "examples")) {
-            try (Stream<Path> found = Files.walk(ProjectFiles.shared(folder))) {
-                // The files of other stage mods for the import are samples, and one of them is broken on purpose.
-                found.filter(path -> path.toString().endsWith(".json") && !path.toString().contains("import")
-                                && !path.toString().contains(File.separator + "build" + File.separator)
-                                && !path.toString().contains(File.separator + "run"))
+            Path root = ProjectFiles.shared(folder);
+            try (Stream<Path> found = Files.walk(root)) {
+                found.filter(path -> path.toString().endsWith(".json") && isWritten(root.relativize(path).toString()))
                         .forEach(files::add);
             }
         }
@@ -41,6 +38,14 @@ class DuplicateKeyTest {
             }
         }
         assertEquals(List.of(), twice);
+    }
+
+    /**
+     * Not what Gradle and the runs leave in {@code versions/}. The files of other stage mods for the import are samples, and
+     * one of them is broken on purpose.
+     */
+    private static boolean isWritten(String path) {
+        return !path.contains("import") && !path.matches("[^/\\\\]+[/\\\\](build|run).*");
     }
 
     @Test

@@ -2,7 +2,7 @@ plugins {
     id("dev.kikugie.stonecutter")
     id("com.diffplug.spotless") version "8.12.0"
     // Named here, so that the projects of the versions share one copy of them.
-    id("net.neoforged.moddev") version "2.0.141" apply false
+    id("net.neoforged.moddev") version "2.0.152" apply false
     id("me.modmuss50.mod-publish-plugin") version "2.2.0" apply false
 }
 

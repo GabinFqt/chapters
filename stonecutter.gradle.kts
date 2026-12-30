@@ -48,7 +48,6 @@ stonecutter parameters {
         replace("net.minecraft.gametest.framework.GameTest;", "com.gabinx.chapters.e2e.annotated.GameTest;")
         replace("net.neoforged.neoforge.gametest.GameTestHolder;", "com.gabinx.chapters.e2e.annotated.GameTestHolder;")
         replace("net.neoforged.neoforge.gametest.PrefixGameTestTemplate;", "com.gabinx.chapters.e2e.annotated.PrefixGameTestTemplate;")
-        replace("ResourceLocation", "Identifier")
         replace("ClickType", "ContainerInput")
         replace("clickType", "containerInput")
         replace("MobSpawnType", "EntitySpawnReason")
@@ -104,6 +103,10 @@ stonecutter parameters {
         replace("(RecipeType<", "(IRecipeType<")
         replace("<RecipeType<", "<IRecipeType<")
     }
+    // Not in the CategoryIdentifier of REI.
+    replacements.regex(from26) {
+        replace("(?<!Category)ResourceLocation", "Identifier", "(?<!Category)Identifier", "ResourceLocation")
+    }
     // The id of a recipe has become a key.
     val recipes = "recipe|holder|found|furnaceRecipe|getRecipeUsed\\(\\)|\\(\\(RecipeHolder<\\?>\\) recipe\\)"
     replacements.regex(from26) {
@@ -123,7 +126,9 @@ repositories {
 fun hasVersionedImports(file: File) = file.useLines { lines ->
     lines.takeWhile { !it.startsWith("/**") && !it.startsWith("public ") }.any { it.startsWith("//?") }
 }
-val javaSources = fileTree("src") { include("*/java/**/*.java") } + fileTree("src/gametests26")
+// Stonecutter has made a comment of the files that this version does not have, and writes them its own way.
+fun isLeftOut(file: File) = file.useLines { it.firstOrNull().orEmpty().startsWith("/*!stonecutter-disabled") }
+val javaSources = (fileTree("src") { include("*/java/**/*.java") }).filter { !isLeftOut(it) }
 spotless {
     java {
         target(javaSources.filter { !hasVersionedImports(it) })

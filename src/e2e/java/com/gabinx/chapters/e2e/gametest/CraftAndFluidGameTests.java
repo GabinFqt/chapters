@@ -173,8 +173,8 @@ public class CraftAndFluidGameTests {
         }
         return tank;
     }
-
     *///?}
+
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
     public static void vanillaWater_blockedUntilStage(GameTestHelper helper) {
         E2eSupport.prepare(helper);

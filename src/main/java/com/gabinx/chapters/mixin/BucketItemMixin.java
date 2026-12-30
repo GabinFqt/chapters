@@ -43,7 +43,7 @@ public abstract class BucketItemMixin {
     @Final
     public Fluid content;
 
-    /** An empty answer is how a block says that it gives no fluid: {@code BucketItem#use} then fails. */
+    /** In 26 a filled bucket is refused before the game looks for a place, on both sides. */
     //? if >=26 {
     /*@Guards("placing locked fluids with a bucket")
     @Inject(method = "use", at = @At("HEAD"), cancellable = true)
@@ -58,11 +58,9 @@ public abstract class BucketItemMixin {
             cir.setReturnValue(InteractionResult.FAIL);
         }
     }
-
-    /^*
-     * Hard gate at the moment vanilla would remove the fluid. Returning empty makes {@link BucketItem#use} fail.
-     ^/
     *///?}
+
+    /** An empty answer is how a block says that it gives no fluid: {@code BucketItem#use} then fails. */
     @Guards("filling a bucket with a locked fluid, or in a locked structure")
     //? if <26 {
     @WrapOperation(

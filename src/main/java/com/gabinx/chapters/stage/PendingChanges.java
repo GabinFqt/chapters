@@ -77,8 +77,8 @@ public final class PendingChanges extends SavedData {
             .xmap(PendingChanges::new, PendingChanges::saved);
     private static final SavedDataType<PendingChanges> TYPE = new SavedDataType<>(
             ResourceLocation.fromNamespaceAndPath(Chapters.MOD_ID, "pending_changes"), PendingChanges::new, CODEC);
-
     *///?}
+
     /** By player, in the order of the commands: a stage may require the one before it. */
     private final Map<UUID, Map<ResourceLocation, Change>> byPlayer = new HashMap<>();
 

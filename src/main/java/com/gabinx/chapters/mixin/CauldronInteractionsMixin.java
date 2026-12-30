@@ -128,4 +128,5 @@ public abstract class CauldronInteractionsMixin {
                 && !(state.hasProperty(LayeredCauldronBlock.LEVEL) && state.getValue(LayeredCauldronBlock.LEVEL) == 3);
     }
 }
+
 */

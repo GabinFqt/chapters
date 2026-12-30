@@ -19,15 +19,15 @@ import java.util.function.Predicate;
 
 //? if >=26 {
 /*import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
-import me.shedaniel.rei.api.common.category.CategoryResourceLocation;
+import me.shedaniel.rei.api.common.category.CategoryIdentifier;
 *///?}
 
 /** Reads what REI draws from: the entry list, the page of it on the screen, and the search behind its recipe screen. */
 final class ReiProbes {
     //? if >=26 {
-    /*private static final CategoryResourceLocation<?> CRAFTING = CategoryResourceLocation.of("minecraft", "plugins/crafting");
-
+    /*private static final CategoryIdentifier<?> CRAFTING = CategoryIdentifier.of("minecraft", "plugins/crafting");
     *///?}
+
     private ReiProbes() {
     }
 

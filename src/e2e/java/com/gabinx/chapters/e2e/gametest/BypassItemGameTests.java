@@ -222,8 +222,8 @@ public class BypassItemGameTests {
         menu.clicked(1, 1, ClickType.PICKUP, player);
         helper.assertTrue(chest.getItem(1).is(Items.DIRT), "a free stack should leave a bundle that also holds a locked one");
         chest.setItem(1, ItemStack.EMPTY);
-
         *///?}
+
         E2eSupport.grant(player, E2eStages.FULL_PRISMARINE);
         menu.setCarried(bundleOf(LOCKED));
         menu.clicked(1, 1, ClickType.PICKUP, player);

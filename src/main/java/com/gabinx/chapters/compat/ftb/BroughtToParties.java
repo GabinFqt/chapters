@@ -53,4 +53,5 @@ final class BroughtToParties extends SavedData {
         setDirty();
     }
 }
+
 */

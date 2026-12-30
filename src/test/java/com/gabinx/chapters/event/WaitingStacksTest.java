@@ -64,8 +64,8 @@ class WaitingStacksTest {
     /*private static CompoundTag save(WaitingStacks waiting) {
         return (CompoundTag) WaitingStacks.CODEC.encodeStart(NbtOps.INSTANCE, waiting).getOrThrow();
     }
-
     *///?}
+
     private static WaitingStacks full() {
         WaitingStacks waiting = new WaitingStacks();
         for (int i = 0; i < WaitingStacks.MAX_FOR_PLAYER; i++) {

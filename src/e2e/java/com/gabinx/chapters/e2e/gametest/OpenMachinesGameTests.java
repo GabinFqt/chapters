@@ -294,8 +294,8 @@ public class OpenMachinesGameTests {
     /*private static ResourceKey<Recipe<?>> key(String path) {
         return ResourceKey.create(Registries.RECIPE, id(path));
     }
-
     *///?}
+
     private static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath("chapters_e2e", path);
     }

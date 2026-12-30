@@ -25,4 +25,5 @@ public abstract class RecipeMapMixin {
         return GenericGate.filter(found, input, level);
     }
 }
+
 */

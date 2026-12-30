@@ -343,8 +343,8 @@ public class ItemUseGameTests {
     /*private static void stab(ServerPlayer player) {
         player.getMainHandItem().get(DataComponents.PIERCING_WEAPON).attack(player, EquipmentSlot.MAINHAND);
     }
-
     *///?}
+
     /** What the lock throws out must still be there when the player gets the stage, however long that takes. */
     @GameTest(template = "empty", batch = "chapters", timeoutTicks = 40)
     public static void droppedByLock_waitsForItsOwner(GameTestHelper helper) {
